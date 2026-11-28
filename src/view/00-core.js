@@ -190,7 +190,7 @@ function mountVaultGraph(root, DATA, opts) {
   const seriesOf = {}; series.forEach(s => s.notes.forEach((id, k) => seriesOf[id] = { s, k }));
   // insights: things worth acting on, derived from the data
   const coolingHubs = ranked.slice(0, 60).map(id => byId[id])
-    .filter(n => n.recent === 0).slice(0, 8);
+    .filter(n => n.recent === 0 && n.inlinks >= VGRules.WELL_LINKED.min).slice(0, 8);
   const saidUnlinked = (DATA.said_unlinked || []).filter(([id]) => byId[id]);
   // seeded positions so a reload looks the same
   const hash = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
