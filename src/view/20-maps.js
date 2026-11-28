@@ -500,6 +500,7 @@
   // Every map label goes through here: it stays inside the pane (shifted in from the edge, or cut with "…" when
   // wider than the pane), so small panes and sidebars don't show names running off the side.
   function haloText(text, x, y, fill, halo, font, align, hw) {
+    if (W > 40 && (x < 0 || x > W)) return;   // what it names has left the pane: don't push the name to the edge, beside something else
     ctx.font = font; ctx.textAlign = align || "left"; ctx.textBaseline = "middle";
     if (W > 40) {
       let w = ctx.measureText(text).width;
@@ -611,7 +612,7 @@
       const stops = L.stops.filter(id => visible(byId[id])); if (stops.length < 2) return;
       const name = clip(shortName(L.c), 22);
       [stops[0]].forEach((id, e) => {
-        const n = byId[id], p = scr(n.x, n.y, R); ctx.font = `700 11px ${font}`;
+        const n = byId[id], p = scr(n.x, n.y, R); if (p.x < 0 || p.x > W) return; ctx.font = `700 11px ${font}`;
         const w = ctx.measureText(name).width + 14, x = Math.max(4, Math.min(W - w - 4, p.x + (e ? 12 : -12 - w))), y = [p.y - 24, p.y + 24, p.y - 44, p.y + 44].find(v => freeSpot(x, v - 9, w, 18));
         if (y == null) return;
         ctx.globalAlpha = !litSet || L.stops.some(i => litSet.has(i)) ? 1 : 0.25;

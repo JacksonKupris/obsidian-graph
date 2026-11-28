@@ -647,8 +647,11 @@
     el.querySelectorAll("[data-id]").forEach(d => d.onclick = () => reveal(d.dataset.id));
     el.querySelectorAll("[data-open]").forEach(d => d.onclick = e => { e.stopPropagation(); if (opts.openNote) opts.openNote(d.dataset.open, e.ctrlKey || e.metaKey); });
   }
-  function setHighlight(set, labelText) { st.highlight = set; st.highlightLabel = labelText; if (isCosmos() && set && !st.paused) setPaused(true, true); renderStatus(); dirty = true; kick(); }
-  function clearHighlight() { st.highlightTied = null; if (st.autoPaused && !st.selected) setPaused(false); st.highlight = null; st.highlightLabel = null; markLists(); renderStatus(); dirty = true; kick(); }
+  // where the map was before something was lit up, so Clear and Escape can go back to it
+  function setHighlight(set, labelText) { if (set && !st.highlight) st.beforeLit = { view: st.view, fit: lastFit, turn: cam.turn, cam: Object.fromEntries(TWEEN_KEYS.map(k => [k, cam[k]])) }; st.highlight = set; st.highlightLabel = labelText; if (isCosmos() && set && !st.paused) setPaused(true, true); renderStatus(); dirty = true; kick(); }
+  // the person's Clear and Escape: put the lights out and, if lighting them up reframed the map, return to where it was
+  function dismissHighlight() { const b = st.beforeLit; clearHighlight(); if (b && b.view === st.view && b.fit !== lastFit) { lastFit = b.fit; cam.turn = b.turn; animateTo(b.cam, 400); } }
+  function clearHighlight() { st.beforeLit = null; st.highlightTied = null; if (st.autoPaused && !st.selected) setPaused(false); st.highlight = null; st.highlightLabel = null; markLists(); renderStatus(); dirty = true; kick(); }
   function focusClusters(ids) {
     ids.forEach(c => st.hiddenClusters.delete(c));
     closeDrawer();
