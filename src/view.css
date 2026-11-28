@@ -196,6 +196,7 @@
 .vg-need { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: var(--vg-r-sm); background: color-mix(in srgb, var(--vg-warn) 10%, transparent); }
 .vg-need > span { flex: 1; min-width: 0; font-size: var(--vg-fs-sm); }
 .vg-need > .vg-btn { flex: none; }
+.vg-need-also { margin-top: 4px; font-size: var(--vg-fs-sm); color: var(--vg-muted); }
 .vg-ins-sec { margin-top: 16px; }
 .vg-ins-h { font-size: var(--vg-fs-xs); text-transform: uppercase; letter-spacing: .06em; color: var(--vg-muted); margin-bottom: 6px; display: flex; gap: 6px; align-items: center; }
 .vg-chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);

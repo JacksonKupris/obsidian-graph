@@ -379,8 +379,12 @@
     if (!host) return;
     const c = actionCtx(), list = VGActions.problems(n, c), rows = host.querySelector(".vg-needs-rows");
     host.hidden = !list.length; rows.innerHTML = "";
-    host.querySelector(".vg-count").textContent = list.length;
-    list.forEach(p => { const r = document.createElement("div"); r.className = "vg-need"; r.dataset.problem = p.key;
+    // counted as the rings count: a gap to fill (VGActions' minor problems) is listed after, apart
+    const major = list.filter(p => !p.minor), minor = list.filter(p => p.minor);
+    host.querySelector(".vg-ins-h").firstChild.textContent = major.length ? "Needs attention " : "Could add ";
+    host.querySelector(".vg-count").textContent = (major.length ? major : minor).length;
+    [...major, ...minor].forEach(p => { if (major.length && p === minor[0]) { const h = document.createElement("div"); h.className = "vg-need-also"; h.textContent = "Could also add"; rows.appendChild(h); }
+      const r = document.createElement("div"); r.className = "vg-need"; r.dataset.problem = p.key;
       const t = document.createElement("span"); t.textContent = p.text; r.appendChild(t);
       if (p.fix) VGActions.render(r, [p.fix], n, c, { btn: "vg-btn vg-btn-sm" });
       rows.appendChild(r); });
