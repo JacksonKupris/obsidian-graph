@@ -173,6 +173,8 @@
 .vg-status { position: absolute; right: 10px; top: var(--vg-under-bar); z-index: 2; display: flex; align-items: center; gap: 6px; padding: 4px 9px;
   border-radius: var(--ds-r-pill); background: color-mix(in srgb, var(--vg-raised) 88%, transparent); border: 1px solid var(--vg-line);
   font-size: var(--vg-fs-xs); color: var(--vg-muted); max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* with a highlight named in it, the words wrap so Clear stays on screen */
+.vg-status:has(.vg-status-clear) { white-space: normal; border-radius: var(--ds-r-md); } .vg-status-clear { flex: none; }
 .vg-spin { width: 10px; height: 10px; border: 2px solid var(--vg-line); border-top-color: var(--vg-accent); border-radius: 50%; animation: vg-spin .8s linear infinite; }
 @keyframes vg-spin { to { transform: rotate(360deg); } }
 .vg-toasts { position: absolute; left: 50%; bottom: 48px; transform: translateX(-50%); z-index: 7; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
