@@ -193,7 +193,10 @@
     health: { name: "Link health", hint: "Orphans, dead ends and broken links", apply: () => ({ sizeBy: "bc", colorBy: "cluster", gaps: false, overlays: ["orphans", "deadends", "broken"] }) },
     writing: { name: "Writing list", hint: "Notes to write, stubs and open tasks", apply: () => ({ sizeBy: "bc", colorBy: "cluster", gaps: false, overlays: ["stubs"], layers: { wanted: true, tasks: true } }) },
   };
+  // styles restyle the graph's notes (2D and 3D); on a map or a lens, picking one opens 2D so it shows
+  const stylesNeed2d = () => !!lensKey || (VIEWS[st.view] || {}).kind === "map";
   function applyPreset(key) {
+    if (stylesNeed2d()) openView("2d");
     const p = PRESETS[key], v = p.apply();
     st.preset = key; st.sizeBy = v.sizeBy; st.colorBy = v.colorBy; st.gaps = v.gaps; st.overlays = new Set(v.overlays);
     $(".vg-size").value = st.sizeBy; $(".vg-color").value = st.colorBy; $(".vg-gaps").checked = st.gaps;
@@ -230,7 +233,7 @@
     const items = pickItems().filter(i => i.tab === "views"), cur = items.find(i => i.on);
     vs.innerHTML = (cur ? "" : opt("", "View", " hidden disabled")) + viewGroups(items).map(([name, xs]) => `<optgroup label="${esc(name)}">${xs.map(i => opt(i.k, sheetMode() && i.short ? i.short : i.name)).join("")}</optgroup>`).join("");
     vs.value = cur ? cur.k : "";
-    const displayOpts = `<optgroup label="Styles">${Object.entries(PRESETS).sort((a, b) => byName(a[1], b[1])).map(([k, p]) => opt("preset:" + k, (st.preset === k ? "✓ " : "") + p.name)).join("")}</optgroup><optgroup label="Theme">${VGShared.PALETTES.map(([k, name]) => opt("palette:" + k, (VGShared.paletteIs(palette, k) ? "✓ " : "") + name)).join("")}</optgroup><optgroup label="Settings">${opt("panel:style", "Size, colour and layers…")}${opt("panel:health", "Health overlays…")}</optgroup>`;
+    const displayOpts = `<optgroup label="${stylesNeed2d() ? "Styles (open 2D)" : "Styles"}">${Object.entries(PRESETS).sort((a, b) => byName(a[1], b[1])).map(([k, p]) => opt("preset:" + k, (st.preset === k ? "✓ " : "") + p.name)).join("")}</optgroup><optgroup label="Theme">${VGShared.PALETTES.map(([k, name]) => opt("palette:" + k, (VGShared.paletteIs(palette, k) ? "✓ " : "") + name)).join("")}</optgroup><optgroup label="Settings">${opt("panel:style", "Size, colour and layers…")}${opt("panel:health", "Health overlays…")}</optgroup>`;
     ds.innerHTML = opt("", "Display", " hidden disabled") + displayOpts;
     ds.value = "";
     const hs = VGActions.history.state(), h = (v, name, on) => opt(v, name, on ? "" : " disabled");
