@@ -309,18 +309,23 @@
     // the reasons behind any rings in the selection, counted by reason: a ring number opens notes, and this says why they were flagged
     const tally = new Map(); if (st.layers.attention) ids.forEach(id => reasonsOf(id).forEach(k => tally.set(k, (tally.get(k) || 0) + 1)));
     const why = tally.size ? `<p class="vg-ins-why">Needs attention: ${[...tally].sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="vg-lg-attn-name" style="--ring:${VGActions.reasonLook(k).color}">${esc(VGActions.reasonLook(k).label)} · ${n}</span>`).join(" ")}</p>` : "";
+    // why each one is here, and the one with the most reasons to start on
+    const reasons = id => st.layers.attention ? reasonsOf(id).map(k => VGActions.reasonLook(k).label) : [];
+    const worst = [...ids].sort((a, b) => reasons(b).length - reasons(a).length)[0];
     box.innerHTML = `<div class="vg-sheet-handle" aria-hidden="true"></div>
       <div class="vg-ins-head"><span class="vg-chip" style="--c:${css("--vg-accent")}">Selection</span>
         <button class="vg-ibtn vg-ins-close" aria-label="Close" title="Close (Esc)">${icon("close")}</button></div>
       <h2 class="vg-ins-title">${plural(ids.length, "note")} selected</h2>
       ${why}
       <div class="vg-ins-actions vg-wrap">
+        ${reasons(worst).length ? `<button class="vg-btn vg-btn-primary vg-multi-first">Start with ${esc(label(worst))}</button>` : ""}
         <button class="vg-btn" data-act="copy">${icon("copy", 14)} Copy links</button>
         ${opts.writeNote ? `<button class="vg-btn" data-act="map">${icon("file", 14)} Map note</button>` : ""}
       </div>
       <div class="vg-ins-sec">${Object.entries(groups).sort((a, b) => b[1].length - a[1].length).map(([c, ms]) =>
-        groupHtml(c, ms, true)).join("")}</div>`;
+        groupHtml(c, ms.sort((a, b) => reasons(b).length - reasons(a).length), true, m => esc(reasons(m).join(" · ")))).join("")}</div>`;
     box.querySelector(".vg-ins-close").onclick = clearMulti;
+    const first = box.querySelector(".vg-multi-first"); if (first) first.onclick = () => reveal(worst);
     box.querySelector('[data-act="copy"]').onclick = () => copy(ids.map(id => mdLink(id)).join("\n"), `Copied ${plural(ids.length, "link")}`);
     const map = box.querySelector('[data-act="map"]'); if (map) map.onclick = () => writeMap(ids, "Selection");
     wire(box); wireSheet(box);
