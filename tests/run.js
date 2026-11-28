@@ -118,6 +118,7 @@ const steps = [
   ["test_play.js", [path.join(__dirname, "test_play.js"), ...env.args]],
   ["test_cdp.js", [path.join(__dirname, "test_cdp.js")]],
   ["test_plugin_rules.js", [path.join(__dirname, "test_plugin_rules.js")]],
+  ["test_fit_clear_of_legend.js", [path.join(__dirname, "test_fit_clear_of_legend.js")]],
   ["test_engine.js", [path.join(__dirname, "test_engine.js")]],
   ["test_cosmos_binary.js", [path.join(__dirname, "test_cosmos_binary.js")]],
   ["test_science.js", [path.join(__dirname, "test_science.js")]],
