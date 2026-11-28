@@ -20,6 +20,13 @@
   const NEB_R = Math.hypot(...NEBULA), NEB_A0 = Math.atan2(NEBULA[1], NEBULA[0]), GM_NEB = 6;
   const nebulaPos = () => { const a = NEB_A0 + physT * Math.sqrt(GM_CORE / Math.pow(NEB_R, 3)); return [Math.cos(a) * NEB_R, Math.sin(a) * NEB_R]; };
   let cos = { bodies: [], auto: { links: true, comets: true, wormholes: true, belt: true, nebula: true, grid: true, motion: true, trails: true }, done: [], ach: {}, xp: 0 };
+  // A body's two caption lines go under it; where a ring or number badge is in the way: further down, to a side, or above
+  function captionBox(x, y, s, w, marks) {
+    const under = s + 16, over = -s - 40, side = s + 14 + w / 2;
+    const spots = [[0, under], [0, under + 24], [0, under + 40], [side, -12], [-side, -12], [0, over], [0, over - 24]].map(([dx, dy]) => [x + dx - w / 2, y + dy, w, 25]);
+    return spots.find(([l, t, wide, h]) => !marks.some(b => l < b.x + b.r && l + wide > b.x - b.r && t < b.y + b.r && t + h > b.y - b.r)) || spots[0];
+  }
+  let bodySpots = [];   // where each body's caption was drawn this frame: [{ home, box }], box = [x, y, w, h] on screen
   let capture = new Map(), repelled = new Map(), bodyCaptured = new Map();
   const mocMembers = {}; links.filter(l => l.kind === "moc").forEach(l => (mocMembers[l.s.id] = mocMembers[l.s.id] || new Set()).add(l.t.id));
   const graphNb = id => new Set([...(nb[id] || []), ...(mocMembers[id] || [])]);
@@ -542,6 +549,7 @@
     }
     ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
     // bodies
+    bodySpots = []; const plan = placeRings(), marks = plan ? plan.groups.map(g => g.badge || plan.one.get(g.ids[0])) : [];   // this frame's rings and badges, which the captions clear
     for (const b of cos.bodies) {
       const [x, y] = toScreen(b.x, b.y), s = bodySize(b), sel = st.body === b.id;
       if (b.type === "star") {
@@ -574,13 +582,16 @@
       }
       if (sel) { ctx.strokeStyle = "#e0f2fe"; ctx.setLineDash([3, 4]); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y, s + 15, now / 900, now / 900 + 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]); }
       const count = (bodyCaptured.get(b.id) || []).length + (b.type === "repulsor" ? [...repelled.values()].filter(v => v === b).length : 0);
-      ctx.font = `600 10.5px ${css("--vg-mono")}`; ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.fillStyle = "#e0f2fe";
-      const txt = `${bodyName(b).toUpperCase()}`.slice(0, 40); ctx.fillText(txt, x, y + s + 16);
-      ctx.fillStyle = "rgba(186,230,253,.65)"; ctx.font = `500 9.5px ${css("--vg-mono")}`;
-      ctx.fillText(b.type === "blackhole" ? `${count} TO REVIEW` : b.type === "repulsor" ? `${count} PUSHED` : `${count} IN ORBIT${hp != null ? ` · ${hp}% HEALTHY` : ""}`, x, y + s + 29);
+      const txt = `${bodyName(b).toUpperCase()}`.slice(0, 40), sub = b.type === "blackhole" ? `${count} TO REVIEW` : b.type === "repulsor" ? `${count} PUSHED` : `${count} IN ORBIT${hp != null ? ` · ${hp}% HEALTHY` : ""}`;
+      const nameFont = `600 10.5px ${css("--vg-mono")}`, subFont = `500 9.5px ${css("--vg-mono")}`;
+      ctx.font = subFont; const subW = ctx.measureText(sub).width; ctx.font = nameFont; const cw = Math.max(subW, ctx.measureText(txt).width);
+      const box = captionBox(x, y, s, cw, marks), cx = box[0] + cw / 2, top = box[1];
+      bodySpots.push({ home: captionBox(x, y, s, cw, []), box });
+      ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.fillStyle = "#e0f2fe"; ctx.fillText(txt, cx, top);
+      ctx.fillStyle = "rgba(186,230,253,.65)"; ctx.font = subFont; ctx.fillText(sub, cx, top + 13);
     }
     labelRects = [];
-    cos.bodies.forEach(b => { const [x, y] = toScreen(b.x, b.y), s = bodySize(b); labelRects.push([x - 70, y + s + 14, 140, 28]); });
+    labelRects.push(...bodySpots.map(c => c.box));
     drawLabels(order.slice().sort((a, b) => P.get(b.id).depth - P.get(a.id).depth), litSet, st.focusDist, font, "#e0f2fe", "#000", true);
     if (st.placing) { ctx.fillStyle = "rgba(224,242,254,.9)"; ctx.font = `600 12px ${css("--vg-mono")}`; ctx.textAlign = "center"; ctx.fillText(`CLICK IN SPACE TO PLACE A ${BODY[st.placing].label.toUpperCase()}`, W / 2, 64); }
     // supernovas: talked about in your dailies, never linked -- they flare until you link them
