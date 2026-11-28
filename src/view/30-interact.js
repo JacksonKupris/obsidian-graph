@@ -367,7 +367,7 @@
     else if (st.focus && !st.quietFocus) exitFocus();
     else if (st.multi) clearMulti();
     else if (st.selected) { const tied = st.highlightTied === st.selected; if (!stepBackNote()) { select(null); if (tied) clearHighlight(); } }
-    else if (st.highlight) clearHighlight();
+    else if (st.highlight) dismissHighlight();
     else if (!$(".vg-inspector").hidden && $(".vg-inspector .vg-ins-close")) $(".vg-inspector .vg-ins-close").click();   // any other panel in the inspector (Cosmos's Populate proposal)
     else if (st.ship) setShip(false);
     else if (root.classList.contains("vg-side-open")) root.classList.remove("vg-side-open");
@@ -649,7 +649,7 @@
     if (st.hidden.size) parts.push(`top ${st.hidden.size} hidden`);
     $(".vg-cv-name").textContent = `Graph of ${notesDrawn()} in ${plural(DATA.clusters.length, "topic")}.`;
     $(".vg-status").innerHTML = `${settling ? '<span class="vg-spin" aria-hidden="true"></span>Laying out · ' : ""}${parts.map(esc).join(" · ")}${st.highlight ? ' <button class="vg-btn vg-status-clear" data-clear aria-label="Clear the highlighted notes">Clear</button>' : ""}`;
-    const clr = $(".vg-status [data-clear]"); if (clr) clr.onclick = () => clearHighlight();
+    const clr = $(".vg-status [data-clear]"); if (clr) clr.onclick = () => dismissHighlight();
   }
   function renderHud() {
     if (!neural()) return;
