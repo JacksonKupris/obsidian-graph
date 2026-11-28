@@ -170,7 +170,7 @@
       (ghosts.length ? card("Notes to write", "linked from your notes but never created",
         sideList(ghosts.slice(0, 30).map(g => noteRow(g.id, `linked from ${plural(g.from.length, "note")}`)))) : "") +
       (coolingHubs.length ? card("Well linked, not mentioned lately", "many notes link to them, but no daily note has mentioned them lately",
-        sideList(coolingHubs.slice(0, 30).map(n => noteRow(n.id, `${rankText(n.id)} most connecting · not in a daily note for ${DATA.recent_days} days`)))) : "") +
+        sideList(coolingHubs.slice(0, 30).map(n => noteRow(n.id, `${rankLine(n.id)} · not in a daily note for ${DATA.recent_days} days`)))) : "") +
       `<p class="vg-muted vg-foot">${esc(sourceLine())}</p>`;
     const panel = $('[data-panel="insights"]');
     panel.innerHTML = html;
@@ -480,7 +480,7 @@
         ${canAddToMap() && miss.length ? `<button class="vg-btn" data-act="addall">${icon("plus", 14)} Add top ${Math.min(10, miss.length)}</button>` : ""}</div>
       <div class="vg-ins-sec"><div class="vg-ins-h">Maps</div>${m.clusters.map(c => `<button class="vg-chip is-btn" data-c="${c}" style="--c:${colorOf(c)}">${esc(clusterById[c] ? clusterName(c) : "?")} · ${(clusterById[c] || { size: 0 }).size - (m.missing[c] || []).length}/${(clusterById[c] || { size: 0 }).size}</button>`).join(" ")}</div>
       <div class="vg-ins-sec"><div class="vg-ins-h">In the topic, not in the map <span class="vg-count">${miss.length}</span></div>
-      ${miss.slice(0, 40).map(i => `<div class="vg-sugg">${noteRow(i, `${rankText(i)} most connecting`)}${canAddToMap() ? `<span class="vg-sugg-acts"><button class="vg-btn vg-btn-sm" data-addmap="${esc(n.id)}" data-note="${esc(i)}">${icon("plus", 12)} Add</button></span>` : ""}</div>`).join("") || `<div class="vg-empty">Everything in this topic is listed.</div>`}</div>`;
+      ${miss.slice(0, 40).map(i => `<div class="vg-sugg">${noteRow(i, rankLine(i))}${canAddToMap() ? `<span class="vg-sugg-acts"><button class="vg-btn vg-btn-sm" data-addmap="${esc(n.id)}" data-note="${esc(i)}">${icon("plus", 12)} Add</button></span>` : ""}</div>`).join("") || `<div class="vg-empty">Everything in this topic is listed.</div>`}</div>`;
     box.querySelector(".vg-ins-close").onclick = () => select(null);
     noteActions(n, box.querySelector(".vg-noteacts"), ["open", "copy", "current", "archive"]);
     box.querySelector('[data-act="missing"]').onclick = () => showMocMissing(n.id);
