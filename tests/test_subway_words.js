@@ -6,7 +6,7 @@ const env = require("./env");
 const D = "window.vaultGraph._debug";
 (async () => {
   const { fails, ok: check } = checks();
-  for (const joined of [false, true]) {
+  for (const [joined, W, H] of [[false, 1280, 800], [true, 1280, 800], [false, 760, 520]]) {
     // the same vault, with no note joining two topics, then with one that does
     const data = env.data();
     data.nodes.forEach(n => { n.bridge = false; n.recent = 0; });
@@ -14,10 +14,10 @@ const D = "window.vaultGraph._debug";
     // every other note was named in 14 dailies, the rest in none, so whichever notes become stations, both kinds are there
     data.nodes.forEach((n, i) => { if (i % 2) n.recent = 14; });
     if (joined) data.nodes.forEach(n => { n.bridge = true; });
-    const name = joined ? "joined" : "apart";
+    const name = (joined ? "joined" : "apart") + " " + W;
     const tab = await openPage({ html: env.pageWith("", data), mobile: false });
     try {
-      await tab.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
+      await tab.send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: 1, mobile: false });
       if (!await tab.waitFor(`window.vaultGraph && ${D} ? 1 : 0`, 30000)) throw new Error("the graph didn't mount");
       await tab.ev(`${D}.openView("subway")`); await sleep(2500);
       const words = await tab.ev(`[document.querySelector(".vg-legend").textContent, document.querySelector(".vg-viewcard").textContent, document.querySelector(".vg-today-text").textContent, [...document.querySelectorAll(".vg-toast")].map(t => t.textContent).join(" ")].join(" ¦ ")`);

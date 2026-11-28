@@ -593,7 +593,7 @@
     // stations: white with the line colour, interchanges (several lines, or a bridge note) ringed in black
     const order = [...S.stations.values()].filter(s => visible(byId[s.id])).sort((a, b) => importance(byId[b.id]) - importance(byId[a.id]));
     order.forEach(s => {
-      const n = byId[s.id], p = scr(n.x, n.y, R), inter = interchange(s), r = Math.max(3.5, ((inter ? 7 : 4.6) + Math.min(14, n.recent || 0) * 0.35) * Math.sqrt(k));
+      const n = byId[s.id], p = scr(n.x, n.y, R), inter = interchange(s), base = inter ? 7 : 4.6, r = Math.max(3.5, base * Math.sqrt(k)) * (1 + Math.min(14, n.recent || 0) * 0.35 / base);   // grown after the floor, so busy stays bigger zoomed out
       const on = !litSet || litSet.has(s.id);
       ctx.globalAlpha = on ? 1 : 0.25; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 2 * Math.PI); ctx.fillStyle = "#fff"; ctx.fill();
       ctx.lineWidth = Math.max(1.6, (inter ? 2.6 : 2.1) * Math.sqrt(k)); ctx.strokeStyle = inter ? "#111" : (S.lines[s.lines[0]] || {}).color || "#888"; ctx.stroke();
