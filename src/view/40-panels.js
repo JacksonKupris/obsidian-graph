@@ -268,7 +268,7 @@
     const box = $(".vg-inspector"); if (!id || box.hidden || box.querySelector(".vg-next")) return;
     const head = box.querySelector(".vg-ins-head") || box, b = document.createElement("button");
     b.className = "vg-btn vg-btn-sm vg-next"; const left = notesToVisit(id).length; b.textContent = left ? VGRules.NEXT_NOTE.counted(left) : VGRules.NEXT_NOTE.empty; b.disabled = !left; b.title = VGRules.NEXT_NOTE.title;
-    b.onclick = () => { const nid = notesToVisit(id)[0]; if (nid) select(nid); };
+    b.onclick = () => { const nid = notesToVisit(id)[0]; if (nid) reveal(nid); };
     head.insertBefore(b, head.querySelector(".vg-ins-close"));
   }
   // the notes opened one from another, so Escape and the back gesture step back through them (goBack pops it) instead of closing the inspector from any depth

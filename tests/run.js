@@ -59,6 +59,7 @@ const steps = [
   ["test_triage.js", [path.join(__dirname, "test_triage.js"), ...env.args]],
   ["test_home_runlog_labels.js", [path.join(__dirname, "test_home_runlog_labels.js"), ...env.args]],
   ["test_next_note_count.js", [path.join(__dirname, "test_next_note_count.js")]],
+  ["test_next_note_in_view.js", [path.join(__dirname, "test_next_note_in_view.js")]],
   ["test_brief_new_since.js", [path.join(__dirname, "test_brief_new_since.js"), ...env.args]],
   ["test_home_card_order.js", [path.join(__dirname, "test_home_card_order.js"), ...env.args]],
   ["test_home_plain_upkeep.js", [path.join(__dirname, "test_home_plain_upkeep.js"), ...env.args]],
