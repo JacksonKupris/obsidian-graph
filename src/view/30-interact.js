@@ -203,7 +203,7 @@
       if (n && opts.onHoverNote && !special(n)) opts.onHoverNote(n.id, e);
     }
     if (n) {
-      const sub = n.moc ? `Topic map · ${n.outlinks} notes${mocs.some(m => m.id === n.id) ? ` in ${esc(clusterName(n.cluster))}` : ""}` : n.ghost ? `Not written yet · linked from ${plural(n.from.length, "note")}` : n.person ? `Person · ${plural(n.outlinks, "linked note")}`
+      const sub = n.moc ? `Topic map · lists ${plural(n.outlinks, "note")}${mocs.some(m => m.id === n.id) ? ` for ${esc(clusterName(n.cluster))}` : ""}` : n.ghost ? `Not written yet · linked from ${plural(n.from.length, "note")}` : n.person ? `Person · ${plural(n.outlinks, "linked note")}`
         : `${plural(nb[n.id].size, "link")} · ${esc(clusterName(n.cluster))}${n.recent ? ` · ${n.recent} recent` : ""}${n.tasks ? ` · ${plural(n.tasks, "open task")}` : ""}`;
       tip.innerHTML = `<div class="vg-tip-title"><span class="vg-dot" style="background:${fillOf(n)}"></span>${esc(n.name)}</div>` +
         `<div class="vg-muted">${esc(n.folder || "/")}</div><div class="vg-tip-meta">${sub}</div>`;
@@ -313,18 +313,23 @@
     // the reasons behind any rings in the selection, counted by reason: a ring number opens notes, and this says why they were flagged
     const tally = new Map(); if (st.layers.attention) ids.forEach(id => reasonsOf(id).forEach(k => tally.set(k, (tally.get(k) || 0) + 1)));
     const why = tally.size ? `<p class="vg-ins-why">Needs attention: ${[...tally].sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="vg-lg-attn-name" style="--ring:${VGActions.reasonLook(k).color}">${esc(VGActions.reasonLook(k).label)} · ${n}</span>`).join(" ")}</p>` : "";
+    // why each one is here, and the one with the most reasons to start on
+    const reasons = id => st.layers.attention ? reasonsOf(id).map(k => VGActions.reasonLook(k).label) : [];
+    const worst = [...ids].sort((a, b) => reasons(b).length - reasons(a).length)[0];
     box.innerHTML = `<div class="vg-sheet-handle" aria-hidden="true"></div>
       <div class="vg-ins-head"><span class="vg-chip" style="--c:${css("--vg-accent")}">Selection</span>
         <button class="vg-ibtn vg-ins-close" aria-label="Close" title="Close (Esc)">${icon("close")}</button></div>
       <h2 class="vg-ins-title">${plural(ids.length, "note")} selected</h2>
       ${why}
       <div class="vg-ins-actions vg-wrap">
+        ${reasons(worst).length ? `<button class="vg-btn vg-btn-primary vg-multi-first">Start with ${esc(label(worst))}</button>` : ""}
         <button class="vg-btn" data-act="copy">${icon("copy", 14)} Copy links</button>
         ${opts.writeNote ? `<button class="vg-btn" data-act="map">${icon("file", 14)} Map note</button>` : ""}
       </div>
       <div class="vg-ins-sec">${Object.entries(groups).sort((a, b) => b[1].length - a[1].length).map(([c, ms]) =>
-        groupHtml(c, ms, true)).join("")}</div>`;
+        groupHtml(c, ms.sort((a, b) => reasons(b).length - reasons(a).length), true, m => esc(reasons(m).join(" · ")))).join("")}</div>`;
     box.querySelector(".vg-ins-close").onclick = clearMulti;
+    const first = box.querySelector(".vg-multi-first"); if (first) first.onclick = () => reveal(worst);
     box.querySelector('[data-act="copy"]').onclick = () => copy(ids.map(id => mdLink(id)).join("\n"), `Copied ${plural(ids.length, "link")}`);
     const map = box.querySelector('[data-act="map"]'); if (map) map.onclick = () => writeMap(ids, "Selection");
     wire(box); wireSheet(box);
@@ -365,13 +370,13 @@
     else if (typingIn) { typingIn.blur(); return 2; }
     else if (replay) stopTime();
     else if (st.lasso) setLassoMode(false);
-    else if (st.placing) { st.placing = null; root.classList.remove("is-placing"); $$(".vg-dockbtn").forEach(x => x.setAttribute("aria-pressed", "false")); dirty = true; }
+    else if (st.placing) { stopPlacing(); dirty = true; }
     else if (st.body) { st.body = null; $(".vg-inspector").hidden = true; root.classList.remove("has-inspector"); dirty = true; }
     else if (st.path) clearPath();
     else if (st.focus && !st.quietFocus) exitFocus();
     else if (st.multi) clearMulti();
     else if (st.selected) { const tied = st.highlightTied === st.selected; if (!stepBackNote()) { select(null); if (tied) clearHighlight(); } }
-    else if (st.highlight) clearHighlight();
+    else if (st.highlight) dismissHighlight();
     else if (!$(".vg-inspector").hidden && $(".vg-inspector .vg-ins-close")) $(".vg-inspector .vg-ins-close").click();   // any other panel in the inspector (Cosmos's Populate proposal)
     else if (st.ship) setShip(false);
     else if (root.classList.contains("vg-side-open")) root.classList.remove("vg-side-open");
@@ -653,7 +658,7 @@
     if (st.hidden.size) parts.push(`top ${st.hidden.size} hidden`);
     $(".vg-cv-name").textContent = `Graph of ${notesDrawn()} in ${plural(DATA.clusters.length, "topic")}.`;
     $(".vg-status").innerHTML = `${settling ? '<span class="vg-spin" aria-hidden="true"></span>Laying out · ' : ""}${parts.map(esc).join(" · ")}${st.highlight ? ' <button class="vg-btn vg-status-clear" data-clear aria-label="Clear the highlighted notes">Clear</button>' : ""}`;
-    const clr = $(".vg-status [data-clear]"); if (clr) clr.onclick = () => clearHighlight();
+    const clr = $(".vg-status [data-clear]"); if (clr) clr.onclick = () => dismissHighlight();
   }
   function renderHud() {
     if (!neural()) return;
