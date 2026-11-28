@@ -258,16 +258,17 @@
   // The one Next control: after a note's actions are taken or declined, the view moves on to the note the vault gains most
   // from (the head of the Today list), skipping notes this pass has already shown. It sits in every inspector (note, ghost,
   // person, map), so every view that selects a note through select() has it.
-  function nextNoteId(from) {
+  // The queue: notes with broken links first (the most first), then the Today list's notes, each once
+  function notesToVisit(from) {
     const seen = st.nextSeen || (st.nextSeen = new Set()); if (from) seen.add(from);
-    for (const it of todayItems()) for (const nid of it.ids || []) if (byId[nid] && !seen.has(nid) && nid !== from) return nid;
-    return null;
+    const broken = nodes.filter(n => !n.ghost && n.broken > 0).sort((a, b) => b.broken - a.broken).map(n => n.id);
+    return [...new Set([...broken, ...todayItems().flatMap(it => it.ids || [])])].filter(id => byId[id] && !seen.has(id));
   }
   function addNextControl(id) {
     const box = $(".vg-inspector"); if (!id || box.hidden || box.querySelector(".vg-next")) return;
     const head = box.querySelector(".vg-ins-head") || box, b = document.createElement("button");
-    b.className = "vg-btn vg-btn-sm vg-next"; b.textContent = VGRules.NEXT_NOTE.text; b.title = VGRules.NEXT_NOTE.title;
-    b.onclick = () => { const nid = nextNoteId(id); if (nid) select(nid); else { b.disabled = true; b.textContent = VGRules.NEXT_NOTE.empty; } };
+    b.className = "vg-btn vg-btn-sm vg-next"; const left = notesToVisit(id).length; b.textContent = left ? VGRules.NEXT_NOTE.counted(left) : VGRules.NEXT_NOTE.empty; b.disabled = !left; b.title = VGRules.NEXT_NOTE.title;
+    b.onclick = () => { const nid = notesToVisit(id)[0]; if (nid) select(nid); };
     head.insertBefore(b, head.querySelector(".vg-ins-close"));
   }
   // the notes opened one from another, so Escape and the back gesture step back through them (goBack pops it) instead of closing the inspector from any depth
