@@ -33,12 +33,12 @@
   const SCENES = {};
   function scene(key, def) { SCENES[key] = view(key, { kind: "map", ...def }); }
   const realNotes = () => nodes.filter(n => !special(n) && !n.ghost);
-  scene("subway", { name: "Subway", icon: "subway", menu: "see", hint: "Topics as lines; black-ringed stations connect topics",
-    toast: "Subway — each topic is a line; black-ringed stations connect topics",
+  scene("subway", { name: "Subway", icon: "subway", menu: "see", hint: "Each topic as a line of its notes",
+    toast: "Subway — each topic is a line of its notes",
     layout: geo => subwayLayout(geo), draw: now => drawSubway(now), fit: n => mapCache.subway && mapCache.subway.stations.has(n.id),
-    legend: item => item(`<i class="vg-lg-line" style="height:4px;background:${colorOf(0)}"></i>`, "line = topic") + item(`<i class="vg-lg-stn"></i>`, "note") + item(`<i class="vg-lg-stn is-x"></i>`, "connects topics"),
+    legend: item => item(`<i class="vg-lg-line" style="height:4px;background:${colorOf(0)}"></i>`, "line = topic") + item(`<i class="vg-lg-stn"></i>`, "note") + (mapCache.subway && [...mapCache.subway.stations.values()].some(interchange) ? item(`<i class="vg-lg-stn is-x"></i>`, "connects topics") : ""),
     today() { if (!mapCache.subway) return null; const sum = l => l.stops.reduce((a, id) => a + (byId[id].recent || 0), 0), L = topBy(mapCache.subway.lines, sum);
-      return L ? { text: `Busiest line: ${clusterName(L.c)} · ${sum(L)} recent mentions along it`, label: "Show it", run: () => focusClusters([L.c]) } : null; } });
+      return L ? { text: `Busiest line: ${clusterName(L.c)} · ${sum(L)} mentions in daily notes, last 30 days`, label: "Show it", run: () => focusClusters([L.c]) } : null; } });
   scene("weather", { name: "Weather", icon: "cloud", menu: "see", hint: "Which topics are heating up (L, storms) or going quiet (H)",
     toast: "Weather — L is a topic busier than usual in your dailies, H a quiet one; storms are this week's bursts, fronts join topics that come up together",
     layout: geo => weatherLayout(geo), draw: now => drawWeather(now),
@@ -114,6 +114,7 @@
   // Subway: each topic is a line through its most relied-on notes; notes from other topics that its notes
   // link to most become transfer stations. Positions keep the 2D geography, snapped to a grid; track runs
   // at 0/45/90 degrees like a transit map.
+  const interchange = s => s.lines.length > 1 || !!byId[s.id].bridge;   // drawn with a black ring, and what puts "connects topics" in the key
   function subwayLayout(geo0) {
     const GRID = 46, SPREAD = 1.7, stations = new Map(), taken = new Map(), lines = [];
     const geo = new Map(); geo0.forEach((p, id) => geo.set(id, [p[0] * SPREAD, p[1] * SPREAD]));   // room for straight lines
@@ -592,7 +593,7 @@
     // stations: white with the line colour, interchanges (several lines, or a bridge note) ringed in black
     const order = [...S.stations.values()].filter(s => visible(byId[s.id])).sort((a, b) => importance(byId[b.id]) - importance(byId[a.id]));
     order.forEach(s => {
-      const n = byId[s.id], p = scr(n.x, n.y, R), inter = s.lines.length > 1 || n.bridge, r = Math.max(3.5, (inter ? 7 : 4.6) * Math.sqrt(k));
+      const n = byId[s.id], p = scr(n.x, n.y, R), inter = interchange(s), r = Math.max(3.5, ((inter ? 7 : 4.6) + Math.min(14, n.recent || 0) * 0.35) * Math.sqrt(k));
       const on = !litSet || litSet.has(s.id);
       ctx.globalAlpha = on ? 1 : 0.25; ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 2 * Math.PI); ctx.fillStyle = "#fff"; ctx.fill();
       ctx.lineWidth = Math.max(1.6, (inter ? 2.6 : 2.1) * Math.sqrt(k)); ctx.strokeStyle = inter ? "#111" : (S.lines[s.lines[0]] || {}).color || "#888"; ctx.stroke();
