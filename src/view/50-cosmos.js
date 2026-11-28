@@ -582,7 +582,10 @@
     labelRects = [];
     cos.bodies.forEach(b => { const [x, y] = toScreen(b.x, b.y), s = bodySize(b); labelRects.push([x - 70, y + s + 14, 140, 28]); });
     drawLabels(order.slice().sort((a, b) => P.get(b.id).depth - P.get(a.id).depth), litSet, st.focusDist, font, "#e0f2fe", "#000", true);
-    if (st.placing) { ctx.fillStyle = "rgba(224,242,254,.9)"; ctx.font = `600 12px ${css("--vg-mono")}`; ctx.textAlign = "center"; ctx.fillText(`CLICK IN SPACE TO PLACE A ${BODY[st.placing].label.toUpperCase()}`, W / 2, 64); }
+    if (st.placing) {   // where to click, said once, under the toolbar and the Paused pill when it shows
+      const pill = $(".vg-pausepill"), y = pill.hidden ? 64 : pill.getBoundingClientRect().bottom - cv.getBoundingClientRect().top + 10;
+      const hint = `${MOBILE ? "TAP" : "CLICK IN"} SPACE TO PLACE A ${BODY[st.placing].label.toUpperCase()}`; ctx.font = `600 12px ${css("--vg-mono")}`; ctx.textAlign = "center"; ctx.textBaseline = "top";
+      const hw = ctx.measureText(hint).width + 16; ctx.fillStyle = "rgba(4,8,22,.82)"; ctx.fillRect(W / 2 - hw / 2, y - 5, hw, 22); ctx.fillStyle = "#e0f2fe"; ctx.fillText(hint, W / 2, y); }
     // supernovas: talked about in your dailies, never linked -- they flare until you link them
     const now2 = now || performance.now();
     for (const [id, cnt] of saidUnlinked) {
@@ -839,7 +842,7 @@
   $$(".vg-dockbtn").forEach(b => b.onclick = () => {
     const on = st.placing !== b.dataset.body; st.placing = on ? b.dataset.body : null;
     $$(".vg-dockbtn").forEach(x => x.setAttribute("aria-pressed", x === b && on)); root.classList.toggle("is-placing", on);
-    if (on) toast(`${BODY[b.dataset.body].hint}. Click in space to place it.`); dirty = true; kick();
+    if (on) toast(`${BODY[b.dataset.body].hint}.`); dirty = true; kick();
   });
   $$(".vg-arrangebtn").forEach(b => b.onclick = () => arrangeOrbits(true));
   $$(".vg-seedbtn").forEach(b => b.onclick = () => seedPreview());
