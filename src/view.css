@@ -710,6 +710,8 @@
 .vg-dockbtn span { font-size: var(--ds-fs-lg); line-height: 1.1; }
 .vg-root .vg-dockbtn:hover { background: rgba(125, 211, 252, .12); }
 .vg-root .vg-dockbtn[aria-pressed="true"] { background: var(--vg-hud-gold); color: var(--vg-hud-gold-ink); }
+.vg-root.is-cosmos:not(.is-mobile) .vg-dock { flex-wrap: wrap; justify-content: center; width: max-content; }   /* with a mouse there's no swipe: wrap instead of cutting Pause off */
+.is-cosmos .vg-toasts { bottom: calc(var(--vg-dock-h, 54px) + 20px + var(--vg-bottom, 0px)); }
 .vg-docksep { width: 1px; align-self: stretch; background: rgba(125, 211, 252, .2); margin: 4px 3px; }
 .vg-root .vg-autobtn { padding: 5px 8px; font: 600 var(--ds-fs-2xs)/1.2 var(--vg-mono); color: rgba(207, 233, 255, .55); border-radius: var(--ds-r-md); white-space: nowrap; display: inline-flex; }
 .vg-root .vg-autobtn[aria-pressed="true"] { color: var(--vg-hud-text); background: rgba(125, 211, 252, .14); }
@@ -728,7 +730,7 @@
 
 /* phones: compact dock, collapsed missions above it */
 @container vg (max-width: 520px) {
-  .vg-root .vg-dockbtn { min-width: 40px; padding: 4px 5px; font-size: 0; gap: 0; }
+  .vg-root .vg-dockbtn { min-width: 40px; padding: 4px 5px; }
   .vg-dockbtn span { font-size: var(--ds-fs-xl); }
   .vg-root .vg-autobtn { padding: 5px 6px; font-size: var(--ds-fs-2xs); }
 }
@@ -759,11 +761,14 @@
 .vg-task-all { display: flex; gap: 6px; flex-wrap: wrap; padding: 2px 2px 6px; }
 .vg-tl-row:has(.vg-tl-pin) { grid-template-columns: minmax(140px, 32%) 1fr auto; }
 .vg-bh-row { display: flex; flex-direction: column; }
+.vg-seed-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; cursor: pointer; }
+.vg-seed-row b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.vg-seed-row .vg-muted { flex: none; }
 .vg-bh-acts { display: flex; gap: 4px; padding: 0 8px 6px 25px; }
 
 /* deeper cosmos */
 .vg-timebar { display: none; }
-.is-cosmos .vg-timebar:not([hidden]) { display: flex; position: absolute; z-index: 3; left: 50%; transform: translateX(-50%); bottom: calc(78px + var(--vg-bottom, 0px));
+.is-cosmos .vg-timebar:not([hidden]) { display: flex; position: absolute; z-index: 3; left: 50%; transform: translateX(-50%); bottom: calc(var(--vg-dock-h, 54px) + 24px + var(--vg-bottom, 0px));
   width: min(520px, calc(100% - 20px)); gap: 10px; align-items: center; padding: 6px 12px; color: var(--vg-hud-gold-soft); font: 600 var(--ds-fs-xs) var(--vg-mono);
   background: var(--vg-hud-panel); border: 1px solid rgba(251, 191, 36, .3); border-radius: var(--ds-r-lg); backdrop-filter: blur(10px); }
 .vg-timebar input { flex: 1; accent-color: var(--vg-hud-gold); }

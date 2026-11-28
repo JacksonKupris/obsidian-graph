@@ -203,7 +203,7 @@
       if (n && opts.onHoverNote && !special(n)) opts.onHoverNote(n.id, e);
     }
     if (n) {
-      const sub = n.moc ? `Topic map · ${n.outlinks} notes${mocs.some(m => m.id === n.id) ? ` in ${esc(clusterName(n.cluster))}` : ""}` : n.ghost ? `Not written yet · linked from ${plural(n.from.length, "note")}` : n.person ? `Person · ${plural(n.outlinks, "linked note")}`
+      const sub = n.moc ? `Topic map · lists ${plural(n.outlinks, "note")}${mocs.some(m => m.id === n.id) ? ` for ${esc(clusterName(n.cluster))}` : ""}` : n.ghost ? `Not written yet · linked from ${plural(n.from.length, "note")}` : n.person ? `Person · ${plural(n.outlinks, "linked note")}`
         : `${plural(nb[n.id].size, "link")} · ${esc(clusterName(n.cluster))}${n.recent ? ` · ${n.recent} recent` : ""}${n.tasks ? ` · ${plural(n.tasks, "open task")}` : ""}`;
       tip.innerHTML = `<div class="vg-tip-title"><span class="vg-dot" style="background:${fillOf(n)}"></span>${esc(n.name)}</div>` +
         `<div class="vg-muted">${esc(n.folder || "/")}</div><div class="vg-tip-meta">${sub}</div>`;
@@ -366,13 +366,13 @@
     else if (typingIn) { typingIn.blur(); return 2; }
     else if (replay) stopTime();
     else if (st.lasso) setLassoMode(false);
-    else if (st.placing) { st.placing = null; root.classList.remove("is-placing"); $$(".vg-dockbtn").forEach(x => x.setAttribute("aria-pressed", "false")); dirty = true; }
+    else if (st.placing) { stopPlacing(); dirty = true; }
     else if (st.body) { st.body = null; $(".vg-inspector").hidden = true; root.classList.remove("has-inspector"); dirty = true; }
     else if (st.path) clearPath();
     else if (st.focus && !st.quietFocus) exitFocus();
     else if (st.multi) clearMulti();
     else if (st.selected) { const tied = st.highlightTied === st.selected; if (!stepBackNote()) { select(null); if (tied) clearHighlight(); } }
-    else if (st.highlight) clearHighlight();
+    else if (st.highlight) dismissHighlight();
     else if (!$(".vg-inspector").hidden && $(".vg-inspector .vg-ins-close")) $(".vg-inspector .vg-ins-close").click();   // any other panel in the inspector (Cosmos's Populate proposal)
     else if (st.ship) setShip(false);
     else if (root.classList.contains("vg-side-open")) root.classList.remove("vg-side-open");
@@ -654,7 +654,7 @@
     if (st.hidden.size) parts.push(`top ${st.hidden.size} hidden`);
     $(".vg-cv-name").textContent = `Graph of ${notesDrawn()} in ${plural(DATA.clusters.length, "topic")}.`;
     $(".vg-status").innerHTML = `${settling ? '<span class="vg-spin" aria-hidden="true"></span>Laying out · ' : ""}${parts.map(esc).join(" · ")}${st.highlight ? ' <button class="vg-btn vg-status-clear" data-clear aria-label="Clear the highlighted notes">Clear</button>' : ""}`;
-    const clr = $(".vg-status [data-clear]"); if (clr) clr.onclick = () => clearHighlight();
+    const clr = $(".vg-status [data-clear]"); if (clr) clr.onclick = () => dismissHighlight();
   }
   function renderHud() {
     if (!neural()) return;
