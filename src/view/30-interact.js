@@ -211,6 +211,10 @@
       const tw = tip.offsetWidth, th = tip.offsetHeight;
       tip.style.left = (x + 14 + tw > W ? Math.max(4, x - 14 - tw) : x + 14) + "px";
       tip.style.top = Math.min(H - th - 4, y + 12) + "px";
+    } else if (spotAt(x, y)) {   // a drawn control (a line's name, a ring): the pointer says so, and its title says what it does
+      const title = spotAt(x, y)[5]; cv.style.cursor = "pointer";
+      tip.classList.toggle("is-on", !!title);
+      if (title) { tip.innerHTML = `<div class="vg-tip-title">${esc(title)}</div>`; tip.style.left = Math.max(4, Math.min(W - tip.offsetWidth - 4, x + 14)) + "px"; tip.style.top = Math.min(H - tip.offsetHeight - 4, y + 12) + "px"; }
     } else if (lobeAt(x, y) != null) {
       const c = lobeAt(x, y), g = lobeStats[c] || { notes: 0, fresh: 0, stale: 0, tasks: 0 };
       const map = mocOf[c];
@@ -250,7 +254,7 @@
       if (n && lastTap && lastTap.id === n.id && now - lastTap.t < 320) { lastTap = null; enterFocus(n.id); return; }
       lastTap = n ? { id: n.id, t: now } : null;
     }
-    if (!n) { const sp = spots.slice().reverse().find(([sx, sy, w, h]) => x >= sx && x <= sx + w && y >= sy && y <= sy + h); if (sp) { sp[4](x, y); dirty = true; kick(); return; } }
+    if (!n) { const sp = spotAt(x, y); if (sp) { sp[4](x, y); dirty = true; kick(); return; } }
     if (!n && st.view === "clock") { const cs = clockSpots.find(([cx, cy, w, h]) => x >= cx && x <= cx + w && y >= cy && y <= cy + h), c = cs ? cs[4] : clockRingUnder(x, y); if (c != null) { st.clockFocus = st.clockFocus === c ? null : c; dirty = true; kick(); return; } }
     if (!n && isCosmos()) {
       const moon = moonSpots.find(([mx, my]) => Math.hypot(mx - x, my - y) < 6);

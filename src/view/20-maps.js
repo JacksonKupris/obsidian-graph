@@ -179,6 +179,7 @@
   // frame; a click on empty canvas inside one runs fn
   let spots = [];
   const spot = (x, y, w, h, fn, title) => spots.push([x, y, w, h, fn, title]);
+  const spotAt = (x, y) => spots.slice().reverse().find(([sx, sy, w, h]) => x >= sx && x <= sx + w && y >= sy && y <= sy + h);   // the one on top
   // a button a scene draws on the canvas, centred on (x, y): what an empty scene offers next, or a step control. Returns its width.
   function sceneButton(label, x, y, fn, title, o = {}) {
     const f = `600 13px ${css("--vg-font") || "system-ui, sans-serif"}`; ctx.font = f; const w = ctx.measureText(label).width + 28, h = 30;
@@ -617,6 +618,7 @@
         ctx.globalAlpha = !litSet || L.stops.some(i => litSet.has(i)) ? 1 : 0.25;
         ctx.fillStyle = L.color; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y - 9, w, 18, 9) : ctx.rect(x, y - 9, w, 18); ctx.fill();
         ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(name, x + 7, y + 0.5);
+        spot(x, y - 9, w, 18, () => focusClusters([L.c]), `Show ${clusterName(L.c)}`);
       });
     });
     // station names where there's room, most relied-on first; the rest show as you zoom in. The stations take their places first and
