@@ -10,10 +10,10 @@
     star: { label: "Star", glyph: "☀", hint: "A note or map: linked notes orbit it by link distance", mass: 1 },
     planet: { label: "Planet", glyph: "◍", hint: "A search (tag:, folder:, topic:, map: or words): matching notes become moons", mass: 0.5 },
     binary: { label: "Binary", glyph: "⚭", hint: "Two maps orbiting each other: notes linked to both sit in the middle", mass: 1.2 },
-    blackhole: { label: "Black hole", glyph: "●", hint: "A filter — stale, orphans, stubs… — matching notes fall into a review queue", mass: 2.2 },
+    blackhole: { label: "Black hole", glyph: "●", hint: "A filter — stale, stubs, dead ends… — matching notes fall into a review queue", mass: 2.2 },
     repulsor: { label: "Repulsor", glyph: "◎", hint: "Pushes a topic away to clear space", mass: -1 },
   };
-  const BH_FILTERS = { stale: "Stale (not edited in " + Q.stale_days + "+ days)", orphans: "Orphans (nothing links here)", stubs: "Stubs (under " + Q.stub_words + " words)",
+  const BH_FILTERS = { stale: "Stale (not edited in " + Q.stale_days + "+ days)", orphans: VGRules.LINK_WORDS.noIn, stubs: "Stubs (under " + Q.stub_words + " words)",
     deadends: "Dead ends (link nowhere)", tasks: "Open tasks", notinmap: "Not in their topic's map" };
   const NEBULA = [-640, 460], BELT_R = 720;
   // The nebula (unlinked notes) is a gas cloud on a slow circular orbit about the core; its notes circle inside it

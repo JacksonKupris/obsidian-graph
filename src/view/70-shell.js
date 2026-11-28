@@ -190,7 +190,7 @@
       apply: () => ({ sizeBy: "bc", colorBy: "recent", gaps: false, overlays: [] }) },
     recent: { name: "Recent work", hint: `What your dailies talked about in the last ${DATA.recent_days} days`, apply: () => ({ sizeBy: "recent", colorBy: "recent", gaps: false, overlays: [] }) },
     gaps: { name: "Gaps", hint: "Only notes with suggested links stay lit", apply: () => ({ sizeBy: "bc", colorBy: "cluster", gaps: true, overlays: [], highlight: "gaps" }) },
-    health: { name: "Link health", hint: "Orphans, dead ends and broken links", apply: () => ({ sizeBy: "bc", colorBy: "cluster", gaps: false, overlays: ["orphans", "deadends", "broken"] }) },
+    health: { name: "Link health", hint: "Notes nothing links to, dead ends and broken links", apply: () => ({ sizeBy: "bc", colorBy: "cluster", gaps: false, overlays: ["orphans", "deadends", "broken"] }) },
     writing: { name: "Writing list", hint: "Notes to write, stubs and open tasks", apply: () => ({ sizeBy: "bc", colorBy: "cluster", gaps: false, overlays: ["stubs"], layers: { wanted: true, tasks: true } }) },
   };
   function applyPreset(key) {

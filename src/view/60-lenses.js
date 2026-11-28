@@ -589,7 +589,7 @@
         unmapped.map(c => topicLine(c.id, `${c.size} notes`, opts.writeNote ? `<button class="vg-btn vg-btn-sm" data-draftmap="${c.id}">${icon("plus", 12)} Draft a map</button>` : "")), "Every sizeable topic has a map.") +
       sec(VGRules.LINK_WORDS.unlinked, islands.length, "Notes with no links in or out, longest first: written once, never found again. Hierarchy suggests a parent for each.",
         islands.slice(0, 100).map(n => `<div class="vg-sugg">${noteRow(n.id, `${n.words} words${n.words < Q.stub_words ? " (short)" : ""} · ${n.age}d since edit`)}${fixSlot(n.id, "orphan")}</div>`), "No unconnected notes.") +
-      sec("Hard to find", deadEnds.length, "Notes that point at others but nothing points back at them: you can only arrive here by accident.",
+      sec(VGRules.LINK_WORDS.oneWay, deadEnds.length, "Notes that point at others but nothing points back at them: you can only arrive here by accident.",
         deadEnds.slice(0, 100).map(n => `<div class="vg-sugg">${noteRow(n.id, `${n.outlinks} links out · 0 in`)}${fixSlot(n.id, "orphan")}</div>`), "Everything that links out is linked to.");
   }
 
