@@ -25,6 +25,7 @@ const D = "window.vaultGraph._debug";
       check(/line = topic/.test(legend), `${name}: the key shows (the check can fail): ${legend}`);
       check(/connects topics/.test(legend) === joined, `${name}: "connects topics" is in the key only when a station has the ring: ${legend}`);
       check(!/black-ringed/.test(toasts), `${name}: the opening message doesn't promise rings: ${toasts}`);
+      check(/second word/i.test(help), `${name}: the help says where a two-word name comes from: ${help}`);
       check(/neighbours/i.test(help), `${name}: the help says neighbours needn't be linked: ${help}`);
       check(/last 30 days/.test(help) && /bigger/i.test(help), `${name}: the help says what makes a station bigger: ${help}`);
       check(/last 30 days/.test(today), `${name}: the headline gives its time window: ${today}`);
