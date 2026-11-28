@@ -20,6 +20,13 @@
   const NEB_R = Math.hypot(...NEBULA), NEB_A0 = Math.atan2(NEBULA[1], NEBULA[0]), GM_NEB = 6;
   const nebulaPos = () => { const a = NEB_A0 + physT * Math.sqrt(GM_CORE / Math.pow(NEB_R, 3)); return [Math.cos(a) * NEB_R, Math.sin(a) * NEB_R]; };
   let cos = { bodies: [], auto: { links: true, comets: true, wormholes: true, belt: true, nebula: true, grid: true, motion: true, trails: true }, done: [], ach: {}, xp: 0 };
+  // A body's two caption lines go under it; where a ring or number badge is in the way: further down, to a side, or above
+  function captionBox(x, y, s, w, marks) {
+    const under = s + 16, over = -s - 40, side = s + 14 + w / 2;
+    const spots = [[0, under], [0, under + 24], [0, under + 40], [side, -12], [-side, -12], [0, over], [0, over - 24]].map(([dx, dy]) => [x + dx - w / 2, y + dy, w, 25]);
+    return spots.find(([l, t, wide, h]) => !marks.some(b => l < b.x + b.r && l + wide > b.x - b.r && t < b.y + b.r && t + h > b.y - b.r)) || spots[0];
+  }
+  let bodySpots = [];   // where each body's caption was drawn this frame: [{ home, box }], box = [x, y, w, h] on screen
   let capture = new Map(), repelled = new Map(), bodyCaptured = new Map();
   const mocMembers = {}; links.filter(l => l.kind === "moc").forEach(l => (mocMembers[l.s.id] = mocMembers[l.s.id] || new Set()).add(l.t.id));
   const graphNb = id => new Set([...(nb[id] || []), ...(mocMembers[id] || [])]);
@@ -419,6 +426,7 @@
     const v = healthNow(b); healthCache.set(b.id, [now, v]); return v;
   }
   function healthNow(b) {   // share of a system's notes that are mapped, linked and current
+    if (b.type === "blackhole" || b.type === "repulsor") return null;   // a review queue and a push hold no system to score
     const ids = bodyCaptured.get(b.id) || []; if (!ids.length) return null;
     const s = ids.reduce((acc, id) => { const n = byId[id], m = inMoc(id); return acc + ((m === null ? 0.5 : m ? 1 : 0) + (nb[id].size >= 2 ? 1 : 0) + (!staleFor(n, Q.stale_days) ? 1 : 0)) / 3; }, 0);
     return Math.round(100 * s / ids.length);
@@ -542,6 +550,7 @@
     }
     ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
     // bodies
+    bodySpots = []; const plan = placeRings(), marks = plan ? plan.groups.map(g => g.badge || plan.one.get(g.ids[0])) : [];   // this frame's rings and badges, which the captions clear
     for (const b of cos.bodies) {
       const [x, y] = toScreen(b.x, b.y), s = bodySize(b), sel = st.body === b.id;
       if (b.type === "star") {
@@ -567,22 +576,28 @@
         for (let i = 0; i < 3; i++) { const ph = ((now / 1600 + i / 3) % 1); ctx.strokeStyle = `rgba(125,211,252,${(1 - ph) * 0.7})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, s * (0.6 + ph * 3), 0, 2 * Math.PI); ctx.stroke(); }
         ctx.fillStyle = "#e0f2fe"; ctx.beginPath(); ctx.arc(x, y, s * 0.5, 0, 2 * Math.PI); ctx.fill();
       }
-      const hp = b.type === "blackhole" || b.type === "repulsor" ? null : health(b);
+      const hp = health(b);
       if (hp != null) {   // system health ring
         ctx.strokeStyle = "rgba(255,255,255,.12)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, s + 9, 0, 2 * Math.PI); ctx.stroke();
         ctx.strokeStyle = hp >= 70 ? "#4ade80" : hp >= 40 ? "#facc15" : "#f87171"; ctx.beginPath(); ctx.arc(x, y, s + 9, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * hp / 100); ctx.stroke();
       }
       if (sel) { ctx.strokeStyle = "#e0f2fe"; ctx.setLineDash([3, 4]); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y, s + 15, now / 900, now / 900 + 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]); }
       const count = (bodyCaptured.get(b.id) || []).length + (b.type === "repulsor" ? [...repelled.values()].filter(v => v === b).length : 0);
-      ctx.font = `600 10.5px ${css("--vg-mono")}`; ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.fillStyle = "#e0f2fe";
-      const txt = `${bodyName(b).toUpperCase()}`.slice(0, 40); ctx.fillText(txt, x, y + s + 16);
-      ctx.fillStyle = "rgba(186,230,253,.65)"; ctx.font = `500 9.5px ${css("--vg-mono")}`;
-      ctx.fillText(b.type === "blackhole" ? `${count} TO REVIEW` : b.type === "repulsor" ? `${count} PUSHED` : `${count} IN ORBIT${hp != null ? ` · ${hp}% HEALTHY` : ""}`, x, y + s + 29);
+      const txt = `${bodyName(b).toUpperCase()}`.slice(0, 40), sub = b.type === "blackhole" ? `${count} TO REVIEW` : b.type === "repulsor" ? `${count} PUSHED` : `${count} IN ORBIT${hp != null ? ` · ${hp}% HEALTHY` : ""}`;
+      const nameFont = `600 10.5px ${css("--vg-mono")}`, subFont = `500 9.5px ${css("--vg-mono")}`;
+      ctx.font = subFont; const subW = ctx.measureText(sub).width; ctx.font = nameFont; const cw = Math.max(subW, ctx.measureText(txt).width);
+      const box = captionBox(x, y, s, cw, marks), cx = box[0] + cw / 2, top = box[1];
+      bodySpots.push({ home: captionBox(x, y, s, cw, []), box });
+      ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.fillStyle = "#e0f2fe"; ctx.fillText(txt, cx, top);
+      ctx.fillStyle = "rgba(186,230,253,.65)"; ctx.font = subFont; ctx.fillText(sub, cx, top + 13);
     }
     labelRects = [];
-    cos.bodies.forEach(b => { const [x, y] = toScreen(b.x, b.y), s = bodySize(b); labelRects.push([x - 70, y + s + 14, 140, 28]); });
+    labelRects.push(...bodySpots.map(c => c.box));
     drawLabels(order.slice().sort((a, b) => P.get(b.id).depth - P.get(a.id).depth), litSet, st.focusDist, font, "#e0f2fe", "#000", true);
-    if (st.placing) { ctx.fillStyle = "rgba(224,242,254,.9)"; ctx.font = `600 12px ${css("--vg-mono")}`; ctx.textAlign = "center"; ctx.fillText(`CLICK IN SPACE TO PLACE A ${BODY[st.placing].label.toUpperCase()}`, W / 2, 64); }
+    if (st.placing) {   // where to click, said once, under the toolbar and the Paused pill when it shows
+      const pill = $(".vg-pausepill"), y = pill.hidden ? 64 : pill.getBoundingClientRect().bottom - cv.getBoundingClientRect().top + 10;
+      const hint = `${MOBILE ? "TAP" : "CLICK IN"} SPACE TO PLACE A ${BODY[st.placing].label.toUpperCase()}`; ctx.font = `600 12px ${css("--vg-mono")}`; ctx.textAlign = "center"; ctx.textBaseline = "top";
+      const hw = ctx.measureText(hint).width + 16; ctx.fillStyle = "rgba(4,8,22,.82)"; ctx.fillRect(W / 2 - hw / 2, y - 5, hw, 22); ctx.fillStyle = "#e0f2fe"; ctx.fillText(hint, W / 2, y); }
     // supernovas: talked about in your dailies, never linked -- they flare until you link them
     const now2 = now || performance.now();
     for (const [id, cnt] of saidUnlinked) {
@@ -631,13 +646,18 @@
       ctx.fillText(MOBILE ? "SHIP · TAP A BODY OR SPACE TO WARP" : "SHIP · WASD TO FLY · Q/E ZOOM · CLICK TO WARP", cx, 60);
     }
   }
+  const stopPlacing = () => { st.placing = null; root.classList.remove("is-placing"); $$(".vg-dockbtn").forEach(x => x.setAttribute("aria-pressed", "false")); };
   function placeBody(type, sx, sy) {
     const [x, y] = toWorld(sx, sy), b = { id: "b" + Date.now().toString(36), type, x, y, target: null, name: "" };
-    if (type === "blackhole") b.target = "stale";
+    if (type === "blackhole") {   // each black hole collects something different; once every kind is placed, open the first
+      const holes = cos.bodies.filter(x => x.type === "blackhole"), used = new Set(holes.map(x => x.target));
+      b.target = Object.keys(BH_FILTERS).find(k => !used.has(k));
+      if (!b.target) { stopPlacing(); selectBody(holes[0].id); return toast("Every kind of black hole is already placed"); }
+    }
     if (type === "binary") b.target = mocs.slice(0, 2).map(m => m.id).filter(id => byId[id]);
     cos.bodies.push(b);
     if (cos.auto.motion) { if (type === "planet") releaseBody(b, 0, 0); else circularHere(b, null); }
-    st.placing = null; root.classList.remove("is-placing"); $$(".vg-dockbtn").forEach(x => x.setAttribute("aria-pressed", "false"));
+    stopPlacing();
     cosmosCapture(); selectBody(b.id); persistSoon(); alpha = Math.max(alpha, 0.4); kick();
     if (type === "star" || type === "planet" || type === "repulsor") toast(type === "star" ? "Pick the note or map this star is" : "Type a search for this " + BODY[type].label.toLowerCase());
   }
@@ -645,14 +665,20 @@
   // One rule set (SEED) decides what is proposed; the preview and the accept step both read its result, and anything
   // already in the sky is left out so running it twice proposes nothing new.
   const SEED = { maps: 6, minMapNotes: 3, contexts: 4, tags: 4, minTagNotes: 5, tagPrefix: "project/", contextName: /\bContext$/ };
+  // "Fleet Maintenance", "Fleet Maintenance - Context" and project/fleet-maintenance are one subject: one body each
+  const subjectOf = name => String(name).replace(/(\s+-)?\s+Context$/, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   function seedProposal() {
-    const have = new Set(cos.bodies.map(b => b.type === "star" ? "star:" + b.target : b.type === "planet" ? "planet:" + String(b.target).toLowerCase() : ""));
-    const out = [], star = (target, name, kind) => { if (have.has("star:" + target)) return; have.add("star:" + target); out.push({ type: "star", target, name, kind, count: anchorNb(target).size }); };
+    const sky = cos.bodies.filter(b => (b.type === "star" || b.type === "planet") && b.target);
+    const taken = new Set(sky.map(b => subjectOf(b.type === "planet" ? String(b.target).replace(/^tag:\s*/i, "").replace(SEED.tagPrefix, "") : bodyName(b))));
+    const held = new Set(); sky.forEach(b => { if (b.type === "star") { held.add(b.target); anchorNb(b.target).forEach(id => held.add(id)); } else nodes.filter(matchQuery(b.target)).forEach(n => held.add(n.id)); });
+    // proposed only when its subject has no body yet and it would bring in a note no body lists
+    const out = [], propose = (p, ids) => { const subject = subjectOf(p.name); if (taken.has(subject) || !ids.some(id => !held.has(id))) return; taken.add(subject); out.push({ ...p, count: ids.length }); };
+    const star = (target, name, kind) => propose({ type: "star", target, name, kind }, [...anchorNb(target)]);
     mocs.filter(m => byId[m.id] && (m.members || []).length >= SEED.minMapNotes).sort((a, b) => b.members.length - a.members.length || a.title.localeCompare(b.title)).slice(0, SEED.maps).forEach(m => star(m.id, m.title, "Map"));
     nodes.filter(n => !n.ghost && !n.moc && SEED.contextName.test(n.name)).sort((a, b) => b.bc - a.bc || a.name.localeCompare(b.name)).slice(0, SEED.contexts).forEach(n => star(n.id, n.name, "Context"));
-    const tagN = {}; nodes.forEach(n => !n.ghost && (n.tags || []).forEach(t => { if (t.startsWith(SEED.tagPrefix)) tagN[t] = (tagN[t] || 0) + 1; }));
-    Object.entries(tagN).filter(([, c]) => c >= SEED.minTagNotes).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, SEED.tags).forEach(([t, c]) => {
-      const target = "tag:" + t; if (have.has("planet:" + target)) return; have.add("planet:" + target); out.push({ type: "planet", target, name: t.slice(SEED.tagPrefix.length), kind: "Tag", count: c }); });
+    const tagged = {}; nodes.forEach(n => !n.ghost && (n.tags || []).forEach(t => { if (t.startsWith(SEED.tagPrefix)) (tagged[t] = tagged[t] || []).push(n.id); }));
+    Object.entries(tagged).filter(([, ids]) => ids.length >= SEED.minTagNotes).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0])).slice(0, SEED.tags)
+      .forEach(([t, ids]) => propose({ type: "planet", target: "tag:" + t, name: t.slice(SEED.tagPrefix.length), kind: "Tag" }, ids));
     return out;
   }
   function acceptSeed(items) {
@@ -666,11 +692,11 @@
   }
   function seedPreview() {
     select(null); st.body = null; const box = $(".vg-inspector"), items = seedProposal(); box.hidden = false; root.classList.add("has-inspector");
-    const rows = items.map((it, i) => `<label class="vg-bh-row"><input type="checkbox" data-seed="${i}" checked> <span class="vg-chip" style="--c:#fbbf24">${BODY[it.type].glyph} ${esc(it.kind)}</span> <b>${esc(it.name)}</b> <span class="vg-muted">${it.count} notes</span></label>`).join("");
+    const rows = items.map((it, i) => `<label class="vg-seed-row"><input type="checkbox" data-seed="${i}" checked> <span class="vg-chip" style="--c:#fbbf24">${BODY[it.type].glyph} ${esc(it.kind)}</span> <b>${esc(it.name)}</b> <span class="vg-muted">${plural(it.count, "note")}</span></label>`).join("");
     box.innerHTML = `<div class="vg-sheet-handle" aria-hidden="true"></div>
       <div class="vg-ins-head"><span class="vg-chip" style="--c:#fbbf24">✦ Populate from the vault</span><button class="vg-ibtn vg-ins-close" aria-label="Close" title="Close (Esc)">${icon("close")}</button></div>
       <h2 class="vg-ins-title">${items.length ? `${items.length} bodies proposed` : "Nothing new to add"}</h2>
-      <div class="vg-muted vg-ins-path">${items.length ? "Stars on the largest maps and the Context notes, planets on the main project tags." : "Every map, Context note and project tag that qualifies already has a body."}</div>
+      <div class="vg-muted vg-ins-path">${items.length ? "Maps, Context notes and project tags that have no body yet." : "Every map, Context note and project tag that qualifies is already covered."}</div>
       ${rows ? `<div class="vg-ins-sec">${rows}</div><div class="vg-ins-actions vg-wrap"><button class="vg-btn" data-seed="go">Add selected</button><button class="vg-btn vg-btn-ghost" data-seed="cancel">Cancel</button></div>` : `<div class="vg-ins-actions vg-wrap"><button class="vg-btn vg-btn-ghost" data-seed="cancel">Close</button></div>`}`;
     const close = () => { box.hidden = true; root.classList.remove("has-inspector"); };
     box.querySelector(".vg-ins-close").onclick = close;
@@ -679,6 +705,7 @@
     if (go) go.onclick = () => { const pick = [...box.querySelectorAll('input[data-seed]')].filter(c => c.checked).map(c => items[+c.dataset.seed]); close(); if (pick.length) acceptSeed(pick); };
   }
   function selectBody(id) {
+    const unfolded = st.body === id && !!$(".vg-inspector details.ds-more[open]");   // a changed setting re-renders: keep the fold as it was
     select(null); st.body = id; const b = cos.bodies.find(x => x.id === id); if (!b) { st.body = null; return; }
     st.follow = cos.auto.motion ? id : null;
     const box = $(".vg-inspector"); box.hidden = false; root.classList.add("has-inspector");
@@ -694,20 +721,21 @@
       <div class="vg-ins-head"><span class="vg-chip" style="--c:#fbbf24">${BODY[b.type].glyph} ${BODY[b.type].label}</span>
         <button class="vg-ibtn vg-ins-close" aria-label="Close" title="Close (Esc)">${icon("close")}</button></div>
       <h2 class="vg-ins-title">${esc(bodyName(b))}</h2><div class="vg-muted vg-ins-path">${esc(BODY[b.type].hint)}</div>
+      ${hp != null ? `${VGParts.cards([{ value: got.length, label: "in orbit" }, { value: `${hp}%`, label: "healthy" }, { value: got.filter(i => inMoc(i) === false).length, label: "not in a map" }], { small: true })}<div class="vg-muted vg-lens-note">Healthy averages three things across its notes: being on a map, having at least two links, and being edited recently.</div>` : ""}
+      <div class="vg-ins-actions vg-wrap"><button class="vg-btn" data-b="light">${icon("target", 14)} Light up</button><button class="vg-btn vg-btn-ghost" data-b="del">Remove body</button></div>
+      ${VGParts.more({ label: "Settings and orbit", open: unfolded || !got.length, body: `
       <div class="vg-field"><span class="vg-flabel">Name</span><input class="vg-input" data-b="name" value="${esc(b.name || "")}" placeholder="${esc(bodyName(b))}"></div>
       ${cfg}
       ${cos.auto.motion && b.rx != null ? `<div class="vg-physline">${esc(orbitText(b))}</div><div class="vg-muted vg-lens-note">a is its average distance. e is its orbit's shape: 0 is a circle, near 1 a long ellipse. Retrograde means it runs against the others.</div>` : ""}
       ${gmOf(b) ? `<div class="vg-physline">GM ${Math.round(gmOf(b))} · ${b.type === "blackhole" ? `r<sub>s</sub> ${rsOf(b)} · ISCO ${3 * rsOf(b)}` : b.type === "binary" ? `binary period ${Math.round(2 * Math.PI / Math.sqrt(2 * gmOf(b) / Math.pow(BIN_SEP, 3)) / 60)} s` : `orbit 1 link out: ${periodSec(b, 85).toFixed(1)} s · 3 links: ${periodSec(b, 195).toFixed(1)} s`} <span class="vg-muted">(Kepler: T = 2π√(r³/GM))</span></div><div class="vg-muted vg-lens-note">GM is how hard it pulls, set by Gravity below.${b.type === "blackhole" ? " r<sub>s</sub> is the event horizon, and ISCO the closest orbit that stays stable." : " T is the time for one lap: further out takes longer."}</div>` : ""}
-      <div class="vg-field"><label class="vg-flabel">Gravity <b class="vg-mass-val">${(b.mass || 1).toFixed(1)}×</b></label><input type="range" class="vg-range" data-b="mass" min="0.3" max="3" step="0.1" value="${b.mass || 1}" aria-label="Gravity"></div>
-      ${hp != null ? `${VGParts.cards([{ value: got.length, label: "in orbit" }, { value: `${hp}%`, label: "healthy" }, { value: got.filter(i => inMoc(i) === false).length, label: "not in a map" }], { small: true })}<div class="vg-muted vg-lens-note">Healthy averages three things across its notes: being on a map, having at least two links, and being edited recently.</div>` : ""}
-      <div class="vg-ins-actions vg-wrap"><button class="vg-btn" data-b="light">${icon("target", 14)} Light up</button><button class="vg-btn vg-btn-ghost" data-b="del">Remove body</button></div>
+      <div class="vg-field"><label class="vg-flabel">Gravity <b class="vg-mass-val">${(b.mass || 1).toFixed(1)}×</b></label><input type="range" class="vg-range" data-b="mass" min="0.3" max="3" step="0.1" value="${b.mass || 1}" aria-label="Gravity"></div>` })}
       <div class="vg-ins-sec"><div class="vg-ins-h">${b.type === "blackhole" ? "Review queue" : "Captured"} <span class="vg-count">${got.length}</span></div>
         ${got.sort((x, y) => byId[y].bc - byId[x].bc).slice(0, 40).map(i => b.type === "blackhole"
           ? `<div class="vg-bh-row">${noteRow(i, `${byId[i].age} days since edit · ${esc(clusterName(byId[i].cluster))}`)}<span class="vg-bh-acts">
              ${opts.stampReviewed ? `<button class="vg-btn vg-btn-sm" data-bhr="${esc(i)}" title="Stamp reviewed: today in its frontmatter">Reviewed</button>` : ""}
              ${opts.moveNote ? `<button class="vg-btn vg-btn-sm" data-bha="${esc(i)}" title="Move to ${FOLDERS.archive} (links keep working)">Archive</button>` : ""}
              <button class="vg-btn vg-btn-sm vg-btn-ghost" data-bhk="${esc(i)}" title="Leave this note out of review queues">Keep</button></span></div>`
-          : noteRow(i, esc(clusterName(byId[i].cluster)))).join("") || `<div class="vg-empty">Nothing captured yet — configure it above.</div>`}
+          : noteRow(i, esc(clusterName(byId[i].cluster)))).join("") || `<div class="vg-empty">Nothing captured yet.</div>`}
         ${b.type === "blackhole" && kept.length ? `<div class="vg-ins-actions"><span class="vg-muted">${kept.length} kept out of review</span><button class="vg-btn vg-btn-sm vg-btn-ghost" data-b="unkeep">Put back</button></div>` : ""}</div>`;
     const q = s => box.querySelector(`[data-b="${s}"]`), changed = () => { cosmosCapture(); persistSoon(); alpha = Math.max(alpha, 0.4); kick(); if (st.body === b.id) selectBody(b.id); };
     box.querySelector(".vg-ins-close").onclick = () => { st.body = null; box.hidden = true; root.classList.remove("has-inspector"); };
@@ -839,7 +867,7 @@
   $$(".vg-dockbtn").forEach(b => b.onclick = () => {
     const on = st.placing !== b.dataset.body; st.placing = on ? b.dataset.body : null;
     $$(".vg-dockbtn").forEach(x => x.setAttribute("aria-pressed", x === b && on)); root.classList.toggle("is-placing", on);
-    if (on) toast(`${BODY[b.dataset.body].hint}. Click in space to place it.`); dirty = true; kick();
+    if (on) toast(`${BODY[b.dataset.body].hint}.`); dirty = true; kick();
   });
   $$(".vg-arrangebtn").forEach(b => b.onclick = () => arrangeOrbits(true));
   $$(".vg-seedbtn").forEach(b => b.onclick = () => seedPreview());
