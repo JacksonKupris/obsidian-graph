@@ -189,14 +189,14 @@
     panel.querySelectorAll(".vg-bridgebtn").forEach(e => e.onclick = ev => { ev.stopPropagation(); writeBridge(+e.dataset.a, +e.dataset.b); });
   }
   function renderClusters(filter) {
-    const q = (filter || "").toLowerCase(), max = Math.max(...DATA.clusters.map(c => c.size));
+    const q = (filter || "").toLowerCase();
     $(".vg-clusters").innerHTML = DATA.clusters.filter(c => !q || [c.name, c.label || "", c.keywords || "", ...c.core].some(x => x.toLowerCase().includes(q)))
       .map(c => {
         const off = st.hiddenClusters.has(c.id), ms = nodes.filter(n => n.cluster === c.id);
         const healthy = ms.length ? Math.round(100 * ms.filter(n => n.words >= Q.stub_words && !staleFor(n, Q.stale_days) && n.broken === 0).length / ms.length) : 0;
         const alone = ms.filter(n => n.isolated).length;
         return `<div class="vg-cluster ${off ? "is-off" : ""}" data-c="${c.id}">
-          ${VGParts.item({ cls: "vg-cl-main", attrs: `data-c="${c.id}" title="Show this topic"`, lead: `<span class="vg-dot" style="background:${colorOf(c.id)}"></span>`, title: `<span><b>${esc(clusterName(c.id))}</b></span>`, mid: `<span class="vg-bar"><i style="width:${Math.max(4, 100 * c.size / max)}%;background:${colorOf(c.id)}"></i></span>`, sub: `${plural(c.size, "note")} · ${healthy}% healthy (${Q.stub_words}+ words, edited in the last ${Q.stale_days} days, no broken links)${alone ? ` · ${alone} with no links` : ""}${c.keywords ? `<br>Common words: <i>${esc(c.keywords)}</i>` : ""}<br>Main notes: ${c.core.map(esc).join(", ")}` })}
+          ${VGParts.item({ cls: "vg-cl-main", attrs: `data-c="${c.id}" title="Show this topic"`, lead: `<span class="vg-dot" style="background:${colorOf(c.id)}"></span>`, title: `<span><b>${esc(clusterName(c.id))}</b></span>`, mid: `<span class="vg-bar"><i style="width:${healthy}%;background:${colorOf(c.id)}"></i></span>`, sub: `${plural(c.size, "note")} · ${healthy}% healthy (${Q.stub_words}+ words, edited in the last ${Q.stale_days} days, no broken links)${alone ? ` · ${alone} with no links` : ""}${c.keywords ? `<br>Common words: <i>${esc(c.keywords)}</i>` : ""}<br>Main notes: ${c.core.map(esc).join(", ")}` })}
           <div class="vg-cl-acts">
             ${opts.writeNote ? `<button class="vg-ibtn vg-cl-hub" data-c="${c.id}" title="Create or refresh this topic's map" aria-label="Map for ${esc(clusterName(c.id))}">${icon("hub", 15)}</button>` : ""}
             <button class="vg-ibtn vg-cl-eye" data-c="${c.id}" aria-pressed="${!off}" aria-label="${off ? "Show" : "Hide"} ${esc(clusterName(c.id))}" title="${off ? "Show" : "Hide"} topic">${icon(off ? "eyeOff" : "eye", 15)}</button>

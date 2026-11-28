@@ -14,10 +14,11 @@ const { fails, ok: check } = checks();
     check(!/fit/i.test(tile) && /search/i.test(tile), "the linked notes tile says it opens search: " + tile);
     const text = await tab.ev("document.querySelector('.vg-side').textContent");
     check(!/covers no topic/.test(text) && /lists \d+ notes?, not a topic's map/.test(text), "a map for no topic says what it lists");
-    const rows = await tab.ev("[...document.querySelectorAll('.vg-cluster')].map(e => ({ c: +e.dataset.c, t: e.textContent }))");
+    const rows = await tab.ev("[...document.querySelectorAll('.vg-cluster')].map(e => ({ c: +e.dataset.c, bar: parseFloat(e.querySelector('.vg-bar i').style.width), t: e.textContent }))");
     let unlinked = 0;
     for (const r of rows) {
       check(/healthy \(\d+\+ words, edited in the last \d+ days, no broken links\)/.test(r.t), "healthy states its limits: " + r.t);
+      check(r.bar === +(r.t.match(/(\d+)% healthy/) || [])[1], "the bar shows the healthy share written beside it: " + r.bar + " " + r.t.trim().slice(0, 80));
       check(/Main notes: /.test(r.t), "a topic names its main notes: " + r.t);
       const c = data.clusters.find(x => x.id === r.c);
       if (c.keywords) check(/Common words: /.test(r.t), "and its common words: " + r.t);
