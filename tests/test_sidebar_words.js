@@ -17,6 +17,7 @@ const { fails, ok: check } = checks();
     const rows = await tab.ev("[...document.querySelectorAll('.vg-cluster')].map(e => ({ c: +e.dataset.c, t: e.textContent }))");
     let unlinked = 0;
     for (const r of rows) {
+      check(/healthy \(\d+\+ words, edited in the last \d+ days, no broken links\)/.test(r.t), "healthy states its limits: " + r.t);
       check(/Main notes: /.test(r.t), "a topic names its main notes: " + r.t);
       const c = data.clusters.find(x => x.id === r.c);
       if (c.keywords) check(/Common words: /.test(r.t), "and its common words: " + r.t);
