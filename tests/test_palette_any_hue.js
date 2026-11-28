@@ -6,6 +6,10 @@ const fs = require("fs"), path = require("path");
 const { sleep, checks, finish, openPage } = require("./kit"), env = require("./env"), build = require("../build");
 const { fails, ok: check } = checks();
 const hueOf = c => { const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255), mx = Math.max(r, g, b), d = mx - Math.min(r, g, b); if (!d) return 0; const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; };
+// A page tint is faint: when its channels are only a few 8-bit steps apart, one step of rounding moves its hue by 60/steps
+// degrees (CI 2026-11-28 read 330 for a base of 347). The tolerance allows that one step and no more.
+const offBase = (colour, base) => { const [r, g, b] = [1, 3, 5].map(i => parseInt(colour.slice(i, i + 2), 16)), steps = Math.max(r, g, b) - Math.min(r, g, b), d = Math.abs(hueOf(colour) - hueOf(base));
+  return Math.min(d, 360 - d) > 12 + 60 / Math.max(1, steps); };
 (async () => {
   let tab;
   try {
@@ -32,13 +36,14 @@ const hueOf = c => { const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i 
     await tab.ev(`(() => { const i = document.querySelector("[data-colour-base]"); i.value = "#e11d48"; i.dispatchEvent(new Event("input", { bubbles: true })); })()`); await sleep(200);
     const after = await read();
     check(after !== before, "choosing a colour fills the eight colours");
-    const pageHue = hueOf(after.split(",")[0]), d = Math.abs(pageHue - hueOf("#e11d48"));
-    check(Math.min(d, 360 - d) < 20, "the page tint follows the chosen colour's hue: " + Math.round(pageHue));
+    const page = after.split(",")[0];
+    check(!offBase(page, "#e11d48"), `the page tint follows the chosen colour's hue: ${page} is hue ${Math.round(hueOf(page))}`);
     check(await tab.ev(`!document.querySelector("[data-colour-save]").disabled && document.querySelectorAll(".vg-hq-colourchecks .is-bad").length === 0`), "Save stays available after choosing a colour");
     // pressing Suggest after choosing keeps the chosen colour as the base and picks a different harmony
     await tab.ev(`document.querySelector("[data-colour-suggest]").click()`); await sleep(150);
-    const again = await read(), pH = hueOf(again.split(",")[0]), d2 = Math.abs(pH - hueOf("#e11d48"));
-    check(Math.min(d2, 360 - d2) < 15 && again !== after, "Suggest after choosing keeps the base hue and tries another harmony: " + Math.round(pH));
+    const again = await read(), next = again.split(",")[0];
+    check(!offBase(next, "#e11d48") && again !== after, `Suggest after choosing keeps the base hue and tries another harmony: ${next} is hue ${Math.round(hueOf(next))}`);
+    check(offBase("#101c14", "#e11d48") && offBase("#14101c", "#e11d48"), "a green or violet tint still counts as off the base (the check can fail)");
   } catch (e) { fails.push("crashed: " + e.message); }
   if (tab) await tab.close(); finish(fails, "colours start from any hue");
 })();
