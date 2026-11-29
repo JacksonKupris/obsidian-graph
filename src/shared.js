@@ -87,7 +87,8 @@ const VGSharedMake = () => {
   const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / DAY_MS);
   // "Nov 4", in the reader's language. Words that aren't a date come back as they are.
   const longDate = d => { if (!d) return ""; const x = noon(d); return isNaN(x) ? d : x.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }); };   // with the year, for a span that can cross one
-  const shortDate = d => { if (!d) return ""; const x = noon(d); return isNaN(x) ? d : x.toLocaleDateString(undefined, { month: "short", day: "numeric" }); };
+  // the same without the year when it is this one
+  const shortDate = d => { if (!d) return ""; const x = noon(d); return isNaN(x) ? d : x.getFullYear() !== new Date().getFullYear() ? longDate(d) : x.toLocaleDateString(undefined, { month: "short", day: "numeric" }); };
   const pad2 = n => String(n).padStart(2, "0");
 
   const canUseWorker = () => typeof Worker === "function" && typeof Blob === "function" && typeof URL === "function" && !!URL.createObjectURL;

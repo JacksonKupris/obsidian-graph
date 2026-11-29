@@ -211,6 +211,10 @@
       const tw = tip.offsetWidth, th = tip.offsetHeight;
       tip.style.left = (x + 14 + tw > W ? Math.max(4, x - 14 - tw) : x + 14) + "px";
       tip.style.top = Math.min(H - th - 4, y + 12) + "px";
+    } else if (spotAt(x, y)) {   // a drawn control (a line's name, a ring): the pointer says so, and its title says what it does
+      const title = spotAt(x, y)[5]; cv.style.cursor = "pointer";
+      tip.classList.toggle("is-on", !!title);
+      if (title) { tip.innerHTML = `<div class="vg-tip-title">${esc(title)}</div>`; tip.style.left = Math.max(4, Math.min(W - tip.offsetWidth - 4, x + 14)) + "px"; tip.style.top = Math.min(H - tip.offsetHeight - 4, y + 12) + "px"; }
     } else if (lobeAt(x, y) != null) {
       const c = lobeAt(x, y), g = lobeStats[c] || { notes: 0, fresh: 0, stale: 0, tasks: 0 };
       const map = mocOf[c];
@@ -250,7 +254,7 @@
       if (n && lastTap && lastTap.id === n.id && now - lastTap.t < 320) { lastTap = null; enterFocus(n.id); return; }
       lastTap = n ? { id: n.id, t: now } : null;
     }
-    if (!n) { const sp = spots.slice().reverse().find(([sx, sy, w, h]) => x >= sx && x <= sx + w && y >= sy && y <= sy + h); if (sp) { sp[4](x, y); dirty = true; kick(); return; } }
+    if (!n) { const sp = spotAt(x, y); if (sp) { sp[4](x, y); dirty = true; kick(); return; } }
     if (!n && st.view === "clock") { const cs = clockSpots.find(([cx, cy, w, h]) => x >= cx && x <= cx + w && y >= cy && y <= cy + h), c = cs ? cs[4] : clockRingUnder(x, y); if (c != null) { st.clockFocus = st.clockFocus === c ? null : c; dirty = true; kick(); return; } }
     if (!n && isCosmos()) {
       const moon = moonSpots.find(([mx, my]) => Math.hypot(mx - x, my - y) < 6);
@@ -309,18 +313,23 @@
     // the reasons behind any rings in the selection, counted by reason: a ring number opens notes, and this says why they were flagged
     const tally = new Map(); if (st.layers.attention) ids.forEach(id => reasonsOf(id).forEach(k => tally.set(k, (tally.get(k) || 0) + 1)));
     const why = tally.size ? `<p class="vg-ins-why">Needs attention: ${[...tally].sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="vg-lg-attn-name" style="--ring:${VGActions.reasonLook(k).color}">${esc(VGActions.reasonLook(k).label)} · ${n}</span>`).join(" ")}</p>` : "";
+    // why each one is here, and the one with the most reasons to start on
+    const reasons = id => st.layers.attention ? reasonsOf(id).map(k => VGActions.reasonLook(k).label) : [];
+    const worst = [...ids].sort((a, b) => reasons(b).length - reasons(a).length)[0];
     box.innerHTML = `<div class="vg-sheet-handle" aria-hidden="true"></div>
       <div class="vg-ins-head"><span class="vg-chip" style="--c:${css("--vg-accent")}">Selection</span>
         <button class="vg-ibtn vg-ins-close" aria-label="Close" title="Close (Esc)">${icon("close")}</button></div>
       <h2 class="vg-ins-title">${plural(ids.length, "note")} selected</h2>
       ${why}
       <div class="vg-ins-actions vg-wrap">
+        ${reasons(worst).length ? `<button class="vg-btn vg-btn-primary vg-multi-first">Start with ${esc(label(worst))}</button>` : ""}
         <button class="vg-btn" data-act="copy">${icon("copy", 14)} Copy links</button>
         ${opts.writeNote ? `<button class="vg-btn" data-act="map">${icon("file", 14)} Map note</button>` : ""}
       </div>
       <div class="vg-ins-sec">${Object.entries(groups).sort((a, b) => b[1].length - a[1].length).map(([c, ms]) =>
-        groupHtml(c, ms, true)).join("")}</div>`;
+        groupHtml(c, ms.sort((a, b) => reasons(b).length - reasons(a).length), true, m => esc(reasons(m).join(" · ")))).join("")}</div>`;
     box.querySelector(".vg-ins-close").onclick = clearMulti;
+    const first = box.querySelector(".vg-multi-first"); if (first) first.onclick = () => reveal(worst);
     box.querySelector('[data-act="copy"]').onclick = () => copy(ids.map(id => mdLink(id)).join("\n"), `Copied ${plural(ids.length, "link")}`);
     const map = box.querySelector('[data-act="map"]'); if (map) map.onclick = () => writeMap(ids, "Selection");
     wire(box); wireSheet(box);
@@ -367,7 +376,7 @@
     else if (st.focus && !st.quietFocus) exitFocus();
     else if (st.multi) clearMulti();
     else if (st.selected) { const tied = st.highlightTied === st.selected; if (!stepBackNote()) { select(null); if (tied) clearHighlight(); } }
-    else if (st.highlight) clearHighlight();
+    else if (st.highlight) dismissHighlight();
     else if (!$(".vg-inspector").hidden && $(".vg-inspector .vg-ins-close")) $(".vg-inspector .vg-ins-close").click();   // any other panel in the inspector (Cosmos's Populate proposal)
     else if (st.ship) setShip(false);
     else if (root.classList.contains("vg-side-open")) root.classList.remove("vg-side-open");
@@ -649,7 +658,7 @@
     if (st.hidden.size) parts.push(`top ${st.hidden.size} hidden`);
     $(".vg-cv-name").textContent = `Graph of ${notesDrawn()} in ${plural(DATA.clusters.length, "topic")}.`;
     $(".vg-status").innerHTML = `${settling ? '<span class="vg-spin" aria-hidden="true"></span>Laying out · ' : ""}${parts.map(esc).join(" · ")}${st.highlight ? ' <button class="vg-btn vg-status-clear" data-clear aria-label="Clear the highlighted notes">Clear</button>' : ""}`;
-    const clr = $(".vg-status [data-clear]"); if (clr) clr.onclick = () => clearHighlight();
+    const clr = $(".vg-status [data-clear]"); if (clr) clr.onclick = () => dismissHighlight();
   }
   function renderHud() {
     if (!neural()) return;

@@ -25,6 +25,10 @@ assert.ok(!new RegExp(S.escapeRegex("a.b")).test("axb"), "escapeRegex left a dot
 
 assert.strictEqual(S.nameOf("a/b/My Note.md"), "My Note"); assert.strictEqual(S.nameOf("a/b/x.MD"), "x"); assert.strictEqual(S.nameOf("x.png"), "x.png"); assert.strictEqual(S.nameOf(null), ""); assert.strictEqual(S.baseOf("a/b.md"), "b.md");
 assert.strictEqual(S.shortDate(""), ""); assert.strictEqual(S.shortDate("not a date"), "not a date"); assert.ok(/4/.test(S.shortDate("2026-11-04")), "a date keeps its day");
+// a date from another year says which (2D persona round, 2026-11-28: "since Oct 24" for a note untouched for 400 days)
+const thisYear = new Date().getFullYear();
+assert.ok(S.shortDate(thisYear - 1 + "-10-24").includes(String(thisYear - 1)), "last year's date names its year: " + S.shortDate(thisYear - 1 + "-10-24"));
+assert.ok(!S.shortDate(thisYear + "-01-15").includes(String(thisYear)), "this year's stays short: " + S.shortDate(thisYear + "-01-15"));
 // a gap between two topics, in words: "only" only when links really are fewer than the co-mentions (persona pass: "0 co-mentions, only 21 links" read as a gap for the best-linked pair)
 assert.strictEqual(S.gapWhy({ comentions: 12, links: 3 }), "named together in 12 daily notes, only 3 links");
 assert.strictEqual(S.gapWhy({ comentions: 4, links: 1 }), "named together in 4 daily notes, only 1 link");

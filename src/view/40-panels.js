@@ -20,7 +20,7 @@
   });
   const dotOf = id => byId[id].person ? css("--vg-person") : byId[id].ghost ? "transparent" : colorOf(byId[id].cluster);
   const noteRow = (id, extra, cls) => VGParts.item({ cls: cls || "", attrs: `data-id="${esc(id)}"`, lead: `<span class="vg-dot ${byId[id].ghost ? "is-ghost" : ""}" style="background:${dotOf(id)}"></span>`, title: label(id), sub: extra });
-  const groupHtml = (c, ms, open) => VGParts.more({ cls: "vg-group", open, head: `<span class="vg-dot" style="background:${colorOf(+c)}"></span>${esc(clusterName(+c))}`, count: ms.length, body: ms.map(m => noteRow(m)).join("") });
+  const groupHtml = (c, ms, open, sub) => VGParts.more({ cls: "vg-group", open, head: `<span class="vg-dot" style="background:${colorOf(+c)}"></span>${esc(clusterName(+c))}`, count: ms.length, body: ms.map(m => noteRow(m, sub && sub(m))).join("") });
   const sideList = (rows, word = "notes") => VGParts.list(rows, { first: 5, word });
   const card = (title, hint, body) => `<div class="vg-card"><div class="vg-card-h"><span>${title}</span>${hint ? `<span class="vg-muted vg-card-hint">${hint}</span>` : ""}</div>${body}</div>`;
   const gapRow = g => `<div class="vg-gaprow">${VGParts.item({ cls: "vg-gap", attrs: `data-a="${g.a}" data-b="${g.b}"`, lead: `<span class="vg-dots"><span class="vg-dot" style="background:${colorOf(g.a)}"></span><span class="vg-dot" style="background:${colorOf(g.b)}"></span></span>`, title: `<span>${esc(clusterName(g.a))} <span class="vg-muted">↔</span> ${esc(clusterName(g.b))}</span>`, sub: VGShared.gapWhy(g) })}
@@ -142,7 +142,7 @@
     const mapIds = new Set(mocs.map(m => m.id)), otherMaps = nodes.filter(n => n.moc && !mapIds.has(n.id));   // drawn as hexagons and counted by the pill, but cover no topic
     return card("Maps", "how much of each topic its map lists · click to light up what it misses",
       rows.map(({ m, size, miss, pct }) => `${VGParts.item({ cls: "vg-maprow", attrs: `data-moc="${esc(m.id)}"`, lead: `<span class="vg-hex" style="--c:${colorOf(m.clusters[0])}"></span>`, title: `<span><b>${esc(m.title)}</b></span>`, mid: `<span class="vg-bar"><i style="width:${Math.max(3, pct)}%;background:${colorOf(m.clusters[0])}"></i></span>`, sub: `${pct}% of ${size} listed · ${miss ? `${miss} missing` : "complete"}${m.clusters.length > 1 ? ` · ${m.clusters.length} topics` : ""}` })}`).join("") +
-      (otherMaps.length ? VGParts.section({ title: "Other maps", count: otherMaps.length, body: sideList(otherMaps.map(n => noteRow(n.id, "covers no topic")), "maps") }) : "") +
+      (otherMaps.length ? VGParts.section({ title: "Other maps", count: otherMaps.length, body: sideList(otherMaps.map(n => noteRow(n.id, `lists ${plural(n.outlinks, "note")}, not a topic's map`)), "maps") }) : "") +
       (unmapped.length ? VGParts.section({ title: "No map yet", count: unmapped.length, body: sideList(unmapped.map(c => `${VGParts.item({ cls: "vg-unmapped", attrs: `data-c="${c.id}"`, lead: `<span class="vg-dot" style="background:${colorOf(c.id)}"></span>`, title: `<span>${esc(clusterName(c.id))}</span>`, sub: `${plural(c.size, "note")}${opts.writeNote ? " · make one from its row under Topics" : ""}` })}`), "topics") }) : ""));
   }
   function showMocMissing(id) {
@@ -158,7 +158,7 @@
     // each count is a button that shows what it counts: the whole graph, the topics, the gaps, the unlinked notes
     const stat = (value, label, tone, go, title) => ({ value, label, tone, title, data: { stat: go } });
     const html =
-      `${VGParts.cards([stat(linked, "linked notes", "", "all", "Fit the whole graph"), stat(DATA.clusters.length, "topics", "", "topics", "List the topics"),
+      `${VGParts.cards([stat(linked, "linked notes", "", "all", "Search notes, most connecting first"), stat(DATA.clusters.length, "topics", "", "topics", "List the topics"),
         stat(DATA.gaps.length, "topic gaps", DATA.gaps.length ? "accent" : "", "gaps", "Open the topic matrix: pairs of topics that barely link"), stat(iso, "unlinked notes", iso > linked * 0.25 ? "warn" : "", "unlinked", "Open a list of the notes with no links")])}` +
       renderChanges() + renderMaps() +
       card("Biggest gaps", (opts.writeNote ? "related topics that barely link · draft a bridge note" : "related topics that barely link") + " · " + VGShared.GAP_RANK,
@@ -169,8 +169,8 @@
         sideList(saidUnlinked.slice(0, 30).map(([id, n]) => noteRow(id, `${n} daily notes`)))) : "") +
       (ghosts.length ? card("Notes to write", "linked from your notes but never created",
         sideList(ghosts.slice(0, 30).map(g => noteRow(g.id, `linked from ${plural(g.from.length, "note")}`)))) : "") +
-      (coolingHubs.length ? card("Well linked, not mentioned lately", "many notes link to them, but no daily note has mentioned them lately",
-        sideList(coolingHubs.slice(0, 30).map(n => noteRow(n.id, `${rankText(n.id)} most connecting · not in a daily note for ${DATA.recent_days} days`)))) : "") +
+      (coolingHubs.length ? card("Well linked, not mentioned lately", `${VGRules.WELL_LINKED.min} or more notes link to them, but no daily note has mentioned them lately`,
+        sideList(coolingHubs.slice(0, 30).map(n => noteRow(n.id, `${plural(n.inlinks, "note")} ${n.inlinks === 1 ? "links" : "link"} here · not in a daily note for ${DATA.recent_days} days`)))) : "") +
       `<p class="vg-muted vg-foot">${esc(sourceLine())}</p>`;
     const panel = $('[data-panel="insights"]');
     panel.innerHTML = html;
@@ -189,13 +189,14 @@
     panel.querySelectorAll(".vg-bridgebtn").forEach(e => e.onclick = ev => { ev.stopPropagation(); writeBridge(+e.dataset.a, +e.dataset.b); });
   }
   function renderClusters(filter) {
-    const q = (filter || "").toLowerCase(), max = Math.max(...DATA.clusters.map(c => c.size));
+    const q = (filter || "").toLowerCase();
     $(".vg-clusters").innerHTML = DATA.clusters.filter(c => !q || [c.name, c.label || "", c.keywords || "", ...c.core].some(x => x.toLowerCase().includes(q)))
       .map(c => {
-        const off = st.hiddenClusters.has(c.id), ms = nodes.filter(n => n.cluster === c.id);
+        const off = st.hiddenClusters.has(c.id), ms = topicNotes(c.id);   // the notes its size counts
         const healthy = ms.length ? Math.round(100 * ms.filter(n => n.words >= Q.stub_words && !staleFor(n, Q.stale_days) && n.broken === 0).length / ms.length) : 0;
+        const alone = ms.filter(n => n.isolated).length;
         return `<div class="vg-cluster ${off ? "is-off" : ""}" data-c="${c.id}">
-          ${VGParts.item({ cls: "vg-cl-main", attrs: `data-c="${c.id}" title="Show this topic"`, lead: `<span class="vg-dot" style="background:${colorOf(c.id)}"></span>`, title: `<span><b>${esc(clusterName(c.id))}</b></span>`, mid: `<span class="vg-bar"><i style="width:${Math.max(4, 100 * c.size / max)}%;background:${colorOf(c.id)}"></i></span>`, sub: `${plural(c.size, "note")} · ${healthy}% healthy (not a stub or stale, no broken links)${c.keywords ? ` · <i>${esc(c.keywords)}</i>` : ""} · ${c.core.map(esc).join(", ")}` })}
+          ${VGParts.item({ cls: "vg-cl-main", attrs: `data-c="${c.id}" title="Show this topic"`, lead: `<span class="vg-dot" style="background:${colorOf(c.id)}"></span>`, title: `<span><b>${esc(clusterName(c.id))}</b></span>`, mid: `<span class="vg-bar"><i style="width:${healthy}%;background:${colorOf(c.id)}"></i></span>`, sub: `${plural(c.size, "note")} · ${healthy}% healthy (${Q.stub_words}+ words, edited in the last ${Q.stale_days} days, no broken links)${alone ? ` · ${alone} with no links` : ""}${c.keywords ? `<br>Common words: <i>${esc(c.keywords)}</i>` : ""}<br>Main notes: ${c.core.map(esc).join(", ")}` })}
           <div class="vg-cl-acts">
             ${opts.writeNote ? `<button class="vg-ibtn vg-cl-hub" data-c="${c.id}" title="Create or refresh this topic's map" aria-label="Map for ${esc(clusterName(c.id))}">${icon("hub", 15)}</button>` : ""}
             <button class="vg-ibtn vg-cl-eye" data-c="${c.id}" aria-pressed="${!off}" aria-label="${off ? "Show" : "Hide"} ${esc(clusterName(c.id))}" title="${off ? "Show" : "Hide"} topic">${icon(off ? "eyeOff" : "eye", 15)}</button>
@@ -258,25 +259,33 @@
   // The one Next control: after a note's actions are taken or declined, the view moves on to the note the vault gains most
   // from (the head of the Today list), skipping notes this pass has already shown. It sits in every inspector (note, ghost,
   // person, map), so every view that selects a note through select() has it.
-  function nextNoteId(from) {
+  // The queue: notes with broken links first (the most first), then the Today list's notes, each once
+  function notesToVisit(from) {
     const seen = st.nextSeen || (st.nextSeen = new Set()); if (from) seen.add(from);
-    for (const it of todayItems()) for (const nid of it.ids || []) if (byId[nid] && !seen.has(nid) && nid !== from) return nid;
-    return null;
+    const broken = nodes.filter(n => !n.ghost && n.broken > 0).sort((a, b) => b.broken - a.broken).map(n => n.id);
+    return [...new Set([...broken, ...todayItems().flatMap(it => it.ids || [])])].filter(id => byId[id] && !seen.has(id));
   }
   function addNextControl(id) {
     const box = $(".vg-inspector"); if (!id || box.hidden || box.querySelector(".vg-next")) return;
     const head = box.querySelector(".vg-ins-head") || box, b = document.createElement("button");
-    b.className = "vg-btn vg-btn-sm vg-next"; b.textContent = VGRules.NEXT_NOTE.text; b.title = VGRules.NEXT_NOTE.title;
-    b.onclick = () => { const nid = nextNoteId(id); if (nid) select(nid); else { b.disabled = true; b.textContent = VGRules.NEXT_NOTE.empty; } };
+    b.className = "vg-btn vg-btn-sm vg-next"; const left = notesToVisit(id).length; b.textContent = left ? VGRules.NEXT_NOTE.counted(left) : VGRules.NEXT_NOTE.empty; b.disabled = !left; b.title = VGRules.NEXT_NOTE.title;
+    b.onclick = () => { const nid = notesToVisit(id)[0]; if (nid) reveal(nid); };
     head.insertBefore(b, head.querySelector(".vg-ins-close"));
   }
   // the notes opened one from another, so Escape and the back gesture step back through them (goBack pops it) instead of closing the inspector from any depth
   const noteTrail = [];
   function select(id, fromBack) {
     if (!id) st.nextSeen = null;
-    if (!fromBack) { if (!id) noteTrail.length = 0; else if (st.selected && st.selected !== id && byId[st.selected] && noteTrail[noteTrail.length - 1] !== st.selected) { noteTrail.push(st.selected); if (noteTrail.length > 50) noteTrail.shift(); } }
-    const r = selectNow(id); addNextControl(id); carryFocus(id); return r; }
-  const stepBackNote = () => { const prev = noteTrail.pop(); if (!prev) return false; select(prev, true); return true; };
+    if (!fromBack) { if (!id) noteTrail.length = 0; else if (st.multi) noteTrail.push({ multi: new Set(st.multi) }); else if (st.selected && st.selected !== id && byId[st.selected] && noteTrail[noteTrail.length - 1] !== st.selected) { noteTrail.push(st.selected); if (noteTrail.length > 50) noteTrail.shift(); } }
+    const r = selectNow(id); addNextControl(id); addListBack(id); carryFocus(id); return r; }
+  const stepBackNote = () => { const prev = noteTrail.pop(); if (!prev) return false; if (prev.multi) { select(null, true); st.multi = prev.multi; showMulti(); dirty = true; } else select(prev, true); return true; };
+  // a note opened from a list of notes carries the way back to it, for hands without an Escape key
+  function addListBack(id) {
+    const box = $(".vg-inspector"), prev = noteTrail[noteTrail.length - 1]; if (!id || box.hidden || !prev || !prev.multi || box.querySelector(".vg-multi-back")) return;
+    const b = document.createElement("button"); b.className = "vg-btn vg-btn-sm vg-multi-back"; b.textContent = `‹ ${plural(prev.multi.size, "note")}`; b.title = "Back to the list (Esc)";
+    b.onclick = stepBackNote;
+    const head = box.querySelector(".vg-ins-head") || box; head.insertBefore(b, head.firstChild);
+  }
   // a note opening from a control (a sidebar row, a search result) takes focus into its panel; closing returns it to that control
   function carryFocus(id) {
     const box = $(".vg-inspector"), a = document.activeElement, seen = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.right > 0 && r.bottom > 0; };
@@ -320,7 +329,7 @@
       <div class="vg-muted vg-ins-path">${esc(n.folder || "/")}</div>
       <div class="vg-ins-actions vg-wrap vg-noteacts"></div>
       ${VGParts.cards([stat(nb[id].size, "links", "Notes linked to this one, listed below by topic."), stat(rankText(id), "most connecting", "Its rank by how many routes between other notes run through it."),
-        stat(n.mentions, wordFor(n.mentions, "daily mention"), "Daily notes that link or name it."), stat(n.recent, `last ${DATA.recent_days} days`, `Daily notes that link or name it in the last ${DATA.recent_days} days.`),
+        stat(n.mentions, wordFor(n.mentions, "daily mention"), "Daily notes that link or name it."), stat(n.recent, `of those, in ${DATA.recent_days} days`, `Daily notes that link or name it in the last ${DATA.recent_days} days.`),
         stat(n.tasks, "open tasks", "Tasks not yet finished in this note."), stat(n.age + "d", n.edited ? `unchanged · since ${esc(VGShared.shortDate(n.edited))}` : "since edit", "Days since the note's text last changed.")], { small: true })}
       ${mapLine(id)}
       <div class="vg-ins-sec vg-needs" hidden><div class="vg-ins-h">Needs attention <span class="vg-count"></span></div><div class="vg-needs-rows"></div></div>
@@ -379,8 +388,12 @@
     if (!host) return;
     const c = actionCtx(), list = VGActions.problems(n, c), rows = host.querySelector(".vg-needs-rows");
     host.hidden = !list.length; rows.innerHTML = "";
-    host.querySelector(".vg-count").textContent = list.length;
-    list.forEach(p => { const r = document.createElement("div"); r.className = "vg-need"; r.dataset.problem = p.key;
+    // counted as the rings count: a gap to fill (VGActions' minor problems) is listed after, apart
+    const major = list.filter(p => !p.minor), minor = list.filter(p => p.minor);
+    host.querySelector(".vg-ins-h").firstChild.textContent = major.length ? "Needs attention " : "Could add ";
+    host.querySelector(".vg-count").textContent = (major.length ? major : minor).length;
+    [...major, ...minor].forEach(p => { if (major.length && p === minor[0]) { const h = document.createElement("div"); h.className = "vg-need-also"; h.textContent = "Could also add"; rows.appendChild(h); }
+      const r = document.createElement("div"); r.className = "vg-need"; r.dataset.problem = p.key;
       const t = document.createElement("span"); t.textContent = p.text; r.appendChild(t);
       if (p.fix) VGActions.render(r, [p.fix], n, c, { btn: "vg-btn vg-btn-sm" });
       rows.appendChild(r); });
@@ -480,7 +493,7 @@
         ${canAddToMap() && miss.length ? `<button class="vg-btn" data-act="addall">${icon("plus", 14)} Add top ${Math.min(10, miss.length)}</button>` : ""}</div>
       <div class="vg-ins-sec"><div class="vg-ins-h">Maps</div>${m.clusters.map(c => `<button class="vg-chip is-btn" data-c="${c}" style="--c:${colorOf(c)}">${esc(clusterById[c] ? clusterName(c) : "?")} · ${(clusterById[c] || { size: 0 }).size - (m.missing[c] || []).length}/${(clusterById[c] || { size: 0 }).size}</button>`).join(" ")}</div>
       <div class="vg-ins-sec"><div class="vg-ins-h">In the topic, not in the map <span class="vg-count">${miss.length}</span></div>
-      ${miss.slice(0, 40).map(i => `<div class="vg-sugg">${noteRow(i, `${rankText(i)} most connecting`)}${canAddToMap() ? `<span class="vg-sugg-acts"><button class="vg-btn vg-btn-sm" data-addmap="${esc(n.id)}" data-note="${esc(i)}">${icon("plus", 12)} Add</button></span>` : ""}</div>`).join("") || `<div class="vg-empty">Everything in this topic is listed.</div>`}</div>`;
+      ${miss.slice(0, 40).map(i => `<div class="vg-sugg">${noteRow(i, rankLine(i))}${canAddToMap() ? `<span class="vg-sugg-acts"><button class="vg-btn vg-btn-sm" data-addmap="${esc(n.id)}" data-note="${esc(i)}">${icon("plus", 12)} Add</button></span>` : ""}</div>`).join("") || `<div class="vg-empty">Everything in this topic is listed.</div>`}</div>`;
     box.querySelector(".vg-ins-close").onclick = () => select(null);
     noteActions(n, box.querySelector(".vg-noteacts"), ["open", "copy", "current", "archive"]);
     box.querySelector('[data-act="missing"]').onclick = () => showMocMissing(n.id);
@@ -647,8 +660,11 @@
     el.querySelectorAll("[data-id]").forEach(d => d.onclick = () => reveal(d.dataset.id));
     el.querySelectorAll("[data-open]").forEach(d => d.onclick = e => { e.stopPropagation(); if (opts.openNote) opts.openNote(d.dataset.open, e.ctrlKey || e.metaKey); });
   }
-  function setHighlight(set, labelText) { st.highlight = set; st.highlightLabel = labelText; if (isCosmos() && set && !st.paused) setPaused(true, true); renderStatus(); dirty = true; kick(); }
-  function clearHighlight() { st.highlightTied = null; if (st.autoPaused && !st.selected) setPaused(false); st.highlight = null; st.highlightLabel = null; markLists(); renderStatus(); dirty = true; kick(); }
+  // where the map was before something was lit up, so Clear and Escape can go back to it
+  function setHighlight(set, labelText) { if (set && !st.highlight) st.beforeLit = { view: st.view, fit: lastFit, turn: cam.turn, cam: Object.fromEntries(TWEEN_KEYS.map(k => [k, cam[k]])) }; st.highlight = set; st.highlightLabel = labelText; if (isCosmos() && set && !st.paused) setPaused(true, true); renderStatus(); dirty = true; kick(); }
+  // the person's Clear and Escape: put the lights out and, if lighting them up reframed the map, return to where it was
+  function dismissHighlight() { const b = st.beforeLit; clearHighlight(); if (b && b.view === st.view && b.fit !== lastFit) { lastFit = b.fit; cam.turn = b.turn; animateTo(b.cam, 400); } }
+  function clearHighlight() { st.beforeLit = null; st.highlightTied = null; if (st.autoPaused && !st.selected) setPaused(false); st.highlight = null; st.highlightLabel = null; markLists(); renderStatus(); dirty = true; kick(); }
   function focusClusters(ids) {
     ids.forEach(c => st.hiddenClusters.delete(c));
     closeDrawer();
