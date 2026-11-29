@@ -178,7 +178,7 @@ function mountVaultGraph(root, DATA, opts) {
   // Records are never "stale": shared rule, same as the plugin's sidebar and the weekly note
   const { isRecord } = VGRules, staleFor = VGRules.isStale, FOLDERS = VGRules.folders;   // this vault's folder names
   const OVERLAYS = {
-    orphans: { label: "Orphans", hint: "Nothing links to these notes", test: n => !special(n) && n.inlinks === 0 },
+    orphans: { label: VGRules.LINK_WORDS.noIn, hint: "No note links to these, including notes with no links at all", test: n => !special(n) && n.inlinks === 0 },
     deadends: { label: "Dead ends", hint: "These notes link nowhere", test: n => !special(n) && n.outlinks === 0 },
     broken: { label: "Broken links", hint: "Links to notes that don't exist", test: n => n.broken > 0 },
     stubs: { label: "Stubs", hint: `Fewer than ${Q.stub_words} words`, test: n => !special(n) && n.words < Q.stub_words },
