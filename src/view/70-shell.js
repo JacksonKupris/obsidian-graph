@@ -373,14 +373,16 @@
       st.three = view === "3d"; cv.style.cursor = st.three ? "grab" : "default";
       const L = layouts[mode()], known = Object.keys(L).length > nodes.length * 0.3;
       if (was === "neural" || SCENES[was] || (was === "cosmos" && view !== "cosmos")) {   // morph back to the remembered map
+        if (st.three) deepenSaved();
         const spot = n => L[n.id] || [...nb[n.id]].map(id => L[id]).find(Boolean) || (n.ghost && n.from.map(id => L[id]).find(Boolean)) || (n.person && links.filter(l => l.kind === "person" && l.s === n).map(l => L[l.t.id]).find(Boolean));
         morphTo(n => { const q = spot(n), j = L[n.id] ? 0 : (hash(n.id) % 41) - 20; return q ? [q[0] + j, q[1] + j * 0.7, st.three ? (q[2] ?? n.z0 * 0.6) : 0] : [n.x * 0.5, n.y * 0.5, st.three ? n.z : 0]; }, 1200);
         animateTo({ cx: 0, cy: 0, cz: 0 }, 900);
-        fitted = false; afterMorph(() => { fitted = true; fit(null, 700); alpha = known ? (active.some(n => !L[n.id]) ? 0.3 : 0.04) : 0.6; }, 1250);
+        fitted = false; afterMorph(() => { if (st.three) deepenNotes(); fitted = true; fit(null, 700); alpha = settleFrom(known ? (active.some(n => !L[n.id]) ? 0.3 : 0.04) : 0.6); }, 1250);
       } else {
         const ok = applyLayout();
         if (!ok) nodes.forEach(n => { n.z = st.three ? n.z0 * 0.6 : 0; n.vz = 0; });
-        alpha = Math.max(alpha, ok ? 0.05 : 0.6); fitted = false;
+        if (!ok && st.three) deepenNotes();
+        alpha = settleFrom(Math.max(alpha, ok ? 0.05 : 0.6)); fitted = false;
       }
       if (view === "3d" && was === "2d") toast("3D — drag to orbit, Shift-drag to pan");
       if (view === "cosmos") {
@@ -437,7 +439,8 @@
       layoutSeeds[v] = 1 + Math.floor(Math.random() * 1e9);
       layouts[mode()] = {};
       nodes.forEach(n => { const h = seededHash(n.id); n.x = (h % 400) - 200; n.y = ((h >>> 9) % 400) - 200; n.z = st.three ? n.z0 * 0.6 : 0; n.vx = n.vy = n.vz = 0; });
-      alpha = 1; fitted = false; rebuild(false);
+      if (st.three) deepenNotes();
+      alpha = settleFrom(1); fitted = false; rebuild(false);
     } else {
       // map views place notes by topic order: a seed that gives the same order would change nothing, so roll again
       const order = () => topicOrder().map(c => c.id).join(","), was = order();
@@ -485,7 +488,30 @@
     const L = layouts[mode()];
     active.forEach(n => L[n.id] = st.three ? [r1(n.x), r1(n.y), r1(n.z)] : [r1(n.x), r1(n.y)]);
   }
+  // A 3D layout has depth. One that came off the flat map (saved while still a slab, no 3D positions yet, a pane that
+  // opens straight into 3D) is a thin column once turned, and the springs can't pull it open: with every note at one
+  // depth nothing pushes along it. Each such layout gets depth here, by topic so topics come apart as you turn.
+  const DEPTH = { flat: 0.45, fill: 1, least: 12 };   // flat: depth under this share of the narrower side · fill: what it's given · least: notes needed to judge
+  const middle = vs => { const o = vs.sort((p, q) => p - q); return o.length ? o[Math.floor((o.length - 1) * 0.95)] - o[Math.floor((o.length - 1) * 0.05)] : 0; };
+  let depthAdded = false;   // set when a layout was just given depth: it needs room to settle
+  function deepen(pairs) {   // pairs: [note, [x, y, z]]; rewrites z when the whole set is flat, and says whether it did
+    if (pairs.length < DEPTH.least) return false;
+    const side = Math.min(middle(pairs.map(([, p]) => p[0])), middle(pairs.map(([, p]) => p[1])));
+    if (!(side > 0) || middle(pairs.map(([, p]) => p[2] || 0)) >= side * DEPTH.flat) return false;
+    const raw = pairs.map(([n]) => (n.cluster >= 0 ? ((n.cluster * 0.618034) % 1) * 2 - 1 : 0) + n.z0 / 400);
+    const k = side * DEPTH.fill / (middle(raw.slice()) || 1), mid = raw.reduce((s, v) => s + v, 0) / raw.length;
+    pairs.forEach(([, p], i) => { p[2] = r1((raw[i] - mid) * k); });
+    return depthAdded = true;
+  }
+  const deepenSaved = () => deepen(Object.entries(layouts["3d"]).filter(([id]) => byId[id]).map(([id, p]) => [byId[id], p]));
+  function deepenNotes() {   // the notes where they are now (no saved layout to go by)
+    const pairs = nodes.filter(visible).map(n => [n, [n.x, n.y, n.z]]);
+    const did = deepen(pairs); if (did) pairs.forEach(([n, p]) => { n.z = p[2]; n.vz = 0; });
+    return did;
+  }
+  const settleFrom = a => { const from = depthAdded ? Math.max(a, 0.3) : a; depthAdded = false; return from; };
   function applyLayout() {
+    if (st.three) deepenSaved();
     const L = layouts[mode()]; let known = 0;
     for (const n of nodes) {
       let p = L[n.id];
@@ -564,10 +590,11 @@
   const restored = opts.compact ? (neural() ? false : seeded()) : restoreSaved();
   renderClusters(""); renderSaved(); renderToday();
   rebuild(true);
+  if (st.three && !restored && !mapView() && !neural() && !isCosmos()) deepenNotes();   // a new 3D layout starts with depth
   if (mapView()) alpha = 0;   // rebuild() above laid it out
   else if (neural()) { brainLayout(false); if (st.angles.neural === "flat") st.three = false; alpha = 0; }
   else if (isCosmos()) { if (!cos.bodies.length) seedCosmos(); cosmosCapture(); alpha = 0.6; }
-  else if (restored) alpha = 0.05;   // known layout: settle gently instead of re-exploding
+  else if (restored) alpha = settleFrom(0.05);   // known layout: settle gently instead of re-exploding
   else for (let i = 0; i < 120 && alpha > 0.005; i++) tick();   // pre-settle so the first frame isn't a hairball
   // Today's picks and achievements take ~85 ms to work out: do it once the graph is on screen, not during the opening zoom
   let gameTimer = 0;
