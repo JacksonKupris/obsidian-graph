@@ -32,7 +32,7 @@
   };
   // Mount the library's view for `key` (once, and again when the data it was built from changed), show it, keep it level
   // with the pane and with the selection, and put its stat line in the status. inputs() is what the view takes beyond the data.
-  function libDraw(key, libView, inputs) {
+  function libDraw(key, libView, inputs, remounted) {
     if (!LIBV.host) { LIBV.host = document.createElement("div"); LIBV.host.className = "vg-lib"; wrap.insertBefore(LIBV.host, wrap.firstChild); }
     const arrived = LIBV.key !== key;
     if (arrived) {
@@ -46,7 +46,12 @@
       if (deepOf()) LIBV.handle.tilt(true);   // a scene the library opens flat (Radar, Heat clock) is lifted for 3D; its Flat button comes back through onTilt
     }
     cv.style.visibility = "hidden";   // the plugin's canvas has nothing to show under the library's
-    const size = W + "x" + H; if (size !== LIBV.size) { LIBV.size = size; LIBV.handle.resize(); }
+    const size = W + "x" + H;
+    if (size !== LIBV.size) {
+      LIBV.size = size; LIBV.handle.resize();
+      // a view built for the pane's old shape (the Heat clock's dials, side by side or stacked) is mounted again; once, never in a loop
+      if (!remounted && !LIBV.handle.fits()) { libDrop(); return libDraw(key, libView, inputs, true); }
+    }
     // the same rings as the plugin's own views (drawAttention), drawn by the library over its notes; attentionOf() is a new Map whenever the notes change
     const want = st.layers.attention ? attentionOf() : null;
     if (want !== LIBV.marked) { LIBV.marked = want; LIBV.handle.mark(want, "needs attention"); }

@@ -74,6 +74,20 @@ const FLAT = ["radar", "clock"];   // scenes the library opens flat, with their 
       if (v === "foodweb") ok(flatHelp, `${v}: has a help button in 2D`);
       ok((await tab.ev(`[...${D}.P.values()].filter(p => p.a > 0).length`)) > 0, `${v}: the flat picture has notes to click again`);
     }
+    // the Heat clock's dials are side by side in a wide pane and stacked in a tall one, also when the pane changes while it is open
+    await tab.ev(`${D}.setView("clock")`); await sleep(900); await press("3d");
+    const dials = () => tab.ev(`(() => { const h = ${handle}; return { stacked: h.api.vertical(), fits: h.fits(), lifted: h.tilt() }; })()`);
+    for (const [w, h, stacked] of [[1200, 800, false], [400, 860, true], [1200, 800, false]]) {
+      await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(1500);
+      const got = await dials();
+      ok(got.stacked === stacked && got.fits && got.lifted, `clock at ${w}x${h}: stacked ${stacked}, fits, still in 3D ${JSON.stringify(got)}`);
+    }
+    // left, resized while away, and opened again
+    await tab.ev(`${D}.setView("2d")`); await sleep(700);
+    await tab.send("Emulation.setDeviceMetricsOverride", { width: 400, height: 860, deviceScaleFactor: 1, mobile: false }); await sleep(900);
+    await tab.ev(`${D}.setView("clock")`); await sleep(1500);
+    ok((await dials()).stacked && (await dials()).fits, "clock opened again in a narrowed pane is stacked");
+
     const errs = await tab.ev("window.__errs");
     ok(!errs.length, "page errors: " + errs.join("; "));
   } catch (e) { fails.push(e.stack || e.message); }
