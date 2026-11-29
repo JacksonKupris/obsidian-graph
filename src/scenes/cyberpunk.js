@@ -16,7 +16,8 @@
   }
   const litLevel = n => { const a = activity(n); return staleFor(n, Q.stale_days) ? 0 : a > 0.3 ? 2 : 1; };
   scene("cyberpunk", {
-    name: "Cyberpunk", icon: "cyberpunk", fps: 30, phoneFps: 30, restFps: 30, own3d: true,   // a frame only adds what moves, so a phone can afford it, and fast rain judders below 30
+    name: "Cyberpunk", icon: "cyberpunk", fps: 30, phoneFps: 30, restFps: 30,   // a frame only adds what moves, so a phone can afford it, and fast rain judders below 30
+    deep: { view: "cyberpunk", inputs: () => ({}) },   // 3D is the library's city, which a drag turns
     menu: "see", hint: "A rain-soaked neon city: topics are districts, notes are towers, stale ones go dark",
     toast: "Cyberpunk — a district per topic. Height is how relied-on a note is, lit windows how active, dark towers are stale, pink beacons are open tasks, the spire is the topic's map, stalls are notes with no topic",
     layout(geo) {
@@ -54,12 +55,10 @@
       // a phone paints the kept picture a little softer and with a margin around the screen, so it can be slid under a finger
       const phone = MOBILE && !reduced, mx = phone ? W * 0.4 : 0, my = phone ? H * 0.25 : 0, ld = phone ? Math.min(dpr, 1.5) : dpr;
       const shown = n => n && mapShown(n), F = facades(), onScreen = (x, w) => x + w > -20 - mx && x < W + mx + 20;
-      // 3D: each street further back is smaller and nearer the horizon. 2D: the same city, flat on.
-      const deep = st.angles.cyberpunk === "tilt3d", vy = H * 0.16, depthOf = row => deep ? 0.42 + 0.58 * Math.pow((row + 1) / Math.max(1, D.rows), 1.25) : 1;
-      const at = (x, y, row) => { const q = scr(x, y, R), sc = depthOf(row); return { x: W / 2 + (q.x - W / 2) * sc, y: vy + (q.y - vy) * sc }; };
+      const at = (x, y) => scr(x, y, R);
       // what the kept picture depends on: the camera, what's selected, and each tower's showing, lit, stale and tasks
       let sig = 0; for (const b of D.blds) { const n = b.n; sig = (Math.imul(sig, 31) + (shown(n) ? 1 + (!litSet || litSet.has(n.id) ? 2 : 0) + litLevel(n) * 4 + (n.tasks > 0 ? 16 : 0) : 0)) | 0; }
-      const size = [W, H, dpr].join("x"), key = [k.toFixed(4), cam.tx.toFixed(1), cam.ty.toFixed(1), cam.yaw.toFixed(3), cam.pitch.toFixed(3), deep, st.selected || "", sig].join("|");
+      const size = [W, H, dpr].join("x"), key = [k.toFixed(4), cam.tx.toFixed(1), cam.ty.toFixed(1), cam.yaw.toFixed(3), cam.pitch.toFixed(3), st.selected || "", sig].join("|");
       const kept = CP.city && CP.city.map === D && CP.city.size === size ? CP.city : null;
       // a repaint is the long frame a finger feels, so a phone doesn't repaint while the camera moves: it slides and scales the kept
       // picture, and repaints once the camera has stopped, or when it would run out of picture
@@ -77,10 +76,10 @@
         let row = -1; const finishRow = r => { if (r < 0) return;
           ctx.fillStyle = "rgba(38,10,60,.2)"; ctx.fillRect(-mx, -my, W + 2 * mx, H + 2 * my);   // the haze: everything further away has passed under this once more
           // the street: wet asphalt, with the district's neon smeared into it
-          D.districts.forEach(d => { if (d.row !== r) return; const p = at(d.x0 - 30, d.base, d.row), wpx = CP.DW * k * depthOf(d.row), hpx = CP.STREET * k * depthOf(d.row); if (!onScreen(p.x, wpx)) return; const wet = ctx.createLinearGradient(0, p.y, 0, p.y + hpx); wet.addColorStop(0, hexMix(d.neon, "#0b0716", 0.72)); wet.addColorStop(1, "#07040f"); ctx.fillStyle = wet; ctx.fillRect(p.x, p.y, wpx, hpx);
+          D.districts.forEach(d => { if (d.row !== r) return; const p = at(d.x0 - 30, d.base), wpx = CP.DW * k, hpx = CP.STREET * k; if (!onScreen(p.x, wpx)) return; const wet = ctx.createLinearGradient(0, p.y, 0, p.y + hpx); wet.addColorStop(0, hexMix(d.neon, "#0b0716", 0.72)); wet.addColorStop(1, "#07040f"); ctx.fillStyle = wet; ctx.fillRect(p.x, p.y, wpx, hpx);
             topicLabel(d.c, clip(shortName(d.c), 30), p.x + wpx / 2, p.y + hpx * 0.55, wpx * 0.9, hexMix(d.neon, "#ffffff", 0.5), "#07040f"); }); };
         for (const b of D.blds) { if (b.row !== row) { finishRow(row); row = b.row; } const n = b.n; if (!shown(n)) continue;
-          const kk = k * depthOf(b.row), p = at(b.x, b.base, b.row), wpx = b.w * kk, hpx = b.h * kk, top = p.y - hpx; if (!onScreen(p.x, wpx)) { P.set(n.id, { x: p.x + wpx / 2, y: p.y - hpx / 2, r: 0.1, s: 1, depth: 0, a: 0 }); continue; }
+          const kk = k, p = at(b.x, b.base), wpx = b.w * kk, hpx = b.h * kk, top = p.y - hpx; if (!onScreen(p.x, wpx)) { P.set(n.id, { x: p.x + wpx / 2, y: p.y - hpx / 2, r: 0.1, s: 1, depth: 0, a: 0 }); continue; }
           const on = !litSet || litSet.has(n.id), level = b.kind === "spire" ? 2 : litLevel(n), dark = level === 0, flick = dark ? 0.85 : 1, own = rects.length;
           rects.push([p.x, top, p.x + wpx, p.y]);
           ctx.globalAlpha = on ? b.dim : 0.2;
@@ -128,7 +127,7 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       // traffic: each district's air lane, as busy as the district
       ctx.globalAlpha = 0.85; ctx.lineWidth = Math.max(0.8, 1.8 * k);
-      for (const [sign, col] of [[1, "#f87171"], [-1, "#e0f2fe"]]) { ctx.strokeStyle = col; ctx.beginPath(); CP.cars.forEach(c => { const dir = Math.sign(c.v); if (dir !== sign) return; const u = ((c.u + c.v * t) % 1 + 1) % 1, p = at(c.d.x0 + u * c.d.span, c.d.base - c.lane, c.d.row); if (!onScreen(p.x, 1)) return; const len = Math.max(3, 18 * k * depthOf(c.d.row)); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - dir * len, p.y); }); ctx.stroke(); }
+      for (const [sign, col] of [[1, "#f87171"], [-1, "#e0f2fe"]]) { ctx.strokeStyle = col; ctx.beginPath(); CP.cars.forEach(c => { const dir = Math.sign(c.v); if (dir !== sign) return; const u = ((c.u + c.v * t) % 1 + 1) % 1, p = at(c.d.x0 + u * c.d.span, c.d.base - c.lane, c.d.row); if (!onScreen(p.x, 1)) return; const len = Math.max(3, 18 * k); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - dir * len, p.y); }); ctx.stroke(); }
       ctx.globalAlpha = 1;
       // rain, in one stroke
       ctx.strokeStyle = "rgba(186,230,253,.22)"; ctx.lineWidth = 1; ctx.beginPath(); const drops = opts.compact ? 40 : MOBILE ? 70 : 170, fall = reduced ? 0 : t;

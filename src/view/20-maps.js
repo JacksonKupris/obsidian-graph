@@ -60,19 +60,14 @@
     today() { const hold = realNotes().filter(n => n.tasks > 0 && (n.taskAge ?? 0) > 90), o = topBy(hold, n => n.taskAge);
       return o ? { text: `${hold.length} notes have tasks waiting 90+ days · oldest: ${o.name} (${o.taskAge} days)`, label: "Triage", run: startTriage } : null; } });
   scene("foodweb", { name: "Food web", icon: "leaf", menu: "notes", hint: "Which notes feed which; stale ones others rely on are endangered",
+    // 3D is the library's layers in space. Levels come from the direction of the written links, through one converter
+    // (webForViews); with no host index (the test page) no link has a direction, so every note sits at level 1.
+    deep: { view: "foodweb", inputs: () => ({ web: VGScience.webForViews(directedNotes() || VGScience.directedGraph(sciNotes().map(n => n.id), [])) }) },
     toast: "Food web — producers (relied on, rarely link out) at the bottom, logs and plans at the top; red rings are relied-on notes gone stale",
     layout: geo => foodwebLayout(geo), draw: now => drawFoodweb(now),
     legend: item => item("↑", "height is trophic level, the base at the bottom") + item("<b style='color:#f87171'>◯</b>", "endangered: relied on, stale"),
     today() { const ks = keystones(), x = ks[0];
       return x ? { text: `Keystone at risk: ${x.n.name} · ${x.deps} notes depend on it, unchanged for ${x.n.age} days (${ks.length} like it)`, label: "Review", run: () => { reveal(x.n.id); } } : null; } });
-  // A view from the graphs library draws on its own canvas laid over this one (src/scenes/library.js is its host side). The
-  // state and the way out are here, in the renderer's scope, so drawView can put it away when any other view is drawn.
-  const LIBV = { host: null, key: null, handle: null, selected: undefined, size: "", marked: undefined };
-  function libDrop() { if (LIBV.handle) LIBV.handle.dispose(); LIBV.handle = null; LIBV.key = null; }   // the next draw mounts the library view again
-  function libHide() {
-    if (!LIBV.host || LIBV.host.hidden) return;
-    LIBV.host.hidden = true; cv.style.visibility = ""; LIBV.key = null;   // the library's canvas stays mounted: the next visit starts where this one stopped
-  }
   /*@scenes*/
   // scenes written in notes (the plugin collects every ```vault-graph-scene block into DATA.scenes); a block with
   // errors still draws from the words it got right, and its note shows the errors
@@ -218,7 +213,7 @@
   const spaceOn = (v = st.view) => isSpace(v) && st.angles[v] !== "flat";
   function enterSpace(v = st.view) { st.three = spaceOn(v); cam.spin = null; cv.style.cursor = st.three ? "grab" : "default"; return st.three ? (SCENES[v] && SCENES[v].home) || SPACE_HOME : { yaw: 0, pitch: 0 }; }   // home: the angle a scene asks to open at
   const laySpace = () => { animateTo({ ...enterSpace(), d: 0 }, 600); afterMorph(() => fit(mapFitPred(), 600), 650); };
-  const leansBack = () => !isGame() && !isSpace() && !(SCENES[st.view] && SCENES[st.view].own3d) && !isoAngle() && !neural() && !weather3D() && st.view !== "2d" && st.view !== "3d" && st.angles[st.view] === "tilt3d";
+  const leansBack = () => !isGame() && !isSpace() && !(SCENES[st.view] && SCENES[st.view].deep) && !isoAngle() && !neural() && !weather3D() && st.view !== "2d" && st.view !== "3d" && st.angles[st.view] === "tilt3d";
   function dimOf() {
     const v = st.view, angle = isoAngle();
     if (v === "2d" || v === "3d") return v;
@@ -229,6 +224,7 @@
   }
   function setDim(d) {
     const v = st.view; if (isGame() || d === dimOf()) return;
+    if (d === "3d" && SCENES[v] && SCENES[v].deep && !GL.ok()) return toast("3D needs WebGL, which isn't available here", "warn");
     if (v === "2d" || v === "3d") return setView(d);
     if (isoAngle()) { const own = SCENES[v].iso; st.angles[v] = d === "2d" ? "flat" : own === true ? "iso" : own; fit(null); }
     else if (neural()) { st.angles.neural = d === "2d" ? "flat" : "3d"; layNeural(); brainLayout(true); }

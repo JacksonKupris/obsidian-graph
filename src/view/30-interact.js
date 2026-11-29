@@ -609,7 +609,7 @@
   function renderLegend() {
     if (mapView()) {
       const item = (sw, t) => `<span class="vg-lg-item">${sw}${t}</span>`;
-      $(".vg-legend").innerHTML = (SCENES[st.view].legend ? SCENES[st.view].legend(item) : "") + (SCENES[st.view].lib ? "" : attentionLegend());
+      $(".vg-legend").innerHTML = deepOf() ? "" : (SCENES[st.view].legend ? SCENES[st.view].legend(item) : "") + (SCENES[st.view].lib ? "" : attentionLegend());
       inkLegend();
       return;
     }
