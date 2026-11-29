@@ -192,7 +192,7 @@
     const q = (filter || "").toLowerCase(), max = Math.max(...DATA.clusters.map(c => c.size));
     $(".vg-clusters").innerHTML = DATA.clusters.filter(c => !q || [c.name, c.label || "", c.keywords || "", ...c.core].some(x => x.toLowerCase().includes(q)))
       .map(c => {
-        const off = st.hiddenClusters.has(c.id), ms = nodes.filter(n => n.cluster === c.id);
+        const off = st.hiddenClusters.has(c.id), ms = topicNotes(c.id);   // the notes its size counts
         const healthy = ms.length ? Math.round(100 * ms.filter(n => n.words >= Q.stub_words && !staleFor(n, Q.stale_days) && n.broken === 0).length / ms.length) : 0;
         return `<div class="vg-cluster ${off ? "is-off" : ""}" data-c="${c.id}">
           ${VGParts.item({ cls: "vg-cl-main", attrs: `data-c="${c.id}" title="Show this topic"`, lead: `<span class="vg-dot" style="background:${colorOf(c.id)}"></span>`, title: `<span><b>${esc(clusterName(c.id))}</b></span>`, mid: `<span class="vg-bar"><i style="width:${Math.max(4, 100 * c.size / max)}%;background:${colorOf(c.id)}"></i></span>`, sub: `${plural(c.size, "note")} · ${healthy}% healthy (not a stub or stale, no broken links)${c.keywords ? ` · <i>${esc(c.keywords)}</i>` : ""} · ${c.core.map(esc).join(", ")}` })}
