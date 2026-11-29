@@ -8,7 +8,7 @@
   function libHide() {
     if (!LIBV.host || LIBV.host.hidden) return;
     LIBV.host.hidden = true; cv.style.visibility = ""; LIBV.key = null;   // the library's canvas stays mounted: the next visit starts where this one stopped
-    renderLegend(); renderToday();   // both were the library picture's
+    renderLegend(); renderToday(); syncViewHelp();   // all three follow the picture on screen
   }
   // A view whose 3D is a scene from the graphs library (deep: { view, inputs() }): 3D lays that scene over the canvas, where a
   // drag turns it. 2D is the plugin's own flat picture, and so is a Time-lapse (the library's scene has no dates to play).
@@ -51,7 +51,7 @@
     if (want !== LIBV.marked) { LIBV.marked = want; LIBV.handle.mark(want, "needs attention"); }
     if (st.selected !== LIBV.selected) { LIBV.selected = st.selected; LIBV.handle.update({ selected: st.selected || null }); }
     setSceneStat(LIBV.handle.stat());
-    if (arrived) { renderLegend(); renderToday(); }   // both come from the library's picture once it is up
+    if (arrived) { renderLegend(); renderToday(); syncViewHelp(); }   // all three follow the library's picture once it is up
   }
   const libToday = () => (LIBV.handle && LIBV.key === st.view ? LIBV.handle.today() : null);
   const libApi = () => ({ handle: () => LIBV.handle, host: () => LIBV.host, hidden: () => !LIBV.host || LIBV.host.hidden, drop: libDrop });

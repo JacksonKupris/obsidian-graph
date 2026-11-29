@@ -30,6 +30,9 @@ const VIEWS = ["foodweb", "cyberpunk"];
       const deep = await shown();
       ok(deep.lib && deep.view === v && !deep.leans && !deep.flat, `${v}: 3D shows a real 3D scene, not the leaning picture ${JSON.stringify(deep)}`);
       if (!deep.lib) continue;
+      // the 3D scene explains itself (its legend and Insights): the flat picture's help button would sit on that legend
+      const help = () => tab.ev(`(() => { const b = ${q(".vg-viewhelp")}; return !!b && !b.hidden && b.getClientRects().length > 0; })()`);
+      ok(!(await help()), `${v}: the flat picture's help button is not over the 3D scene`);
       const before = await tab.ev(`${handle}.turn()`);
       const [x, y] = await tab.ev(`(() => { const b = ${q(".vg-lib canvas")}.getBoundingClientRect(); return [b.left + b.width * 0.75, b.top + b.height * 0.75]; })()`);
       const over = await tab.ev(`!!(document.elementFromPoint(${x}, ${y}) || {}).closest?.(".vg-lib")`);
@@ -56,6 +59,7 @@ const VIEWS = ["foodweb", "cyberpunk"];
       await press("2d");
       const back = await shown();
       ok(!back.lib && back.flat && !back.leans, `${v}: 2D gives the flat picture back ${JSON.stringify(back)}`);
+      if (v === "foodweb") ok(await help(), `${v}: and its help button`);
       ok((await tab.ev(`[...${D}.P.values()].filter(p => p.a > 0).length`)) > 0, `${v}: the flat picture has notes to click again`);
     }
     const errs = await tab.ev("window.__errs");
