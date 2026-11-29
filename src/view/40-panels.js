@@ -724,9 +724,14 @@
     const md = `---\ncreated: ${today()}\n---\n# Map — ${title} ${today()}\n\n` + Object.entries(groups).map(([c, ms]) => `## ${clusterName(+c)}\n${ms.map(m => `- ${mdLink(m)}`).join("\n")}`).join("\n\n") + "\n";
     write(`${FOLDERS.inbox}/Map — ${title} ${today()}.md`, md, "create", "Map");
   }
-  async function saveImage() {
+  // What is on screen as a PNG: the library's canvas when its picture is up (the plugin's own is hidden then), else this one.
+  async function picture() {
     draw(performance.now());
-    const blob = await new Promise(res => cv.toBlob(res, "image/png"));
+    if (libShown() && LIBV.handle) return (await fetch(LIBV.handle.snapshot())).blob();
+    return new Promise(res => cv.toBlob(res, "image/png"));
+  }
+  async function saveImage() {
+    const blob = await picture();
     if (!blob) { toast("Couldn't capture the image", "warn"); return; }
     const name = `Vault Graph ${today()} ${new Date().toTimeString().slice(0, 5).replace(":", "")}.png`;
     if (opts.saveBinary) {

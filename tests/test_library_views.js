@@ -181,10 +181,9 @@ const env = require("./env");
     const wrote = await tab.ev(`window.__links || []`);
     ok(wrote.length === 1 && /slime mould/.test(wrote[0][2]), `confirming writes the link once: ${JSON.stringify(wrote)}`);
 
-    // Cyberpunk: the library's 3D city, hidden beside the plugin's own until it has been looked at; a real click on a tower selects its note
-    ok(await tab.ev(`!!${D}.scenes()["cyberpunk-lib"] && !!${D}.scenes().cyberpunk`), "the plugin has its own Cyberpunk and a scene for the library's");
-    await tab.ev(`${D}.setView("cyberpunk-lib")`); await sleep(1900); await calm();
-    const city = `${D}.scenes()["cyberpunk-lib"].api`;
+    // Cyberpunk in 3D: the library's city; a real click on a tower selects its note
+    await tab.ev(`${D}.setView("cyberpunk")`); await sleep(900); await tab.ev(`${q('[data-dim="3d"]')}.click()`); await sleep(1900); await calm();
+    const city = `${D}.scenes().city.api`;   // one library host, whichever view is on it
     await tab.ev(`${city}.handle().api.hold()`);
     const towers = await tab.ev(`${city}.handle().api.towers()`);
     ok(towers >= 10, `the library builds towers from the plugin's notes (${towers})`);
@@ -269,9 +268,8 @@ const env = require("./env");
     }
 
     // Food web (3D): hidden beside the plugin's own; the levels come from the plugin's converter (webForViews), one place
-    ok(await tab.ev(`!!${D}.scenes()["foodweb-lib"] && !!${D}.scenes().foodweb`), "the plugin has its own Food web and a scene for the library's");
-    await tab.ev(`${D}.setView("foodweb-lib")`); await sleep(1900); await calm();
-    const fw = `${D}.scenes()["foodweb-lib"].api`;
+    await tab.ev(`${D}.setView("foodweb")`); await sleep(900); await tab.ev(`${q('[data-dim="3d"]')}.click()`); await sleep(1900); await calm();
+    const fw = `${D}.scenes().city.api`;
     ok((await tab.ev(`${fw}.handle().api.notes()`)) >= 3, "the library builds spheres from the plugin's notes");
     const fstat = await tab.ev(`${fw}.handle().stat()`);
     ok(/^mean level [0-9.]+ · top [0-9.]+ · incoherence [0-9.]+ · [0-9]+ endangered notes?$/.test(fstat) && (await tab.ev(`${q(".vg-status")}.innerText`)).includes(fstat), `its stat line is the plugin's status: ${fstat}`);

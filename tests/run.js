@@ -145,6 +145,7 @@ const steps = [
   ["test_cyberpunk.js", [path.join(__dirname, "test_cyberpunk.js"), ...env.args]],
   ["test_timelapse.js", [path.join(__dirname, "test_timelapse.js"), ...env.args]],
   ["test_dimensions.js", [path.join(__dirname, "test_dimensions.js"), ...env.args]],
+  ["test_3d_real.js", [path.join(__dirname, "test_3d_real.js"), ...env.args]],
   ["test_born_date.js", [path.join(__dirname, "test_born_date.js")]],
   ["test_hq_reactions.js", [path.join(__dirname, "test_hq_reactions.js"), ...env.args]],
   ["test_hq_brain.js", [path.join(__dirname, "test_hq_brain.js"), ...env.args]],
