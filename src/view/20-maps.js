@@ -35,6 +35,8 @@
   const realNotes = () => nodes.filter(n => !special(n) && !n.ghost);
   scene("subway", { name: "Subway", icon: "subway", menu: "see", hint: "Each topic as a line of its notes",
     toast: "Subway — each topic is a line of its notes",
+    // 3D is the library's Subway: this same map with each line on a level of its own. The map is worked out here, once, for both.
+    deep: { view: "subway", inputs: () => ({ subway: subwayShown() }) },
     layout: geo => subwayLayout(geo), draw: now => drawSubway(now), fit: n => mapCache.subway && mapCache.subway.stations.has(n.id),
     legend: item => item(`<i class="vg-lg-line" style="height:4px;background:${colorOf(0)}"></i>`, "line = topic") + item(`<i class="vg-lg-stn"></i>`, "note") + (mapCache.subway && [...mapCache.subway.stations.values()].some(interchange) ? item(`<i class="vg-lg-stn is-x"></i>`, "connects topics") : ""),
     today() { if (!mapCache.subway) return null; const sum = l => l.stops.reduce((a, id) => a + (byId[id].recent || 0), 0), L = topBy(mapCache.subway.lines, sum);
@@ -551,6 +553,12 @@
   }
   const fitCache = new Map();
 
+  // the stops and lines the flat map draws: notes the filters hide are left out, and so is a line with one stop left
+  function subwayShown() {
+    const S = mapCache.subway, shown = id => visible(byId[id]);
+    return { lines: S.lines.map(l => ({ c: l.c, name: shortName(l.c), stops: l.stops.filter(shown) })).filter(l => l.stops.length > 1),
+      stations: [...S.stations.values()].filter(s => shown(s.id)).map(({ id, x, y }) => ({ id, x, y })) };
+  }
   function drawSubway(now) {
     const { R, litSet: lit0, font, k } = mapFrame(), S = mapCache.subway;
     // only dim when something lit is actually on the map (a note that isn't a station would grey out everything)
