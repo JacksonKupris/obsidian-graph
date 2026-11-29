@@ -122,6 +122,7 @@ const steps = [
   ["test_cdp.js", [path.join(__dirname, "test_cdp.js")]],
   ["test_subway_framing.js", [path.join(__dirname, "test_subway_framing.js")]],
   ["test_plugin_rules.js", [path.join(__dirname, "test_plugin_rules.js")]],
+  ["test_matrix_key.js", [path.join(__dirname, "test_matrix_key.js")]],
   ["test_sidebar_words.js", [path.join(__dirname, "test_sidebar_words.js")]],
   ["test_status_clear.js", [path.join(__dirname, "test_status_clear.js")]],
   ["test_well_linked.js", [path.join(__dirname, "test_well_linked.js")]],
