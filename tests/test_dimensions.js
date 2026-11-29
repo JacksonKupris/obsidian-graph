@@ -35,11 +35,11 @@ const env = require("./env");
     }
     out.forEach(x => fails.push(x));
     // in 3D a real click lands on the note under the pointer: the perspective is undone for the hit test
-    await tab.ev(`${D}.setView("radar")`); await sleep(1200); await tab.ev(`${q('[data-dim="3d"]')}.click()`); await sleep(500); await tab.ev(`${D}.drawNow()`);
-    const tilted = await tab.ev(`${q(".vg-cv")}.classList.contains("is-tilt3d")`); check(tilted, "radar in 3D doesn't lean back");
+    await tab.ev(`${D}.setView("subway")`); await sleep(1200); await tab.ev(`${q('[data-dim="3d"]')}.click()`); await sleep(500); await tab.ev(`${D}.drawNow()`);
+    const tilted = await tab.ev(`${q(".vg-cv")}.classList.contains("is-tilt3d")`); check(tilted, "Subway in 3D doesn't lean back");
     // find where on the screen a note ended up by asking: move the real mouse, read where the browser says it is on the canvas
     const target = await tab.ev(`(() => { const cv = ${q(".vg-cv")}; let best = null; ${D}.P.forEach((p, id) => { if (p.a > 0.5 && p.r > 3 && !best && p.x > cv.clientWidth * 0.3 && p.x < cv.clientWidth * 0.7 && p.y > cv.clientHeight * 0.35 && p.y < cv.clientHeight * 0.7) best = { id, x: p.x, y: p.y }; }); return best; })()`);
-    check(target, "no note in the middle of Radar to click");
+    check(target, "no note in the middle of Subway to click");
     if (target) {
       await tab.ev(`window.__at = null; ${q(".vg-cv")}.addEventListener("pointermove", e => { window.__at = [e.offsetX, e.offsetY]; }, true)`);
       let sx = target.x + 300, sy = target.y + 80;

@@ -7,7 +7,8 @@ const fs = require("fs"), path = require("path");
 const { sleep, checks, finish, openPage } = require("./kit");
 const env = require("./env");
 const SHOTS = process.argv.includes("--shots") && process.argv[process.argv.indexOf("--shots") + 1];
-const VIEWS = ["foodweb", "cyberpunk"];
+const VIEWS = ["foodweb", "cyberpunk", "radar", "clock"];
+const FLAT = ["radar", "clock"];   // scenes the library opens flat, with their own Tilt / Flat button
 (async () => {
   const tab = await openPage({ html: env.page(), width: 1200, height: 800 });
   const { fails, ok } = checks();
@@ -26,12 +27,13 @@ const VIEWS = ["foodweb", "cyberpunk"];
       const flat = await shown();
       ok(!flat.lib && flat.flat && !flat.leans, `${v}: 2D shows the plugin's flat picture ${JSON.stringify(flat)}`);
       const flatPicture = await picture();
+      const help = () => tab.ev(`(() => { const b = ${q(".vg-viewhelp")}; return !!b && !b.hidden && b.getClientRects().length > 0; })()`);
+      const flatHelp = await help();
       await press("3d");
       const deep = await shown();
       ok(deep.lib && deep.view === v && !deep.leans && !deep.flat, `${v}: 3D shows a real 3D scene, not the leaning picture ${JSON.stringify(deep)}`);
       if (!deep.lib) continue;
       // the 3D scene explains itself (its legend and Insights): the flat picture's help button would sit on that legend
-      const help = () => tab.ev(`(() => { const b = ${q(".vg-viewhelp")}; return !!b && !b.hidden && b.getClientRects().length > 0; })()`);
       ok(!(await help()), `${v}: the flat picture's help button is not over the 3D scene`);
       const before = await tab.ev(`${handle}.turn()`);
       const [x, y] = await tab.ev(`(() => { const b = ${q(".vg-lib canvas")}.getBoundingClientRect(); return [b.left + b.width * 0.75, b.top + b.height * 0.75]; })()`);
@@ -51,6 +53,15 @@ const VIEWS = ["foodweb", "cyberpunk"];
       ok(!!(await tab.ev(`!!${D}.replay()`)) && !playing.lib && playing.flat, `${v}: Time-lapse is visible ${JSON.stringify(playing)}`);
       await tab.ev(`if (${D}.replay()) ${q(".vg-time-close")}.click()`); await sleep(900);
       ok((await shown()).view === v, `${v}: closing Time-lapse brings the 3D scene back`);
+      // the scene's own Flat button is the same switch: the plugin goes to 2D with it
+      if (FLAT.includes(v)) {
+        const pressedFlat = await tab.ev(`(() => { const b = [...${q(".vg-lib")}.querySelectorAll("button")].find(x => x.textContent.trim() === "Flat"); if (b) b.click(); return !!b; })()`); await sleep(900);
+        const after = await shown();
+        ok(pressedFlat && !after.lib && after.flat && (await tab.ev(`${q('[data-dim="2d"]')}.getAttribute("aria-pressed")`)) === "true", `${v}: the scene's Flat button switches to 2D ${JSON.stringify({ pressedFlat, after })}`);
+        await press("3d");
+        const turnedAgain = await tab.ev(`${handle}.tilt()`);
+        ok((await shown()).view === v && turnedAgain, `${v}: 3D again is lifted, not the flat dial`);
+      }
       // leaving and coming back keeps 3D
       await tab.ev(`${D}.setView("2d")`); await sleep(900);
       ok(!(await shown()).lib, `${v}: the graph isn't under the 3D scene`);
@@ -59,12 +70,13 @@ const VIEWS = ["foodweb", "cyberpunk"];
       await press("2d");
       const back = await shown();
       ok(!back.lib && back.flat && !back.leans, `${v}: 2D gives the flat picture back ${JSON.stringify(back)}`);
-      if (v === "foodweb") ok(await help(), `${v}: and its help button`);
+      ok((await help()) === flatHelp, `${v}: and its help button, as before`);
+      if (v === "foodweb") ok(flatHelp, `${v}: has a help button in 2D`);
       ok((await tab.ev(`[...${D}.P.values()].filter(p => p.a > 0).length`)) > 0, `${v}: the flat picture has notes to click again`);
     }
     const errs = await tab.ev("window.__errs");
     ok(!errs.length, "page errors: " + errs.join("; "));
   } catch (e) { fails.push(e.stack || e.message); }
   await tab.close();
-  finish(fails, "Food web and Cyberpunk are really 3D: a drag turns them, 2D is the flat picture", "real 3D views");
+  finish(fails, "Food web, Cyberpunk, Radar and Heat clock are really 3D: a drag turns them, 2D is the flat picture", "real 3D views");
 })();

@@ -39,10 +39,11 @@
       if (LIBV.handle && LIBV.handle.view !== libView) libDrop();
       if (!LIBV.handle) {
         LIBV.host.innerHTML = "";
-        LIBV.handle = VaultGraphViews.mountViews(LIBV.host, { view: libView, data: DATA, inputs: inputs(), onOpen: libOpen, onAction: (a, d) => (LIB_ACTIONS[a] || (() => {}))(d), theme: libTheme(), motion: true });
+        LIBV.handle = VaultGraphViews.mountViews(LIBV.host, { view: libView, data: DATA, inputs: inputs(), onOpen: libOpen, onAction: (a, d) => (LIB_ACTIONS[a] || (() => {}))(d), onTilt: on => setDim(on ? "3d" : "2d"), theme: libTheme(), motion: true });
         LIBV.selected = undefined; LIBV.size = ""; LIBV.marked = undefined;
       }
       LIBV.key = key; LIBV.host.hidden = false;
+      if (deepOf()) LIBV.handle.tilt(true);   // a scene the library opens flat (Radar, Heat clock) is lifted for 3D; its Flat button comes back through onTilt
     }
     cv.style.visibility = "hidden";   // the plugin's canvas has nothing to show under the library's
     const size = W + "x" + H; if (size !== LIBV.size) { LIBV.size = size; LIBV.handle.resize(); }

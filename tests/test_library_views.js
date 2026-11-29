@@ -235,10 +235,9 @@ const env = require("./env");
       }
     }
 
-    // Radar: the library's first flat view, hidden beside the plugin's own; a real click on a blip selects its note
-    ok(await tab.ev(`!!${D}.scenes()["radar-lib"] && !!${D}.scenes().radar`), "the plugin has its own Radar and a scene for the library's");
-    await tab.ev(`${D}.setView("radar-lib")`); await sleep(1900); await calm();
-    const rad = `${D}.scenes()["radar-lib"].api`;
+    // Radar: its 3D is the library's, lifted; a real click on a blip selects its note
+    await tab.ev(`${D}.setView("radar")`); await sleep(900); await tab.ev(`${q('[data-dim="3d"]')}.click()`); await sleep(1900); await calm();
+    const rad = `${D}.scenes().city.api`;
     await tab.ev(`${rad}.handle().api.hold()`);
     ok((await tab.ev(`${rad}.handle().api.blips()`)) >= 1, "the library builds blips from the plugin's notes with open tasks");
     const rstat = await tab.ev(`${rad}.handle().stat()`);
@@ -252,10 +251,9 @@ const env = require("./env");
       ok((await tab.ev(`${rad}.handle().api.selected()`)) === rnote.id, "and Radar marks the same blip");
     }
 
-    // Heat clock: hidden beside the plugin's own; a real click on a cell picks its topic in the library's view
-    ok(await tab.ev(`!!${D}.scenes()["clock-lib"] && !!${D}.scenes().clock`), "the plugin has its own Heat clock and a scene for the library's");
-    await tab.ev(`${D}.setView("clock-lib")`); await sleep(1900); await calm();
-    const clk = `${D}.scenes()["clock-lib"].api`;
+    // Heat clock: its 3D is the library's; a real click on a cell picks its topic in the library's view
+    await tab.ev(`${D}.setView("clock")`); await sleep(900); await tab.ev(`${q('[data-dim="3d"]')}.click()`); await sleep(1900); await calm();
+    const clk = `${D}.scenes().city.api`;
     ok((await tab.ev(`${clk}.handle().api.rings()`)) >= 1, "the library builds rings from the plugin's rhythm");
     const hstat = await tab.ev(`${clk}.handle().stat()`);
     ok(/^[0-9]+ topics? · busiest /.test(hstat) && (await tab.ev(`${q(".vg-status")}.innerText`)).includes(hstat), `its stat line is the plugin's status: ${hstat}`);
