@@ -169,8 +169,8 @@
         sideList(saidUnlinked.slice(0, 30).map(([id, n]) => noteRow(id, `${n} daily notes`)))) : "") +
       (ghosts.length ? card("Notes to write", "linked from your notes but never created",
         sideList(ghosts.slice(0, 30).map(g => noteRow(g.id, `linked from ${plural(g.from.length, "note")}`)))) : "") +
-      (coolingHubs.length ? card("Well linked, not mentioned lately", "many notes link to them, but no daily note has mentioned them lately",
-        sideList(coolingHubs.slice(0, 30).map(n => noteRow(n.id, `${rankText(n.id)} most connecting · not in a daily note for ${DATA.recent_days} days`)))) : "") +
+      (coolingHubs.length ? card("Well linked, not mentioned lately", `${VGRules.WELL_LINKED.min} or more notes link to them, but no daily note has mentioned them lately`,
+        sideList(coolingHubs.slice(0, 30).map(n => noteRow(n.id, `${plural(n.inlinks, "note")} ${n.inlinks === 1 ? "links" : "link"} here · not in a daily note for ${DATA.recent_days} days`)))) : "") +
       `<p class="vg-muted vg-foot">${esc(sourceLine())}</p>`;
     const panel = $('[data-panel="insights"]');
     panel.innerHTML = html;
