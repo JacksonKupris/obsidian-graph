@@ -1472,7 +1472,7 @@ const VGRules = (() => {
   // A step ("Capture what's next") reads "Next: <label>"; a note's control is NEXT_NOTE.
   // how many notes must link to one before it counts as well linked
   const WELL_LINKED = { min: 3 };
-  const NEXT_NOTE = { text: "Next note", empty: "No more notes", title: "The note the vault gains most from next" };
+  const NEXT_NOTE = { text: "Next note", counted: n => `Next note · ${n} left`, empty: "No more notes", title: "Notes with broken links first, then the ones the vault gains most from" };
   const nextView = step => ({ text: `Next: ${step.label}`, aria: `Go to: ${step.label}`, label: step.label });
   // Triage Run: the open tasks a run deals, oldest first, and what a swipe scores. An older task is worth more; a run of
   // decisions multiplies it, up to five times.

@@ -719,6 +719,8 @@ function mountVaultGraph(root, DATA, opts) {
     // sits behind them: the CSS's own numbers (--vg-under-bar, --vg-today-h), read live since they change with the pane's size
     const line = v => parseFloat(getComputedStyle(wrap).getPropertyValue(v)) || 0;
     const padTop = opts.compact ? 48 : line("--vg-under-bar") + 12 + (!replay && !todayHidden.has(st.view) && todayFor(st.view) ? line("--vg-today-h") : 0), pad = opts.compact || W < 500 ? 12 : 40;
+    // the legend lies along the bottom of the canvas: frame above it
+    const lg = $(".vg-legend").getBoundingClientRect(), padBottom = !opts.compact && lg.height ? Math.max(pad, Math.min(H / 4, cv.getBoundingClientRect().bottom - lg.top + 12)) : pad;
     // a scene drawn through the iso kit: frame the turned, tilted picture, and move the camera in flat units
     const Mi = isoScene(), isoOn = !!Mi;
     if (isoOn) { let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
@@ -730,13 +732,13 @@ function mountVaultGraph(root, DATA, opts) {
       pts.forEach(q => { const u = q.x - W / 2, v = q.y - H / 2, X = Mi[0] * u + Mi[1] * v, Y = Mi[2] * u + Mi[3] * v;
         a0 = Math.min(a0, X); a1 = Math.max(a1, X); b0 = Math.min(b0, Y - 40); b1 = Math.max(b1, Y + 20); });
       if (a0 === Infinity) return;
-      const k = Math.min(opts.compact ? 1.8 : 4, Math.max(0.05, Math.min((W - 2 * pad) / Math.max(a1 - a0, 1), (H - padTop - pad) / Math.max(b1 - b0, 1))));
-      const cx = (a0 + a1) / 2 * k, cy = (b0 + b1) / 2 * k - (padTop - pad) / 2, det = Mi[0] * Mi[3] - Mi[1] * Mi[2];   // flat offset whose angled image is -(cx, cy)
+      const k = Math.min(opts.compact ? 1.8 : 4, Math.max(0.05, Math.min((W - 2 * pad) / Math.max(a1 - a0, 1), (H - padTop - padBottom) / Math.max(b1 - b0, 1))));
+      const cx = (a0 + a1) / 2 * k, cy = (b0 + b1) / 2 * k - (padTop - padBottom) / 2, det = Mi[0] * Mi[3] - Mi[1] * Mi[2];   // flat offset whose angled image is -(cx, cy)
       animateTo({ k, tx: -(Mi[3] * cx - Mi[1] * cy) / det, ty: -(-Mi[2] * cx + Mi[0] * cy) / det }, ms == null ? 500 : ms);
       return;
     }
     // what sits over the canvas is off limits too: the Cosmos dock along the bottom, the Today panel down the side
-    const padB = isCosmos() && !opts.compact ? 96 : pad, padR = pad;
+    const padB = isCosmos() && !opts.compact ? 96 : padBottom, padR = pad;
     const k = Math.min(opts.compact ? 1.8 : 4, Math.max(0.05, Math.min((W - pad - padR) / Math.max(x1 - x0, 1), (H - padTop - padB) / Math.max(y1 - y0, 1))));
     animateTo({ k, tx: -((x0 + x1) / 2 - W / 2) * k - (padR - pad) / 2, ty: -((y0 + y1) / 2 - H / 2) * k + (padTop - padB) / 2, ...(pivot || {}), d: homeD }, ms == null ? 500 : ms);
   }
