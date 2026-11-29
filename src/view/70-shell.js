@@ -80,7 +80,7 @@
     }
     palIdx = 0;
     const list = $(".vg-palette-list");
-    list.innerHTML = (q ? "" : VGParts.heading("Most influential")) + palItems.map((it, i) => it.kind === "create"
+    list.innerHTML = (q ? "" : VGParts.heading("Most connecting")) + palItems.map((it, i) => it.kind === "create"
       ? `<div class="vg-pitem" role="option" data-create data-i="${i}">${icon("plus", 14)}<span class="vg-item-main"><b>Create “${esc($(".vg-pq").value.trim())}”</b><span class="vg-item-sub">New note in ${esc(FOLDERS.inbox)}</span></span></div>`
       : it.kind === "saved"
       ? `<div class="vg-pitem" role="option" data-i="${i}">${icon("layers", 14)}<span class="vg-item-main"><b>${esc(savedViews[it.i].name)}</b><span class="vg-item-sub">Saved view</span></span></div>`
