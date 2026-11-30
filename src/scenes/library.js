@@ -21,10 +21,28 @@
     today: libToday, api: { ...libApi(), scanForViews },
   });
 
-  scene("genome-lib", {
-    name: "Genome fold (library)", icon: "genome", hidden: true, space: true, lib: true, hint: SCENES.genome.hint, legend: SCENES.genome.legend,
-    layout: () => ({ pos: new Map(), bounds: [], fold: VGScience.foldForViews(VGScience.genomeFold((DATA.strand || { rows: [] }).rows)) }),   // the fold is worked out here, once
-    draw: () => libDraw("genome-lib", "genome", () => ({ fold: mapCache["genome-lib"].fold })),
+  // Genome fold: the journals as one strand folded in space. The fold is worked out here, once per set of data, and the
+  // library draws it: folded up in 3D, a grid of days laid flat.
+  ICON.genome = '<path d="M7 3c0 6 10 6 10 9s-10 3-10 9M17 3c0 6-10 6-10 9s10 3 10 9M9.5 7.5h5M9.5 16.5h5"/>';
+  scene("genome", {
+    name: "Genome fold", icon: "genome", menu: "see", space: true, lib: true, hint: "A year of journals as one strand, folded so days that name the same notes touch",
+    toast: "Genome fold — each bead is a day of your journal, in order along the strand. A knot of one colour is a stretch of days; a gold loop joins two days far apart that name the same notes. Press a day to open its journal.",
+    layout: () => ({ pos: new Map(), bounds: [], fold: VGScience.foldForViews(VGScience.genomeFold((DATA.strand || { rows: [] }).rows)) }),
+    draw: () => libDraw("genome", "genome", () => ({ fold: mapCache.genome.fold })),
+    fit: n => { const s = DATA.strand; return !!s && s.rows.some(row => row.some(j => s.ids[j] === n.id)); },
+    legend: item => item(`<i class="vg-dot" style="background:${colorOf(0)}"></i>`, "a day; one colour a stretch") + item(`<i class="vg-lg-line" style="border-color:#facc15;opacity:1"></i>`, "loop: far-apart days, same notes") + item("●", "a note, at the days that name it"),
+    today: libToday, api: libApi(),
+  });
+
+  // Heat clock: when each topic comes up in the dailies, and how long its open tasks have waited (Radar, merged in: its saved
+  // links and settings open this, VaultGraphViews.RETIRED). It opens flat; 3D lifts the cells.
+  scene("clock", {
+    name: "Heat clock", icon: "clock", menu: "see", space: true, flatFirst: true, lib: true, hint: "When you work on what, and how long open tasks have waited",
+    toast: "Heat clock — each ring is a topic. Week and Year show when it comes up in your dailies; Waiting counts the notes whose oldest open task has waited that long, red past 90 days. Triage goes through them one by one.",
+    layout: () => ({ pos: new Map(), bounds: [] }),
+    draw: () => libDraw("clock", "clock", () => ({})),
+    fit: n => !special(n) && n.tasks > 0,
+    legend: item => item("◔", "ring = topic") + item("<i class='vg-lg-win'></i>", "week and year: hotter = more mentions") + item("<b style='color:#f87171'>●</b>", "waiting 90+ days"),
     today: libToday, api: libApi(),
   });
 

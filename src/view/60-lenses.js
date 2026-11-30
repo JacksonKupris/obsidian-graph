@@ -722,21 +722,21 @@
   const keystones = () => !mapCache.foodweb ? [] : nodes.filter(n => !special(n) && !n.ghost && !n.isolated && staleFor(n, Q.stale_days))
     .map(n => ({ n, deps: dependents(n.id).size })).filter(x => x.deps >= 3).sort((a, b) => b.deps - a.deps || b.n.age - a.n.age);
 
-  // ---------------------------------------------------------------- radar triage: the oldest waiting tasks, one note at a time
+  // ---------------------------------------------------------------- triage: the oldest waiting tasks, one note at a time
   let triage = null;
   function startTriage() {
     const q = nodes.filter(n => !special(n) && !n.ghost && n.tasks > 0).sort((a, b) => (b.taskAge ?? b.age ?? 0) - (a.taskAge ?? a.age ?? 0)).map(n => n.id);
     if (!q.length) { toast("No open tasks", "ok"); return; }
-    if (st.view !== "radar") setView("radar");
+    if (st.view !== "clock") setView("clock");
     triage = { q, i: 0 }; showTriage();
   }
   function showTriage() {
-    const bar = $(".vg-triage"); if (!triage) { bar.hidden = true; return; }
+    const bar = $(".vg-triage"); root.classList.toggle("is-triaging", !!triage); if (!triage) { bar.hidden = true; return; }
     const id = triage.q[triage.i], n = byId[id]; bar.hidden = false;
     $(".vg-triage-text").textContent = `Triage ${triage.i + 1} / ${triage.q.length} · ${n.name} · oldest task ${n.taskAge ?? n.age} days`;
     select(id); centreOn(id, 1.6);
   }
-  function stopTriage() { triage = null; $(".vg-triage").hidden = true; }
+  function stopTriage() { triage = null; showTriage(); }
   $(".vg-triage-next").onclick = () => { if (!triage) return; triage.i = (triage.i + 1) % triage.q.length; showTriage(); };
   $(".vg-triage-prev").onclick = () => { if (!triage) return; triage.i = (triage.i - 1 + triage.q.length) % triage.q.length; showTriage(); };
   $(".vg-triage-stop").onclick = () => { stopTriage(); select(null); };

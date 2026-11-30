@@ -58,21 +58,6 @@
     today() { const t = mapCache.weather && topBy(mapCache.weather.tops, x => x.a);
       return t && t.a > 0.35 ? { text: `${clusterName(t.c)} is ${t.ratio.toFixed(1)}× busier than usual in your dailies${t.storm ? " (storm this week)" : ""}`, label: mocOf[t.c] && opts.openNote ? "Open its map" : "Show topic",
         run: () => mocOf[t.c] && opts.openNote ? opts.openNote(mocOf[t.c].id, false) : focusClusters([t.c]) } : null; } });
-  scene("clock", { name: "Heat clock", icon: "clock", menu: "see", hint: "When you work on what: weekday and month dials",
-    toast: "Heat clock — when each topic comes up in your dailies, by weekday and by month",
-    deep: { view: "clock", inputs: () => ({}) },   // 3D is the library's dials lifted off the page; the counts come from DATA.rhythm
-    layout: geo => clockLayout(geo), draw: now => drawClock(now),
-    legend: item => item("◔", "ring = topic") + item("<i class='vg-lg-win'></i>", "brighter = more of its mentions") + item("↗", "click a ring for its weeks"),
-    today() { const C0 = mapCache.clock; if (!C0) return null; const wd = (new Date().getDay() + 6) % 7, xs = C0.cs.filter(x => x.wd.indexOf(Math.max(...x.wd)) === wd);
-      const day = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][wd];
-      return xs.length ? { text: `It's ${day}: usually ${xs.slice(-3).reverse().map(x => clusterName(x.c)).join(", ")}`, label: "Show them", run: () => focusClusters(xs.map(x => x.c)) } : { text: `It's ${day}: no topic peaks today`, label: "", run: null }; } });
-  scene("radar", { name: "Radar", icon: "radar", menu: "tasks", fps: 60, hint: "Open tasks as blips by how long they've waited; red = 90+ days",
-    toast: "Radar — notes with open tasks, nearer the centre the longer their oldest task has waited. Click a blip to tick tasks off",
-    deep: { view: "radar", inputs: () => ({}) },   // 3D is the library's radar lifted off the page: a column per note with open tasks
-    layout: geo => radarLayout(geo), draw: now => drawRadar(now), fit: n => !special(n) && n.tasks > 0,
-    legend: item => item("<b style='color:#22c55e'>●</b>", "note with open tasks") + item("<b style='color:#f87171'>●</b>", "oldest task 90+ days") + item("↻", "click a blip to tick off"),
-    today() { const hold = realNotes().filter(n => n.tasks > 0 && (n.taskAge ?? 0) > 90), o = topBy(hold, n => n.taskAge);
-      return o ? { text: `${hold.length} notes have tasks waiting 90+ days · oldest: ${o.name} (${o.taskAge} days)`, label: "Triage", run: startTriage } : null; } });
   scene("foodweb", { name: "Food web", icon: "leaf", menu: "notes", hint: "Which notes feed which; stale ones others rely on are endangered",
     // 3D is the library's layers in space. Levels come from the direction of the written links, through one converter
     // (webForViews); with no host index (the test page) no link has a direction, so every note sits at level 1.

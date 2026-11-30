@@ -477,7 +477,7 @@ for (const f of ["view.js", "plugin.js", "hq"]) {
       const defs = [...whole.matchAll(/\b(?:view|scene)\("([\w-]+)", \{/g)].map(m => m[1]);
       const lensBlock = whole.slice(whole.indexOf("const LENSES = {"), whole.indexOf("Object.keys(LENSES).forEach"));
       const lensKeys = [...lensBlock.matchAll(/(\w+): \{ menu: "\w+", name: /g)].map(m => m[1]);
-      check("the view list is there to check", [defs.length >= 14, lensKeys.length >= 25, ["2d", "subway", "radar", "dungeon"].every(k => defs.includes(k))], [true, true, true]);
+      check("the view list is there to check", [defs.length >= 14, lensKeys.length >= 25, ["2d", "subway", "clock", "dungeon"].every(k => defs.includes(k))], [true, true, true]);
       defs.filter((k, i) => defs.indexOf(k) !== i).forEach(k => fails.push(`view "${k}" is defined twice`));
       const hints = [...whole.matchAll(/\bhint: "([^"]{12,})"/g)].map(m => m[1]);
       [...new Set(hints)].forEach(h => { const n = whole.split(`"${h}"`).length - 1; if (n !== 1) fails.push(`the hint "${h.slice(0, 40)}…" is written ${n} times (a view's text lives in its definition)`); });

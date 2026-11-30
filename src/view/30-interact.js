@@ -45,7 +45,7 @@
       const busy = morph || tween || drag || st.ship, fps = !MOBILE || busy ? 0 : now - lastInteract > PHONE_REST_MS ? 10 : PHONE_FPS;
       if (!fps || now - lastCosmos >= 1000 / fps - 2) { lastCosmos = now; dirty = true; }
       more = true; if (st.ship) shipStep(); }
-    // Animated maps (radar sweep, ships, wind, twinkling, swaying plants, pulses) redrew only on input, so they
+    // Animated maps (ships, wind, twinkling, swaying plants, pulses) redrew only on input, so they
     // jumped. Like neural: a steady budget while visible, full rate while moving, 3 fps when Obsidian isn't focused.
     // A phone gets less, and less again once it's left alone: it's held in the hand and runs on a battery. A game keeps its rate;
     // a scene with cheap frames says what it can afford (phoneFps, restFps).
@@ -265,7 +265,6 @@
       lastTap = n ? { id: n.id, t: now } : null;
     }
     if (!n) { const sp = spotAt(x, y); if (sp) { sp[4](x, y); dirty = true; kick(); return; } }
-    if (!n && st.view === "clock") { const cs = clockSpots.find(([cx, cy, w, h]) => x >= cx && x <= cx + w && y >= cy && y <= cy + h), c = cs ? cs[4] : clockRingUnder(x, y); if (c != null) { st.clockFocus = st.clockFocus === c ? null : c; dirty = true; kick(); return; } }
     if (!n && isCosmos()) {
       const moon = moonSpots.find(([mx, my]) => Math.hypot(mx - x, my - y) < 6);
       if (moon) { select(moon[2]); const tb = $(".vg-inspector .vg-tasksbox"); if (tb) renderTasks(moon[2], tb); return; }
@@ -643,7 +642,7 @@
     const looks = [...seen].map(k => VGActions.reasonLook(k));
     return `<span class="vg-lg-item vg-lg-attn-set" role="button" tabindex="0" aria-expanded="${root.classList.contains("legend-open")}" title="A number groups the flagged notes that sit close together on screen; zoom in or widen the pane to split it. A ring says why a note needs attention: ${looks.map(l => l.label).join(", ")}"><span class="vg-lg-dots">${looks.map(l => `<i class="vg-lg-attn" style="--ring:${l.color}"></i>`).join("")}</span>needs attention · reasons<span class="vg-lg-attn-names">${looks.map(l => `<span class="vg-lg-attn-name" style="--ring:${l.color}">${l.label}</span>`).join("")}<span class="vg-lg-attn-note">A number groups the flagged notes that sit close together; zoom in or widen the pane to split it.</span></span></span>`;
   };
-  // A scene's own counts (alchemy's reactions, radar's tasks) go in the status pill like every other view's,
+  // A scene's own counts (alchemy's reactions, the food web's levels) go in the status pill like every other view's,
   // instead of text painted on the canvas where the banner or legend can cover it
   let sceneStat = { view: null, text: "" };
   function setSceneStat(text) { if (sceneStat.view !== st.view || sceneStat.text !== text) { sceneStat = { view: st.view, text }; renderStatus(); } }

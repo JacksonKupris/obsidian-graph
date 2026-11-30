@@ -214,13 +214,13 @@
     try { const s = await this.app.vault.adapter.stat(normalizePath(`${this.manifest.dir}/main.js`)); return `${s.size}|${s.mtime}`; } catch (e) { return ""; }
   }
   // The weekly State of the vault note (writeStateNote, run by the gardener) gets pictures:
-  // Weather, Radar and Food web as they look now, saved to the attachments folder and embedded under "## Maps".
+  // Weather, Heat clock and Food web as they look now, saved to the attachments folder and embedded under "## Maps".
   async stateSnapshots() {
     const notes = this.app.vault.getMarkdownFiles().filter(f => f.path.startsWith(`${VGRules.folders.reports}/State of the Vault `)).sort((a, b) => b.path.localeCompare(a.path));
     if (!notes.length) { new Notice("No State of the vault note yet: run the analysis with --state (the Friday gardener does)"); return; }
     const leaf = await this.open(), v = leaf.view; await sleep(1200); if (!v.handle) return;
     const was = v.handle._debug.st.view, day = today(), lines = [];
-    for (const w of ["weather", "radar", "foodweb"]) {
+    for (const w of ["weather", "clock", "foodweb"]) {
       v.handle.setView(w); await sleep(3200);
       const name = `${VGRules.folders.attachments}/state-${day}-${w}.png`;
       await this.saveBinary(name, await v.handle.snapshot(), { replace: true }); lines.push(`![[${VGShared.baseOf(name)}]]`);

@@ -59,7 +59,7 @@ const fs = require("fs"), path = require("path"), sleep = ms => new Promise(r =>
     const pressed = () => tab.ev(`document.querySelector("[data-dim='3d']").getAttribute("aria-pressed")`);
     await tab.ev(`${D}.setView("2d")`); await sleep(400); check(await tab.ev(`document.querySelector(".vg-viewhelp").hidden`), "the flat graph has nothing to explain");
     if (hasGl) { await tab.ev(`${D}.setView("neural")`); await sleep(300); check(await pressed() === "true", "going from the 2D graph to the 3D brain, the toggle should say 3D"); }
-    for (const [v, word] of [["neural", "Hz"], ["foodweb", "trophic"], ["weather", "isobars"], ["cosmos", "Kepler"], ["subway", "one topic"], ["clock", "dailies"], ["radar", "waited"], ["3d", "orbit"]]) { await tab.ev(`${D}.setView("${v}")`); await sleep(350);
+    for (const [v, word] of [["neural", "Hz"], ["foodweb", "trophic"], ["weather", "isobars"], ["cosmos", "Kepler"], ["subway", "one topic"], ["3d", "orbit"]]) { await tab.ev(`${D}.setView("${v}")`); await sleep(350);
       check(await tab.ev(`!document.querySelector(".vg-viewhelp").hidden`), `${v}: no How to read this`); await tab.ev(`document.querySelector(".vg-viewhelp").click()`); const text = await tab.ev(`document.querySelector(".vg-viewcard").hidden ? "" : document.querySelector(".vg-viewcard").textContent.toLowerCase()`); check(text.includes(word.toLowerCase()), `${v}: the card should mention ${word}: ${text.slice(0, 60)}`); await tab.ev(`document.querySelector(".vg-viewhelp").click()`); }
     // Food web: real levels when direction is known, and a note that links to something sits above it
     await tab.ev(`${D}.setView("foodweb")`); await sleep(1800); await tab.ev(`${D}.drawNow()`);
