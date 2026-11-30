@@ -28,10 +28,13 @@ function undoNotice(msg, undo) {
 }
 
 module.exports = class VaultGraphPlugin extends Plugin {
-  onunload() { VGShared.applyPalette(document.body, "obsidian"); }   // hands Obsidian its own colours back
+  onunload() { this.turnedOff = true; VGShared.applyPalette(document.body, "obsidian"); }   // hands Obsidian its own colours back
+  // The plugin can be turned off while onload is still reading files (a quick off and on, an update). Obsidian never
+  // takes back what an unloaded plugin registers, so after every read: stop if turnedOff.
   async onload() {
     this.settings = Object.assign({}, DEFAULTS, await this.loadData());
     await this.loadRules();   // before anything reads a folder name or threshold
+    if (this.turnedOff) return;
     this.syncAppTheme();
     this.updater = new VaultGraphUpdater(this); this.updater.start();   // src/plugin/85-update.js
     // For notes and other plugins (the Hearth "Second Brain Brief"): read app.plugins.plugins["jk-vault-graph"].graphData()
@@ -46,6 +49,7 @@ module.exports = class VaultGraphPlugin extends Plugin {
     for (const p of [CONTENT.path, VGRules.files.content_backup]) {   // the backup when a reinstall removed the plugin folder
       const log = await this.readJson(p); if (log) { CONTENT.log = log; break; }
     }
+    if (this.turnedOff) return;
     // keep the content log current: a note's "since" moves only when its fingerprint changes
     this.registerEvent(this.app.vault.on("modify", file => { if (file instanceof TFile && file.extension === "md" && !this.ignoreEdit(file.path)) this.noteContent(file); }));
     this.registerEvent(this.app.vault.on("rename", (file, old) => { if (CONTENT.log[old]) { CONTENT.log[file.path] = CONTENT.log[old]; delete CONTENT.log[old]; this.saveContentSoon(); } if (file instanceof TFile) this.noteMoved(file.path, old); }));
