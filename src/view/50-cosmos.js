@@ -357,18 +357,18 @@
   let trailTick = 0;
   function recordTrails() {
     if (!cos.auto.trails || ++trailTick % 3) return;
-    const push = (m, id, x, y, max) => { let t = m.get(id); if (!t) m.set(id, t = []); t.push(x, y); if (t.length > max * 2) t.splice(0, 2); };
-    cos.bodies.forEach(b => push(trails, b.id, b.x, b.y, TRAIL));
+    const push = (m, id, x, y, z, max) => { let t = m.get(id); if (!t) m.set(id, t = []); t.push(x, y, z); if (t.length > max * 3) t.splice(0, 3); };
+    cos.bodies.forEach(b => push(trails, b.id, b.x, b.y, bodyZ(b), TRAIL));
     const ids = st.body ? bodyCaptured.get(st.body) || [] : [];
     if (noteTrails.size && ![...noteTrails.keys()].every(id => ids.includes(id))) noteTrails.clear();
-    ids.slice(0, 80).forEach(id => { const n = byId[id]; if (n) push(noteTrails, id, n.x, n.y, NOTE_TRAIL); });
+    ids.slice(0, 80).forEach(id => { const n = byId[id]; if (n) push(noteTrails, id, n.x, n.y, noteZ(n), NOTE_TRAIL); });
   }
   function drawTrail(t, col, w) {   // older segments fainter
-    const k = 6, pts = t.length / 2, seg = Math.ceil(pts / k);
+    const k = 6, pts = t.length / 3, seg = Math.ceil(pts / k);
     for (let c = 0; c < k; c++) {
       const i0 = c * seg, i1 = Math.min(pts - 1, (c + 1) * seg); if (i1 <= i0) continue;
       ctx.globalAlpha = 0.05 + 0.32 * (c + 1) / k; ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath();
-      for (let i = i0; i <= i1; i++) { const [x, y] = toScreen(t[2 * i], t[2 * i + 1]); i === i0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+      for (let i = i0; i <= i1; i++) { const [x, y] = toScreen(t[3 * i], t[3 * i + 1], t[3 * i + 2]); i === i0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
       ctx.stroke();
     }
     ctx.globalAlpha = 1;
@@ -377,9 +377,9 @@
     if (st.paused) return;
     const warp = st.warp || 1, sub = warp > 1 ? 4 : 2, dt = warp / sub;
     if (cos.auto.motion && cos.arranged !== 2 && cos.bodies.length) arrangeOrbits(false);   // first run with moving bodies
-    const fx = st.follow && bodyById(st.follow), before = fx ? [fx.x, fx.y] : null;
+    const fx = st.follow && bodyById(st.follow), before = fx ? toScreen(fx.x, fx.y, bodyZ(fx)) : null;
     for (let s = 0; s < sub; s++) { physT += dt; if (cos.auto.motion) stepBodies(dt); else wells = []; stepOrbits(dt); }
-    if (fx && !drag) { cam.tx -= (fx.x - before[0]) * cam.k; cam.ty -= (fx.y - before[1]) * cam.k; }   // the camera rides along with the selected body
+    if (fx && !drag) { const [ax, ay] = toScreen(fx.x, fx.y, bodyZ(fx)); cam.tx -= ax - before[0]; cam.ty -= ay - before[1]; }   // the camera rides along with the selected body
     recordTrails();
     cos.bodies.forEach(b => {
       if (b.type === "star" && byId[b.target]) { const n = byId[b.target]; n.x = b.x; n.y = b.y; n.vx = n.vy = 0; }
@@ -406,11 +406,42 @@
     const pill = $(".vg-pausepill"); if (pill) pill.hidden = !on || !isCosmos();
     $$(".vg-pausebtn").forEach(x => x.setAttribute("aria-pressed", on)); dirty = true; kick();
   }
-  const toWorld = (sx, sy) => [(sx - W / 2 - cam.tx) / cam.k + cam.cx, (sy - H / 2 - cam.ty) / cam.k + cam.cy];
-  const toScreen = (x, y) => [W / 2 + cam.tx + (x - cam.cx) * cam.k, H / 2 + cam.ty + (y - cam.cy) * cam.k];
-  const bodySize = b => ({ star: 20, planet: 13, binary: 11, blackhole: 15, repulsor: 15 }[b.type]) * Math.max(0.6, Math.pow(cam.k, 0.5)) * (0.75 + 0.25 * Math.sqrt(b.mass || 1));
+  // Depth. Orbits are worked out in one plane; in 3D each system gets its own level and its notes' orbits lean, both fixed by
+  // the body's id, so every computer draws the same sky. 2D ignores z.
+  const LIFT = { body: 280, moon: 90, tilt: 0.55, nebula: 170, belt: 45, free: 110 };
+  const spread = key => (hash(key) % 2001) / 1000 - 1;   // -1..1
+  function bodyZ(b) { const p = parentOf(b); return (p ? bodyZ(p) : 0) + (b.lift ?? spread("lift" + b.id) * (p ? LIFT.moon : LIFT.body)); }
+  const tiltOf = b => [spread("tx" + b.id) * LIFT.tilt, spread("ty" + b.id) * LIFT.tilt];
+  function noteZ(n) {
+    const c = capture.get(n.id);
+    if (c) { const [tx, ty] = tiltOf(c.b); return bodyZ(c.b) + (n.x - c.b.x) * tx + (n.y - c.b.y) * ty; }
+    return spread("z" + n.id) * (n.isolated ? LIFT.nebula : n.ghost ? LIFT.belt : LIFT.free);
+  }
+  function cosmosLift() {
+    if (!st.three) return;
+    for (const n of active) if (!n.pin) n.z = noteZ(n);
+    for (const b of cos.bodies) for (const id of b.type === "star" ? [b.target] : b.type === "binary" && Array.isArray(b.target) ? b.target : []) { const n = byId[id]; if (n) n.z = bodyZ(b); }
+  }
+  const toWorld = (sx, sy, z = 0) => unproj(sx, sy, z);
+  const spotOf = (x, y, z = 0) => proj(x, y, z, rot());
+  const toScreen = (x, y, z = 0) => { const p = spotOf(x, y, z); return p ? [p.x, p.y] : [-1e5, -1e5]; };
+  const nearness = (x, y, z) => { const p = st.three && spotOf(x, y, z); return p ? p.s / cam.k : 1; };   // how much perspective grows what is there
+  const depthOf = b => { const p = spotOf(b.x, b.y, bodyZ(b)); return p ? p.depth : 0; };
+  const farFirst = () => st.three ? [...cos.bodies].sort((a, b) => depthOf(b) - depthOf(a)) : cos.bodies;
+  // a circle lying in a body's orbit plane (or the level one), added to the current path
+  function disc(x, y, z, r, [tx, ty] = [0, 0]) {
+    if (!st.three) { const [sx, sy] = toScreen(x, y); ctx.arc(sx, sy, r * cam.k, 0, 2 * Math.PI); return; }
+    for (let i = 0; i <= 48; i++) { const a = i * Math.PI / 24, dx = r * Math.cos(a), dy = r * Math.sin(a), [sx, sy] = toScreen(x + dx, y + dy, z + dx * tx + dy * ty); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); }
+  }
+  // a dragged body stays under the pointer on its own level; returns how far it moved in the world
+  function dragBody(b, sx, sy, dx, dy) {
+    const z = bodyZ(b), from = toWorld(sx - dx, sy - dy, z), to = toWorld(sx, sy, z);
+    if (!from || !to) return [0, 0];
+    const wx = to[0] - from[0], wy = to[1] - from[1]; b.x += wx; b.y += wy; return [wx, wy];
+  }
+  const bodySize = b => nearness(b.x, b.y, bodyZ(b)) * ({ star: 20, planet: 13, binary: 11, blackhole: 15, repulsor: 15 }[b.type]) * Math.max(0.6, Math.pow(cam.k, 0.5)) * (0.75 + 0.25 * Math.sqrt(b.mass || 1));
   function bodyHit(sx, sy) {
-    for (const b of [...cos.bodies].reverse()) { const [x, y] = toScreen(b.x, b.y); if (Math.hypot(x - sx, y - sy) < bodySize(b) + 10) return b; }
+    for (const b of [...farFirst()].reverse()) { const [x, y] = toScreen(b.x, b.y, bodyZ(b)); if (Math.hypot(x - sx, y - sy) < bodySize(b) + 10) return b; }
     return null;
   }
   function wormholeHit(sx, sy) {
@@ -443,11 +474,11 @@
   }
   function drawFaintLinks(now) {
     if (!MOBILE) { strokeFaintLinks(ctx); return; }
-    const [ox, oy] = toScreen(0, 0);
+    const ox = W / 2 + cam.tx, oy = H / 2 + cam.ty, turn = st.three ? cam.yaw.toFixed(3) + "/" + cam.pitch.toFixed(3) : "";
     if (!linkLayer || linkLayer.W !== W || linkLayer.H !== H) linkLayer = { W, H, canvas: Object.assign(document.createElement("canvas"), { width: Math.ceil(W), height: Math.ceil(H) }), at: -Infinity };
-    if (now - linkLayer.at >= LINKS_EVERY_MS && !drag && !tween) {
+    if (linkLayer.at === -Infinity ? !drag && !tween : linkLayer.turn !== turn || (now - linkLayer.at >= LINKS_EVERY_MS && !drag && !tween)) {
       const c = linkLayer.canvas.getContext("2d"); c.clearRect(0, 0, W, H); strokeFaintLinks(c);
-      Object.assign(linkLayer, { at: now, k: cam.k, ox, oy, made: (linkLayer.made || 0) + 1 });
+      Object.assign(linkLayer, { at: now, turn, k: cam.k, ox, oy, made: (linkLayer.made || 0) + 1 });
     }
     if (linkLayer.at === -Infinity) return;
     const s = cam.k / linkLayer.k; ctx.drawImage(linkLayer.canvas, ox - linkLayer.ox * s, oy - linkLayer.oy * s, W * s, H * s);
@@ -458,7 +489,8 @@
     const bg = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.8);
     bg.addColorStop(0, "#0a1024"); bg.addColorStop(1, "#010208"); ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
     for (const [u, v, a, s] of STARFIELD) {   // distant stars drift slowly with the camera (parallax)
-      const x = ((u * W + cam.tx * 0.06 * (s + 1)) % W + W) % W, y = ((v * H + cam.ty * 0.06 * (s + 1)) % H + H) % H;
+      const swing = st.three ? [cam.yaw * 220, cam.pitch * 220] : [0, 0];   // the far stars swing as the sky turns
+      const x = ((u * W + (cam.tx * 0.06 + swing[0] * 0.5) * (s + 1)) % W + W) % W, y = ((v * H + (cam.ty * 0.06 + swing[1] * 0.5) * (s + 1)) % H + H) % H;
       ctx.globalAlpha = a * (0.6 + 0.4 * Math.sin(now / 900 + u * 40)); ctx.fillStyle = "#e0ecff"; ctx.fillRect(x, y, s ? 1.4 : 1, s ? 1.4 : 1);
     }
     ctx.globalAlpha = 1;
@@ -467,7 +499,10 @@
     // spacetime grid, warped toward mass
     if (cos.auto.grid && cos.bodies.length) {
       // spacing adapts to zoom (about 55 px on screen, never finer than 70 world units); bodies' masses read once
-      const step = Math.max(70, Math.ceil(55 / cam.k / 35) * 35), [x0, y0] = toWorld(0, 0), [x1, y1] = toWorld(W, H);
+      const step = Math.max(70, Math.ceil(55 / cam.k / 35) * 35);
+      // flat: what the pane shows · in 3D: a floor under the bodies, which has edges to turn by
+      const reach = st.three ? Math.ceil(Math.max(...cos.bodies.map(b => Math.max(Math.abs(b.x), Math.abs(b.y)))) / step + 2) * step : 0;
+      const [x0, y0] = st.three ? [-reach, -reach] : toWorld(0, 0), [x1, y1] = st.three ? [reach - step, reach - step] : toWorld(W, H);
       const ms = cos.bodies.map(b => [b.x, b.y, BODY[b.type].mass * (b.mass || 1) * 5200]);
       const warp = (x, y) => {
         let dx = 0, dy = 0;
@@ -481,14 +516,14 @@
       ctx.globalAlpha = 1;
     }
     // nebula and belt guides
-    if (cos.auto.nebula) { const [nx, ny] = toScreen(...nebulaPos()), r = 170 * cam.k, g = ctx.createRadialGradient(nx, ny, 0, nx, ny, r);
+    if (cos.auto.nebula) { const [nx, ny] = toScreen(...nebulaPos()), r = 170 * cam.k * nearness(...nebulaPos(), 0), g = ctx.createRadialGradient(nx, ny, 0, nx, ny, r);
       g.addColorStop(0, "rgba(168,85,247,.22)"); g.addColorStop(0.5, "rgba(56,189,248,.08)"); g.addColorStop(1, "rgba(0,0,0,0)"); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(nx, ny, r, 0, 2 * Math.PI); ctx.fill();
       if (cam.k > 0.25) { ctx.fillStyle = "rgba(216,180,254,.55)"; ctx.font = `600 10px ${css("--vg-mono")}`; ctx.textAlign = "center"; ctx.fillText("NEBULA · UNLINKED NOTES", nx, ny - r * 0.75); } }
-    if (cos.auto.belt && ghosts.length && st.view) { const [ox, oy] = toScreen(0, 0); ctx.strokeStyle = "rgba(148,163,184,.12)"; ctx.setLineDash([2, 6]); ctx.lineWidth = 18 * cam.k;
-      ctx.beginPath(); ctx.arc(ox, oy, BELT_R * cam.k, 0, 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]); }
+    if (cos.auto.belt && ghosts.length && st.view) { ctx.strokeStyle = "rgba(148,163,184,.12)"; ctx.setLineDash([2, 6]); ctx.lineWidth = 18 * cam.k;
+      ctx.beginPath(); disc(0, 0, 0, BELT_R); ctx.stroke(); ctx.setLineDash([]); }
     // the galactic core the bodies orbit, and their trails
     if (cos.auto.motion && cos.bodies.length) {
-      const [ox, oy] = toScreen(0, 0), r = Math.max(18, 46 * cam.k), g = ctx.createRadialGradient(ox, oy, 0, ox, oy, r);
+      const [ox, oy] = toScreen(0, 0), r = Math.max(18, 46 * cam.k) * nearness(0, 0, 0), g = ctx.createRadialGradient(ox, oy, 0, ox, oy, r);
       g.addColorStop(0, "rgba(255,244,214,.55)"); g.addColorStop(0.35, "rgba(251,191,36,.16)"); g.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ox, oy, r, 0, 2 * Math.PI); ctx.fill();
     }
@@ -501,10 +536,14 @@
     }
     // orbit guides
     cos.bodies.forEach(b => {
-      const [x, y] = toScreen(b.x, b.y); ctx.strokeStyle = "rgba(186,230,253,.12)"; ctx.lineWidth = 1; ctx.setLineDash([3, 6]);
-      if (b.type === "star") for (let d = 1; d <= 3; d++) { ctx.beginPath(); ctx.arc(x, y, (30 + d * 55) * cam.k, 0, 2 * Math.PI); ctx.stroke(); }
-      if (b.type === "binary") { ctx.beginPath(); ctx.arc(x, y, 78 * cam.k, 0, 2 * Math.PI); ctx.stroke(); }
+      const z = bodyZ(b); ctx.strokeStyle = "rgba(186,230,253,.12)"; ctx.lineWidth = 1; ctx.setLineDash([3, 6]);
+      if (b.type === "star") for (let d = 1; d <= 3; d++) { ctx.beginPath(); disc(b.x, b.y, z, 30 + d * 55, tiltOf(b)); ctx.stroke(); }
+      if (b.type === "binary") { ctx.beginPath(); disc(b.x, b.y, z, 78, tiltOf(b)); ctx.stroke(); }
       ctx.setLineDash([]);
+      if (st.three) {   // how far above or below the floor it hangs
+        const [x, y] = toScreen(b.x, b.y, z), [fx, fy] = toScreen(b.x, b.y, 0); ctx.strokeStyle = "rgba(186,230,253,.28)";
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(fx, fy); ctx.stroke(); ctx.beginPath(); ctx.arc(fx, fy, 2.5, 0, 2 * Math.PI); ctx.stroke();
+      }
     });
     // links, faint
     ctx.globalCompositeOperation = "lighter";
@@ -524,9 +563,10 @@
     ctx.globalAlpha = 1;
     // comets: notes from recent dailies trail a tail pointing away from what they orbit
     const order = active.filter(n => P.has(n.id));
+    if (st.three) order.sort((a, b) => P.get(b.id).depth - P.get(a.id).depth);
     if (cos.auto.comets) for (const n of order) {
       if (!n.recent) continue; const p = P.get(n.id), c = capture.get(n.id);
-      const [cx, cy] = c ? toScreen(c.b.x, c.b.y) : toScreen(0, 0); let dx = p.x - cx, dy = p.y - cy; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
+      const [cx, cy] = c ? toScreen(c.b.x, c.b.y, bodyZ(c.b)) : toScreen(0, 0); let dx = p.x - cx, dy = p.y - cy; const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
       const L = (14 + Math.sqrt(n.recent) * 14) * Math.max(0.6, Math.pow(cam.k, 0.6)), g = ctx.createLinearGradient(p.x, p.y, p.x + dx * L, p.y + dy * L);
       g.addColorStop(0, "rgba(255,255,255,.75)"); g.addColorStop(0.3, rgba(neonOf(n.cluster), 0.45)); g.addColorStop(1, "rgba(0,0,0,0)");
       ctx.strokeStyle = g; ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + dx * L, p.y + dy * L); ctx.stroke(); ctx.lineCap = "butt";
@@ -536,7 +576,7 @@
       const p = P.get(n.id); let a = litSet && !litSet.has(n.id) ? 0.12 : 1;
       if (st.focusDist) a *= UI.focusAlpha[Math.min(st.focusDist.get(n.id) || 0, 4)];
       const col = n.moc ? neonOf(n.cluster) : n.person ? css("--vg-person") : neonOf(n.cluster);
-      const r = Math.max(1.3, worldRadius(n) * 0.55 * Math.pow(cam.k, 0.8));
+      const r = Math.max(1.3, worldRadius(n) * 0.55 * Math.pow(cam.k, 0.8) * (st.three ? p.s / cam.k : 1));
       ctx.globalAlpha = a;
       if (n.ghost) { ctx.fillStyle = "#64748b"; ctx.beginPath(); for (let i = 0; i < 6; i++) { const ang = i * Math.PI / 3 + hash(n.id) % 3, rr = r * (0.7 + ((hash(n.id) >>> i) % 5) / 10); i ? ctx.lineTo(p.x + Math.cos(ang) * rr, p.y + Math.sin(ang) * rr) : ctx.moveTo(p.x + Math.cos(ang) * rr, p.y + Math.sin(ang) * rr); } ctx.fill(); }
       else if (n.isolated) { ctx.fillStyle = "rgba(216,180,254,.8)"; ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(1, r * 0.6), 0, 2 * Math.PI); ctx.fill(); }
@@ -551,8 +591,8 @@
     ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
     // bodies
     bodySpots = []; const plan = placeRings(), marks = plan ? plan.groups.map(g => g.badge || plan.one.get(g.ids[0])) : [];   // this frame's rings and badges, which the captions clear
-    for (const b of cos.bodies) {
-      const [x, y] = toScreen(b.x, b.y), s = bodySize(b), sel = st.body === b.id;
+    for (const b of farFirst()) {
+      const [x, y] = toScreen(b.x, b.y, bodyZ(b)), s = bodySize(b), sel = st.body === b.id;
       if (b.type === "star") {
         const g = ctx.createRadialGradient(x, y, 0, x, y, s * 3.2); const sc = theme().star; g.addColorStop(0, `rgba(${sc[0]},1)`); g.addColorStop(0.25, `rgba(${sc[1]},.9)`); g.addColorStop(0.5, `rgba(${sc[2]},.35)`); g.addColorStop(1, `rgba(${sc[2]},0)`);
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, s * 3.2, 0, 2 * Math.PI); ctx.fill();
@@ -562,7 +602,7 @@
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, s, 0, 2 * Math.PI); ctx.fill();
         ctx.strokeStyle = "rgba(199,210,254,.7)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(x, y, s * 1.9, s * 0.55, -0.35, 0, 2 * Math.PI); ctx.stroke();
       } else if (b.type === "binary") {
-        [0, 1].forEach(i => { const [ax, ay] = toScreen(...anchorPos(b, i)), g = ctx.createRadialGradient(ax, ay, 0, ax, ay, s * 2.4);
+        [0, 1].forEach(i => { const [ax, ay] = toScreen(...anchorPos(b, i), bodyZ(b)), g = ctx.createRadialGradient(ax, ay, 0, ax, ay, s * 2.4);
           g.addColorStop(0, i ? "rgba(191,219,254,1)" : "rgba(254,240,138,1)"); g.addColorStop(0.35, i ? "rgba(96,165,250,.6)" : "rgba(250,204,21,.6)"); g.addColorStop(1, "rgba(0,0,0,0)");
           ctx.fillStyle = g; ctx.beginPath(); ctx.arc(ax, ay, s * 2.4, 0, 2 * Math.PI); ctx.fill(); });
         ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 2 * Math.PI); ctx.fill();
@@ -648,7 +688,10 @@
   }
   const stopPlacing = () => { st.placing = null; root.classList.remove("is-placing"); $$(".vg-dockbtn").forEach(x => x.setAttribute("aria-pressed", "false")); };
   function placeBody(type, sx, sy) {
-    const [x, y] = toWorld(sx, sy), b = { id: "b" + Date.now().toString(36), type, x, y, target: null, name: "" };
+    const at = toWorld(sx, sy);
+    if (!at) return toast("Turn the sky until the floor faces you, then place it", "warn");
+    const [x, y] = at, b = { id: "b" + Date.now().toString(36), type, x, y, target: null, name: "" };
+    if (st.three) b.lift = 0;   // on the floor, where it was clicked
     if (type === "blackhole") {   // each black hole collects something different; once every kind is placed, open the first
       const holes = cos.bodies.filter(x => x.type === "blackhole"), used = new Set(holes.map(x => x.target));
       b.target = Object.keys(BH_FILTERS).find(k => !used.has(k));
@@ -657,6 +700,7 @@
     if (type === "binary") b.target = mocs.slice(0, 2).map(m => m.id).filter(id => byId[id]);
     cos.bodies.push(b);
     if (cos.auto.motion) { if (type === "planet") releaseBody(b, 0, 0); else circularHere(b, null); }
+    if (st.three && b.parent) b.lift = -bodyZ(parentOf(b));
     stopPlacing();
     cosmosCapture(); selectBody(b.id); persistSoon(); alpha = Math.max(alpha, 0.4); kick();
     if (type === "star" || type === "planet" || type === "repulsor") toast(type === "star" ? "Pick the note or map this star is" : "Type a search for this " + BODY[type].label.toLowerCase());
@@ -884,8 +928,8 @@
     return Math.abs(ship.vx) + Math.abs(ship.vy) > 0.05 || k.size > 0;
   }
   function warpTo(sx, sy) {
-    const b = bodyHit(sx, sy), [wx, wy] = b ? [b.x, b.y] : toWorld(sx, sy);
-    animateTo({ tx: -(wx - cam.cx) * cam.k, ty: -(wy - cam.cy) * cam.k, k: b ? Math.max(cam.k, 1.2) : cam.k }, 900);
+    const b = bodyHit(sx, sy), [px, py] = b ? toScreen(b.x, b.y, bodyZ(b)) : [sx, sy], k = b ? Math.max(cam.k, 1.2) : cam.k, r = k / cam.k;
+    animateTo({ tx: -(px - W / 2 - cam.tx) * r, ty: -(py - H / 2 - cam.ty) * r, k }, 900);
     if (b) logDiscovery(`Warped to ${bodyName(b)}`);
   }
   function setShip(on) {

@@ -389,6 +389,7 @@
       if (view === "cosmos") {
         if (!cos.bodies.length) seedCosmos();
         cosmosCapture(); updateGame(false); alpha = 0.7; cam.cx = cam.cy = cam.cz = 0;
+        animateTo({ ...enterSpace(view), d: 0, cx: 0, cy: 0, cz: 0 }, 900); syncDim();
         fitted = false; afterMorph(() => { fitted = true; fit(n => !n.ghost && !n.isolated, 900); }, 1600);
         toast("Cosmos — notes orbit the stars; add bodies from the dock to regroup them");
       }
@@ -547,9 +548,8 @@
     layoutSeeds = saved.layoutSeeds || {}; layoutBackup = saved.layoutBackup || {};
     const v = saved.view || {};
     const view = v.view && canvasView(v.view) ? v.view : v.three ? "3d" : "2d";   // a saved view since retired opens the map
-    if (view !== "2d" && !SCENES[view]) { st.three = true; cv.style.cursor = "grab"; }
+    if (view !== "2d" && view !== "cosmos" && !SCENES[view]) { st.three = true; cv.style.cursor = "grab"; }
     if (v.angles && typeof v.angles === "object") st.angles = { ...v.angles };
-    if (isSpace(view)) Object.assign(cam, enterSpace(view));
     if (v.vision) { st.vision = v.vision; $$(".vg-visbtn").forEach(x => x.setAttribute("aria-pressed", x.dataset.vision === v.vision)); }
     if (v.sizeBy && $(`.vg-size option[value="${v.sizeBy}"]:not([disabled])`)) { st.sizeBy = v.sizeBy; $(".vg-size").value = v.sizeBy; }
     if (v.colorBy && $(`.vg-color option[value="${v.colorBy}"]:not([disabled])`)) { st.colorBy = v.colorBy; $(".vg-color").value = v.colorBy; }
@@ -568,9 +568,10 @@
       $$(".vg-autobtn").forEach(b => b.setAttribute("aria-pressed", cos.auto[b.dataset.auto] !== false)); }
     const ok = applyLayout();
     st.view = view;
+    if (isSpace(view)) Object.assign(cam, enterSpace(view));   // after the layout: Cosmos keeps a flat one, in 3D too
     syncMapsBtn(view); syncLayoutBtns();
     if (view === "neural") { root.classList.add("is-neural"); root.dataset.vision = st.vision; }
-    if (view === "cosmos") { st.three = false; root.classList.add("is-cosmos"); }
+    if (view === "cosmos") root.classList.add("is-cosmos");
     // the same markers setView sets: map-only controls (time bar, floors, legend) key off them
     root.classList.toggle("is-map", !!SCENES[view]); root.dataset.map = SCENES[view] ? view : "";
     return ok;
@@ -679,7 +680,7 @@
       bodySpots: () => bodySpots,
       placeBody: (type, sx, sy) => placeBody(type, sx, sy),
       openBody(type) { const b = cos.bodies.find(x => x.type === type); if (b) selectBody(b.id); return !!b; },
-      clockRing(i) { const C = mapCache.clock; if (!C || !C.cs[i]) return null; const R = rot(), k = cam.k, [dx, dy] = C.DIAL[0], o = scr(dx, dy, R), a = -Math.PI / 2 + 0.25 * Math.PI / 7, d = (C.ring(i) + 9) * k; return { x: o.x + Math.cos(a) * d, y: o.y + Math.sin(a) * d, c: C.cs[i].c }; }, saved: { snapshot: snapshotView, apply: applySaved, bodies: () => cos.bodies, auto: () => cos.auto, captured: () => Object.fromEntries(cos.bodies.map(b => [b.id, (bodyCaptured.get(b.id) || []).length])) }, openLens, closeLens, lensFps, noteGraph, renewLinks: () => { linkGen++; }, dropLink: () => { const at = links.findIndex(l => l.kind === "link"), l = links[at]; links.splice(at, 1); return () => links.splice(at, 0, l); }, st, cam, active: () => active, P, alpha: () => alpha, layouts, setView, scenes: () => SCENES, drawMs: () => drawMs, picture, maps: () => mapCache, cos: () => cos, nodes, nb, replay: () => replay, visible, rules: VGRules },
+      clockRing(i) { const C = mapCache.clock; if (!C || !C.cs[i]) return null; const R = rot(), k = cam.k, [dx, dy] = C.DIAL[0], o = scr(dx, dy, R), a = -Math.PI / 2 + 0.25 * Math.PI / 7, d = (C.ring(i) + 9) * k; return { x: o.x + Math.cos(a) * d, y: o.y + Math.sin(a) * d, c: C.cs[i].c }; }, saved: { snapshot: snapshotView, apply: applySaved, bodies: () => cos.bodies, screenBodies: () => cos.bodies.map(b => { const [x, y] = toScreen(b.x, b.y, bodyZ(b)); return { id: b.id, x, y, depth: depthOf(b) }; }), auto: () => cos.auto, captured: () => Object.fromEntries(cos.bodies.map(b => [b.id, (bodyCaptured.get(b.id) || []).length])) }, openLens, closeLens, lensFps, noteGraph, renewLinks: () => { linkGen++; }, dropLink: () => { const at = links.findIndex(l => l.kind === "link"), l = links[at]; links.splice(at, 1); return () => links.splice(at, 0, l); }, st, cam, active: () => active, P, alpha: () => alpha, layouts, setView, scenes: () => SCENES, drawMs: () => drawMs, picture, maps: () => mapCache, cos: () => cos, nodes, nb, replay: () => replay, visible, rules: VGRules },
     syncNext: syncNextBtn,
     destroy() { persistNow(); destroyed = true; unHistory(); GL.destroy(); clearTimeout(persistTimer); 
       if (RM && RM.removeEventListener) RM.removeEventListener("change", onReduced);
