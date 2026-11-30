@@ -42,7 +42,7 @@
     legend: item => item(`<i class="vg-lg-line" style="height:4px;background:${colorOf(0)}"></i>`, "line = topic") + item(`<i class="vg-lg-stn"></i>`, "note") + (mapCache.subway && [...mapCache.subway.stations.values()].some(interchange) ? item(`<i class="vg-lg-stn is-x"></i>`, "connects topics") : ""),
     today() { if (!mapCache.subway) return null; const sum = l => l.stops.reduce((a, id) => a + (byId[id].recent || 0), 0), L = topBy(mapCache.subway.lines, sum);
       return L ? { text: `Busiest line: ${clusterName(L.c)} · ${sum(L)} mentions in daily notes, last 30 days`, label: "Show it", run: () => focusClusters([L.c]) } : null; } });
-  scene("weather", { name: "Weather", icon: "cloud", menu: "see", hint: "Which topics are heating up (L, storms) or going quiet (H)",
+  scene("weather", { realGround: true, name: "Weather", icon: "cloud", menu: "see", hint: "Which topics are heating up (L, storms) or going quiet (H)",
     toast: "Weather — L is a topic busier than usual in your dailies, H a quiet one; storms are this week's bursts, fronts join topics that come up together",
     layout: geo => weatherLayout(geo), draw: now => drawWeather(now),
     legend: item => item("<b style='color:#b91c1c'>L</b>", "busier than usual") + item("<b style='color:#1d4ed8'>H</b>", "quieter") + item("⛈", "burst this week") + item("<i class='vg-lg-line' style='border-color:#dc2626'></i>", "front = come up together"),
@@ -209,7 +209,11 @@
   // drawn through the kit changes angle, Neural turns or lies flat, and every other view leans back in real perspective.
   // A game has no switch: it's already first-person.
   const isGame = () => !!(SCENES[st.view] && SCENES[st.view].game);
-  const weather3D = () => st.view === "weather" && st.angles.weather === "tilt3d" && !opts.compact && !opts.embed && GL.ok();   // real ground when there's WebGL; a leaning picture otherwise
+  // why real 3D can't run here, in the words the button says (null: it can). Views drawn with WebGL ask; nothing fakes it.
+  const why3D = (v = st.view) => { const d = SCENES[v] || {}; if (!d.realGround && !d.deep) return null;
+    if (d.realGround && (opts.compact || opts.embed)) return "Open the graph in its own tab for 3D weather";
+    return GL.ok() ? null : "3D needs WebGL, which isn't available here"; };
+  const weather3D = () => st.view === "weather" && st.angles.weather === "tilt3d" && !why3D();   // real ground
   const layWeather = () => { const on = weather3D(); if (on === st.three && !on) return; st.three = on; cam.spin = null; animateTo(on ? { yaw: 0, pitch: -0.95 } : { yaw: 0, pitch: 0, d: 0 }, 700); cv.style.cursor = on ? "grab" : "default"; if (on) afterMorph(() => fit(mapFitPred(), 700), 750); };
   // A scene in real space (space: true): its layout gives each note [x, y, z], it draws through proj(), and it opens in 3D
   // with the graph's own camera (drag turns it, the wheel zooms, fit frames it). 2D is the same shape seen from above.
@@ -219,18 +223,18 @@
   const spaceOn = (v = st.view) => isSpace(v) && (VIEWS[v].flatFirst ? ["3d", "tilt3d"].includes(st.angles[v]) : st.angles[v] !== "flat");
   function enterSpace(v = st.view) { st.three = spaceOn(v); cam.spin = null; cv.style.cursor = st.three ? "grab" : "default"; return st.three ? VIEWS[v].home || SPACE_HOME : { yaw: 0, pitch: 0 }; }   // home: the angle a scene asks to open at
   const laySpace = () => { animateTo({ ...enterSpace(), d: 0 }, 600); afterMorph(() => fit(mapFitPred(), 600), 650); };
-  const leansBack = () => !isGame() && !isSpace() && !(SCENES[st.view] && SCENES[st.view].deep) && !isoAngle() && !neural() && !weather3D() && st.view !== "2d" && st.view !== "3d" && st.angles[st.view] === "tilt3d";
+  const leansBack = () => !isGame() && !isSpace() && !(SCENES[st.view] && (SCENES[st.view].deep || SCENES[st.view].realGround)) && !isoAngle() && !neural() && st.view !== "2d" && st.view !== "3d" && st.angles[st.view] === "tilt3d";
   function dimOf() {
     const v = st.view, angle = isoAngle();
     if (v === "2d" || v === "3d") return v;
     if (angle) return angle === "flat" ? "2d" : "3d";
     if (neural()) return st.three ? "3d" : "2d";
     if (isSpace()) return spaceOn() ? "3d" : "2d";
-    return !isGame() && st.angles[v] === "tilt3d" ? "3d" : "2d";
+    return !isGame() && st.angles[v] === "tilt3d" && !why3D(v) ? "3d" : "2d";
   }
   function setDim(d) {
     const v = st.view; if (isGame() || d === dimOf()) return;
-    if (d === "3d" && SCENES[v] && SCENES[v].deep && !GL.ok()) return toast("3D needs WebGL, which isn't available here", "warn");
+    const why = d === "3d" && why3D(v); if (why) return toast(why, "warn");
     if (v === "2d" || v === "3d") return setView(d);
     if (isoAngle()) { const own = SCENES[v].iso; st.angles[v] = d === "2d" ? "flat" : own === true ? "iso" : own; fit(null); }
     else if (neural()) { st.angles.neural = d === "2d" ? "flat" : "3d"; layNeural(); brainLayout(true); }
