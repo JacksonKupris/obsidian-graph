@@ -42,9 +42,13 @@
         LIBV.handle = VaultGraphViews.mountViews(LIBV.host, { view: libView, data: DATA, inputs: inputs(), onOpen: libOpen, onAction: (a, d) => (LIB_ACTIONS[a] || (() => {}))(d), onTilt: on => setDim(on ? "3d" : "2d"), theme: libTheme(), motion: true });
         LIBV.selected = undefined; LIBV.size = ""; LIBV.marked = undefined;
       }
-      LIBV.key = key; LIBV.host.hidden = false;
-      if (deepOf()) LIBV.handle.tilt(true);   // a scene the library opens flat (Radar, Heat clock) is lifted for 3D; its Flat button comes back through onTilt
+      LIBV.key = key; LIBV.host.hidden = false; LIBV.tilted = undefined;
     }
+    // The 2D/3D switch drives the library's picture. A view that is only the library's is lifted or laid flat by it; a scene
+    // that is another view's 3D is always lifted (Radar and the Heat clock open flat in the library). A view's own Tilt or
+    // Flat button comes back through onTilt and moves the switch.
+    const tilt = !!deepOf() || spaceOn(st.view);
+    if (tilt !== LIBV.tilted) { LIBV.tilted = tilt; LIBV.handle.tilt(tilt); }
     cv.style.visibility = "hidden";   // the plugin's canvas has nothing to show under the library's
     const size = W + "x" + H;
     if (size !== LIBV.size) {
