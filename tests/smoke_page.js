@@ -92,10 +92,14 @@ setTimeout(async () => {
 (async () => {
   let tab;
   try { tab = await openPage({ html: page.replace("</body>", probe + "</body>") }); } catch (e) { console.log("FAIL - " + e.message); process.exit(1); }
-  let why = "the page crashed or took over 5 minutes";
-  const res = await tab.waitFor("window.__smoke || null", 5 * 60 * 1000).catch(e => { why = e.message; return null; });
+  // This asks that every view and lens works, not how fast: a runner with no graphics card draws the 3D views several
+  // times slower than a person's computer, so the cap is generous and the time taken is printed to be watched.
+  const LIMIT = 9, started = Date.now();
+  let why = `the page crashed or took over ${LIMIT} minutes`;
+  const res = await tab.waitFor("window.__smoke || null", LIMIT * 60 * 1000).catch(e => { why = e.message; return null; });
   await tab.close();
   if (!res) { console.log(`FAIL - the probe never reported (${why})`); process.exit(1); }
+  console.log(`  the probe took ${Math.round((Date.now() - started) / 1000)} s of ${LIMIT * 60}`);
   const r = JSON.parse(res);
   if (r.errors.length) { console.log(`FAIL - ${r.errors.length} error(s) over ${r.views} views, ${r.lenses} lenses\n  ` + r.errors.slice(0, 15).join("\n  ")); process.exit(1); }
   console.log(`ok - graph page: ${r.views} views (${(r.ms || []).length} drawn), ${r.lenses} lenses, no errors, no dead ends`);
