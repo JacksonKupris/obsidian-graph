@@ -7,7 +7,7 @@ const fs = require("fs"), path = require("path");
 const { sleep, checks, finish, openPage } = require("./kit");
 const env = require("./env");
 const SHOTS = process.argv.includes("--shots") && process.argv[process.argv.indexOf("--shots") + 1];
-const VIEWS = ["foodweb", "cyberpunk", "radar", "clock"];
+const VIEWS = ["foodweb", "cyberpunk", "radar", "clock", "subway"];
 const FLAT = ["radar", "clock"];   // scenes the library opens flat, with their own Tilt / Flat button
 (async () => {
   const tab = await openPage({ html: env.page(), width: 1200, height: 800 });
@@ -27,12 +27,20 @@ const FLAT = ["radar", "clock"];   // scenes the library opens flat, with their 
       const flat = await shown();
       ok(!flat.lib && flat.flat && !flat.leans, `${v}: 2D shows the plugin's flat picture ${JSON.stringify(flat)}`);
       const flatPicture = await picture();
+      const flatNotes = v === "subway" ? await tab.ev(`[...${D}.P.keys()]`) : null;
       const help = () => tab.ev(`(() => { const b = ${q(".vg-viewhelp")}; return !!b && !b.hidden && b.getClientRects().length > 0; })()`);
       const flatHelp = await help();
       await press("3d");
       const deep = await shown();
       ok(deep.lib && deep.view === v && !deep.leans && !deep.flat, `${v}: 3D shows a real 3D scene, not the leaning picture ${JSON.stringify(deep)}`);
       if (!deep.lib) continue;
+      // the Subway's 3D is the flat map given depth: the same stations, each line on a level of its own
+      if (v === "subway") {
+        const got = await tab.ev(`(() => { const L = ${handle}.api.layout(); return { levels: new Set(L.lines.map(l => l.y)).size, lines: L.lines.length, names: L.lines.every(l => l.name && l.name !== "—"), stations: L.stations.map(s => s.id) }; })()`);
+        ok(got.lines > 1 && got.levels === got.lines && got.names, `subway: each named line has its own level (${got.levels} levels, ${got.lines} lines)`);
+        const drawn = new Set(flatNotes), lost = got.stations.filter(id => !drawn.has(id));
+        ok(got.stations.length > 3 && !lost.length, `subway: its stations are the flat map's (${got.stations.length}, ${lost.length} not on the flat map)`);
+      }
       // the 3D scene explains itself (its legend and Insights): the flat picture's help button would sit on that legend
       ok(!(await help()), `${v}: the flat picture's help button is not over the 3D scene`);
       const before = await tab.ev(`${handle}.turn()`);
@@ -92,5 +100,5 @@ const FLAT = ["radar", "clock"];   // scenes the library opens flat, with their 
     ok(!errs.length, "page errors: " + errs.join("; "));
   } catch (e) { fails.push(e.stack || e.message); }
   await tab.close();
-  finish(fails, "Food web, Cyberpunk, Radar and Heat clock are really 3D: a drag turns them, 2D is the flat picture", "real 3D views");
+  finish(fails, "Food web, Cyberpunk, Radar, Heat clock and Subway are really 3D: a drag turns them, 2D is the flat picture", "real 3D views");
 })();

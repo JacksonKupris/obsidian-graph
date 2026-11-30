@@ -28,6 +28,6 @@
     "node": ">=22"
   },
   "devDependencies": {
-    "vault-graph-views": "github:JacksonKupris/vault-graph-views#v0.25.3"
+    "vault-graph-views": "github:JacksonKupris/vault-graph-views#v0.26.1"
   }
 }
