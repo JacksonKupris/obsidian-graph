@@ -7,7 +7,7 @@ const fs = require("fs"), path = require("path");
 const { sleep, checks, finish, openPage } = require("./kit");
 const env = require("./env");
 const SHOTS = process.argv.includes("--shots") && process.argv[process.argv.indexOf("--shots") + 1];
-const VIEWS = ["foodweb", "cyberpunk", "radar", "clock", "subway"];
+const VIEWS = ["foodweb", "radar", "clock", "subway"];
 const FLAT = ["radar", "clock"];   // scenes the library opens flat, with their own Tilt / Flat button
 (async () => {
   const tab = await openPage({ html: env.page(), width: 1200, height: 800 });
@@ -100,5 +100,5 @@ const FLAT = ["radar", "clock"];   // scenes the library opens flat, with their 
     ok(!errs.length, "page errors: " + errs.join("; "));
   } catch (e) { fails.push(e.stack || e.message); }
   await tab.close();
-  finish(fails, "Food web, Cyberpunk, Radar, Heat clock and Subway are really 3D: a drag turns them, 2D is the flat picture", "real 3D views");
+  finish(fails, "Food web, Radar, Heat clock and Subway are really 3D: a drag turns them, 2D is the flat picture", "real 3D views");
 })();

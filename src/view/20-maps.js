@@ -12,6 +12,15 @@
   // the picker's groups, in order: a view says which it's in (menu); within one, views come in the order they're defined.
   // A view with no menu lands in "More".
   const VIEW_MENUS = [["see", "See the vault"], ["tasks", "Tasks"], ["notes", "Notes that need you"], ["topics", "Topics and structure"], ["play", "Play"], ["own", "Your own"]];
+  // A view merged into another (the library's table): its name, wherever it was kept or linked, opens the replacement with
+  // the look it had.
+  function nowView(v) {
+    const old = VaultGraphViews.RETIRED[v];
+    if (!old) return v;
+    // a city already built with the other look is mounted again
+    if (old.inputs.night != null && old.inputs.night !== st.cityNight) { st.cityNight = old.inputs.night; libDrop(); LIBV.key = null; dirty = true; kick(); }
+    return old.view;
+  }
   const canvasView = v => !!VIEWS[v] && VIEWS[v].kind !== "lens";   // drawn on the canvas, so st.view can hold it
   const viewName = v => (VIEWS[v] ? VIEWS[v].short || VIEWS[v].name : v);
   // the graphs' today strip: the biggest gap between two topics

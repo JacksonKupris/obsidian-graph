@@ -338,7 +338,8 @@
   // run this once the notes have got where they're going. A plain timer can't know: the morph moves with the frames, which slow right down when the window isn't focused, and framing a half-finished move leaves the view framed wrong for good.
   const afterMorph = (fn, ms) => { const go = () => { if (destroyed) return; if (morph) { setTimeout(go, 60); return; } fn(); }; setTimeout(go, ms); };
   function setView(view) {
-    if (!canvasView(view)) view = "2d";   // a link or setting may name a view since retired
+    view = nowView(view);
+    if (!canvasView(view)) view = "2d";   // a link or setting may name a view since removed
     if (view === st.view) return;
     const was = st.view;
     releaseKeys();   // a key held in the view being left would keep moving it
@@ -533,7 +534,7 @@
     try {
       opts.store.save({
         v: 1, layouts, layoutSeeds, layoutBackup,
-        view: { view: st.view, three: st.three, angles: st.angles, vision: st.vision, sizeBy: st.sizeBy, colorBy: st.colorBy, gaps: st.gaps, preset: st.preset, tab: st.tab,
+        view: { view: st.view, three: st.three, angles: st.angles, cityNight: st.cityNight, vision: st.vision, sizeBy: st.sizeBy, colorBy: st.colorBy, gaps: st.gaps, preset: st.preset, tab: st.tab,
                 cohesion: st.cohesion, layers: st.layers, recent: st.recent, sideHidden: root.classList.contains("vg-side-hidden"), hiddenClusters: [...st.hiddenClusters] },
         saved: savedViews, review, cosmos: cos, toured: tourSeen,
       });
@@ -548,7 +549,8 @@
     Object.assign(layouts["2d"], (saved.layouts || {})["2d"]); Object.assign(layouts["3d"], (saved.layouts || {})["3d"]);
     layoutSeeds = saved.layoutSeeds || {}; layoutBackup = saved.layoutBackup || {};
     const v = saved.view || {};
-    const view = v.view && canvasView(v.view) ? v.view : v.three ? "3d" : "2d";   // a saved view since retired opens the map
+    st.cityNight = !!v.cityNight;
+    const kept = nowView(v.view), view = kept && canvasView(kept) ? kept : v.three ? "3d" : "2d";   // a saved view since removed opens the map
     if (view !== "2d" && view !== "cosmos" && !SCENES[view]) { st.three = true; cv.style.cursor = "grab"; }
     if (v.angles && typeof v.angles === "object") st.angles = { ...v.angles };
     if (v.vision) { st.vision = v.vision; $$(".vg-visbtn").forEach(x => x.setAttribute("aria-pressed", x.dataset.vision === v.vision)); }
@@ -584,7 +586,7 @@
   // graph's saved one, so opening them skips the ~0.2 s physics pre-settle that made them stutter.
   const seeded = () => { try { const s = opts.layoutSeed && opts.layoutSeed(); if (!s) return false; Object.assign(layouts["2d"], s["2d"] || {}); Object.assign(layouts["3d"], s["3d"] || {}); return applyLayout(); } catch (e) { return false; } };
   // Panes that don't save their own state can still open straight into a view (no 2D layout first, then a switch)
-  const iv = !opts.store && opts.initialView;
+  const iv = !opts.store && opts.initialView && nowView(opts.initialView);
   if (iv === "neural") { st.view = "neural"; st.three = true; root.classList.add("is-neural"); root.dataset.vision = st.vision; }
   else if (iv && SCENES[iv]) { st.view = iv; Object.assign(cam, enterSpace(iv)); root.classList.add("is-map"); root.dataset.map = iv; }
   else if (iv === "3d") { st.view = "3d"; st.three = true; cv.style.cursor = "grab"; }
@@ -642,7 +644,7 @@
       setTimeout(() => fit(n => ids.includes(n.cluster), 300), 400);
       setTimeout(() => { if (!cam.userMoved) fit(n => ids.includes(n.cluster), 600); }, 2200);   // reframe once the layout settles
     },
-    setView(v) { if (canvasView(v)) setView(v); },
+    setView(v) { v = nowView(v); if (canvasView(v)) setView(v); },
     // local-graph pane: show one note's neighbourhood, following the active file
     setLocal(path, depth) {
       if (!byId[path]) { st.focus = null; st.focusDist = null; st.selected = null; rebuild(false); return false; }
@@ -652,7 +654,7 @@
     applyLive,
     back: () => goBack(null) === 1,   // one step back (a phone's back gesture): true when it closed something
     setView, openLens,
-    hasView: v => canvasView(v),   // a scene from a note exists once its block is in the state
+    hasView: v => canvasView(VaultGraphViews.RETIRED[v] ? VaultGraphViews.RETIRED[v].view : v),   // a scene from a note exists once its block is in the state
     async snapshot() { return (await picture()).arrayBuffer(); },   // what is on screen as PNG (State of the vault)
     _debug: { topicReadouts: () => DATA.clusters.map(c => topicReadout(c.id)).filter(Boolean), select: id => select(id), focusClusters: ids => focusClusters(ids), gl: {
         info: () => GL.info(),

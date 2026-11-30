@@ -48,4 +48,13 @@ const a11yAudit = (rootSel, srSel) => `(() => {
 // the values vault-design.css gives Obsidian: contrast is judged on these, since a button's ink on its accent belongs to the theme
 const FLEXOKI = { light: { "--background-primary": "#FFFCF0", "--background-secondary": "#F2F0E5", "--background-modifier-border": "#E6E4D9", "--text-normal": "#100F0F", "--text-muted": "#6F6E69", "--text-faint": "#878580", "--interactive-accent": "#BC5215", "--text-on-accent": "#FFFCF0", "--text-accent": "#BC5215" }, dark: { "--background-primary": "#100F0F", "--background-secondary": "#1C1B1A", "--background-modifier-border": "#282726", "--text-normal": "#CECDC3", "--text-muted": "#878580", "--text-faint": "#6F6E69", "--interactive-accent": "#DA702C", "--text-on-accent": "#100F0F", "--text-accent": "#F9AE77" } };
 
-module.exports = { sleep, checks, finish, openPage, tools, a11yAudit, contrast, FLEXOKI };
+// A note of a library view that is on screen to click (`h`: the page expression for its scene's api; `ids`: only these):
+// found, hovered (the plugin's hover can move the stage), then found again where it now stands.
+async function noteOn(tab, h, ids = null) {
+  const find = () => tab.ev(`(() => { const h = ${h}.handle(), only = ${JSON.stringify(ids)}; for (let y = 100; y < innerHeight - 60; y += 6) for (let x = 60; x < innerWidth - 60; x += 6) { const k = h.keyAt(x, y); if (k && k.kind === "note" && (!only || only.includes(k.id)) && (document.elementFromPoint(x, y) || {}).tagName === "CANVAS") return { id: k.id, x, y }; } return null; })()`);
+  const first = await find(); if (!first) return null;
+  await tab.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: first.x, y: first.y, button: "none" }); await sleep(400);
+  return (await find()) || first;
+}
+
+module.exports = { noteOn, sleep, checks, finish, openPage, tools, a11yAudit, contrast, FLEXOKI };
