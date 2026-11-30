@@ -20,8 +20,8 @@
   const TODAY_GAP = 8;
   function todayRoom() { const bar = $(".vg-today"), app = $(".vg-app"); if (!bar || !app) return; if (bar.hidden) app.style.removeProperty("--vg-today-h"); else if (bar.offsetHeight) app.style.setProperty("--vg-today-h", bar.offsetHeight + TODAY_GAP + "px"); }
   // what sits above the Cosmos toolbar (time bar, toasts) clears it, whatever number of rows it takes
-  if (typeof ResizeObserver === "function") new ResizeObserver(() => { const h = $(".vg-dock").offsetHeight; if (h) root.style.setProperty("--vg-dock-h", h + "px"); }).observe($(".vg-dock"));
-  if ($(".vg-today") && typeof ResizeObserver === "function") new ResizeObserver(todayRoom).observe($(".vg-today"));
+  watch("ResizeObserver", () => { const h = $(".vg-dock").offsetHeight; if (h) root.style.setProperty("--vg-dock-h", h + "px"); }, $(".vg-dock"));
+  watch("ResizeObserver", todayRoom, $(".vg-today"));
   // chart text is drawn in the chart's own units and scaled with the drawing, so each chart gets the unit size that comes out at 11 px on screen
   const CHART_PX = 11.5;
   function fitChartText() {
@@ -30,7 +30,7 @@
       if (w > 20 && vb && vb.width) s.style.setProperty("--chart-fs", (CHART_PX * vb.width / w).toFixed(1) + "px");
     }
   }
-  if (typeof MutationObserver === "function") { let q = 0; const again = () => { cancelAnimationFrame(q); q = requestAnimationFrame(fitChartText); }; new MutationObserver(again).observe(root, { childList: true, subtree: true }); if (typeof ResizeObserver === "function") new ResizeObserver(again).observe(root); }
+  { let q = 0; const again = () => { cancelAnimationFrame(q); q = requestAnimationFrame(fitChartText); }; watch("MutationObserver", again, root, { childList: true, subtree: true }); watch("ResizeObserver", again, root); }
   $(".vg-today-x").onclick = () => { todayHidden.add(st.view); renderToday(); };
 
   // ---------------------------------------------------------------- save the current view in one click
@@ -249,7 +249,7 @@
   $(".vg-toolsel").onchange = e => { const v = e.target.value; e.target.value = ""; if (v === "hprev" || v === "hundo" || v === "hredo") { const b = document.createElement("button"); b.setAttribute("data-" + v, ""); VGActions.history.press(b, showDecided); } else if (/^(preset|panel):/.test(v)) chooseDisplay(v); else if (v) runTool(v); syncSelects(); };
   const sheetMode = () => MOBILE || root.clientWidth < 760;
   // the Tools select holds Display below 760px (the Display select is hidden there), so it is rebuilt when the width crosses that line
-  { let was = sheetMode(); if (typeof ResizeObserver === "function") new ResizeObserver(() => { const now = sheetMode(); if (now !== was) { was = now; syncSelects(); } }).observe(root); }
+  { let was = sheetMode(); watch("ResizeObserver", () => { const now = sheetMode(); if (now !== was) { was = now; syncSelects(); } }, root); }
   let pickTab = null;
   function pickItems() {
     const out = [];
@@ -685,6 +685,6 @@
     destroy() { persistNow(); destroyed = true; unHistory(); GL.destroy(); clearTimeout(persistTimer); 
       if (RM && RM.removeEventListener) RM.removeEventListener("change", onReduced);
       win.removeEventListener("keyup", keyUp, true); win.removeEventListener("blur", releaseKeys); root.ownerDocument.removeEventListener("visibilitychange", onHidden);
-      cancelAnimationFrame(raf); ro.disconnect(); if (dprQuery) dprQuery.removeEventListener("change", dprChanged); if (io) io.disconnect(); root.innerHTML = ""; root.classList.remove("vg-root", "has-inspector", "vg-side-hidden", "vg-side-open", "is-neural", "is-compact", "is-mobile", "is-playing"); },
+      cancelAnimationFrame(raf); watchers.forEach(o => o.disconnect()); if (dprQuery) dprQuery.removeEventListener("change", dprChanged); if (io) io.disconnect(); root.innerHTML = ""; root.classList.remove("vg-root", "has-inspector", "vg-side-hidden", "vg-side-open", "is-neural", "is-compact", "is-mobile", "is-playing"); },
   };
 }

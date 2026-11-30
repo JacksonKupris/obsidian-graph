@@ -397,6 +397,10 @@ function mountVaultGraph(root, DATA, opts) {
   </div>`;
   const $ = s => root.querySelector(s);
   const $$ = s => [...root.querySelectorAll(s)];
+  // everything that follows a size or a change is made here, so closing the view stops it: one left running after
+  // destroy() emptied the page threw on what it expected to find
+  const watchers = [];
+  const watch = (kind, fn, target, options) => { if (typeof window[kind] !== "function" || !target) return null; const o = new window[kind](fn); watchers.push(o); o.observe(target, options); return o; };
   const cssCache = new Map();
   const css = v => { let s = cssCache.get(v); if (s === undefined) { s = getComputedStyle(root).getPropertyValue(v).trim(); cssCache.set(v, s); } return s; };
   const wrap = $(".vg-canvas"), cv = $(".vg-cv"), tip = $(".vg-tip");

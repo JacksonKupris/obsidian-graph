@@ -83,8 +83,7 @@
     if (W && fitted) { draw(performance.now()); dirty = false; }   // a resize clears the canvas: drawn again before the browser paints, or one empty frame shows
     dirty = true; kick();
   };
-  const ro = new ResizeObserver(sizeCanvas);
-  ro.observe(wrap);
+  watch("ResizeObserver", sizeCanvas, wrap);
   // the window moved to a screen with other scaling: the same size in CSS, so ResizeObserver stays quiet, but a new density
   let dprQuery = null;
   const dprChanged = () => { if (destroyed) return; sizeCanvas(); watchDpr(); };
