@@ -121,8 +121,7 @@
     }
     return best;
   };
-  const local = e => { if (cv.classList.contains("is-tilt3d")) return [e.offsetX, e.offsetY];   // leaning back: the browser undoes the perspective for us
-    const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const local = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   // Move a node with the pointer; its neighbourhood follows through the springs. In 3D the screen delta
   // is mapped back through the camera rotation, so the node moves in the plane facing you.
   function dragNode(n, dx, dy) {

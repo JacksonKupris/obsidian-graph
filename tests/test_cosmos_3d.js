@@ -31,8 +31,8 @@ const arg = name => { const i = process.argv.indexOf(name); return i < 0 ? null 
   await press("3d");
   await ev(`document.querySelector(".vg-pausebtn").click(); await wait(200); return "0";`);
   const deep = await ev(`D.drawNow(); const z = [...D.P.values()].map(p => p.depth), bz = S.screenBodies().map(b => b.depth);
-    return JSON.stringify({ three: D.st.three, lean: cv.classList.contains("is-tilt3d"), spread: Math.max(...z) - Math.min(...z), bodies: bz.length ? Math.max(...bz) - Math.min(...bz) : 0 });`);
-  check("3D is real depth, not a leaning page", deep.three && !deep.lean, JSON.stringify(deep));
+    return JSON.stringify({ three: D.st.three, spread: Math.max(...z) - Math.min(...z), bodies: bz.length ? Math.max(...bz) - Math.min(...bz) : 0 });`);
+  check("3D is real depth", deep.three, JSON.stringify(deep));
   check("notes and bodies sit at different depths", deep.spread > 200 && deep.bodies > 100, JSON.stringify(deep));
   await shot("cosmos-3d");
 
@@ -87,7 +87,7 @@ const arg = name => { const i = process.argv.indexOf(name); return i < 0 ? null 
   await sleep(1200); await tab.send("Page.reload"); await sleep(1500);
   const up = await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 60000);
   const again = up ? await ev(`await wait(2500); D.drawNow(); const z = [...D.P.values()].map(p => p.depth);
-    return JSON.stringify({ view: D.st.view, three: D.st.three, spread: Math.max(...z) - Math.min(...z), lean: cv.classList.contains("is-tilt3d") });`) : {};
-  check("after a restart it is still real 3D", again.view === "cosmos" && again.three && again.spread > 200 && !again.lean, JSON.stringify(again));
+    return JSON.stringify({ view: D.st.view, three: D.st.three, spread: Math.max(...z) - Math.min(...z) });`) : {};
+  check("after a restart it is still real 3D", again.view === "cosmos" && again.three && again.spread > 200, JSON.stringify(again));
   await tab.close(); finish(fails, "cosmos 3d: real depth, a drag turns it, and clicks, drags and placing land under the pointer", "cosmos 3d");
 })().catch(e => { console.log("FAIL - cosmos 3d: " + e.message); process.exit(1); });

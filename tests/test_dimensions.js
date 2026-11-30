@@ -37,7 +37,7 @@ const env = require("./env");
     // in 3D a real click lands on the note under the pointer, in a turned sky too
     await tab.ev(`${D}.setView("cosmos")`); await sleep(1200); await tab.ev(`if (!${D}.st.paused) ${q(".vg-pausebtn")}.click()`);   // its bodies orbit: hold them still to aim
     await tab.ev(`${q('[data-dim="3d"]')}.click()`); await sleep(500); await tab.ev(`${D}.saved.bodies().length = 0; ${D}.st.layers.attention = false; ${D}.drawNow()`); await sleep(2500);   // no planets, stars or ring count badges in front of the notes
-    check(await tab.ev(`${D}.st.three && !${q(".vg-cv")}.classList.contains("is-tilt3d")`), "Cosmos in 3D isn't real depth");
+    check(await tab.ev(`${D}.st.three`), "Cosmos in 3D isn't real depth");
     const target = await tab.ev(`(() => { const cv = ${q(".vg-cv")}, r = cv.getBoundingClientRect(); let best = null; ${D}.drawNow(); ${D}.P.forEach((p, id) => { if (p.a > 0.5 && p.r > 3 && !best && p.x > cv.clientWidth * 0.3 && p.x < cv.clientWidth * 0.7 && p.y > cv.clientHeight * 0.35 && p.y < cv.clientHeight * 0.7 && ![...${D}.P].some(([o, q]) => o !== id && q.depth < p.depth && Math.hypot(q.x - p.x, q.y - p.y) < q.r + 8)) best = { id, x: r.left + p.x, y: r.top + p.y }; }); return best; })()`);
     check(target, "no note in the middle of Cosmos to click");
     if (target) {

@@ -110,7 +110,6 @@ const shotsAt = process.argv.indexOf("--shots"), SHOTS = shotsAt > 0 ? process.a
     // the 2D/3D switch lays it flat and stands it up again
     await tab.ev(`${q('[data-dim="2d"]')}.click()`); await sleep(900); await frame();
     check(await tab.ev(`${D}.st.three`) === false && await pressed() === "2d", "the switch didn't lay the fold flat");
-    check(await tab.ev(`${q(".vg-cv")}.classList.contains("is-tilt3d")`) === false, "flat, the canvas leans back as a picture would");
     await shot("flat");
     await tab.ev(`${q('[data-dim="3d"]')}.click()`); await sleep(900); await frame();
     check(await tab.ev(`${D}.st.three`) === true && await pressed() === "3d" && Math.abs(await tab.ev(`${A}.yaw()`)) > 0.1, "the switch didn't stand the fold up again");
