@@ -61,7 +61,7 @@
       const fps = busy ? 0 : lensFps(!document.hasFocus() ? 3 : opts.compact ? 15 : 30);
       const dt = Math.min(250, now - (lastNeural || now));
       if (!fps || dt >= 1000 / fps) {
-        if (st.three && !opts.compact && !drag && !tween && !reducedMotion() && now - lastInteract > 3500) cam.yaw += 0.0016 * dt / 16.7;   // not in small panes: it drifts a few notes out of view
+        if (st.three && !isCosmos() && !opts.compact && !drag && !tween && !reducedMotion() && now - lastInteract > 3500) cam.yaw += 0.0016 * dt / 16.7;   // not in small panes: it drifts a few notes out of view
         lastNeural = now; dirty = true;
       }
       more = true;
@@ -183,7 +183,7 @@
       if (!drag.moved && Math.abs(x - drag.x0) + Math.abs(y - drag.y0) > (drag.touch ? 8 : 3)) { drag.moved = true; clearTimeout(pressTimer); root.classList.add("is-dragging"); }
       if (drag.moved) {
         lastInteract = performance.now();
-        if (drag.body) { drag.body.x += dx / cam.k; drag.body.y += dy / cam.k; drag.fvx = dx / cam.k; drag.fvy = dy / cam.k; persistSoon(); }
+        if (drag.body) { [drag.fvx, drag.fvy] = dragBody(drag.body, x, y, dx, dy); persistSoon(); }
         else if (drag.lasso) { drawLassoBox(drag.x0, drag.y0, x, y); }
         else if (drag.node && !neural() && !mapView()) dragNode(drag.node, dx, dy);
         else if (drag.orbit) {

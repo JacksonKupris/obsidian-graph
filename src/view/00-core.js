@@ -521,7 +521,7 @@ function mountVaultGraph(root, DATA, opts) {
   function tick() {
     // one non-finite position would spread through the repulsion pass to every note: reset it first
     for (const a of active) if (!isFinite(a.x) || !isFinite(a.y) || !isFinite(a.z)) { const h = hash(a.id); a.x = (h % 400) - 200; a.y = ((h >>> 9) % 400) - 200; a.z = 0; a.vx = a.vy = a.vz = 0; }
-    const n = active.length, three = st.three;
+    const n = active.length, three = st.three && !isCosmos();   // Cosmos moves in its plane; cosmosLift() gives it depth
     const rad = active.map(worldRadius);
     if (isCosmos()) repelNear(rad); else
     for (let i = 0; i < n; i++) {
@@ -679,14 +679,26 @@ function mountVaultGraph(root, DATA, opts) {
     } else if (cam.turn) { const t = x; x = -y; y = t; }   // 2D in a tall pane: the picture turned a quarter, to fill it
     return { x: W / 2 + cam.tx + x * cam.k, y: H / 2 + cam.ty + y * cam.k, s: s * cam.k, depth };
   }
+  // screen -> the world point on the level plane z = at (proj() the other way round), or null when the eye can't see that spot
+  function unproj(sx, sy, at = 0) {
+    const u = (sx - W / 2 - cam.tx) / cam.k, v = (sy - H / 2 - cam.ty) / cam.k;
+    if (!st.three) return cam.turn ? [v + cam.cx, -u + cam.cy] : [u + cam.cx, v + cam.cy];
+    const [cy, syaw, cp, sp] = rot(), f = UI.size.focal, z = at - cam.cz;
+    const a = f * cy + u * syaw * cp, b = -u * sp, c = u * (f + z * cy * cp - cam.d) - f * z * syaw;
+    const d = f * syaw * sp + v * syaw * cp, e = f * cp - v * sp, g = v * (f + z * cy * cp - cam.d) + f * z * cy * sp;
+    const det = a * e - b * d; if (Math.abs(det) < 1) return null;   // the plane is edge-on
+    const x = (c * e - b * g) / det + cam.cx, y = (a * g - c * d) / det + cam.cy, p = proj(x, y, at, rot());
+    return p && Math.abs(p.x - sx) < 1 && Math.abs(p.y - sy) < 1 ? [x, y] : null;   // past the horizon
+  }
+  const liftNotes = () => { if (isCosmos()) cosmosLift(); };   // a view whose depth moves with it sets n.z before it is projected
   function project() {
-    P.clear();
+    liftNotes(); P.clear();
     const R = rot();
     for (const n of active) { const p = proj(n.x, n.y, n.z, R); if (p) P.set(n.id, p); }
   }
   let lastFit = null, refitOnSettle = null;   // refitOnSettle: frame these again once the layout stops moving
   function fit(pred, ms) {
-    lastFit = pred || null; cam.userMoved = false;
+    lastFit = pred || null; cam.userMoved = false; liftNotes();
     const pick = active.filter(n => !pred || pred(n));
     if (!pick.length || !W) return;
     // 2D in a tall pane (a phone): a layout clearly wider than tall is drawn turned a quarter, so it fills the screen.
@@ -706,7 +718,7 @@ function mountVaultGraph(root, DATA, opts) {
       Object.assign(cam, pivot);
     }
     // real perspective needs room: stand back until the nearest note is still well in front of the camera, or it fills the screen
-    let homeD = 0; if (pivot && glOn()) { let rad = 0; for (const n of pick) rad = Math.max(rad, Math.hypot((n.x || 0) - pivot.cx, (n.y || 0) - pivot.cy, (n.z || 0) - pivot.cz)); homeD = -Math.max(0, rad * 1.1 - UI.size.focal * 0.62); }
+    let homeD = 0; if (pivot && (glOn() || isCosmos())) { let rad = 0; for (const n of pick) rad = Math.max(rad, Math.hypot((n.x || 0) - pivot.cx, (n.y || 0) - pivot.cy, (n.z || 0) - pivot.cz)); homeD = -Math.max(0, rad * 1.1 - UI.size.focal * 0.62); }
     cam.d = homeD; glHome = homeD;
     cam.k = 1; cam.tx = 0; cam.ty = 0;
     project();

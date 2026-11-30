@@ -20,7 +20,8 @@
   view("2d", { kind: "graph", name: "Graph", short: "2D", icon: "hub", menu: "see", hint: "Notes and links: topics, most connecting notes and gaps", today: gapToday });
   view("3d", { kind: "graph", name: "Graph in 3D", short: "3D", icon: "layers", menu: "see", hint: "The same graph in depth; drag to turn it", today: gapToday });
   view("neural", { kind: "graph", name: "Neural", icon: "brain", menu: "see", hint: "Topics as brain lobes, links firing between them", today: gapToday });
-  view("cosmos", { kind: "graph", name: "Cosmos", icon: "orbit", menu: "see", hint: "Maps become stars; place planets and fly between them" });
+  view("cosmos", { kind: "graph", name: "Cosmos", icon: "orbit", menu: "see", hint: "Maps become stars; place planets and fly between them",
+    space: true, flatFirst: true, home: { yaw: 0.5, pitch: -0.75 }, fit: n => !n.ghost && !n.isolated });
   // ---------------------------------------------------------------- scene registry
   // A scene registers everything about itself in one call, in its own file (src/scenes/*.js, put here by
   // the build): scene(key, { name, icon, hint, menu, toast, layout(geo) -> { pos: Map(id -> [x, y]), ... }, draw(now), fps,
@@ -166,7 +167,7 @@
     if (animate) morphTo(n => { const p = M.pos.get(n.id); return p ? [p[0], p[1], p[2] || 0] : null; }, 950);
     else nodes.forEach(n => { const p = M.pos.get(n.id); if (p) { n.x = p[0]; n.y = p[1]; n.z = p[2] || 0; } });
   }
-  const mapFitPred = () => (SCENES[st.view] && SCENES[st.view].fit) || (n => !special(n) && !n.ghost);
+  const mapFitPred = () => (VIEWS[st.view] && VIEWS[st.view].fit) || (n => !special(n) && !n.ghost);
 
   function mapFrame() {
     const dpr = screenDpr();
@@ -213,9 +214,10 @@
   // A scene in real space (space: true): its layout gives each note [x, y, z], it draws through proj(), and it opens in 3D
   // with the graph's own camera (drag turns it, the wheel zooms, fit frames it). 2D is the same shape seen from above.
   const SPACE_HOME = { yaw: 0.6, pitch: -0.35 };
-  const isSpace = (v = st.view) => !!(SCENES[v] && SCENES[v].space);
-  const spaceOn = (v = st.view) => isSpace(v) && st.angles[v] !== "flat";
-  function enterSpace(v = st.view) { st.three = spaceOn(v); cam.spin = null; cv.style.cursor = st.three ? "grab" : "default"; return st.three ? (SCENES[v] && SCENES[v].home) || SPACE_HOME : { yaw: 0, pitch: 0 }; }   // home: the angle a scene asks to open at
+  const isSpace = (v = st.view) => !!(VIEWS[v] && VIEWS[v].space);
+  // flatFirst: it opens in 2D until 3D is chosen (a saved "tilt3d" is that choice, from when 3D only leaned the page)
+  const spaceOn = (v = st.view) => isSpace(v) && (VIEWS[v].flatFirst ? ["3d", "tilt3d"].includes(st.angles[v]) : st.angles[v] !== "flat");
+  function enterSpace(v = st.view) { st.three = spaceOn(v); cam.spin = null; cv.style.cursor = st.three ? "grab" : "default"; return st.three ? VIEWS[v].home || SPACE_HOME : { yaw: 0, pitch: 0 }; }   // home: the angle a scene asks to open at
   const laySpace = () => { animateTo({ ...enterSpace(), d: 0 }, 600); afterMorph(() => fit(mapFitPred(), 600), 650); };
   const leansBack = () => !isGame() && !isSpace() && !(SCENES[st.view] && SCENES[st.view].deep) && !isoAngle() && !neural() && !weather3D() && st.view !== "2d" && st.view !== "3d" && st.angles[st.view] === "tilt3d";
   function dimOf() {

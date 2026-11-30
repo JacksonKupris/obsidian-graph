@@ -34,20 +34,15 @@ const env = require("./env");
       if (v === "2d" || v === "3d") await tab.ev(`${D}.setView(${JSON.stringify(v)})`);
     }
     out.forEach(x => fails.push(x));
-    // in 3D a real click lands on the note under the pointer: the perspective is undone for the hit test
+    // in 3D a real click lands on the note under the pointer, in a turned sky too
     await tab.ev(`${D}.setView("cosmos")`); await sleep(1200); await tab.ev(`if (!${D}.st.paused) ${q(".vg-pausebtn")}.click()`);   // its bodies orbit: hold them still to aim
     await tab.ev(`${q('[data-dim="3d"]')}.click()`); await sleep(500); await tab.ev(`${D}.saved.bodies().length = 0; ${D}.st.layers.attention = false; ${D}.drawNow()`); await sleep(2500);   // no planets, stars or ring count badges in front of the notes
-    const tilted = await tab.ev(`${q(".vg-cv")}.classList.contains("is-tilt3d")`); check(tilted, "Cosmos in 3D doesn't lean back");
-    // find where on the screen a note ended up by asking: move the real mouse, read where the browser says it is on the canvas
-    const target = await tab.ev(`(() => { const cv = ${q(".vg-cv")}; let best = null; ${D}.P.forEach((p, id) => { if (p.a > 0.5 && p.r > 3 && !best && p.x > cv.clientWidth * 0.3 && p.x < cv.clientWidth * 0.7 && p.y > cv.clientHeight * 0.35 && p.y < cv.clientHeight * 0.7) best = { id, x: p.x, y: p.y }; }); return best; })()`);
+    check(await tab.ev(`${D}.st.three && !${q(".vg-cv")}.classList.contains("is-tilt3d")`), "Cosmos in 3D isn't real depth");
+    const target = await tab.ev(`(() => { const cv = ${q(".vg-cv")}, r = cv.getBoundingClientRect(); let best = null; ${D}.drawNow(); ${D}.P.forEach((p, id) => { if (p.a > 0.5 && p.r > 3 && !best && p.x > cv.clientWidth * 0.3 && p.x < cv.clientWidth * 0.7 && p.y > cv.clientHeight * 0.35 && p.y < cv.clientHeight * 0.7 && ![...${D}.P].some(([o, q]) => o !== id && q.depth < p.depth && Math.hypot(q.x - p.x, q.y - p.y) < q.r + 8)) best = { id, x: r.left + p.x, y: r.top + p.y }; }); return best; })()`);
     check(target, "no note in the middle of Cosmos to click");
     if (target) {
-      await tab.ev(`window.__at = null; ${q(".vg-cv")}.addEventListener("pointermove", e => { window.__at = [e.offsetX, e.offsetY]; }, true)`);
-      let sx = target.x + 300, sy = target.y + 80;
-      for (let i = 0; i < 12; i++) { await tab.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: sx, y: sy, button: "none" }); await sleep(30);
-        const at = await tab.ev("window.__at"); if (!at) { sx += 7; continue; } const now = await tab.ev(`${D}.P.get(${JSON.stringify(target.id)})`); sx += (now.x - at[0]) * 0.9; sy += (now.y - at[1]) * 0.9; }   // where the note is now: Cosmos keeps easing it
       await tab.ev(`${D}.st.selected = null`);
-      for (const type of ["mousePressed", "mouseReleased"]) await tab.send("Input.dispatchMouseEvent", { type, x: sx, y: sy, button: "left", clickCount: 1 });
+      for (const type of ["mousePressed", "mouseReleased"]) await tab.send("Input.dispatchMouseEvent", { type, x: target.x, y: target.y, button: "left", clickCount: 1 });
       await sleep(200); check(await tab.ev(`${D}.st.selected`) === target.id, `a click in 3D selected ${await tab.ev(`${D}.st.selected`)}, not the note under the pointer ${target.id}`);
     }
     await tab.ev(`${D}.st.selected = null; ${q('[data-dim="2d"]')}.click()`);
