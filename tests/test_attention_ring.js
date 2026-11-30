@@ -24,7 +24,7 @@ const env = require("./env");
     assert.ok(many.free > 60 && many.kept <= 20 && many.ids === 221, "ringClusters with a budget must merge further until the marks fit it: " + JSON.stringify(many));
     assert.deepStrictEqual(many.budget, [20, 10, 28], "the budget follows the pane's size, within limits");
     let seen = 0, badged = 0;
-    for (const view of ["2d", "3d", "neural", "subway", "weather", "radar"]) {
+    for (const view of ["2d", "3d", "neural", "subway", "weather"]) {
       await tab.ev(`window.vaultGraph._debug.openView(${JSON.stringify(view)})`); await sleep(1500);
       const r = await tab.ev(`window.vaultGraph._debug.attention().filter(x => x.at)`);
       assert.ok(r.length > 0, view + ": some notes must be flagged and placed (saw " + r.length + ")");

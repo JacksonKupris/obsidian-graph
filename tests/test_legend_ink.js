@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // A legend glyph is how a colour is explained, so it has to be readable where it is drawn: coloured glyphs in every view's legend
-// (the radar's green dot was 2.3:1 on white, the weather's blue H 2.7:1 on dark) reach 4.5:1 against the legend's own background, light and dark.
+// (a radar view's green dot was 2.3:1 on white, the weather's blue H 2.7:1 on dark) reach 4.5:1 against the legend's own background, light and dark.
 const { sleep, checks, finish, openPage, contrast } = require("./kit"), env = require("./env");
 const { fails, ok: check } = checks();
 (async () => {

@@ -28,7 +28,7 @@ const { fails, ok: check } = checks();
     await ev(`${D}.openView("lens:stale")`); await sleep(400); await ev(`document.querySelector(".vg-lens-close").click()`); await sleep(300);
     check(await label() === graphName, `closing with the close button should name the graph again (got "${await label()}")`);
     // picking a picture view from the box while a report is open leaves the report behind (persona round 2: it stayed over Radar, Dungeon and Heat clock)
-    for (const v of ["subway", "radar"]) {
+    for (const v of ["subway", "clock"]) {
       await ev(`${D}.openView("lens:matrix")`); await sleep(400);
       check(await ev(`!document.querySelector(".vg-lens").hidden`), "the report should be open before picking " + v);
       await ev(`(() => { const s = document.querySelector(".vg-viewsel"); const o = [...s.options].find(o => o.value === "${v}"); if (!o) return; s.value = o.value; s.dispatchEvent(new Event("change", { bubbles: true })); })()`); await sleep(500);

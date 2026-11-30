@@ -106,7 +106,6 @@ function mountVaultGraph(root, DATA, opts) {
     truss: '<path d="M3 19h18M3 19l9-13 9 13M7.5 12.5h9M12 6v13"/>',
     mould: '<path d="M12 21v-7M12 14c-3 0-5-2-5-5M12 14c3 0 5-2 5-5M7 9c0-2 1-4 3-5M17 9c0-2-1-4-3-5M12 14V6"/><circle cx="12" cy="5" r="1.6"/><circle cx="7" cy="9" r="1.4"/><circle cx="17" cy="9" r="1.4"/><circle cx="12" cy="21" r="1.6"/>',
     waves: '<path d="M2 12c2-5 4-5 6 0s4 5 6 0 4-5 6 0 1.5 3 2 3"/><path d="M2 18h20" opacity=".5"/>',
-    radar: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 18 6"/>',
     sprout: '<path d="M12 21v-9"/><path d="M12 12C12 8 9 6 5 6c0 4 3 6 7 6Z"/><path d="M12 10c0-3 2.5-5 6-5 0 3.5-2.5 5-6 5Z"/><path d="M7 21h10"/>',
     brain: '<path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a3 3 0 0 0-3-1Z"/><path d="M15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/>',
     reviewed: '<path d="M20 6 9 17l-5-5"/>',
@@ -401,7 +400,7 @@ function mountVaultGraph(root, DATA, opts) {
   const cssCache = new Map();
   const css = v => { let s = cssCache.get(v); if (s === undefined) { s = getComputedStyle(root).getPropertyValue(v).trim(); cssCache.set(v, s); } return s; };
   const wrap = $(".vg-canvas"), cv = $(".vg-cv"), tip = $(".vg-tip");
-  let ctx = cv.getContext("2d");   // let: the radar renders its still layer to an off-screen canvas with the same helpers
+  let ctx = cv.getContext("2d");   // let: a still layer can be drawn to an off-screen canvas with the same helpers
 
   // ---------------------------------------------------------------- state
   const st = {

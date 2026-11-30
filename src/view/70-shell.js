@@ -397,7 +397,7 @@
       }
     }
     rebuild(false); renderLegend(); renderHud(); persistSoon(); renderToday();
-    if (triage && view !== "radar") stopTriage();
+    if (triage && view !== "clock") stopTriage();
     if (opts.onViewChange) opts.onViewChange(view);
   }
   $$(".vg-visbtn").forEach(b => b.onclick = () => {
@@ -677,13 +677,10 @@
       attention: () => [...attentionOf()].map(([id, k]) => ({ id, k, why: reasonsOf(id), at: P.get(id) ? { x: P.get(id).x, y: P.get(id).y, r: P.get(id).r || 6 } : null })),
       lensDefs: () => LENSES,   // the test swaps a lens's load() to make it fail
       toast, views: () => Object.keys(VIEWS).filter(canvasView), allViews: () => Object.entries(VIEWS).map(([key, v]) => ({ key, kind: v.kind, name: v.name, menu: v.menu, hint: v.hint, icon: v.icon, field: v.field || "", scale: VGRules.viewScale(key), hidden: !!v.hidden })), openView, lenses: () => Object.keys(LENSES), clusters: () => DATA.clusters, links: () => links, screen: id => { const p = P.get(id); return p ? { x: p.x, y: p.y, r: p.r, a: p.a } : null; },
-      radarScope() { const A = mapCache.radar; if (!A) return null; const R = rot(), k = cam.k, o = scr(0, 0, R), r = A.RMAX * k, under = parseFloat(getComputedStyle(wrap).getPropertyValue("--vg-under-bar")) || 0;
-        const held = nodes.find(n => !special(n) && n.tasks > 0 && P.get(n.id) && Math.hypot(P.get(n.id).x - o.x, P.get(n.id).y - o.y) < A.hold * k * 0.9);
-        return { cx: o.x, cy: o.y, top: o.y - r, bottom: o.y + r, left: o.x - r, right: o.x + r, W, H, under, held: held ? held.id : null }; },
       bodySpots: () => bodySpots,
       placeBody: (type, sx, sy) => placeBody(type, sx, sy),
       openBody(type) { const b = cos.bodies.find(x => x.type === type); if (b) selectBody(b.id); return !!b; },
-      clockRing(i) { const C = mapCache.clock; if (!C || !C.cs[i]) return null; const R = rot(), k = cam.k, [dx, dy] = C.DIAL[0], o = scr(dx, dy, R), a = -Math.PI / 2 + 0.25 * Math.PI / 7, d = (C.ring(i) + 9) * k; return { x: o.x + Math.cos(a) * d, y: o.y + Math.sin(a) * d, c: C.cs[i].c }; }, saved: { snapshot: snapshotView, apply: applySaved, bodies: () => cos.bodies, screenBodies: () => cos.bodies.map(b => { const [x, y] = toScreen(b.x, b.y, bodyZ(b)); return { id: b.id, x, y, depth: depthOf(b) }; }), auto: () => cos.auto, captured: () => Object.fromEntries(cos.bodies.map(b => [b.id, (bodyCaptured.get(b.id) || []).length])) }, openLens, closeLens, lensFps, noteGraph, renewLinks: () => { linkGen++; }, dropLink: () => { const at = links.findIndex(l => l.kind === "link"), l = links[at]; links.splice(at, 1); return () => links.splice(at, 0, l); }, st, cam, active: () => active, P, alpha: () => alpha, layouts, setView, scenes: () => SCENES, drawMs: () => drawMs, picture, maps: () => mapCache, cos: () => cos, nodes, nb, replay: () => replay, visible, rules: VGRules },
+      saved: { snapshot: snapshotView, apply: applySaved, bodies: () => cos.bodies, screenBodies: () => cos.bodies.map(b => { const [x, y] = toScreen(b.x, b.y, bodyZ(b)); return { id: b.id, x, y, depth: depthOf(b) }; }), auto: () => cos.auto, captured: () => Object.fromEntries(cos.bodies.map(b => [b.id, (bodyCaptured.get(b.id) || []).length])) }, openLens, closeLens, lensFps, noteGraph, renewLinks: () => { linkGen++; }, dropLink: () => { const at = links.findIndex(l => l.kind === "link"), l = links[at]; links.splice(at, 1); return () => links.splice(at, 0, l); }, st, cam, active: () => active, P, alpha: () => alpha, layouts, setView, scenes: () => SCENES, drawMs: () => drawMs, picture, maps: () => mapCache, cos: () => cos, nodes, nb, replay: () => replay, visible, rules: VGRules },
     syncNext: syncNextBtn,
     destroy() { persistNow(); destroyed = true; unHistory(); GL.destroy(); clearTimeout(persistTimer); 
       if (RM && RM.removeEventListener) RM.removeEventListener("change", onReduced);

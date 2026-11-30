@@ -4,7 +4,7 @@
 //   npm run look                              every library view
 //   npm run look -- "Load paths" "Cas9"       only these (the names in the picker)
 //   npm run look -- --3d "City"           switch the 2D/3D toggle to 3D first (a 3D view opens flat by default)
-//   npm run look -- "key:genome-lib"      a view by its internal key, for one the picker does not list (a library view not yet in the menu)
+//   npm run look -- "key:cas9-lib"      a view by its internal key, for one the picker does not list (a library view not yet in the menu)
 //   npm run look -- --out some/folder         where the screenshots go (default: ./look-shots)
 // Needs Obsidian running with this vault open and its command line on (Settings > General > Advanced). The CLI is
 // `obsidian` on the PATH, or set OBSIDIAN_CLI to its file (Windows: the Obsidian.com next to Obsidian.exe).

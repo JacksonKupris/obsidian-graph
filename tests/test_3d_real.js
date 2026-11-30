@@ -7,8 +7,7 @@ const fs = require("fs"), path = require("path");
 const { sleep, checks, finish, openPage } = require("./kit");
 const env = require("./env");
 const SHOTS = process.argv.includes("--shots") && process.argv[process.argv.indexOf("--shots") + 1];
-const VIEWS = ["foodweb", "radar", "clock", "subway"];
-const FLAT = ["radar", "clock"];   // scenes the library opens flat, with their own Tilt / Flat button
+const VIEWS = ["foodweb", "subway"];
 (async () => {
   const tab = await openPage({ html: env.page(), width: 1200, height: 800 });
   const { fails, ok } = checks();
@@ -61,15 +60,6 @@ const FLAT = ["radar", "clock"];   // scenes the library opens flat, with their 
       ok(!!(await tab.ev(`!!${D}.replay()`)) && !playing.lib && playing.flat, `${v}: Time-lapse is visible ${JSON.stringify(playing)}`);
       await tab.ev(`if (${D}.replay()) ${q(".vg-time-close")}.click()`); await sleep(900);
       ok((await shown()).view === v, `${v}: closing Time-lapse brings the 3D scene back`);
-      // the scene's own Flat button is the same switch: the plugin goes to 2D with it
-      if (FLAT.includes(v)) {
-        const pressedFlat = await tab.ev(`(() => { const b = [...${q(".vg-lib")}.querySelectorAll("button")].find(x => x.textContent.trim() === "Flat"); if (b) b.click(); return !!b; })()`); await sleep(900);
-        const after = await shown();
-        ok(pressedFlat && !after.lib && after.flat && (await tab.ev(`${q('[data-dim="2d"]')}.getAttribute("aria-pressed")`)) === "true", `${v}: the scene's Flat button switches to 2D ${JSON.stringify({ pressedFlat, after })}`);
-        await press("3d");
-        const turnedAgain = await tab.ev(`${handle}.tilt()`);
-        ok((await shown()).view === v && turnedAgain, `${v}: 3D again is lifted, not the flat dial`);
-      }
       // leaving and coming back keeps 3D
       await tab.ev(`${D}.setView("2d")`); await sleep(900);
       ok(!(await shown()).lib, `${v}: the graph isn't under the 3D scene`);
@@ -82,23 +72,9 @@ const FLAT = ["radar", "clock"];   // scenes the library opens flat, with their 
       if (v === "foodweb") ok(flatHelp, `${v}: has a help button in 2D`);
       ok((await tab.ev(`[...${D}.P.values()].filter(p => p.a > 0).length`)) > 0, `${v}: the flat picture has notes to click again`);
     }
-    // the Heat clock's dials are side by side in a wide pane and stacked in a tall one, also when the pane changes while it is open
-    await tab.ev(`${D}.setView("clock")`); await sleep(900); await press("3d");
-    const dials = () => tab.ev(`(() => { const h = ${handle}; return { stacked: h.api.vertical(), fits: h.fits(), lifted: h.tilt() }; })()`);
-    for (const [w, h, stacked] of [[1200, 800, false], [400, 860, true], [1200, 800, false]]) {
-      await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(1500);
-      const got = await dials();
-      ok(got.stacked === stacked && got.fits && got.lifted, `clock at ${w}x${h}: stacked ${stacked}, fits, still in 3D ${JSON.stringify(got)}`);
-    }
-    // left, resized while away, and opened again
-    await tab.ev(`${D}.setView("2d")`); await sleep(700);
-    await tab.send("Emulation.setDeviceMetricsOverride", { width: 400, height: 860, deviceScaleFactor: 1, mobile: false }); await sleep(900);
-    await tab.ev(`${D}.setView("clock")`); await sleep(1500);
-    ok((await dials()).stacked && (await dials()).fits, "clock opened again in a narrowed pane is stacked");
-
     const errs = await tab.ev("window.__errs");
     ok(!errs.length, "page errors: " + errs.join("; "));
   } catch (e) { fails.push(e.stack || e.message); }
   await tab.close();
-  finish(fails, "Food web, Radar, Heat clock and Subway are really 3D: a drag turns them, 2D is the flat picture", "real 3D views");
+  finish(fails, "Food web and Subway are really 3D: a drag turns them, 2D is the flat picture", "real 3D views");
 })();

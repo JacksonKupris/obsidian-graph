@@ -346,7 +346,7 @@
     wireAddToMap(box);
     const tl = box.querySelector(".vg-taskload");
     if (tl) { tl.onclick = () => toggleTasks(id, box.querySelector(".vg-tasksbox"));
-      if (st.view === "radar" || openTasks.has(id)) renderTasks(id, box.querySelector(".vg-tasksbox")).then(() => { if (same) box.scrollTop = keepY; }); }
+      if (st.view === "clock" || openTasks.has(id)) renderTasks(id, box.querySelector(".vg-tasksbox")).then(() => { if (same) box.scrollTop = keepY; }); }
     if (keepOpen) box.querySelectorAll("details").forEach((d, i) => { if (i < keepOpen.length) d.open = keepOpen[i]; });
     if (same) box.scrollTop = keepY;
     // Open and Focus as buttons, the rest behind "⋯" (the menu lens rows use); fixes sit beside their problems

@@ -867,10 +867,12 @@
 /* on a phone the sentence takes the width (beside the Hide button) and the action sits under it: beside it, the words ran to six lines and were cut */
 @container vg (max-width: 520px) { .vg-root .vg-today { flex-wrap: wrap; width: calc(100% - 24px); border-radius: var(--ds-r-lg, 14px); row-gap: 2px; } .vg-root .vg-today-text { flex: 1 1 calc(100% - 40px); } .vg-root .vg-today-act { order: 1; } }
 .vg-root.has-lens .vg-today { display: none; }
-/* radar triage */
-.vg-root .vg-triage { position: absolute; z-index: 4; bottom: calc(52px + var(--vg-bottom, 0px)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px;
-  padding: 6px 8px 6px 14px; border-radius: var(--ds-r-lg); font: 600 var(--ds-fs-xs) var(--vg-mono); color: var(--vg-hud-go); background: var(--vg-hud-panel); border: 1px solid color-mix(in srgb, var(--vg-hud-go) 45%, transparent); max-width: calc(100% - 24px); }
+/* task triage: the bar takes the today strip's place under the toolbar, clear of the picture's own buttons along the bottom */
+.vg-root .vg-triage { position: absolute; z-index: 4; top: calc(var(--vg-under-bar, 56px) + 6px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px;
+  padding: 6px 8px 6px 14px; border-radius: var(--ds-r-lg); font: 600 var(--ds-fs-xs) var(--vg-mono); color: var(--vg-hud-go); background: var(--vg-hud-panel-solid); border: 1px solid color-mix(in srgb, var(--vg-hud-go) 45%, transparent); max-width: calc(100% - 16px); box-sizing: border-box; }
 .vg-root .vg-triage-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.vg-root.is-triaging .vg-today { display: none; }
+.vg-root .vg-triage .vg-btn { white-space: nowrap; flex: none; }
 /* time-lapse in the maps */
 /* one time-lapse control in every view (graphs, maps, cosmos): the toolbar clock and one bar */
 .vg-root .vg-maptime { display: inline-flex; }

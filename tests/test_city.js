@@ -6,13 +6,6 @@ const { sleep, checks, finish, openPage } = require("./kit");
 const fs = require("fs"), path = require("path"), cdp = require("./cdp"), env = require("./env");
 const shotsAt = process.argv.indexOf("--shots"), SHOTS = shotsAt > 0 ? process.argv[shotsAt + 1] : null;
 const D = "window.vaultGraph._debug", A = `${D}.scenes().city.api`;
-// a graph whose saved state is `view`; what it saves is left on window.__saved
-// the page saves to this device by default: that store comes out, so the one here is the one used
-const opened = view => {
-  const p = env.pageWith(`store: { load: () => ({ v: 1, layouts: {}, view: ${JSON.stringify(view)}, toured: true }), save: s => { window.__saved = s; } },`), own = p.replace(/\n  store: \{[\s\S]*?\n  \},/, "");
-  if (own === p) throw new Error("the page no longer mounts with a store of its own");
-  return own;
-};
 (async () => {
   const { fails, ok } = checks();
   let tab = null;
@@ -22,7 +15,7 @@ const opened = view => {
   const saved = () => tab.ev("window.__saved && window.__saved.view");
   const shot = async name => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); const r = await tab.send("Page.captureScreenshot", { format: "png" }); fs.writeFileSync(path.join(SHOTS, name + ".png"), Buffer.from(r.result.data, "base64")); };
   try {
-    tab = await openPage({ html: opened({ view: "2d" }) }); await ready();
+    tab = await openPage({ html: env.pageSaved({ view: "2d" }) }); await ready();
     await tab.ev(`window.__errs = []; addEventListener("error", e => __errs.push(String(e.message)))`);
     ok(await tab.ev(`!${D}.views().includes("cyberpunk") && !${D}.scenes().cyberpunk`), "Cyberpunk is not a view of its own");
     await tab.ev(`${D}.setView("city")`); await sleep(2200); await tab.ev(`${A}.handle().api.hold()`);
@@ -50,7 +43,7 @@ const opened = view => {
     ok(!errs.length, "page errors: " + errs.join("; "));
     await tab.close();
     for (const [what, view, night_] of [["a saved Cyberpunk view opens City at night", { view: "cyberpunk" }, true], ["a saved night City opens at night", { view: "city", cityNight: true }, true], ["a saved City opens by day", { view: "city" }, false]]) {
-      tab = await openPage({ html: opened(view) }); await ready();
+      tab = await openPage({ html: env.pageSaved(view) }); await ready();
       const got = await state();
       ok(got.view === "city" && got.night === night_, `${what}: ${JSON.stringify(got)}`);
       await tab.close();
@@ -60,9 +53,9 @@ const opened = view => {
     if (tab) {
       await ready();
       await tab.send("Emulation.setDeviceMetricsOverride", { width: 412, height: 915, deviceScaleFactor: 2, mobile: true }); await tab.send("Emulation.setFocusEmulationEnabled", { enabled: true });
-      await tab.ev(`${D}.setView("radar")`); await sleep(2800);
+      await tab.ev(`${D}.setView("weather")`); await sleep(2800);
       const rate = await tab.ev(`(async () => { const p = CanvasRenderingContext2D.prototype, all = p.drawImage, main = document.querySelector(".vg-cv").getContext("2d"); let n = 0; p.drawImage = function (...a) { if (this === main) n++; return all.apply(this, a); }; await new Promise(r => setTimeout(r, 2000)); p.drawImage = all; return { perSec: n / 2, focus: document.hasFocus() }; })()`);
-      ok(rate.focus && rate.perSec >= 12 && rate.perSec <= 24, `radar on a phone holds 20 frames a second: ${JSON.stringify(rate)}`);
+      ok(rate.focus && rate.perSec >= 12 && rate.perSec <= 24, `weather on a phone holds 20 frames a second: ${JSON.stringify(rate)}`);
     }
   } catch (e) { fails.push(e.message); }
   if (tab) await tab.close().catch(() => {});

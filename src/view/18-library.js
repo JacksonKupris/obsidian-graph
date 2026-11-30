@@ -47,7 +47,7 @@
       LIBV.key = key; LIBV.host.hidden = false; LIBV.tilted = undefined;
     }
     // The 2D/3D switch drives the library's picture. A view that is only the library's is lifted or laid flat by it; a scene
-    // that is another view's 3D is always lifted (Radar and the Heat clock open flat in the library). A view's own Tilt or
+    // that is another view's 3D is always lifted. A view's own Tilt or
     // Flat button comes back through onTilt and moves the switch.
     const tilt = !!deepOf() || spaceOn(st.view);
     if (tilt !== LIBV.tilted) { LIBV.tilted = tilt; LIBV.handle.tilt(tilt); }

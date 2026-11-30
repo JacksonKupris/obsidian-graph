@@ -1,7 +1,7 @@
 // What the tests run on, in one place: the sample vault (fixtures/, the default) or a real vault (--vault [dir];
 // without a dir, local.json's "vault"). Every test loads the page, rules and notes through here.
 //   const env = require("./env")
-//   env.rules · env.data() · env.page() · env.pageWith(mountOptions, data?) · env.inlineJson(v) · env.out(...p) · env.notes() · env.VAULT (null for the sample) · env.args
+//   env.rules · env.data() · env.page() · env.pageWith(mountOptions, data?) · env.pageSaved(view, mountOptions?) · env.inlineJson(v) · env.out(...p) · env.notes() · env.VAULT (null for the sample) · env.args
 const fs = require("fs"), path = require("path"), build = require("../build");
 const ROOT = build.ROOT, SAMPLE = path.join(ROOT, "fixtures");
 
@@ -66,6 +66,13 @@ function notes() {
 
 // data.hq for the vault under test, read the way the plugin reads it: the notes VGRules.hqKind picks, and each
 // device's run records, through VGRules.hqGather
+// a graph page whose saved state names `view`; what it saves is left on window.__saved. The page saves to this device by
+// default: that store comes out, so the one here is the one used
+function pageSaved(view, extra = "") {
+  const p = pageWith(`${extra} store: { load: () => ({ v: 1, layouts: {}, view: ${JSON.stringify(view)}, toured: true }), save: s => { window.__saved = s; } },`), own = p.replace(/\n  store: \{[\s\S]*?\n  \},/, "");
+  if (own === p) throw new Error("the page no longer mounts with a store of its own");
+  return own;
+}
 function hqData(today) { return require("../scripts/vault_hq").hqFromFolder(module.exports.dir(), rules, today).hq; }   // the same reader the phone app uses
 // the HQ page on the vault under test (graph data + its HQ notes), with extra mount options
 function hqPage(extra, o = {}) {
@@ -78,4 +85,4 @@ function hqPage(extra, o = {}) {
 // arguments to pass on to another test, so it runs on the same vault
 const args = VAULT ? ["--vault", VAULT] : [];
 
-module.exports = { ROOT, VAULT, RULES_FILE, rules, data, page, pageWith, hqData, hqPage, inlineJson, out, notes, dir, args };
+module.exports = { ROOT, VAULT, RULES_FILE, rules, data, page, pageWith, pageSaved, hqData, hqPage, inlineJson, out, notes, dir, args };
