@@ -28,13 +28,14 @@
     today: libToday, api: libApi(),
   });
 
-  // City: the library's daylight city (the same scene as its Cyberpunk, another look). It has no copy in the plugin, so it is a view in the menu.
+  // City: the library's town, by day or as a neon city at night (st.cityNight, kept with the view; its own button asks for the
+  // other look). The old Cyberpunk view is this one at night (VaultGraphViews.RETIRED).
   scene("city", {
-    name: "City", icon: "city", menu: "see", space: true, lib: true, hint: "Notes as buildings: tall = relied on, lit = recent, grey = stale",
-    toast: "City — topics are districts and notes are buildings. Tall is relied on, lit windows are recent, grey is stale, a crane is a note written this week and the low hall with a flag is the topic's map.",
+    name: "City", icon: "city", menu: "see", space: true, lib: true, hint: "Notes as buildings, by day or night: tall = relied on, lit = recent",
+    toast: "City — topics are districts and notes are buildings. Tall is relied on, lit windows are recent, a grey or dark building is stale, a crane is a note written this week and the hall with a flag is the topic's map.",
     layout: () => ({ pos: new Map(), bounds: [] }),
-    draw: () => libDraw("city", "city", () => ({})),
-    legend: item => item(`<i class="vg-dot" style="background:#ffd977"></i>`, "lit = recent") + item(`<i class="vg-dot" style="background:#8a8d96"></i>`, "grey = stale") + item(`<i class="vg-dot" style="background:#ef4444"></i>`, "open task"),
+    draw: () => libDraw("city", "city", () => ({ night: st.cityNight })),
+    legend: item => item(`<i class="vg-dot" style="background:${st.cityNight ? "#22d3ee" : "#ffd977"}"></i>`, "lit = recent") + item(`<i class="vg-dot" style="background:${st.cityNight ? "#6b7280" : "#8a8d96"}"></i>`, st.cityNight ? "dark = stale" : "grey = stale") + item(`<i class="vg-dot" style="background:${st.cityNight ? "#fb7185" : "#ef4444"}"></i>`, "open task"),
     today: libToday, api: libApi(),
   });
 

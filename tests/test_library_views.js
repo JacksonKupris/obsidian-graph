@@ -4,7 +4,7 @@
 // plugin's status, a real click on a note of the fold selects that note in the plugin, and the plugin's selection is marked
 // in the library's view. Each check can fail: the view is looked up by name, so a scene that was never registered fails too.
 //   node tests/test_library_views.js [--vault [dir]]        exit 0 = pass
-const { sleep, checks, finish, openPage } = require("./kit");
+const { sleep, checks, finish, openPage, noteOn: libNoteOn } = require("./kit");
 const env = require("./env");
 (async () => {
   const full = env.data(), { fails, ok } = checks();
@@ -17,9 +17,7 @@ const env = require("./env");
     tab = await openPage({ html: env.pageWith(`linkNotes: async (...a) => { (window.__links = window.__links || []).push(a); return true; }, guideScan: async g => { const s = VGScience.guideSurvey(g); for (const [p, t] of window.__guideNotes || []) s.add(p, t); return s.done(); },`, data) });
     if (!await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000)) throw new Error("the graph didn't mount");
     await tab.ev(`window.__errs = []; addEventListener("error", e => __errs.push(String(e.message)))`);
-    // a note of a library view that is on screen to click: found, hovered (the plugin's hover can move the stage), then found again where it now stands
-    const findNote = h => tab.ev(`(() => { const h = ${h}.handle(); for (let y = 100; y < innerHeight - 60; y += 6) for (let x = 60; x < innerWidth - 60; x += 6) { const k = h.keyAt(x, y); if (k && k.kind === "note" && (document.elementFromPoint(x, y) || {}).tagName === "CANVAS") return { id: k.id, x, y }; } return null; })()`);
-    const noteOn = async h => { const first = await findNote(h); if (!first) return null; await tab.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: first.x, y: first.y, button: "none" }); await sleep(400); return (await findNote(h)) || first; };
+    const noteOn = h => libNoteOn(tab, h);
     const calm = async () => { await tab.ev(`document.querySelectorAll('.vg-tour, .vg-tour-card').forEach(x => x.remove()); ${D}.drawNow()`); await sleep(60); };
     ok(await tab.ev(`typeof VaultGraphViews === "object" && typeof VaultGraphViews.mountViews === "function"`), "the graphs library is built into the page");
     ok(await tab.ev(`!!${D}.scenes()["genome-lib"]`), "the plugin has a scene for the library's Genome fold");
@@ -181,25 +179,7 @@ const env = require("./env");
     const wrote = await tab.ev(`window.__links || []`);
     ok(wrote.length === 1 && /slime mould/.test(wrote[0][2]), `confirming writes the link once: ${JSON.stringify(wrote)}`);
 
-    // Cyberpunk in 3D: the library's city; a real click on a tower selects its note
-    await tab.ev(`${D}.setView("cyberpunk")`); await sleep(900); await tab.ev(`${q('[data-dim="3d"]')}.click()`); await sleep(1900); await calm();
-    const city = `${D}.scenes().city.api`;   // one library host, whichever view is on it
-    await tab.ev(`${city}.handle().api.hold()`);
-    const towers = await tab.ev(`${city}.handle().api.towers()`);
-    ok(towers >= 10, `the library builds towers from the plugin's notes (${towers})`);
-    const cstat2 = await tab.ev(`${city}.handle().stat()`);
-    // the plugin's selection from the views above is still picked, so the line is the whole city's or the picked tower's
-    ok(/( towers? · \d+ dark · \d+ districts?$| in · (dark|busy|dim)| · map of \d+ notes?$)/.test(cstat2) && (await tab.ev(`${q(".vg-status")}.innerText`)).includes(cstat2), `its stat line is the plugin's status: ${cstat2}`);
-    const tnote = await noteOn(city);
-    ok(!!tnote, "a tower of Cyberpunk is on screen to click");
-    if (tnote) {
-      for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) { await tab.send("Input.dispatchMouseEvent", { type, x: tnote.x, y: tnote.y, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 }); await sleep(60); }
-      await sleep(300); await calm();
-      ok((await tab.ev(`window.vaultGraph.viewport().selected`)) === tnote.id, "a click on a tower selects its note in the plugin");
-      ok((await tab.ev(`${city}.handle().api.selected()`)) === tnote.id, "and the city marks the same tower");
-    }
-
-    // City: the library's daylight city, a view in the menu with no copy in the plugin; a real click on a building selects its note
+    // City: the library's city, a view in the menu with no copy in the plugin; a real click on a building selects its note
     ok(await tab.ev(`!!${D}.scenes().city && ${D}.views().includes("city") && !${D}.scenes().city.hidden`), "City is a view in the menu");
     await tab.ev(`window.vaultGraph.select && window.vaultGraph.select(null); ${D}.setView("city")`); await sleep(1900); await calm();
     const town = `${D}.scenes().city.api`;

@@ -3,7 +3,7 @@
   // plugin's. This is the one host side of it: the data, the selection and the theme go in, and what it asks for comes back (a
   // note opened, the stat line, the Today strip, the actions it names). It is used two ways: a scene that is only the
   // library's (src/scenes/library.js, lib: true), and the 3D of a view whose 2D the plugin draws (deep: { view, inputs() }).
-  const LIBV = { host: null, key: null, handle: null, selected: undefined, size: "", marked: undefined };
+  const LIBV = { host: null, key: null, handle: null, selected: undefined, size: "", marked: undefined, turn: null };
   function libDrop() { if (LIBV.handle) LIBV.handle.dispose(); LIBV.handle = null; LIBV.key = null; }   // the next draw mounts the library view again
   function libHide() {
     if (!LIBV.host || LIBV.host.hidden) return;
@@ -26,6 +26,8 @@
   const declinedList = () => [...(opts.dismissedPairs ? opts.dismissedPairs().map(p => ({ from: p.a, to: p.b })) : []), ...[...declinedLinks].map(k => { const [from, to] = k.split(" > "); return { from, to }; })];
   const declineLink = (from, to) => { if (opts.dismissPair) return opts.dismissPair(from, to, "slime"); declinedLinks.add(from + " > " + to); try { localStorage.setItem(DECLINED_KEY, JSON.stringify([...declinedLinks])); } catch (e) { /* nothing to keep it in */ } };
   const LIB_ACTIONS = {
+    // a view with two looks (City: Day / Night): keep the choice, then mount it again, turned as it was
+    look: d => setTimeout(() => { if (destroyed || !LIBV.handle || LIBV.handle.view !== "city") return; st.cityNight = !!(d && d.night); LIBV.turn = LIBV.handle.turn(); libDrop(); renderLegend(); persistSoon(); dirty = true; kick(); }),
     graph: () => setView("2d"), "guide-scan": () => openLens("guide"), triage: () => startTriage(),
     "add-link": d => { if (d && d.from && d.to) VGActions.runToday({ kind: "link", from: d.from, to: d.to, names: [VGShared.nameOf(d.from), VGShared.nameOf(d.to)], title: "Link " + VGShared.nameOf(d.from) + " to " + VGShared.nameOf(d.to), why: "suggested by the slime mould simulation" }, actionCtx(), null); },
     "decline-link": async d => { if (d && d.from && d.to) { await declineLink(d.from, d.to); if (LIBV.handle) LIBV.handle.update({ declined: declinedList() }); } },
@@ -59,6 +61,7 @@
     // the same rings as the plugin's own views (drawAttention), drawn by the library over its notes; attentionOf() is a new Map whenever the notes change
     const want = st.layers.attention ? attentionOf() : null;
     if (want !== LIBV.marked) { LIBV.marked = want; LIBV.handle.mark(want, "needs attention"); }
+    if (LIBV.turn) { LIBV.handle.turn(LIBV.turn); LIBV.turn = null; }
     if (st.selected !== LIBV.selected) { LIBV.selected = st.selected; LIBV.handle.update({ selected: st.selected || null }); }
     setSceneStat(LIBV.handle.stat());
     if (arrived) { renderLegend(); renderToday(); syncViewHelp(); }   // all three follow the library's picture once it is up
