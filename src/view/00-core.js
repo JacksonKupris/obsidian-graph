@@ -746,8 +746,8 @@ function mountVaultGraph(root, DATA, opts) {
         a0 = Math.min(a0, X); a1 = Math.max(a1, X); b0 = Math.min(b0, Y - 40); b1 = Math.max(b1, Y + 20); });
       if (a0 === Infinity) return;
       const k = Math.min(opts.compact ? 1.8 : 4, Math.max(0.05, Math.min((W - 2 * pad) / Math.max(a1 - a0, 1), (H - padTop - padBottom) / Math.max(b1 - b0, 1))));
-      const cx = (a0 + a1) / 2 * k, cy = (b0 + b1) / 2 * k - (padTop - padBottom) / 2, det = Mi[0] * Mi[3] - Mi[1] * Mi[2];   // flat offset whose angled image is -(cx, cy)
-      animateTo({ k, tx: -(Mi[3] * cx - Mi[1] * cy) / det, ty: -(-Mi[2] * cx + Mi[0] * cy) / det }, ms == null ? 500 : ms);
+      const cx = (a0 + a1) / 2 * k, cy = (b0 + b1) / 2 * k - (padTop - padBottom) / 2, [tx, ty] = isoFlat(-cx, -cy);   // flat offset whose angled image is -(cx, cy)
+      animateTo({ k, tx, ty }, ms == null ? 500 : ms);
       return;
     }
     // what sits over the canvas is off limits too: the Cosmos dock along the bottom, the Today panel down the side
@@ -775,7 +775,8 @@ function mountVaultGraph(root, DATA, opts) {
     project();
     const p = P.get(id); if (!p) return;
     const k = Math.max(cam.k, zoom || 2.5), r = k / cam.k;
-    animateTo({ k, tx: (cam.tx - (p.x - W / 2)) * r - (W / 2 - v.x), ty: (cam.ty - (p.y - H / 2)) * r - (H / 2 - v.y) }, 500);
+    const [px, py] = isoFlat(p.x - W / 2, p.y - H / 2), [vx, vy] = isoFlat(v.x - W / 2, v.y - H / 2);
+    animateTo({ k, tx: (cam.tx - px) * r + vx, ty: (cam.ty - py) * r + vy }, 500);
   }
   const nearAngle = (from, to) => from + ((((to - from) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
   function zoomBy(f) {

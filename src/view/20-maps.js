@@ -204,9 +204,22 @@
   // the angle button or 3) wins over both
   const isoAngle = () => { const d = SCENES[st.view], own = d && d.iso ? (d.iso === true ? "iso" : d.iso) : null;
     return own && (st.angles[st.view] || own); };
-  const isoScene = () => { const a = isoAngle(); return a && ISO_VIEWS[a]; };
+  const isoTurns = () => { const a = isoAngle(); return !!a && a !== "flat"; };   // in 3D: a drag turns and tilts it
+  // In 3D the camera's yaw turns the floor and its pitch tilts it, from the angle's own start: c is how tall a square
+  // of floor looks (nearly edge-on to nearly from above), rise how much of a height shows from there
+  const ISO_TILT = { low: 0.2, high: 0.92, per: 0.5 };
+  function isoCamera() {
+    const m = ISO_VIEWS[isoAngle()]; if (!isoTurns()) return { m, rise: 1 };
+    const c0 = Math.hypot(m[2], m[3]), c = Math.max(ISO_TILT.low, Math.min(ISO_TILT.high, c0 + cam.pitch * ISO_TILT.per)), f = c / c0, cos = Math.cos(cam.yaw), sin = Math.sin(cam.yaw);
+    return { m: [m[0] * cos + m[1] * sin, m[1] * cos - m[0] * sin, (m[2] * cos + m[3] * sin) * f, (m[3] * cos - m[2] * sin) * f], rise: Math.sqrt((1 - c * c) / (1 - c0 * c0)) };
+  }
+  // the pitch kept inside what the tilt can show, so a drag back answers at once
+  const isoPitch = p => { const m = ISO_VIEWS[isoAngle()], c0 = Math.hypot(m[2], m[3]); return Math.max((ISO_TILT.low - c0) / ISO_TILT.per, Math.min((ISO_TILT.high - c0) / ISO_TILT.per, p)); };
+  const isoScene = () => isoAngle() ? isoCamera().m : null;
+  // a move or a spot on the screen (from the pane's middle) as the same on the flat plan the camera pans over
+  const isoFlat = (x, y) => { const m = isoScene(); if (!m) return [x, y]; const det = m[0] * m[3] - m[1] * m[2]; return [(m[3] * x - m[1] * y) / det, (m[0] * y - m[2] * x) / det]; };
   // 2D or 3D: one control in every view, the same place and the same key (3). The graph swaps its two layouts, a scene
-  // drawn through the kit changes angle, Neural turns or lies flat, and every other view leans back in real perspective.
+  // drawn through the kit changes angle (and turns by dragging), Neural turns or lies flat, and every other view leans back.
   // A game has no switch: it's already first-person.
   const isGame = () => !!(SCENES[st.view] && SCENES[st.view].game);
   // why real 3D can't run here, in the words the button says (null: it can). Views drawn with WebGL ask; nothing fakes it.
@@ -221,7 +234,7 @@
   const isSpace = (v = st.view) => !!(VIEWS[v] && VIEWS[v].space);
   // flatFirst: it opens in 2D until 3D is chosen (a saved "tilt3d" is that choice, from when 3D only leaned the page)
   const spaceOn = (v = st.view) => isSpace(v) && (VIEWS[v].flatFirst ? ["3d", "tilt3d"].includes(st.angles[v]) : st.angles[v] !== "flat");
-  function enterSpace(v = st.view) { st.three = spaceOn(v); cam.spin = null; cv.style.cursor = st.three ? "grab" : "default"; return st.three ? VIEWS[v].home || SPACE_HOME : { yaw: 0, pitch: 0 }; }   // home: the angle a scene asks to open at
+  function enterSpace(v = st.view) { st.three = spaceOn(v); cam.spin = null; cv.style.cursor = st.three || isoTurns() ? "grab" : "default"; return st.three ? VIEWS[v].home || SPACE_HOME : { yaw: 0, pitch: 0 }; }   // home: the angle a scene asks to open at
   const laySpace = () => { animateTo({ ...enterSpace(), d: 0 }, 600); afterMorph(() => fit(mapFitPred(), 600), 650); };
   const leansBack = () => !isGame() && !isSpace() && !(SCENES[st.view] && (SCENES[st.view].deep || SCENES[st.view].realGround)) && !isoAngle() && !neural() && st.view !== "2d" && st.view !== "3d" && st.angles[st.view] === "tilt3d";
   function dimOf() {
@@ -275,9 +288,9 @@
     return back;
   }
   function isoKit(R, k, view) {
-    const m = ISO_VIEWS[(isoAngle() && st.angles[st.view]) || view || "iso"], ax = (Math.abs(m[0]) + Math.abs(m[1])) / 2, ay = (Math.abs(m[2]) + Math.abs(m[3])) / 2 || m[3];
-    const p = (x, y, z = 0) => { const a = scr(x, y, R), u = a.x - W / 2, v = a.y - H / 2; return { x: W / 2 + m[0] * u + m[1] * v, y: H / 2 + m[2] * u + m[3] * v - z * k, s: a.s }; };
-    const lift = (q, h) => ({ x: q.x, y: q.y - h });
+    const { m, rise } = isoAngle() ? isoCamera() : { m: ISO_VIEWS[view || "iso"], rise: 1 }, ax = (Math.abs(m[0]) + Math.abs(m[1])) / 2, ay = (Math.abs(m[2]) + Math.abs(m[3])) / 2 || m[3];
+    const p = (x, y, z = 0) => { const a = scr(x, y, R), u = a.x - W / 2, v = a.y - H / 2; return { x: W / 2 + m[0] * u + m[1] * v, y: H / 2 + m[2] * u + m[3] * v - z * k * rise, s: a.s }; };
+    const lift = (q, h) => ({ x: q.x, y: q.y - h * rise });
     const poly = (pts, fill, stroke, lw) => { ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath();
       if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); } };
     const rect = (x, y, w, h) => [p(x, y), p(x + w, y), p(x + w, y + h), p(x, y + h)];
@@ -291,18 +304,20 @@
     // and half extents hw/hh
     const block = (q, size, height, colour, edge) => {
       const h = size / 2, foot = [[-h, -h], [h, -h], [h, h], [-h, h]].map(([u, v]) => ({ x: q.x + m[0] * u + m[1] * v, y: q.y + m[2] * u + m[3] * v }));
-      const top = foot.map(f => lift(f, height));
-      prism(top, { x: 0, y: height }, colour, { edge, lw: 0.7 });
+      const top = foot.map(f => lift(f, height)), tall = height * rise;
+      prism(top, { x: 0, y: tall }, colour, { edge, lw: 0.7 });
       const ys = top.map(t => t.y), xs = top.map(t => t.x), by = (f, v) => top[f.indexOf(v)];
       const T = by(ys, Math.min(...ys)), B = by(ys, Math.max(...ys)), Lp = by(xs, Math.min(...xs)), Rp = by(xs, Math.max(...xs));
-      return { top, T, Rp, B, Lp, c: { x: q.x, y: q.y - height }, hw: (Math.max(...xs) - Math.min(...xs)) / 2, hh: (Math.max(...ys) - Math.min(...ys)) / 2 };
+      return { top, T, Rp, B, Lp, c: { x: q.x, y: q.y - tall }, hw: (Math.max(...xs) - Math.min(...xs)) / 2, hh: (Math.max(...ys) - Math.min(...ys)) / 2 };
     };
     // a solid or figure standing on q, hw wide each side and height tall: its hit spot, and its screen box (box: x, y,
     // w, h, footprint included), which also goes in bodies so note names are placed off it
     const hit = (q, hw, height) => { const foot = hw * ay / ax, box = body([q.x - hw, q.y - height - foot, 2 * hw, height + 2 * foot]);
       return { x: q.x, y: q.y - height / 2, r: Math.max(6, hw + 2, height / 2 + 2), box }; };
     const depthSort = (items, at) => items.sort((a, b) => at(a).y - at(b).y);   // farther (higher on screen) first
-    return { p, lift, poly, rect, wall, slab, block, prism, hit, depthSort, shade, ax, ay };
+    // a rect's edges, farthest first: the first two stand behind what's on the floor, the last two in front
+    const edges = c => depthSort(c.map((a, i) => [a, c[(i + 1) % 4]]), ([a, b]) => ({ y: (a.y + b.y) / 2 }));
+    return { p, lift, poly, rect, edges, wall, slab, block, prism, hit, depthSort, shade, ax, ay, rise };
   }
 
   // ---- parts every scene shares: one figure and one set of motions. A scene picks them by name, so a zombie, the
@@ -442,9 +457,10 @@
         const [b0, b1] = M.bounds, ground = spec.ground || (night ? "#232a22" : "#5b6b4a");
         iso.slab(b0[0], b0[1], b1[0] - b0[0], b1[1] - b0[1], Math.max(4, 14 * k), ground, null, null, "rgba(0,0,0,.25)");
         const on = c => !litSet || [...litSet].some(id => byId[id] && byId[id].cluster === c), wallH = g => Math.max(3, (6 + 46 * wallOf(g, M)) * k);
-        M.groups.forEach(g => { const c = iso.rect(g.cx - g.half, g.cy - g.half, 2 * g.half, 2 * g.half); ctx.globalAlpha = on(g.c) ? 1 : 0.35;
+        const yards = iso.depthSort(M.groups.slice(), g => iso.p(g.cx, g.cy)), rectOf = g => iso.rect(g.cx - g.half, g.cy - g.half, 2 * g.half, 2 * g.half);
+        yards.forEach(g => { const c = rectOf(g); ctx.globalAlpha = on(g.c) ? 1 : 0.35;
           iso.poly(c, hexMix(colorOf(g.c), ground, 0.65), "rgba(0,0,0,.3)");
-          if (spec.wall !== "none") { iso.wall(c[0], c[1], wallH(g), iso.shade(colorOf(g.c), 0.45), "rgba(0,0,0,.4)"); iso.wall(c[3], c[0], wallH(g), iso.shade(colorOf(g.c), 0.55), "rgba(0,0,0,.4)"); } });
+          if (spec.wall !== "none") iso.edges(c).slice(0, 2).forEach(([a, b], i) => iso.wall(a, b, wallH(g), iso.shade(colorOf(g.c), 0.45 + 0.1 * i), "rgba(0,0,0,.4)")); });
         ctx.globalAlpha = 1;
         // everyone, back to front
         const items = [];
@@ -470,8 +486,8 @@
         // each group's map stands at its corner
         M.groups.forEach(g => { const m = mocOf[g.c]; if (!m || !byId[m.id] || !visible(byId[m.id])) return; const q = iso.p(byId[m.id].x, byId[m.id].y), s = Math.max(4, 8 * Math.sqrt(k));
           const d = drawSprite("tower", iso, q, s, "#fbbf24"); P.set(m.id, { ...iso.hit(q, d.hw, d.h), s: q.s, depth: -2, a: 1 }); });
-        if (spec.wall !== "none") M.groups.forEach(g => { const c = iso.rect(g.cx - g.half, g.cy - g.half, 2 * g.half, 2 * g.half), h = wallH(g) * 0.55; ctx.globalAlpha = on(g.c) ? 0.8 : 0.3;
-          iso.wall(c[1], c[2], h, iso.shade(colorOf(g.c), 0.4), "rgba(0,0,0,.4)"); iso.wall(c[2], c[3], h, iso.shade(colorOf(g.c), 0.5), "rgba(0,0,0,.4)"); });
+        if (spec.wall !== "none") yards.forEach(g => { const h = wallH(g) * 0.55; ctx.globalAlpha = on(g.c) ? 0.8 : 0.3;
+          iso.edges(rectOf(g)).slice(2).forEach(([a, b], i) => iso.wall(a, b, h, iso.shade(colorOf(g.c), 0.4 + 0.1 * i), "rgba(0,0,0,.4)")); });
         ctx.globalAlpha = 1;
         // events: each fires about as often as its group is busy (or has tasks, or stale notes)
         if (!reducedMotion()) M.groups.forEach(g => spec.events.forEach(ev => {
@@ -488,8 +504,8 @@
         S.bolts = S.bolts.filter(bo => (bo.t += dt) < 240);
         S.bolts.forEach(bo => { const a = P.get(bo.a), b = P.get(bo.b); if (!a || !b) return; ctx.strokeStyle = bo.colour; ctx.globalAlpha = 1 - bo.t / 240; ctx.lineWidth = 1.4;
           ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }); ctx.globalAlpha = 1;
-        M.groups.forEach(g => { const c = iso.rect(g.cx - g.half, g.cy - g.half, 2 * g.half, 2 * g.half);
-          topicLabel(g.c, clip(shortName(g.c), 28).toUpperCase(), (c[0].x + c[1].x) / 2, (c[0].y + c[1].y) / 2 - wallH(g) - 22, Math.max(60, Math.hypot(c[1].x - c[0].x, c[1].y - c[0].y) + 40), "#f8fafc", "#0f172a", 10.5, { readout: true }); });
+        M.groups.forEach(g => { const [a, b] = iso.edges(rectOf(g))[0];   // named over its far side, whichever that is now
+          topicLabel(g.c, clip(shortName(g.c), 28).toUpperCase(), (a.x + b.x) / 2, (a.y + b.y) / 2 - wallH(g) * iso.rise - 22, Math.max(60, Math.hypot(b.x - a.x, b.y - a.y) + 40), "#f8fafc", "#0f172a", 10.5, { readout: true }); });
         noteLabels(items.map(it => it[0]).sort(byImportance).map(n => n.id), "#f8fafc", "#0f172a", k > 1.4 ? 60 : 14);
         const tally = new Map(); items.forEach(([, r]) => tally.set(r, (tally.get(r) || 0) + 1));
         setSceneStat(spec.entity.filter(r => tally.get(r)).map(r => `${tally.get(r)} ${ruleName(r)}`).join(" · "));
