@@ -109,6 +109,7 @@ const steps = [
   ["test_theme_all_obsidian.js", [path.join(__dirname, "test_theme_all_obsidian.js"), ...env.args]],
   ["test_automations_words.js", [path.join(__dirname, "test_automations_words.js"), ...env.args]],
   ["test_dock_gap.js", [path.join(__dirname, "test_dock_gap.js"), ...env.args]],
+  ["test_view_teardown.js", [path.join(__dirname, "test_view_teardown.js"), ...env.args]],
   ["test_registry_lines.js", [path.join(__dirname, "test_registry_lines.js"), ...env.args]],
   ["test_needs_order.js", [path.join(__dirname, "test_needs_order.js"), ...env.args]],
   ["test_empty_words.js", [path.join(__dirname, "test_empty_words.js"), ...env.args]],
