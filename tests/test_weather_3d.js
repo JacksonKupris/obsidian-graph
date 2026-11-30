@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Weather's 3D is real ground drawn with WebGL, in a full tab. Where that can't run (no WebGL, a side pane), the 3D button says
-// why and the map stays flat: it never leans the flat picture and calls it 3D.
+// why and the map stays flat: it never calls the flat picture 3D.
 //   node tests/test_weather_3d.js        exit 0 = pass
 const { openPage, sleep, checks, finish } = require("./kit"), env = require("./env");
 const { fails, that } = checks();
@@ -20,10 +20,10 @@ const pane = env.pageWith(`compact: true, initialView: "2d",`).replace(/\n  stor
         document.querySelectorAll(".vg-tour").forEach(x => x.remove());
         D.setView("weather"); await wait(1500); const b = document.querySelector("[data-dim='3d']"); if (!b) return JSON.stringify({ button: false });
         b.click(); await wait(900); D.drawNow();
-        return JSON.stringify({ button: true, view: D.st.view, three: D.st.three, lean: cv.classList.contains("is-tilt3d"), pressed: b.getAttribute("aria-pressed"),
+        return JSON.stringify({ button: true, view: D.st.view, three: D.st.three, pressed: b.getAttribute("aria-pressed"),
           said: [...document.querySelectorAll(".vg-toast")].map(t => t.textContent).join(" | ") }); })()`));
       that(`${where}: Weather has its 3D button`, got.button && got.view === "weather", JSON.stringify(got));
-      that(`${where}: the flat map is not leaned back`, got.lean === false && got.three === false, JSON.stringify(got));
+      that(`${where}: the map stays flat`, got.three === false, JSON.stringify(got));
       that(`${where}: the switch stays on 2D`, got.pressed === "false", JSON.stringify(got));
       that(`${where}: it says why`, says.test(got.said || ""), JSON.stringify(got));
     } finally { await tab.close(); }

@@ -70,7 +70,7 @@ const fs = require("fs"), path = require("path"), sleep = ms => new Promise(r =>
     check(web.up > web.down * 3, `a note should mostly sit above what it links to: ${JSON.stringify(web)}`);
     // Weather: real ground in 3D, wind on it, and back to flat
     if (hasGl) { await tab.ev(`${D}.setView("weather")`); await sleep(1500); await tab.ev(`document.querySelector("[data-dim='3d']").click()`); await sleep(1500); await tab.ev(`${D}.drawNow()`);
-      const w3 = await tab.ev(`${D}.gl.info()`); check(w3.mesh > 0, "Weather in 3D should draw its ground through WebGL"); check(await tab.ev(`!document.querySelector(".vg-cv").classList.contains("is-tilt3d")`), "Weather in 3D shouldn't also lean the canvas"); check(await tab.ev(`${D}.st.three === true`), "Weather in 3D should orbit");
+      const w3 = await tab.ev(`${D}.gl.info()`); check(w3.mesh > 0, "Weather in 3D should draw its ground through WebGL"); check(await tab.ev(`${D}.st.three === true`), "Weather in 3D should orbit");
       await shot("weather3d"); if (SHOTS) { await tab.ev(`(() => { const c = ${D}.cam; c.yaw = 0.8; c.pitch = -1.2; })()`); await sleep(1500); await shot("weather3d-orbit"); await tab.ev(`(() => { const c = ${D}.cam; c.yaw = 0; c.pitch = -0.95; })()`); await sleep(300); }
       const ground = await tab.ev(`${D}.gl.weatherGround()`); check(ground.spread > 0 && ground.low > 1 && ground.high < ground.low, `low pressure should sink behind the plane, below the highest ground: ${JSON.stringify(ground)}`);
       const a = await tab.ev(`${D}.gl.pixelAt(0.5, 0.55)`); check(a[0] + a[1] + a[2] > 20, `the ground should show: ${a}`);

@@ -30,8 +30,8 @@ const scene = { path: "Views/Yard.md", i: 0, raw: { name: "Yard", angle: "iso", 
       return "null";`);
 
     const start = await ev(`document.querySelectorAll(".vg-tour").forEach(x => x.remove()); D.setView(VGRules.sceneKey("Views/Yard.md", 0)); await wait(3200); D.drawNow();
-      return JSON.stringify({ notes: D.P.size, pressed: document.querySelector("[data-dim='3d']").getAttribute("aria-pressed"), lean: cv.classList.contains("is-tilt3d") });`);
-    check("the view from a note opens in 3D", start.notes > 5 && start.pressed === "true" && !start.lean, JSON.stringify(start));
+      return JSON.stringify({ notes: D.P.size, pressed: document.querySelector("[data-dim='3d']").getAttribute("aria-pressed") });`);
+    check("the view from a note opens in 3D", start.notes > 5 && start.pressed === "true", JSON.stringify(start));
     origin = await ev(`const r = cv.getBoundingClientRect(); return JSON.stringify([r.left, r.top]);`);
     await shot("note-view-3d");
 

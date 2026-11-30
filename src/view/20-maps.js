@@ -219,7 +219,8 @@
   // a move or a spot on the screen (from the pane's middle) as the same on the flat plan the camera pans over
   const isoFlat = (x, y) => { const m = isoScene(); if (!m) return [x, y]; const det = m[0] * m[3] - m[1] * m[2]; return [(m[3] * x - m[1] * y) / det, (m[0] * y - m[2] * x) / det]; };
   // 2D or 3D: one control in every view, the same place and the same key (3). The graph swaps its two layouts, a scene
-  // drawn through the kit changes angle (and turns by dragging), Neural turns or lies flat, and every other view leans back.
+  // drawn through the kit changes angle, Neural turns or lies flat, a view with a library 3D shows it, and in every one
+  // a drag in 3D turns what's there. Nothing tilts the flat picture to stand in for depth.
   // A game has no switch: it's already first-person.
   const isGame = () => !!(SCENES[st.view] && SCENES[st.view].game);
   // why real 3D can't run here, in the words the button says (null: it can). Views drawn with WebGL ask; nothing fakes it.
@@ -236,7 +237,6 @@
   const spaceOn = (v = st.view) => isSpace(v) && (VIEWS[v].flatFirst ? ["3d", "tilt3d"].includes(st.angles[v]) : st.angles[v] !== "flat");
   function enterSpace(v = st.view) { st.three = spaceOn(v); cam.spin = null; cv.style.cursor = st.three || isoTurns() ? "grab" : "default"; return st.three ? VIEWS[v].home || SPACE_HOME : { yaw: 0, pitch: 0 }; }   // home: the angle a scene asks to open at
   const laySpace = () => { animateTo({ ...enterSpace(), d: 0 }, 600); afterMorph(() => fit(mapFitPred(), 600), 650); };
-  const leansBack = () => !isGame() && !isSpace() && !(SCENES[st.view] && (SCENES[st.view].deep || SCENES[st.view].realGround)) && !isoAngle() && !neural() && st.view !== "2d" && st.view !== "3d" && st.angles[st.view] === "tilt3d";
   function dimOf() {
     const v = st.view, angle = isoAngle();
     if (v === "2d" || v === "3d") return v;
@@ -249,7 +249,7 @@
     const v = st.view; if (isGame() || d === dimOf()) return;
     const why = d === "3d" && why3D(v); if (why) return toast(why, "warn");
     if (v === "2d" || v === "3d") return setView(d);
-    if (isoAngle()) { const own = SCENES[v].iso; st.angles[v] = d === "2d" ? "flat" : own === true ? "iso" : own; fit(null); }
+    if (isoAngle()) { const own = SCENES[v].iso; st.angles[v] = d === "2d" ? "flat" : own === true || own === "flat" ? "iso" : own; fit(null); }   // a view that opens flat is raised at the usual angle
     else if (neural()) { st.angles.neural = d === "2d" ? "flat" : "3d"; layNeural(); brainLayout(true); }
     else if (isSpace()) { st.angles[v] = d === "2d" ? "flat" : "3d"; laySpace(); }
     else { st.angles[v] = d === "3d" ? "tilt3d" : "flat"; if (v === "weather") layWeather(); }
@@ -260,7 +260,7 @@
     const d = dimOf(), seg = $(".vg-dimseg"), status = $(".vg-status"); if (seg) seg.hidden = isGame();
     if (status) status.style.display = isGame() ? "none" : "";   // a count of notes means nothing in a game, and it sits on the game's own text
     $$("[data-dim]").forEach(b => b.setAttribute("aria-pressed", b.dataset.dim === d));
-    cv.classList.toggle("is-tilt3d", leansBack()); syncViewHelp();
+    syncViewHelp();
   }
   // shadeOf(colour, t): colour darkened by t (0..1); a colour that isn't #rrggbb shades a neutral blue-grey
   const shadeOf = (c, t) => hexMix(/^#[0-9a-f]{6}$/i.test(c) ? c : "#a5b4cf", "#000000", t);

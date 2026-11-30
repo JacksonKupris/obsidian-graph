@@ -17,7 +17,7 @@ const FLAT = ["radar", "clock"];   // scenes the library opens flat, with their 
     const D = "window.vaultGraph._debug", q = s => `document.querySelector(${JSON.stringify(s)})`;
     await tab.ev(`window.__errs = []; addEventListener("error", e => __errs.push(String(e.message))); document.querySelectorAll('.vg-tour').forEach(x => x.remove())`);
     const handle = `${D}.scenes().city.api.handle()`;   // one library host: whichever view is on it
-    const shown = () => tab.ev(`(() => { const host = ${q(".vg-lib")}, cv = ${q(".vg-cv")}; return { lib: !!host && !host.hidden, view: host && !host.hidden && ${handle} ? ${handle}.view : null, leans: cv.classList.contains("is-tilt3d"), flat: cv.style.visibility !== "hidden" }; })()`);
+    const shown = () => tab.ev(`(() => { const host = ${q(".vg-lib")}, cv = ${q(".vg-cv")}; return { lib: !!host && !host.hidden, view: host && !host.hidden && ${handle} ? ${handle}.view : null, flat: cv.style.visibility !== "hidden" }; })()`);
     const press = async d => { await tab.ev(`${q(`[data-dim="${d}"]`)}.click()`); await sleep(1500); };
     const mouse = (type, x, y) => tab.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
     const picture = () => tab.ev(`(async () => { const b = await ${D}.picture(); return b ? b.size + ":" + [...new Uint8Array(await b.arrayBuffer())].reduce((s, x, i) => (s + x * (i % 97 + 1)) % 1000000007, 0) : ""; })()`);
@@ -25,14 +25,14 @@ const FLAT = ["radar", "clock"];   // scenes the library opens flat, with their 
       await tab.ev(`${D}.setView(${JSON.stringify(v)})`); await sleep(1200);
       await press("2d");
       const flat = await shown();
-      ok(!flat.lib && flat.flat && !flat.leans, `${v}: 2D shows the plugin's flat picture ${JSON.stringify(flat)}`);
+      ok(!flat.lib && flat.flat, `${v}: 2D shows the plugin's flat picture ${JSON.stringify(flat)}`);
       const flatPicture = await picture();
       const flatNotes = v === "subway" ? await tab.ev(`[...${D}.P.keys()]`) : null;
       const help = () => tab.ev(`(() => { const b = ${q(".vg-viewhelp")}; return !!b && !b.hidden && b.getClientRects().length > 0; })()`);
       const flatHelp = await help();
       await press("3d");
       const deep = await shown();
-      ok(deep.lib && deep.view === v && !deep.leans && !deep.flat, `${v}: 3D shows a real 3D scene, not the leaning picture ${JSON.stringify(deep)}`);
+      ok(deep.lib && deep.view === v && !deep.flat, `${v}: 3D shows a real 3D scene ${JSON.stringify(deep)}`);
       if (!deep.lib) continue;
       // the Subway's 3D is the flat map given depth: the same stations, each line on a level of its own
       if (v === "subway") {
@@ -77,7 +77,7 @@ const FLAT = ["radar", "clock"];   // scenes the library opens flat, with their 
       ok((await shown()).view === v, `${v}: it comes back in 3D`);
       await press("2d");
       const back = await shown();
-      ok(!back.lib && back.flat && !back.leans, `${v}: 2D gives the flat picture back ${JSON.stringify(back)}`);
+      ok(!back.lib && back.flat, `${v}: 2D gives the flat picture back ${JSON.stringify(back)}`);
       ok((await help()) === flatHelp, `${v}: and its help button, as before`);
       if (v === "foodweb") ok(flatHelp, `${v}: has a help button in 2D`);
       ok((await tab.ev(`[...${D}.P.values()].filter(p => p.a > 0).length`)) > 0, `${v}: the flat picture has notes to click again`);
