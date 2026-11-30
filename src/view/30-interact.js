@@ -30,7 +30,7 @@
       else if (settledShown) renderStatus();
     }
     if (cam.spin && st.three) {   // orbit momentum after a flick
-      cam.yaw += cam.spin.y; cam.pitch = Math.max(-1.45, Math.min(1.45, cam.pitch + cam.spin.p));
+      turnBy(cam.spin.y, cam.spin.p);
       cam.spin.y *= 0.9; cam.spin.p *= 0.9; dirty = true; more = true;
       if (Math.abs(cam.spin.y) + Math.abs(cam.spin.p) < 0.0005) cam.spin = null;
     }
@@ -137,6 +137,17 @@
     n.pin = [base[0] + wx, base[1] + wy, base[2] + wz];
     alpha = Math.max(alpha, 0.25); kick();
   }
+  // Turn and tilt by a drag. A drawn floor turns where it stands: about its own middle while that's in the pane,
+  // else about the middle of the pane.
+  function turnBy(yaw, pitch) {
+    if (!isoTurns()) { cam.yaw += yaw; cam.pitch = Math.max(-1.45, Math.min(1.45, cam.pitch + pitch)); return; }
+    const bounds = (mapCache[st.view] || {}).bounds || [], mid = i => (Math.min(...bounds.map(b => b[i])) + Math.max(...bounds.map(b => b[i]))) / 2;
+    const q = bounds.length ? proj(mid(0), mid(1), 0, rot()) : null, M = isoScene();
+    let u = q ? [q.x - W / 2, q.y - H / 2] : null, at = u && [M[0] * u[0] + M[1] * u[1], M[2] * u[0] + M[3] * u[1]];
+    if (!at || Math.abs(at[0]) > W / 2 || Math.abs(at[1]) > H / 2) { u = [0, 0]; at = [0, 0]; }
+    cam.yaw += yaw; cam.pitch = isoPitch(cam.pitch + pitch);
+    const now = isoFlat(...at); cam.tx += now[0] - u[0]; cam.ty += now[1] - u[1];
+  }
   let drag = null, pinch = null, lastTap = null, pressTimer = 0;
   const pointers = new Map();
   // A scene that owns the canvas outright (a game: several fingers, a captured mouse) gets the raw events first. Before
@@ -161,7 +172,7 @@
     const body = isCosmos() ? bodyHit(x, y) : null;
     const n = body ? null : hit(x, y);
     const lasso = st.lasso || e.altKey;
-    drag = { x, y, x0: x, y0: y, moved: false, orbit: st.three && !e.shiftKey, node: lasso ? null : n, body, lasso, vy: 0, vp: 0, touch: e.pointerType === "touch" };
+    drag = { x, y, x0: x, y0: y, moved: false, orbit: (st.three || isoTurns()) && !e.shiftKey, node: lasso ? null : n, body, lasso, vy: 0, vp: 0, touch: e.pointerType === "touch" };
     tween = null; cam.spin = null;
     if (e.pointerType === "touch" && n && !lasso) {   // long-press selects (and buzzes)
       pressTimer = setTimeout(() => { if (drag && !drag.moved) { drag.longPress = true; select(n.id); if (navigator.vibrate) navigator.vibrate(12); } }, 520);
@@ -175,7 +186,8 @@
     if (pinch && pointers.size >= 2) {
       const [a, b] = [...pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
       const k = Math.min(12, Math.max(0.03, pinch.k0 * d / pinch.d0)), r = k / pinch.k0;
-      cam.k = k; cam.tx = (pinch.mx - W / 2) - ((pinch.mx - W / 2) - pinch.tx0) * r + (mx - pinch.mx); cam.ty = (pinch.my - H / 2) - ((pinch.my - H / 2) - pinch.ty0) * r + (my - pinch.my);
+      const [ax, ay] = isoFlat(pinch.mx - W / 2, pinch.my - H / 2), [px, py] = isoFlat(mx - pinch.mx, my - pinch.my);
+      cam.k = k; cam.tx = ax - (ax - pinch.tx0) * r + px; cam.ty = ay - (ay - pinch.ty0) * r + py;
       cam.userMoved = true; dirty = true; kick(); return;
     }
     if (drag) {
@@ -188,8 +200,8 @@
         else if (drag.node && !neural() && !mapView()) dragNode(drag.node, dx, dy);
         else if (drag.orbit) {
           drag.vy = dx * 0.006; drag.vp = dy * 0.006;
-          cam.yaw += drag.vy; cam.pitch = Math.max(-1.45, Math.min(1.45, cam.pitch + drag.vp));
-        } else { cam.tx += dx; cam.ty += dy; st.follow = null; }
+          turnBy(drag.vy, drag.vp);
+        } else { const [px, py] = isoFlat(dx, dy); cam.tx += px; cam.ty += py; st.follow = null; }
         if (!drag.node) cam.userMoved = true;
         drag.x = x; drag.y = y; tip.classList.remove("is-on"); dirty = true; kick();
       }
@@ -199,7 +211,7 @@
     const n = hit(x, y), id = n ? n.id : null;
     if (id !== st.hover) {
       st.hover = id; dirty = true; kick();
-      cv.style.cursor = n ? "pointer" : (st.three ? "grab" : "default");
+      cv.style.cursor = n ? "pointer" : (st.three || isoTurns() ? "grab" : "default");
       if (n && opts.onHoverNote && !special(n)) opts.onHoverNote(n.id, e);
     }
     if (n) {
@@ -284,7 +296,7 @@
     if (glOn()) {   // in the 3D scenes the wheel flies: things come towards you and past you, and what's nearer moves more
       const room = UI.size.focal - cam.d; cam.d = Math.max(glHome - 1800, Math.min(UI.size.focal + 1400, cam.d - e.deltaY * 0.0016 * Math.max(90, Math.abs(room)))); cam.userMoved = true; dirty = true; kick(); return; }
     const [mx, my] = local(e), k = Math.min(12, Math.max(0.03, cam.k * Math.exp(-e.deltaY * 0.0015))), r = k / cam.k;
-    cam.tx = (mx - W / 2) - ((mx - W / 2) - cam.tx) * r; cam.ty = (my - H / 2) - ((my - H / 2) - cam.ty) * r;
+    const [ax, ay] = isoFlat(mx - W / 2, my - H / 2); cam.tx = ax - (ax - cam.tx) * r; cam.ty = ay - (ay - cam.ty) * r;
     cam.k = k; cam.userMoved = true; dirty = true; kick();
   }, { passive: false });
 
@@ -428,7 +440,7 @@
   const ARROW = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   function walk(key) {
     const [dx, dy] = ARROW[key];
-    if (!st.selected) { cam.tx -= dx * 80; cam.ty -= dy * 80; cam.userMoved = true; dirty = true; kick(); return; }
+    if (!st.selected) { const [px, py] = isoFlat(dx * 80, dy * 80); cam.tx -= px; cam.ty -= py; cam.userMoved = true; dirty = true; kick(); return; }
     project();
     const a = P.get(st.selected); if (!a) return;
     let best = null, bestScore = Infinity;

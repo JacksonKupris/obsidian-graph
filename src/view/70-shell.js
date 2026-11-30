@@ -346,6 +346,7 @@
     st.recent = [view, ...(st.recent || []).filter(v => v !== view)].slice(0, 4);   // the picker's Recent row
     if (!opts.compact) { cos.viewOpens = cos.viewOpens || {}; cos.viewOpens[view] = (cos.viewOpens[view] || 0) + 1; persistSoon(); }   // which views get used (tells which to retire)
     cam.turn = 0;   // only 2D turns (fit decides); every other view draws upright
+    if (isoAngle()) cam.yaw = cam.pitch = 0;   // a floor turned by hand stays in its own view
     if (was !== "neural" && was !== "cosmos") keepLayout();   // remember the force layout we're leaving
     if (was === "2d") geoCache = new Map(nodes.map(n => [n.id, [n.x, n.y]]));   // the map views keep this geography
     st.view = view;
@@ -568,7 +569,7 @@
       $$(".vg-autobtn").forEach(b => b.setAttribute("aria-pressed", cos.auto[b.dataset.auto] !== false)); }
     const ok = applyLayout();
     st.view = view;
-    if (isSpace(view)) Object.assign(cam, enterSpace(view));   // after the layout: Cosmos keeps a flat one, in 3D too
+    if (SCENES[view] || isSpace(view)) Object.assign(cam, enterSpace(view));   // after the layout: Cosmos keeps a flat one, in 3D too
     syncMapsBtn(view); syncLayoutBtns();
     if (view === "neural") { root.classList.add("is-neural"); root.dataset.vision = st.vision; }
     if (view === "cosmos") root.classList.add("is-cosmos");
