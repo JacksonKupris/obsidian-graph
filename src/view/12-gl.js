@@ -58,7 +58,7 @@ void main() { vec3 N = normalize(v_n); N = normalize(vec3(N.xy, -abs(N.z))); /* 
         el = document.createElement("canvas"); el.className = "vg-gl"; el.setAttribute("aria-hidden", "true"); el.hidden = true; wrap.insertBefore(el, cv);
         gl = el.getContext("webgl2", { alpha: false, antialias: true, depth: true, powerPreference: "low-power" }); if (!gl) { el.remove(); el = null; return false; }
         el.addEventListener("webglcontextlost", e => { e.preventDefault(); dead = true; dirty = true; kick(); });
-        el.addEventListener("webglcontextrestored", () => { dead = false; mesh = null; meshes.clear(); build(); dirty = true; kick(); });
+        el.addEventListener("webglcontextrestored", () => { if (!gl) return; dead = false; mesh = null; meshes.clear(); build(); dirty = true; kick(); });
         build(); return true;
       } catch (e) { console.warn("Vault Graph: no WebGL, drawing on the 2D canvas", e); if (el) el.remove(); el = null; gl = null; return false; }
     }
