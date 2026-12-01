@@ -19,6 +19,9 @@ let t0 = 0;
   const empty = page((i, ms) => (ms < 300 ? null : "ready"));
   that("an empty answer is not a settled one", await steady(empty, "x") === "ready");
   t0 = Date.now();
+  const slow = page((i, ms) => (ms < 11000 ? i : "end"));
+  that("a slow computer is given the time to settle", await steady(slow, "x").catch(e => e.message) === "end");
+  t0 = Date.now();
   let said = "";
   try { await steady(page(i => i), "x", { limit: 600 }); } catch (e) { said = e.message; }
   that("a value that never holds still fails, naming what was read", /still changing/.test(said) && said.includes("x"), said);

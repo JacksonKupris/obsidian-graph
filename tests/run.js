@@ -12,13 +12,14 @@
 //   --times=<log>                            rewrite times.json from a run's log (gh run view <id> --log > run.log)
 //   --dir=<folder>                           the test files of another folder, without a build (test_runner.js)
 //   --verbose                                every step's last line and its time, not only failures
-// A step in ALONE rewrites what others read, so it runs first, by itself.
+// A step in ALONE rewrites what others read, or checks what an animation or a game has done after a set time (which a
+// busy computer misses), so it runs first, by itself.
 // live_e2e.js acts on every suggestion in a copy of the vault. Slower, by hand: click_all.js (every control, ~5 min), layout_random.js, shots.js, polish_loop.js.
 const fs = require("fs"), os = require("os"), path = require("path"), { spawn, spawnSync } = require("child_process");
 const env = require("./env"), build = require("../build"), select = require("./select");
 
 // remakes the sample vault
-const ALONE = ["test_fixture_dates.js"];
+const ALONE = ["test_fixture_dates.js", "test_city.js", "test_dungeon.js", "test_cosmos_captions_clear_rings.js"];
 // Each browser step runs its own Chrome. The graphs library measured 4 at a time as the most that keeps timing checks passing.
 const JOBS = Math.max(1, Math.min(4, Math.floor(os.availableParallelism() / 2)));
 const stop = msg => { console.error("FAIL  " + msg); process.exit(1); };

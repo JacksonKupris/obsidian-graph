@@ -60,7 +60,7 @@ async function noteOn(tab, h, ids = null) {
 
 // Wait until `expr` on the page answers the same, non-empty value for `still` ms: what a test waits for in place of
 // a fixed pause. A value still changing after `limit` ms is a failure.
-async function steady(tab, expr, { still = 250, step = 50, limit = 10000 } = {}) {
+async function steady(tab, expr, { still = 250, step = 50, limit = 30000 } = {}) {
   const began = Date.now();
   let last, since = 0;
   while (Date.now() - began < limit) {
