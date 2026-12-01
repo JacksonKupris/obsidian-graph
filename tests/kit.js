@@ -1,6 +1,7 @@
 // kit.js - what the tests share, so each one holds only what it checks.
 //   const { sleep, checks, finish, openPage, tools } = require("./kit")
 //   sleep(ms)
+//   steady(tab, expr)      wait until a page value stops changing
 //   const { fails, check, ok, that } = checks()   check(name, got, want) compares as JSON; ok(pass, what) and that(what, pass, detail) want pass true
 //   finish(fails, "what passed", "what failed")   prints the result and exits: 1 when anything failed
 //   const tab = await openPage({ html, mobile })   a page on a free port (tests/cdp.js). Without Chrome the test says it was skipped and ends
@@ -57,4 +58,19 @@ async function noteOn(tab, h, ids = null) {
   return (await find()) || first;
 }
 
-module.exports = { noteOn, sleep, checks, finish, openPage, tools, a11yAudit, contrast, FLEXOKI };
+// Wait until `expr` on the page answers the same, non-empty value for `still` ms: what a test waits for in place of
+// a fixed pause. A value still changing after `limit` ms is a failure.
+async function steady(tab, expr, { still = 250, step = 50, limit = 10000 } = {}) {
+  const began = Date.now();
+  let last, since = 0;
+  while (Date.now() - began < limit) {
+    await sleep(step);
+    let v = null;
+    try { v = await tab.ev(expr); } catch (e) {}   // not there yet
+    if (v === null || v === undefined || v !== last) since = Date.now();
+    else if (Date.now() - since >= still) return v;
+    last = v;
+  }
+  throw new Error(`still changing after ${limit} ms: ${expr} (last: ${last})`);
+}
+module.exports = { steady, noteOn, sleep, checks, finish, openPage, tools, a11yAudit, contrast, FLEXOKI };
