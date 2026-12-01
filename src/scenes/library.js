@@ -139,7 +139,8 @@
       if (b.type === "blackhole") { const test = bhTest(b.target); out.matches = nodes.filter(n => !special(n) && !n.ghost && !n.moc && test(n)).map(n => n.id); }
       return out;
     });
-    return { bodies, kept: [...(cos.kept || []), ...(cos.gone || [])], declined: declinedList() };
+    // proposals: the same ones the old view's Populate lists (seedProposal), so both views offer the same bodies
+    return { bodies, kept: [...(cos.kept || []), ...(cos.gone || [])], declined: declinedList(), proposals: seedProposal() };
   }
   const sky3dMark = () => JSON.stringify([cos.bodies.map(b => [b.id, b.type, b.target, b.name, b.mass, b.orbit]), cos.kept, cos.gone]);
   // a body added in the library also gets a place in the old view: a circular orbit outside what is there

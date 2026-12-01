@@ -12,7 +12,7 @@ const OWN_LABELS = ["neural", "cosmos"];
     check(await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000), "the graph must mount");
     const views = (await tab.ev(`${D}.allViews()`)).filter(v => v.kind !== "lens" && !OWN_LABELS.includes(v.key));
     check(views.length > 20, "the sweep must find the canvas views: " + views.length);
-    const state = () => tab.ev(`(() => { const own = document.querySelector(".vg-lib:not([hidden]) .vgv-legend"), l = own || document.querySelector(".vg-legend"), k = document.querySelector(".vg-legend-key");
+    const state = () => tab.ev(`(() => { const own = document.querySelector(".vg-lib:not([hidden]) .vgv-legend"), l = own || document.querySelector(".vg-legend"), k = own ? document.querySelector(".vg-lib:not([hidden]) .vgv-key") : document.querySelector(".vg-legend-key");
       const seen = e => { if (!e) return false; const b = e.getBoundingClientRect(), cs = getComputedStyle(e); return cs.display !== "none" && cs.visibility !== "hidden" && b.width > 8 && b.height > 8 && b.right <= innerWidth + 1; };
       return { legend: seen(l), key: seen(k), text: ((l || {}).textContent || "").trim().length }; })()`);
     for (const v of views) {
@@ -22,10 +22,14 @@ const OWN_LABELS = ["neural", "cosmos"];
       if (!s.legend) {
         check(s.key, `${v.key}: the legend is hidden on a phone and there is no Key button`);
         if (!s.key) continue;
-        await tab.ev(`document.querySelector(".vg-legend-key").click()`); await sleep(200);
+        // a library view folds its own key behind its own Key button, which a second tap shuts; the plugin's own key shuts on Escape
+        const keySel = (await tab.ev(`!!document.querySelector(".vg-lib:not([hidden]) .vgv-legend")`)) ? ".vg-lib:not([hidden]) .vgv-key" : ".vg-legend-key";
+        await tab.ev(`document.querySelector(${JSON.stringify(keySel)}).click()`); await sleep(200);
         check((await state()).legend, `${v.key}: the Key button doesn't open the legend`);
-        await tab.ev(`document.querySelector(".vg-root").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`); await sleep(200);
-        check(!(await state()).legend, `${v.key}: Escape doesn't close the legend`);
+        if (keySel === ".vg-legend-key") await tab.ev(`document.querySelector(".vg-root").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
+        else await tab.ev(`document.querySelector(${JSON.stringify(keySel)}).click()`);
+        await sleep(200);
+        check(!(await state()).legend, `${v.key}: ${keySel === ".vg-legend-key" ? "Escape" : "a second tap"} doesn't close the legend`);
       }
     }
   } finally { await tab.close(); }

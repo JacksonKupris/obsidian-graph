@@ -1044,6 +1044,8 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
 /* the library's frame (labels, buttons) starts under the toolbar; its stat line is the status pill's, so the frame's copy is hidden */
 .vg-lib .vgv-frame { top: var(--vg-under-bar) !important; }
 .vg-lib .vgv-stat { display: none !important; }
+/* the triage bar sits over the top of the picture: the frame (its Key button and legend) starts below it */
+.vg-root.is-triaging .vg-lib .vgv-frame { top: calc(var(--vg-under-bar) + 50px) !important; }
 .vg-lib[hidden] { display: none; }
 /* a library view draws its own colour key; the plugin's would repeat it and cover the view's buttons */
 .vg-lib:not([hidden]) ~ .vg-legend, .vg-lib:not([hidden]) ~ .vg-legend-key { display: none !important; }
