@@ -141,7 +141,7 @@ check("adopt done once linked", [VGRules.questDone({ kind: "adopt", id: "c.md" }
   check("today: a skip lasts two weeks", [skip("2026-10-25"), skip("2026-11-10")], [false, true]);
   check("today: three picks, each an item", VGRules.todayPick(L).map(p => L.some(i => i.key === p.key) && p.done === false), [true, true, true]);
   const A = new Function("VGRules", `${require("../build").actionsSource()}; return VGActions;`)(VGRules);
-  check("today: every kind has an action", Object.keys(VGRules.TODAY_XP).filter(k => !A.TODAY[k]), []);
+  check("today: every kind has an action", VGRules.TODAY_KINDS.filter(k => !A.TODAY[k]), []);
 }
 
 // Vault HQ: the notes it reads (hqKind), what it reads from them (hqGather), the items it makes in the one Today list,
@@ -536,18 +536,17 @@ for (const f of ["view.js", "plugin.js", "hq"]) {
       const out = M(base, mine, disk);
       check("shared merge: both devices' skips kept", Object.keys(out.review.skipped).sort(), ["a", "here", "there"]);
       check("shared merge: an entry removed here stays removed", out.review.ft, {});
-      check("shared merge: hidden items, finished missions and log from both", [out.cosmos.hidden, out.cosmos.done.map(d => d.id), out.cosmos.log.map(l => l.text)], [["h1", "h2"], ["d1", "d2"], ["here", "there", "old"]]);
-      check("shared merge: XP adds both devices' gains", out.cosmos.xp, 150);
+      check("shared merge: hidden items from both", out.cosmos.hidden, ["h1", "h2"]);
       { const al = (b, m, d) => M({ cosmos: { alchemyRuns: b } }, { cosmos: { alchemyRuns: m } }, { cosmos: { alchemyRuns: d } }).cosmos.alchemyRuns;
-        check("shared merge: Alchemy reactions add up like XP", [al(5, 7, 6), al(undefined, 3, undefined)], [8, 3]); }
+        check("shared merge: Alchemy reactions add up", [al(5, 7, 6), al(undefined, 3, undefined)], [8, 3]); }
       check("shared merge: today's quests done on either device", out.cosmos.daily.quests.map(q => !!q.done), [true, true]);
-      check("shared merge: queued actions taken here stay taken, new ones kept", out.pending, ["p2"]);
       check("shared merge: settings follow this device", out.cosmos.theme, "gold");
       // the next save from here (base = what it wrote) still keeps the other device's additions it never loaded
-      const again = M(mine, { ...mine, cosmos: { ...mine.cosmos, xp: 140 } }, out);
-      check("shared merge: the other device's changes survive the next save", [Object.keys(again.review.skipped).sort(), again.cosmos.hidden, again.cosmos.xp], [["a", "here", "there"], ["h1", "h2"], 160]);
+      const again = M(mine, mine, out);
+      check("shared merge: the other device's changes survive the next save", [Object.keys(again.review.skipped).sort(), again.cosmos.hidden], [["a", "here", "there"], ["h1", "h2"]]);
       check("shared merge: no file yet", M(null, mine, null), mine);
       const plug = build.pluginSource();
+      check("XP, ranks, achievements and streaks stay gone", [/\bXP\b/, /rankOfXp|awardXp|logDiscovery|Achievement unlocked|Weekly challenge|day streak/, /cos\.(xp|ach|log|weekly|theme)\b/].filter(re => re.test(plug)).map(String), []);
       check("the graph view saves the shared file through the merge", /mergeShared\(store && store\.base, mine, disk\)/.test(plug), true);
       // device ledgers: a stale device's save (Sync keeps its copy, which never saw the other device's marks) loses nothing
       {

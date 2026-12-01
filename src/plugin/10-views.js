@@ -186,7 +186,7 @@ class VaultHQView extends ItemView {
 }
 
 // Suggestions sidebar: the one next step for the note you're writing, plus today's quests. Built with
-// Obsidian's DOM helpers (no innerHTML). Actions ask first and count toward XP/quests in the graph.
+// Obsidian's DOM helpers (no innerHTML). Actions ask first and tick Today's three.
 const SUGGEST_TYPE = "vault-graph-suggest";
 // the shared actions' icon names (the graph's own set) as Obsidian's Lucide icons
 const LUCIDE = { open: "external-link", target: "crosshair", link: "link", plus: "plus", reviewed: "check", file: "bookmark", tasks: "check-square",
@@ -349,13 +349,7 @@ class VaultGraphSuggestView extends ItemView {
     const list = VGRules.todayList(data, { review: sh && sh.review, hidden: [...hidden], today: today() });
     const saved = cos.daily && cos.daily.date === today() ? (cos.daily.quests || []).filter(q => !hidden.has(q.key) && (q.done || VGRules.missionValid(q, g))) : null;
     const picks = saved || VGRules.todayPick(list), pickKeys = new Set(picks.map(q => q.key));
-    sec("Today");
-    const stats = el.createDiv({ cls: "vg-s-stats" });
-    const days = new Set((cos.log || []).map(e => e.date)); let d = new Date(), streak = 0;
-    if (!days.has(localDay(d))) d.setDate(d.getDate() - 1);
-    while (days.has(localDay(d))) { streak++; d.setDate(d.getDate() - 1); }
-    [[`${streak}`, "day streak"], [`${cos.xp || 0}`, "XP"], [`${picks.filter(q => liveDone(q)).length}/${picks.length}`, "today"]]
-      .forEach(([v, l]) => { const c = stats.createDiv(); c.createEl("b", { text: v }); c.createSpan({ text: l }); });
+    sec(`Today · ${picks.filter(q => liveDone(q)).length}/${picks.length} done`);
     // close every open task in a note (the same setNoteTasks the graph's task lists use)
     const taskAll = (id, how) => { const tn = byId.get(id), a = VGActions.ACTIONS.find(x => x.key === (how === "-" ? "cancel" : "complete"));
       return [a.label(tn, ctx), () => run(a.key, tn)]; };

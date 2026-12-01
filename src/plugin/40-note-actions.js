@@ -57,13 +57,11 @@
     this.app.workspace.revealLeaf(leaf);
   }
 
-  // An action taken outside the graph (sidebar): hand it to an open graph view, or queue it in the shared
-  // game file; the graph awards XP/quests from the queue next time it opens (one rulebook: the renderer's).
-  async recordAction(text) {
+  // An action taken outside the graph (sidebar): an open graph view ticks Today's three; the sidebar redraws.
+  async recordAction() {
     const view = this.app.workspace.getLeavesOfType(VIEW_TYPE).map(l => l.view).find(v => v && v.handle);
-    if (view) { view.handle.record(text); return; }
-    await this.updateShared(sh => { sh.pending = [...(sh.pending || []), text]; return sh; });
-    this.app.workspace.getLeavesOfType(SUGGEST_TYPE).forEach(l => l.view.renderSoon && l.view.renderSoon());
+    if (view) view.handle.record();
+    else this.app.workspace.getLeavesOfType(SUGGEST_TYPE).forEach(l => l.view.renderSoon && l.view.renderSoon());
   }
 
   async openLocal() {

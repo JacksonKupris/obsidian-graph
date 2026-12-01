@@ -255,7 +255,7 @@
     await this.ioFrontMatter(file, fm => { fm.reviewed = today(); });
   }
 
-  // Cosmos bodies, today's picks, XP, saved views and review skips live in a vault file so every device shares them.
+  // Cosmos bodies, today's picks, saved views and review skips live in a vault file so every device shares them.
   // "Not for me" on a Today item: an open graph applies it (and refills today's three); otherwise it goes into the shared
   // game file, which the graph honours when it next opens. Either way it's hidden on every device.
   async hideGameItem(key) {

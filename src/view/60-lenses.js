@@ -115,13 +115,13 @@
     body.querySelectorAll("[data-move]").forEach(d => d.onclick = async e => {
       e.stopPropagation(); const id = d.dataset.move, to = d.dataset.to;
       if (!await confirmBox("Move note", `<div class="vg-move-prev"><span>${esc(id)}</span><b>→ ${esc(to)}/${esc(VGShared.baseOf(id))}</b></div>Links to it are updated automatically. Nothing is deleted.`, "Move")) return;
-      try { await opts.moveNote(id, to); d.disabled = true; d.textContent = "Moved"; logDiscovery(`Moved ${byId[id].name} to ${to}`); toast("Moved", "ok"); } catch (err) { toast("Couldn't move it", "warn"); }
+      try { await opts.moveNote(id, to); d.disabled = true; d.textContent = "Moved"; actionDone(); toast("Moved", "ok"); } catch (err) { toast("Couldn't move it", "warn"); }
     });
     body.querySelectorAll("[data-log]").forEach(d => d.onclick = async e => {
       e.stopPropagation(); const id = d.dataset.log;
       const text = await confirmBox(`Log an update · ${byId[id].name}`, `Appended under <b>Recent Changes (as of ${today()})</b>, as your context notes already do.`, "Append", "What changed?");
       if (!text) return;
-      try { await opts.appendSection(id, `## Recent Changes (as of ${today()})`, text.split(/\n+/).map(x => `- ${x.replace(/^[-*]\s*/, "")}`)); logDiscovery(`Logged an update on ${byId[id].name}`); toast("Update logged", "ok"); }
+      try { await opts.appendSection(id, `## Recent Changes (as of ${today()})`, text.split(/\n+/).map(x => `- ${x.replace(/^[-*]\s*/, "")}`)); actionDone(); toast("Update logged", "ok"); }
       catch (err) { toast("Couldn't append", "warn"); }
     });
     body.querySelectorAll("[data-open]").forEach(d => d.onclick = e => { e.stopPropagation(); if (opts.openNote) opts.openNote(d.dataset.open, e.ctrlKey || e.metaKey); });
@@ -135,7 +135,7 @@
     if (ap) ap.onclick = async () => {
       if (!await confirmBox("Apply ticked rows", "Only ticked rows are applied. Undo takes them back.", "Apply")) return;
       ap.disabled = true;
-      try { await opts.mocReport.apply(); logDiscovery("Applied the ticked map alignment rows"); toast("Applied", "ok"); }
+      try { await opts.mocReport.apply(); actionDone(); toast("Applied", "ok"); }
       catch (err) { ap.disabled = false; }
     };
   }
@@ -165,7 +165,7 @@
       (opts.setTaskStatus ? `<button class="vg-ibtn vg-task-cancel" data-cancel="${tk.line}" title="Cancel this task" aria-label="Cancel task">${icon("close", 12)}</button>` : "") + `</div>`).join("") +
       (tasks.length > 30 ? `<div class="vg-empty">…and ${tasks.length - 30} more in the note</div>` : "") : `<div class="vg-empty">No open tasks.</div>`);
     const settle = (row, how, tk) => { row.classList.add(how === "-" ? "is-cancelled" : "is-done"); row.querySelectorAll("input,button").forEach(x => x.disabled = true);
-      byId[id].tasks = Math.max(0, byId[id].tasks - 1); logDiscovery(`${how === "-" ? "Cancelled" : "Checked off"} “${tk.text.slice(0, 60)}” in ${byId[id].name}`); dirty = true; kick(); };
+      byId[id].tasks = Math.max(0, byId[id].tasks - 1); actionDone(); dirty = true; kick(); };
     const set = async (tk, how, row) => { row.querySelectorAll("input,button").forEach(x => x.disabled = true);
       try { await (opts.setTaskStatus ? opts.setTaskStatus(id, tk.line, tk.text, how) : opts.toggleTask(id, tk.line, tk.text)); settle(row, how, tk); }
       catch (err) { const cb = row.querySelector("input"); if (cb) cb.checked = false; row.querySelectorAll("input,button").forEach(x => x.disabled = false); } };
@@ -669,7 +669,7 @@
     body.querySelectorAll("[data-archive]").forEach(d => d.onclick = async e => { e.stopPropagation(); d.disabled = true;
       if (await VGActions.run("archive", byId[d.dataset.archive], actionCtx(), e)) { const row = d.closest(".vg-sugg"); if (row) row.remove(); } else d.disabled = false; });
     const ftMark = (key, how) => { const [d] = key.split("|"); review.ft = { ...(review.ft || {}), [key]: { how, date: today(), t: key.slice(d.length + 1) } };
-      logDiscovery(`${how === "done" ? "Marked done" : "Dropped"} a standup plan: ${key.slice(d.length + 1).slice(0, 60)}`); persistSoon(); refreshLens(); };
+      actionDone(); persistSoon(); refreshLens(); };
     body.querySelectorAll("[data-ftdone]").forEach(d => d.onclick = e => { e.stopPropagation(); ftMark(d.dataset.ftdone, "done"); });
     body.querySelectorAll("[data-ftdrop]").forEach(d => d.onclick = e => { e.stopPropagation(); ftMark(d.dataset.ftdrop, "dropped"); });
     body.querySelectorAll("[data-ftundo]").forEach(d => d.onclick = e => { e.stopPropagation(); const ft = { ...(review.ft || {}) }; delete ft[d.dataset.ftundo]; review.ft = ft; persistSoon(); refreshLens(); });

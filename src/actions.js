@@ -9,7 +9,7 @@
 //   c.data         the live state (graphData) the note came from: maps, quality thresholds
 //   c.ask(title, text, ok)        confirm; resolves true/false. Text is plain.
 //   c.pick(placeholder, filter)   choose a note; resolves its path or null. filter(path) narrows the list.
-//   c.done(message, undo)         the action worked: show it, log it (XP in the graph). undo, when given, is a function
+//   c.done(message, undo)         the action worked: show it, tick Today's three. undo, when given, is a function
 //                                 the message offers as an Undo button (the plugin recorded what the action changed)
 //   c.fail(message)               it didn't
 //   c.focus(id)   optional: show the note in the graph      c.path(id)  optional: shortest path from it
@@ -146,8 +146,8 @@ const VGActions = (() => {
     }
     catch (err) { c.fail(`${a.label(n, c) || a.title(n, c)} didn't work: ${(err && err.message) || err}`); return false; }
   }
-  // One Today item (VGRules.todayList) done: the same confirmation, write and report from the graph view, its game
-  // panel and the sidebar. Messages start with the verb the graph's XP counts (Linked, Added, Reviewed...).
+  // One Today item (VGRules.todayList) done: the same confirmation, write and report from the graph view and the
+  // sidebar.
   const TODAY = {
     link: { label: "Link", when: c => !!c.api.linkNotes,
       ask: it => ["Link these notes", `Link ${it.names[0]} ↔ ${it.names[1]}? The link goes in ${nameOf(it.from)}'s Related section (the staler note).`, "Link"],

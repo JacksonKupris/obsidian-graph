@@ -812,9 +812,9 @@ const VGRules = (() => {
   }
 
   // ---- Today: the one list of next steps. It replaced three overlapping lists (the review queue, the daily quests
-  // and the missions). Each item is one action (VGActions.TODAY does it); the graph view, its game panel and the
+  // and the missions). Each item is one action (VGActions.TODAY does it); the graph view and the
   // sidebar all show this list, and questDone says when an item has been done, wherever it was done.
-  //   todayList(data, { review, hidden, today, skipDays, groups, now }) -> [{ key, kind, title, why, ids, score, xp, ...fields }]
+  //   todayList(data, { review, hidden, today, skipDays, groups, now }) -> [{ key, kind, title, why, ids, score, ...fields }]
   // groups: only these (todayGroup: "today", "needs", "upkeep"); each surface filters the one list. HQ kinds (from
   // data.hq): task (today's journal), plan (the last standup's next-day plan), carried (open tasks from earlier
   // journals), approval (a scope waiting on approval), review (a draft to accept or reject), job (a scheduled job that
@@ -823,7 +823,7 @@ const VGRules = (() => {
   // kinds: link (a suggested pair; from = the staler note, which gets the Related line), map (a note its topic's map
   // doesn't list), write (a note 3+ notes link to that doesn't exist), hub (a relied-on note gone quiet, or one you
   // pinned), chart (a topic of 6+ notes with no map), adopt (a note nothing links to a topic).
-  const TODAY_XP = { link: 10, map: 6, write: 12, hub: 4, chart: 25, adopt: 8, rename: 4, task: 5, plan: 5, carried: 5, approval: 3, review: 6, job: 3, backlog: 6, report: 4 };
+  const TODAY_KINDS = ["link", "map", "write", "hub", "chart", "adopt", "rename", "task", "plan", "carried", "approval", "review", "job", "backlog", "report"];
   const fnv = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
   // A new task under the journal's task heading, after the tasks already there (or at the end of a note without the heading)
   function addTaskLine(text, task) {
@@ -1052,7 +1052,7 @@ const VGRules = (() => {
     const skipped = k => !!(review.skipped && review.skipped[k]) && (Date.parse(day) - Date.parse(review.skipped[k])) / VGShared.DAY_MS < skipDays;
     const hidden = new Set(o.hidden || []), out = [], seen = new Set(), groups = o.groups ? new Set(o.groups) : null;
     const hiddenKinds = new Set(review.hiddenKinds || []);
-    const add = it => { if (seen.has(it.key) || hidden.has(it.key) || skipped(it.key) || (hiddenKinds.has(it.kind) && canHideKind(it.kind)) || (groups && !groups.has(todayGroup(it.kind)))) return; seen.add(it.key); out.push({ xp: TODAY_XP[it.kind] || 5, group: it.waiting ? "waiting" : todayGroup(it.kind), ...it }); };
+    const add = it => { if (seen.has(it.key) || hidden.has(it.key) || skipped(it.key) || (hiddenKinds.has(it.kind) && canHideKind(it.kind)) || (groups && !groups.has(todayGroup(it.kind)))) return; seen.add(it.key); out.push({ group: it.waiting ? "waiting" : todayGroup(it.kind), ...it }); };
     hqItems(data, { ...o, today: day }, add);
     (data.links || []).forEach(l => {
       if (!isSuggestion(l) || !byId.get(l.source) || !byId.get(l.target)) return;
@@ -1087,7 +1087,7 @@ const VGRules = (() => {
     out.forEach(it => { const n = reactionNudge(review, it.kind); if (n) it.score = (it.score || 0) + n; });
     return out.sort((a, b) => b.score - a.score || (fnv(a.key) ^ seed) - (fnv(b.key) ^ seed));
   }
-  // Today's picks: the first three items, kept for the day so they can be ticked off (the XP layer counts them)
+  // Today's picks: the first three items, kept for the day so they can be ticked off (ticked off as they're done)
   const todayPick = (list, n = 3) => { const picked = [], kinds = new Set();
     for (const it of list) { if (picked.length >= n) break; if (kinds.has(it.kind) && list.length > 2 * n) continue; kinds.add(it.kind); picked.push(it); }
     for (const it of list) { if (picked.length >= n) break; if (!picked.includes(it)) picked.push(it); }
@@ -1148,10 +1148,10 @@ const VGRules = (() => {
     };
   }
 
-  // The shared game file (review state, quests, XP) is written by every device. mergeShared(base, mine, disk) is a
+  // The shared game file (review state, Today's picks) is written by every device. mergeShared(base, mine, disk) is a
   // three-way merge: base is what this device last read or wrote, mine is its state now, disk is the file as it is
   // (maybe from another device). An entry removed here (base has it, mine doesn't) stays removed; one added on the
-  // other device (disk has it, base doesn't) is kept. XP adds both devices' gains. Anything else: this device wins.
+  // other device (disk has it, base doesn't) is kept. Counters add both devices' gains. Anything else: this device wins.
   // A copy of the game state as the file holds it: missions carry helper functions, which the file leaves out
   // (structuredClone throws on them).
   const GUIDE_LOG_KEEP = 50;   // applied guide repairs the shared file remembers
@@ -1182,7 +1182,7 @@ const VGRules = (() => {
     ["skipped", "done", "ft", "hq"].forEach(k => { out.review[k] = mergeMap(rb[k], rm[k], rd[k]); });   // hq: HQ's Later and Done marks (not in the ledgers, so Undo can take one back)
     out.review.pinned = mergeList(rb.pinned, rm.pinned, rd.pinned, str);
     out.review.hiddenKinds = mergeList(rb.hiddenKinds, rm.hiddenKinds, rd.hiddenKinds, str);
-    if (rm.reactions || rd.reactions) { const b = obj(rb.reactions), m = obj(rm.reactions), d = obj(rd.reactions), add = (k, f) => Math.max(0, (obj(d[k])[f] || 0) + (obj(m[k])[f] || 0) - (obj(b[k])[f] || 0));   // adds both devices' gains, like XP
+    if (rm.reactions || rd.reactions) { const b = obj(rb.reactions), m = obj(rm.reactions), d = obj(rd.reactions), add = (k, f) => Math.max(0, (obj(d[k])[f] || 0) + (obj(m[k])[f] || 0) - (obj(b[k])[f] || 0));   // adds both devices' gains
       out.review.reactions = Object.fromEntries([...new Set([...Object.keys(m), ...Object.keys(d)])].map(k => [k, { more: add(k, "more"), less: add(k, "less") }])); }
     ["sessions", "sessionFor"].forEach(field => { if (rm[field] || rd[field]) { const m = obj(rm[field]), d = obj(rd[field]); out.review[field] = Object.fromEntries([...new Set([...Object.keys(m), ...Object.keys(d)])].map(k => [k, Math.max(m[k] || 0, d[k] || 0)])); } });
     const cb = obj(base.cosmos), cm = obj(mine.cosmos), cd = obj(disk.cosmos);
@@ -1192,24 +1192,19 @@ const VGRules = (() => {
       if (cm.triage || cd.triage) { const m = obj(cm.triage), d = obj(cd.triage); c.triage = { best: Math.max(m.best || 0, d.best || 0), bestCombo: Math.max(m.bestCombo || 0, d.bestCombo || 0), runs: Math.max(m.runs || 0, d.runs || 0) }; }
       if (cm.survivors || cd.survivors) { const m = obj(cm.survivors), d = obj(cd.survivors), most = k => Math.max(m[k] || 0, d[k] || 0); c.survivors = { best: most("best"), longest: most("longest"), wins: most("wins"), runs: most("runs") }; }
       if (cm.wikirace || cd.wikirace) { const m = obj(cm.wikirace), d = obj(cd.wikirace), late = String(m.day || "") >= String(d.day || "") ? m : d, same = m.day === d.day; c.wikirace = { day: late.day || "", today: same ? Math.max(m.today || 0, d.today || 0) : late.today || 0, best: Math.max(m.best || 0, d.best || 0), streak: same ? Math.max(m.streak || 0, d.streak || 0) : late.streak || 0 }; }
-      if (cm.viewOpens || cd.viewOpens) { const b = obj(cb.viewOpens), m = obj(cm.viewOpens), d = obj(cd.viewOpens), v = {}; new Set([...Object.keys(m), ...Object.keys(d)]).forEach(k => { v[k] = (d[k] || 0) + Math.max(0, (m[k] || 0) - (b[k] || 0)); }); c.viewOpens = v; }   // adds both devices' gains, like XP
-      c.ach = mergeMap(cb.ach, cm.ach, cd.ach);
+      if (cm.viewOpens || cd.viewOpens) { const b = obj(cb.viewOpens), m = obj(cm.viewOpens), d = obj(cd.viewOpens), v = {}; new Set([...Object.keys(m), ...Object.keys(d)]).forEach(k => { v[k] = (d[k] || 0) + Math.max(0, (m[k] || 0) - (b[k] || 0)); }); c.viewOpens = v; }   // adds both devices' gains
       c.hidden = mergeList(cb.hidden, cm.hidden, cd.hidden, str).slice(-500);
       c.kept = mergeList(cb.kept, cm.kept, cd.kept, str);
-      c.done = mergeList(cb.done, cm.done, cd.done, x => x.id);
-      c.log = mergeList(cb.log, cm.log, cd.log, x => x.date + "|" + x.text).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).slice(0, 200);
       const n = x => (typeof x === "number" ? x : 0);
       // a counter both devices added to keeps both additions (from the last common value)
       const counter = k => typeof cb[k] === "number" ? Math.max(0, n(cm[k]) + n(cd[k]) - cb[k]) : Math.max(n(cm[k]), n(cd[k]));
-      c.xp = counter("xp");
       if (typeof cm.alchemyRuns === "number" || typeof cd.alchemyRuns === "number") c.alchemyRuns = counter("alchemyRuns");
       const dm = obj(cm.daily), dd = obj(cd.daily);
       if (dm.date && dm.date === dd.date) {
         const doneD = new Set((dd.quests || []).filter(q => q.done).map(q => q.key));
-        c.daily = { ...dm, bonus: !!(dm.bonus || dd.bonus), quests: (dm.quests || []).map(q => (doneD.has(q.key) && !q.done ? { ...q, done: true } : q)) };
+        c.daily = { ...dm, quests: (dm.quests || []).map(q => (doneD.has(q.key) && !q.done ? { ...q, done: true } : q)) };
       } else if (dd.date && (!dm.date || dd.date > dm.date)) c.daily = dd;
     }
-    out.pending = mergeList(base.pending, mine.pending, disk.pending, str);
     // applied guide repairs: both devices' runs, oldest first
     if (mine.guideLog || disk.guideLog) out.guideLog = mergeList(base.guideLog, mine.guideLog, disk.guideLog, x => x.id).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).slice(-GUIDE_LOG_KEEP);
     return out;
@@ -1598,7 +1593,7 @@ const VGRules = (() => {
   };
   return { noRefsValue, settleRefs, pathScore, sectionWords, whenWords, placeWords, jobWords, hqBriefLines, ringClusters, ringBudget, foldSmall, errorIsElsewhere, ENGINE_PARTS, engineOwns, applyEngineNotes, applyEngineTopics, mocNode, hqJournalDate, hqStandupDate, twoWayDrop, taskEdit, noteTaskEdits, NEWS, newsSince, versionAfter, areaOfText, inDaily, standupsInUse, formatPattern, formatDate, wayUp, unmentioned, createdFromLine, bareLinkLine, LINK_KINDS, linkKindOf, forStandup, taskRowsOf, writtenLinks, plainSnippet, snippetLine, relatedNotes, whyWords, hqPutOff, hqPlanDone, taskWords, noteCounts, LINK_WORDS, journalOf, statusWords, codeNameWords, hqThreads, hqBrief, FOCUS_MAX, focusKeys, hqFocusItems, doneToday, addTaskLine, addProjectTask, hqPeople, reactionNudge, canHideKind, kindWords, kindName, nameDate, bornDate, HQ: H, PROJECT_TYPES, STATUS_CHOICES: H.status_choices || [], projectType, projectStatusTag, withStatusTag, tagsOf, openTaskLines, closeMark, TASK_LINE, taskLine, completionStamp, hasCompletion, stampsDone, addWorkLine, reportRows, plainRow, plainRowFull, stripAnsi, taskField, plainTask, inlineField, frontOf, tasksIn, itemsUnder, scopeSummary, scopeEstimate, hqJournalDate, dailyNotePath, canonicalDailyPath, canonicalJournalPath, canonicalJournal, hqKind, hqGather, hqJobs, hqProjects, hqProjectSearch, fuzzyScore, todayGroup, TODAY_GROUP, statusGroup,
     RULES: R, NEXT_NOTE, WELL_LINKED, nextView, nextItem, SCALES, VIEW_SCALES, viewScale, folders: R.folders, files: R.files, mergeShared, sharedSnapshot, GUIDE_LOG_KEEP, ledgerAdd, applyLedgers, ledgerDismissed, ledgerMoves, movedPath, followMoves, ledgerMoved, followLedgers, systemLabel, triageFrom, triageQueue, triageDeck, triagePoints, FOE_KINDS, foeStats, foeKind, wikiraceRoute, wikiraceScore, hqCalendar, monthShift, sessionMinutes, sessionAdded, minutesWords, BOARD_GROUPS, statusForGroup, hqNextStep, hqNextOf, reportTitle, hqSearchQuery, hqSearchPasses, notePreview, previewParts, parseDay, weekReview, weekStart, projectMinutes, focusByProject, linkedByName, isRecord, isStale, localDay, today, safeName, stem, pairKey, dismissKey, onMap, mapForCluster, isMapCandidate, isHubName, isHub, noteKind, SUGGESTION_KINDS, isSuggestion, isPrivate, isContextNote, contextTopic, claims, mentionNames, trophicLevels, joinsWhenLinked,
-    SCENE_WHEN, SCENE_PARTS, sceneSpec, sceneYaml, sceneKey, recallWords, recallChunks, recallNoteDate, recallTimeRange, recallNearTarget, recallSearch, todayList, todayPick, TODAY_XP, questDone, missionValid, graph };
+    SCENE_WHEN, SCENE_PARTS, sceneSpec, sceneYaml, sceneKey, recallWords, recallChunks, recallNoteDate, recallTimeRange, recallNearTarget, recallSearch, todayList, todayPick, TODAY_KINDS, questDone, missionValid, graph };
   }
   // rule data in layers: each later one wins, key by key (nested objects merge; a list or a value replaces)
   const isObj = x => !!x && typeof x === "object" && !Array.isArray(x);

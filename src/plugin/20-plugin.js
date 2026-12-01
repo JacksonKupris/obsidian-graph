@@ -105,7 +105,7 @@ module.exports = class VaultGraphPlugin extends Plugin {
     this.registerEvent(this.app.vault.on("modify", file => {
       if (file.path === normalizePath(this.settings.rulesPath)) this.rulesChanged();
       else if (file.path === normalizePath(this.settings.dataPath)) { this.base = null; this.cache = null; this.dataStamp = Date.now(); this.mergeContentFromDisk().then(() => this.reloadSoon()); }
-      // the game file (today's picks, XP) and dismissals are written by the graph or another device: the sidebar shows them
+      // the game file (today's picks) and dismissals are written by the graph or another device: the sidebar shows them
       else if (file.path === normalizePath(this.settings.sharedPath) || file.path === normalizePath(this.settings.dismissedPath)) this.sharedChanged(file);
     }));
     // another device's ledger arriving by Sync (a new device's first one is a create)
