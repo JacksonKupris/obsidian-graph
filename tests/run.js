@@ -23,6 +23,7 @@ const steps = [
   ["test_kit.js", [path.join(__dirname, "test_kit.js")]],
   ["test_parts.js", [path.join(__dirname, "test_parts.js"), ...env.args]],
   ["test_release.js", [path.join(__dirname, "test_release.js")]],
+  ["test_ci_seen.js", [path.join(__dirname, "test_ci_seen.js")]],
   ["test_fixture_dates.js", [path.join(__dirname, "test_fixture_dates.js"), ...env.args]],
   ["test_rules.js", [path.join(__dirname, "test_rules.js"), ...env.args]],
   ["test_topic_labels.js", [path.join(__dirname, "test_topic_labels.js"), ...env.args]],
