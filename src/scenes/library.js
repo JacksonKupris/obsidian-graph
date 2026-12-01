@@ -122,3 +122,51 @@
     legend: item => item(`<i class="vg-lg-line" style="border-color:#f59e0b;opacity:1"></i>`, "swings up") + item(`<i class="vg-lg-line" style="border-color:#38bdf8;opacity:1"></i>`, "swings down"),
     today: libToday, api: libApi(),
   });
+
+  // Cosmos 3D: the library's sky, beside the plugin's own Cosmos so the two can be compared. Both show one sky, cos.bodies:
+  // the library is handed a copy with what only the plugin knows (what a black hole's filter matches, what a body is
+  // called), and what it asks for is written back to cos.bodies. The old view's own orbit fields are never overwritten;
+  // the library's orbit is kept beside them.
+  const sky3dRemoved = new Map();   // bodies removed here, whole, so Undo puts back everything the old view knows
+  const sky3dTarget = b => (b.type === "blackhole" ? true : b.type === "binary" ? Array.isArray(b.target) && b.target.length === 2 : !!b.target);   // a body not set up yet holds nothing
+  function sky3dInputs() {
+    const bodies = cos.bodies.filter(sky3dTarget).map(b => {
+      const out = { id: b.id, type: b.type, target: structuredClone(b.target) };
+      const own = b.name || (b.type === "blackhole" ? b.target && b.target !== "stale" : b.type === "star" && !byId[b.target]);
+      if (own) out.name = bodyName(b);
+      if (b.mass) out.mass = b.mass;
+      if (b.orbit) out.orbit = structuredClone(b.orbit);
+      if (b.type === "blackhole") { const test = bhTest(b.target); out.matches = nodes.filter(n => !special(n) && !n.ghost && !n.moc && test(n)).map(n => n.id); }
+      return out;
+    });
+    return { bodies, kept: [...(cos.kept || []), ...(cos.gone || [])], declined: declinedList() };
+  }
+  const sky3dMark = () => JSON.stringify([cos.bodies.map(b => [b.id, b.type, b.target, b.name, b.mass, b.orbit]), cos.kept, cos.gone]);
+  // a body added in the library also gets a place in the old view: a circular orbit outside what is there
+  function sky3dPlace(b) {
+    const r = Math.max(250, ...cos.bodies.map(x => Math.hypot(x.x || 0, x.y || 0))) + 90, a = cos.bodies.length * 2.4;
+    b.x = Math.cos(a) * r; b.y = Math.sin(a) * r; cos.bodies.push(b); circularHere(b, null);
+  }
+  const sky3dChanged = () => { LIBV.sky = sky3dMark(); persistSoon(); updateTodaySoon(); };
+  Object.assign(LIB_ACTIONS, {
+    "move-body": d => { const b = d && bodyById(d.id); if (!b) return; if (d.orbit) b.orbit = structuredClone(d.orbit); else delete b.orbit; sky3dChanged(); },
+    "remove-body": d => { const b = d && bodyById(d.id); if (!b) return; sky3dRemoved.set(b.id, b); cos.bodies = cos.bodies.filter(x => x !== b); sky3dChanged(); },
+    "add-body": d => {
+      const body = d && d.body; if (!body || bodyById(body.id)) return;
+      const was = sky3dRemoved.get(body.id);
+      if (was) { sky3dRemoved.delete(body.id); cos.bodies.push(was); } else sky3dPlace({ id: body.id, type: body.type, target: structuredClone(body.target), name: "" });
+      sky3dChanged();
+    },
+  });
+  scene("cosmos3d", {
+    name: "Cosmos 3D", icon: "orbit", menu: "see", space: true, lib: true, hint: "Your Cosmos sky in full 3D: the same bodies, to compare with Cosmos",
+    toast: "Cosmos 3D — the bodies of your Cosmos sky. A star is a map and the notes it leads to circle it; a black hole takes the notes its filter finds. Drag a body to move it; add and remove change both views.",
+    layout: () => ({ pos: new Map(), bounds: [] }),
+    draw: () => {
+      if (LIBV.key !== "cosmos3d" && !cos.bodies.length) { seedCosmos(); persistSoon(); }   // the same first sky as Cosmos
+      libDraw("cosmos3d", "cosmos", () => { LIBV.sky = sky3dMark(); return sky3dInputs(); });
+      if (sky3dMark() !== LIBV.sky) { LIBV.sky = sky3dMark(); LIBV.handle.update(sky3dInputs()); }   // a sky from another device or a saved view
+    },
+    legend: item => item("☀", "star = a map") + item("●", "black hole = what its filter finds") + item(`<i class="vg-dot" style="background:${colorOf(0)}"></i>`, "a note; colour = topic"),
+    today: libToday, api: { ...libApi(), inputs: sky3dInputs },
+  });
