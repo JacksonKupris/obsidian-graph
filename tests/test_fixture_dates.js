@@ -11,5 +11,9 @@ if (!env.VAULT) {
   fs.unlinkSync(marker);
   env.dir();
   assert.strictEqual(fs.readFileSync(marker, "utf8").trim(), today, "old caches without a marker regenerate too");
+  // a vault just made is used as it is: rebuilding it under a test running beside this one breaks that test
+  const made = fs.statSync(marker).mtimeMs;
+  env.dir(); env.data(); env.dir();
+  assert.strictEqual(fs.statSync(marker).mtimeMs, made, "a fresh sample vault is not rebuilt");
 }
 console.log("ok - sample fixture refreshes on local-day rollover and missing date marker");
