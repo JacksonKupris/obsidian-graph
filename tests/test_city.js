@@ -8,7 +8,7 @@ const shotsAt = process.argv.indexOf("--shots"), SHOTS = shotsAt > 0 ? process.a
 const D = "window.vaultGraph._debug", A = `${D}.scenes().city.api`;
 (async () => {
   const { fails, ok } = checks();
-  let tab = null;
+  let tab = null, planKept = null;
   const ready = async () => { if (!await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000)) throw new Error("the graph didn't mount"); await sleep(2200); await tab.ev(`document.querySelectorAll('.vg-tour, .vg-tour-card').forEach(x => x.remove())`); };
   const state = () => tab.ev(`(() => { const d = ${D}, h = ${A}.handle(); return { view: d.st.view, lib: h && h.view, night: h ? h.api.night() : null, towers: h ? h.api.towers() : 0 }; })()`);
   const press = title => tab.ev(`(() => { const b = [...document.querySelectorAll(".vg-lib button")].find(x => x.title === ${JSON.stringify(title)}); if (!b) return false; b.click(); return true; })()`);
@@ -33,6 +33,25 @@ const D = "window.vaultGraph._debug", A = `${D}.scenes().city.api`;
     ok((await state()).night === true, "leaving and coming back keeps it");
     ok(await press("Show the city by day"), "a Day button leads back"); await sleep(2200);
     ok((await state()).night === false && (await saved()).cityNight === false, "Day is shown and saved");
+    // the Plan button goes through every town plan and back to the first; the plan is kept with the view
+    const plan = () => tab.ev(`(() => { const b = [...document.querySelectorAll(".vg-lib button")].find(x => x.title === "Show the next city plan"); return { id: ${A}.handle().api.layout().plan, label: b ? b.textContent : null }; })()`);
+    const first = await plan(), seen = [first.id], names = [first.label];
+    for (let i = 0; i < 12; i++) {
+      ok(await press("Show the next city plan"), "a Plan button is on the view"); await sleep(1800);
+      const now = await plan();
+      if (now.id === first.id) break;
+      if (seen.includes(now.id)) { ok(false, "the Plan button repeats " + now.id + " before coming round"); break; }
+      seen.push(now.id); names.push(now.label);
+    }
+    ok(seen.length > 1 && new Set(names).size === seen.length, `each press shows another plan and its name: ${JSON.stringify(names)}`);
+    ok((await plan()).id === first.id, `and it comes round to the first: ${JSON.stringify(seen)}`);
+    await press("Show the next city plan"); await sleep(1800);
+    ok(!!seen[1] && (await saved()).cityPlan === seen[1], "the plan is saved"); planKept = seen[1];
+    await press("Show the city at night"); await sleep(2200);
+    ok((await plan()).id === seen[1] && (await state()).night === true, "Night keeps the plan");
+    await tab.ev(`${D}.setView("2d")`); await sleep(600); await tab.ev(`${D}.setView("city")`); await sleep(1600);
+    ok((await plan()).id === seen[1], "leaving and coming back keeps the plan");
+    await press("Show the city by day"); await sleep(1800);
     await tab.ev(`${D}.setView("2d"); window.vaultGraph.setView("cyberpunk")`); await sleep(2200);
     const linked = await state();
     ok(linked.view === "city" && linked.night === true, `a link to Cyberpunk opens City at night: ${JSON.stringify(linked)}`);
@@ -48,6 +67,9 @@ const D = "window.vaultGraph._debug", A = `${D}.scenes().city.api`;
       ok(got.view === "city" && got.night === night_, `${what}: ${JSON.stringify(got)}`);
       await tab.close();
     }
+    tab = await openPage({ html: env.pageSaved({ view: "city", cityPlan: planKept }) }); await ready();
+    ok(await tab.ev(`${A}.handle().api.layout().plan`) === planKept, "a saved plan opens with the City");
+    await tab.close();
     // a canvas view with no rate of its own holds 20 frames a second on a phone
     tab = await cdp.open({ html: env.pageWith("mobile: true,") });
     if (tab) {
