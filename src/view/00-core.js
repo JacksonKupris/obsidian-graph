@@ -1,7 +1,7 @@
 // The renderer for Vault Graph (the plugin and the standalone page), one closure written in parts that build.js joins
 // in name order: 00-core (data, DOM, state, physics, camera), 10-draw (the graph and neural renderers), 20/21 maps
 // (the picture views and the scene registry), 30-interact (frame loop, pointer, keyboard, tour, toasts), 40-panels
-// (sidebar tabs, Today, saved views, inspector, writing notes), 50-cosmos (the cosmos and the game layer), 60-lenses,
+// (sidebar tabs, Today, saved views, inspector, writing notes), 50-cosmos (the cosmos and Today's three), 60-lenses,
 // 70-shell (search, paths, presets, the picker, views, saved state, start). A part may use any name another defines.
 // Self-contained: own force layout (3D-capable), canvas renderer and UI, no libraries.
 //

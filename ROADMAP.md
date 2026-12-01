@@ -15,7 +15,7 @@ It never damages a note or says it did something it didn't. The scenes (city, pa
 ## Decisions
 
 - **Trust first.** Anything that can lose data, write stale state or report a change it didn't make is fixed before any new feature, each with a regression test.
-- **One "next up" list instead of three.** The review queue, quests and missions overlap: one ranked list of next actions (from the same rules), with XP as an optional layer on top, not a separate system.
+- **One "next up" list instead of three.** The review queue, quests and missions overlap: one ranked list of next actions (from the same rules).
 - **Fewer, deeper surfaces.** Core: Today (the list), Search, Map (2D/3D), and the lenses as questions you can ask. The 20 picture views move to a Scenes gallery; no new hand-coded scenes. New scenes come from scene blocks in notes (no code), which is the extension point.
 - **The plugin is the engine.** The analysis moves from Python into the plugin (a background worker, step by step: graph and topics, then text similarity, then the rest), so phones analyse too and every rule exists once. The vault's reports and MCP read what the plugin writes. The Python copy is retired as each part moves.
 - **Settings, not a compiled-in rules file.** Folder names, thresholds and systems come from a settings tab with sensible detection (Daily Notes' folder, the inbox, people by tag); the vault's rules file becomes an optional override.

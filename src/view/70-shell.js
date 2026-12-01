@@ -390,7 +390,7 @@
       if (view === "3d" && was === "2d") toast("3D — drag to orbit, Shift-drag to pan");
       if (view === "cosmos") {
         if (!cos.bodies.length) seedCosmos();
-        cosmosCapture(); updateGame(false); alpha = 0.7; cam.cx = cam.cy = cam.cz = 0;
+        cosmosCapture(); updateToday(); alpha = 0.7; cam.cx = cam.cy = cam.cz = 0;
         animateTo({ ...enterSpace(view), d: 0, cx: 0, cy: 0, cz: 0 }, 900); syncDim();
         fitted = false; afterMorph(() => { fitted = true; fit(n => !n.ghost && !n.isolated, 900); }, 1600);
         toast("Cosmos — notes orbit the stars; add bodies from the dock to regroup them");
@@ -538,7 +538,7 @@
                 cohesion: st.cohesion, layers: st.layers, recent: st.recent, sideHidden: root.classList.contains("vg-side-hidden"), hiddenClusters: [...st.hiddenClusters] },
         saved: savedViews, review, cosmos: cos, toured: tourSeen,
       });
-      if (opts.sharedStore) opts.sharedStore.save({ v: 1, saved: savedViews, review, cosmos: cos, pending: [] });   // synced across devices with the vault
+      if (opts.sharedStore) opts.sharedStore.save({ v: 1, saved: savedViews, review, cosmos: cos });   // synced across devices with the vault
     } catch (e) { /* storage full or unavailable: the view just won't be remembered */ }
   }
   function persistSoon() { clearTimeout(persistTimer); persistTimer = setTimeout(persistNow, 800); }
@@ -601,14 +601,14 @@
   else if (isCosmos()) { if (!cos.bodies.length) seedCosmos(); cosmosCapture(); alpha = 0.6; }
   else if (restored) alpha = settleFrom(0.05);   // known layout: settle gently instead of re-exploding
   else for (let i = 0; i < 120 && alpha > 0.005; i++) tick();   // pre-settle so the first frame isn't a hairball
-  // Today's picks and achievements take ~85 ms to work out: do it once the graph is on screen, not during the opening zoom
-  let gameTimer = 0;
-  function updateGameSoon() {
-    if (opts.compact || gameTimer) return;
-    const run = () => { gameTimer = 0; if (!destroyed) updateGame(false); };
-    gameTimer = window.requestIdleCallback ? requestIdleCallback(run, { timeout: 2000 }) : setTimeout(run, 900);
+  // Today's picks take a moment to work out: do it once the graph is on screen, not during the opening zoom
+  let todayTimer = 0;
+  function updateTodaySoon() {
+    if (opts.compact || todayTimer) return;
+    const run = () => { todayTimer = 0; if (!destroyed) updateToday(); };
+    todayTimer = window.requestIdleCallback ? requestIdleCallback(run, { timeout: 2000 }) : setTimeout(run, 900);
   }
-  updateGameSoon();
+  updateTodaySoon();
   setTimeout(() => { if (!destroyed) { renderToday(); } }, 400);
   const viewAtOpen = st.view;
   let began = false;   // a click or key anywhere in the viewer (a card, a panel, search) is the person starting; the tour stays out of the way
@@ -619,9 +619,7 @@
     if (Array.isArray(sh.saved)) savedViews = sh.saved;
     if (sh.review && sh.review.skipped) review = sh.review;
     if (sh.cosmos && Array.isArray(sh.cosmos.bodies)) cos = { ...cos, ...sh.cosmos, auto: { ...cos.auto, ...(sh.cosmos.auto || {}) } };
-    (sh.pending || []).forEach(text => logDiscovery(text));   // actions from the sidebar: award them now
-    if ((sh.pending || []).length) persistNow();
-    renderSaved(); if (isCosmos()) cosmosCapture(); updateGameSoon(); dirty = true; kick();
+    renderSaved(); if (isCosmos()) cosmosCapture(); updateTodaySoon(); dirty = true; kick();
   });
 
   return {
@@ -635,8 +633,8 @@
       if (v.selected && byId[v.selected]) select(v.selected);
       dirty = true; kick();
     },
-    record(text) { logDiscovery(text); },
-    hideGameItem,   // the sidebar's "Not for me" on a Today item   // actions taken elsewhere (sidebar) count toward XP and quests
+    record() { actionDone(); },   // an action taken in the sidebar
+    hideGameItem,   // the sidebar's "Not for me" on a Today item
     // in-note embeds: show only some clusters (a MOC's topics), or switch view
     showClusters(ids) {
       st.hiddenClusters = new Set([-1, ...DATA.clusters.map(c => c.id).filter(c => !ids.includes(c))]);

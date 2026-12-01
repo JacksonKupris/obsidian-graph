@@ -32,7 +32,7 @@
     ui: [], primary: null, mx: -1, my: -1, feed: [], msg: null, combo: 0, comboT: 0, locked: false, touch: {}, showTouch: false, bigMap: false, tally: null, killer: "", pausedAt: 0, musicAt: 0, musicStep: 0, intro: 0 };
   const STORE = "vg-dungeon:" + (DATA.vault || "");   // this device's progress; a blocked store plays without it
   try { const s = JSON.parse(localStorage.getItem(STORE) || "{}"); G.best = s.best || 0; G.reached = s.reached || 0; G.muted = !!s.muted; G.diff = s.diff == null ? 1 : s.diff; G.sel = G.reached; } catch (e) { /* no saved settings */ }
-  // Progress follows you: it's in the shared game state with XP (every device; VGRules.mergeShared keeps the higher of each).
+  // Progress follows you: it's in the shared game state (every device; VGRules.mergeShared keeps the higher of each).
   // Sound and difficulty stay with the device.
   let loaded = false;
   const loadProgress = () => { const d = cos.dungeon || {}; G.reached = Math.max(G.reached, d.reached || 0); G.best = Math.max(G.best, d.best || 0); G.bestRun = Math.max(G.bestRun, d.bestRun || 0); if (d.hunt) G.huntDone = d.hunt; if (!loaded) { loaded = true; G.sel = G.reached; } };

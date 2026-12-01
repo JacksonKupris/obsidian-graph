@@ -5,7 +5,7 @@
   // as "stale") swallows matching notes into a review queue; a REPULSOR pushes a topic out of the way.
   // Automatic: comets (notes in recent dailies), wormholes (link suggestions), an asteroid belt (notes
   // to write) and a nebula (unlinked notes). Placing bodies only changes the view; anything that writes
-  // to a note asks, as everywhere else. XP and achievements come from real vault changes.
+  // to a note asks, as everywhere else.
   const BODY = {
     star: { label: "Star", glyph: "☀", hint: "A note or map: linked notes orbit it by link distance", mass: 1 },
     planet: { label: "Planet", glyph: "◍", hint: "A search (tag:, folder:, topic:, map: or words): matching notes become moons", mass: 0.5 },
@@ -19,7 +19,7 @@
   // The nebula (unlinked notes) is a gas cloud on a slow circular orbit about the core; its notes circle inside it
   const NEB_R = Math.hypot(...NEBULA), NEB_A0 = Math.atan2(NEBULA[1], NEBULA[0]), GM_NEB = 6;
   const nebulaPos = () => { const a = NEB_A0 + physT * Math.sqrt(GM_CORE / Math.pow(NEB_R, 3)); return [Math.cos(a) * NEB_R, Math.sin(a) * NEB_R]; };
-  let cos = { bodies: [], auto: { links: true, comets: true, wormholes: true, belt: true, nebula: true, grid: true, motion: true, trails: true }, done: [], ach: {}, xp: 0 };
+  let cos = { bodies: [], auto: { links: true, comets: true, wormholes: true, belt: true, nebula: true, grid: true, motion: true, trails: true } };
   // A body's two caption lines go under it; where a ring or number badge is in the way: further down, to a side, or above
   function captionBox(x, y, s, w, marks) {
     const under = s + 16, over = -s - 40, side = s + 14 + w / 2;
@@ -509,7 +509,7 @@
         for (const [bx, by, m] of ms) { const ex = bx - x, ey = by - y, d = Math.sqrt(ex * ex + ey * ey) || 1, pull = Math.min(d * 0.7, m / (d + 90)); dx += ex / d * pull; dy += ey / d * pull; }
         return toScreen(x + dx, y + dy);
       };
-      ctx.strokeStyle = theme().grid; ctx.globalAlpha = 0.09; ctx.lineWidth = 1;
+      ctx.strokeStyle = "#5b8cff"; ctx.globalAlpha = 0.09; ctx.lineWidth = 1;
       const sx = Math.floor(x0 / step) * step, sy = Math.floor(y0 / step) * step;
       for (let gx = sx; gx <= x1 + step; gx += step) { ctx.beginPath(); for (let gy = sy; gy <= y1 + step; gy += step / 3) { const [px, py] = warp(gx, gy); gy === sy ? ctx.moveTo(px, py) : ctx.lineTo(px, py); } ctx.stroke(); }
       for (let gy = sy; gy <= y1 + step; gy += step) { ctx.beginPath(); for (let gx = sx; gx <= x1 + step; gx += step / 3) { const [px, py] = warp(gx, gy); gx === sx ? ctx.moveTo(px, py) : ctx.lineTo(px, py); } ctx.stroke(); }
@@ -594,7 +594,7 @@
     for (const b of farFirst()) {
       const [x, y] = toScreen(b.x, b.y, bodyZ(b)), s = bodySize(b), sel = st.body === b.id;
       if (b.type === "star") {
-        const g = ctx.createRadialGradient(x, y, 0, x, y, s * 3.2); const sc = theme().star; g.addColorStop(0, `rgba(${sc[0]},1)`); g.addColorStop(0.25, `rgba(${sc[1]},.9)`); g.addColorStop(0.5, `rgba(${sc[2]},.35)`); g.addColorStop(1, `rgba(${sc[2]},0)`);
+        const g = ctx.createRadialGradient(x, y, 0, x, y, s * 3.2); const sc = ["255,247,214", "253,224,71", "251,146,60"]; g.addColorStop(0, `rgba(${sc[0]},1)`); g.addColorStop(0.25, `rgba(${sc[1]},.9)`); g.addColorStop(0.5, `rgba(${sc[2]},.35)`); g.addColorStop(1, `rgba(${sc[2]},0)`);
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, s * 3.2, 0, 2 * Math.PI); ctx.fill();
         ctx.fillStyle = "#fffbea"; ctx.beginPath(); ctx.arc(x, y, s * 0.75, 0, 2 * Math.PI); ctx.fill();
       } else if (b.type === "planet") {
@@ -795,7 +795,7 @@
       if (await VGActions.run("current", byId[id], actionCtx(), e)) changed(); });
     box.querySelectorAll("[data-bha]").forEach(x => x.onclick = async e => { e.stopPropagation(); const id = x.dataset.bha;
       if (await VGActions.run("archive", byId[id], actionCtx(), e)) { cos.gone = [...(cos.gone || []), id]; changed(); } });
-    box.querySelectorAll("[data-bhk]").forEach(x => x.onclick = e => { e.stopPropagation(); const id = x.dataset.bhk; cos.kept = [...new Set([...(cos.kept || []), id])]; logDiscovery(`Kept ${byId[id].name}`); changed();
+    box.querySelectorAll("[data-bhk]").forEach(x => x.onclick = e => { e.stopPropagation(); const id = x.dataset.bhk; cos.kept = [...new Set([...(cos.kept || []), id])]; actionDone(); changed();
       toast(`Kept ${byId[id].name} out of review`, "ok", () => { cos.kept = cos.kept.filter(k => k !== id); changed(); }); });
     if (q("unkeep")) q("unkeep").onclick = () => { cos.kept = []; changed(); };
     q("del").onclick = () => { cos.bodies = cos.bodies.filter(x => x !== b); st.body = null; box.hidden = true; root.classList.remove("has-inspector"); cosmosCapture(); persistSoon(); kick(); };
@@ -807,56 +807,11 @@
     cos.bodies.push({ id: "bh" + Date.now().toString(36), type: "blackhole", x: -40, y: -470, target: "stale", name: "" });
   }
 
-  // ---- game layer: XP, ranks, streak and achievements over the Today list, all measured from the vault itself
-  const RANKS = [[0, "Cadet"], [50, "Navigator"], [150, "Cartographer"], [300, "Astronomer"], [600, "Architect"]];
-  const rankOfXp = xp => RANKS.filter(r => xp >= r[0]).pop()[1];
-  const ACH = [
-    { id: "first", name: "First contact", hint: "Do one of the day's three", test: () => (cos.done || []).length >= 1 || !!(cos.daily && cos.daily.quests.some(q => q.done)) },
-    { id: "wormholes", name: "Wormhole engineer", hint: "Link 5 suggested pairs", test: () => (cos.log || []).filter(e => /^Linked/.test(e.text)).length >= 5 },
-    { id: "cartographer", name: "Cartographer", hint: "Every topic of 6+ notes has a map", test: () => DATA.clusters.filter(c => c.size >= 6).every(c => mocOf[c.id]) },
-    { id: "complete", name: "Complete atlas", hint: "A map lists every note in its topic", test: () => mocs.some(m => m.clusters.every(c => !(m.missing[c] || []).length)) },
-    { id: "nebula", name: "Nebula tamer", hint: "Fewer than 150 unlinked notes", test: () => nodes.filter(n => n.isolated && !special(n)).length < 150 },
-    { id: "gardener", name: "Gardener", hint: "Act on 5 suggestions between two analyses", test: () => ((DATA.changes || {}).acted || []).length >= 5 },
-    { id: "constellations", name: "Constellations", hint: "Save 3 views", test: () => savedViews.length >= 3 },
-  ];
-
-  // ---- game: XP for real actions, streaks, daily quests, weekly challenge, vault health, themes
-  // XP only ever comes from things that changed the vault (or your review queue) -- never from clicking around.
-  const XP_FOR = [[/^Linked/, 10], [/^Added/, 5], [/^Checked off/, 3], [/^Cancelled/, 1], [/^Completed/, 5], [/^Reviewed/, 3], [/^Moved/, 3], [/^Archived/, 2], [/^Logged an update/, 4],
-    [/^(Hub note|Bridge note|Map note)/, 15], [/^Applied/, 10], [/^Dismissed/, 1], [/^Kept/, 1]];
-  const THEMES = {
-    classic: { name: "Classic", xp: 0, star: ["255,247,214", "253,224,71", "251,146,60"], grid: "#5b8cff" },
-    aurora: { name: "Aurora", xp: 50, star: ["220,255,240", "74,222,128", "168,85,247"], grid: "#34d399" },
-    solar: { name: "Solar flare", xp: 150, star: ["255,240,230", "251,113,133", "249,115,22"], grid: "#fb7185" },
-    gold: { name: "Gold", xp: 300, star: ["255,251,235", "250,204,21", "202,138,4"], grid: "#facc15" },
-    prism: { name: "Prism", xp: 600, star: ["240,249,255", "56,189,248", "232,121,249"], grid: "#a78bfa" },
-  };
-  const theme = () => THEMES[cos.theme] && cos.xp >= THEMES[cos.theme].xp ? THEMES[cos.theme] : THEMES.classic;
-  function awardXp(n, why) {
-    if (!n) return;
-    const before = rankOfXp(cos.xp); cos.xp += n;
-    const after = rankOfXp(cos.xp);
-    if (after !== before) { celebrate(`Rank up: ${after}`); toast(`Rank up — you're now ${after}!`, "ok"); const th = Object.values(THEMES).find(x => x.xp === RANKS.find(r => r[1] === after)[0]); if (th) toast(`Unlocked the ${th.name} Cosmos theme`, "ok"); }
-    persistSoon();
-  }
-  function streak() {
-    const days = new Set((cos.log || []).filter(e => !/^Warped/.test(e.text)).map(e => e.date));
-    let d = new Date(), n = 0;
-    if (!days.has(localDay(d))) d.setDate(d.getDate() - 1);   // today not done yet: the streak still stands
-    while (days.has(localDay(d))) { n++; d.setDate(d.getDate() - 1); }
-    return n;
-  }
-  function vaultHealth() {
-    const notes = nodes.filter(n => !special(n)), iso = notes.filter(n => n.isolated).length;
-    const big = DATA.clusters.filter(c => c.size >= 6), size = big.reduce((s, c) => s + c.size, 0);
-    const covered = big.reduce((s, c) => { const m = mocOf[c.id]; return s + (m ? c.size - (m.missing[c.id] || []).length : 0); }, 0);
-    const fresh = notes.filter(n => !staleFor(n, Q.stale_days)).length / Math.max(1, notes.length);
-    return Math.round(100 * (0.4 * (1 - iso / Math.max(1, notes.length)) + 0.35 * (size ? covered / size : 0) + 0.25 * fresh));
-  }
+  // ---- Today's three: picked once a day, ticked when the vault shows the item done
   const questDone = q => VGRules.questDone(q, liveGraph);
   function ensureDaily() {
     if (cos.daily && cos.daily.date === today()) return;
-    cos.daily = { date: today(), bonus: false, quests: VGRules.todayPick(todayItems()) };
+    cos.daily = { date: today(), quests: VGRules.todayPick(todayItems()) };
   }
   // the next item not already picked, to fill a pick that was hidden or skipped
   const nextPick = () => { const have = new Set(cos.daily.quests.map(q => q.key)); return VGRules.todayPick(todayItems().filter(it => !have.has(it.key)), 1)[0]; };
@@ -868,44 +823,17 @@
       cos.daily.quests = cos.daily.quests.filter(q => q.key !== key);
       const next = nextPick(); if (next) cos.daily.quests.push(next);
     }
-    updateGame(false); persistSoon();
-  }
-  const weekStart = () => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return localDay(d); };
-  const weeklyCount = () => (cos.log || []).filter(e => e.date >= weekStart() && /^Linked/.test(e.text)).length;
-  function updateDaily(announce) {
-    ensureDaily();
-    cos.daily.quests.forEach(q => { if (!q.done && questDone(q)) { q.done = true; awardXp(8, "quest"); if (announce) toast(`Daily quest done: ${q.title} · +8 XP`, "ok"); } });
-    if (!cos.daily.bonus && cos.daily.quests.length && cos.daily.quests.every(q => q.done)) { cos.daily.bonus = true; awardXp(25, "daily bonus"); if (announce) { celebrate("All daily quests"); toast("All three daily quests done · +25 XP", "ok"); } }
-    const wk = weekStart();
-    if (!cos.weekly || cos.weekly.week !== wk) cos.weekly = { week: wk, claimed: false };
-    if (!cos.weekly.claimed && weeklyCount() >= 10) { cos.weekly.claimed = true; awardXp(50, "weekly"); if (announce) { celebrate("Weekly challenge"); toast("Weekly challenge: 10 links this week · +50 XP", "ok"); } }
-  }
-  // celebration bursts (screen space; drawn over any view)
-  const bursts = [];
-  function celebrate(label) {
-    if (reducedMotion() || !W) return;
-    const cols = ["#fbbf24", "#38bdf8", "#4ade80", "#f472b6", "#a78bfa"];
-    bursts.push({ x: W / 2, y: H / 2, t0: performance.now(), label, parts: Array.from({ length: 70 }, (_, i) => { const a = Math.random() * 2 * Math.PI, v = 2 + Math.random() * 6; return [Math.cos(a) * v, Math.sin(a) * v - 2, cols[i % cols.length]]; }) });
-    kick();
-  }
-  function drawBursts(now) {
-    for (let i = bursts.length - 1; i >= 0; i--) {
-      const b = bursts[i], t = (now - b.t0) / 1000; if (t > 1.8) { bursts.splice(i, 1); continue; }
-      for (const [vx, vy, c] of b.parts) { const x = b.x + vx * t * 60, y = b.y + vy * t * 60 + 90 * t * t; ctx.globalAlpha = Math.max(0, 1 - t / 1.8); ctx.fillStyle = c; ctx.fillRect(x, y, 3, 3); }
-      ctx.globalAlpha = Math.max(0, 1 - t / 1.8); ctx.fillStyle = "#fde68a"; ctx.font = `700 18px ${css("--vg-mono")}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(b.label.toUpperCase(), b.x, b.y - 40 - t * 20);
-    }
-    ctx.globalAlpha = 1;
-    return bursts.length > 0;
+    updateToday();
   }
 
   // A pick built on a suggestion that no longer exists (relinked elsewhere, dismissed, or the analysis no longer
   // finds the pair related) is dropped, not left as a dead end.
   const stillSuggested = (a, b) => links.some(l => VGRules.isSuggestion(l) && ((l.s.id === a && l.t.id === b) || (l.s.id === b && l.t.id === a)));
   const stillValid = m => VGRules.missionValid(m, liveGraph);
-  function updateGame(announce) {
+  function updateToday() {
     if (cos.daily && cos.daily.quests) cos.daily.quests = cos.daily.quests.filter(q => q.done || stillValid(q));
-    updateDaily(announce);
-    ACH.forEach(a => { if (!cos.ach[a.id] && a.test()) { cos.ach[a.id] = today(); if (announce) { toast(`Achievement unlocked: ${a.name}`, "ok"); celebrate(a.name); } } });
+    ensureDaily();
+    cos.daily.quests.forEach(q => { if (!q.done && questDone(q)) q.done = true; });
     persistSoon();
   }
   $$(".vg-dockbtn").forEach(b => b.onclick = () => {
@@ -930,7 +858,6 @@
   function warpTo(sx, sy) {
     const b = bodyHit(sx, sy), [px, py] = b ? toScreen(b.x, b.y, bodyZ(b)) : [sx, sy], k = b ? Math.max(cam.k, 1.2) : cam.k, r = k / cam.k;
     animateTo({ tx: -(px - W / 2 - cam.tx) * r, ty: -(py - H / 2 - cam.ty) * r, k }, 900);
-    if (b) logDiscovery(`Warped to ${bodyName(b)}`);
   }
   function setShip(on) {
     st.ship = on; ship.vx = ship.vy = 0; ship.keys.clear();

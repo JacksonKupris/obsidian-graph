@@ -814,10 +814,6 @@
 .vg-s-task { display: flex; gap: 6px; align-items: flex-start; font-size: var(--font-ui-small); }
 .vg-s-task label { display: flex; gap: 6px; align-items: flex-start; flex: 1; min-width: 0; cursor: pointer; }
 .vg-s-task .vg-s-task-cancel { flex: none; font-size: var(--font-ui-smaller); padding: 0 6px; height: auto; }
-.vg-s-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.vg-s-stats > div { padding: 6px 8px; border-radius: var(--ds-r-md); background: var(--background-secondary); display: flex; flex-direction: column; }
-.vg-s-stats b { font-size: var(--font-ui-large); }
-.vg-s-stats span { font-size: var(--font-ui-smaller); color: var(--text-muted); }
 .vg-s-quest { font-size: var(--font-ui-small); padding: 2px 0; }
 .vg-s-quest.is-done { color: var(--text-muted); text-decoration: line-through; }
 .vg-s-open { margin-top: 8px; }

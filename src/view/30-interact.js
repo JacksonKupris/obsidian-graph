@@ -68,7 +68,6 @@
       if ((st.selected || (st.three && glOn())) && dirty && (now | 0) % 6 === 0) renderHud();
     }
     if (dirty && W) { const t0 = performance.now(); draw(now); drawMs = drawMs * 0.9 + (performance.now() - t0) * 0.1; dirty = false; }
-    if (bursts.length && W) { if (drawBursts(now)) { more = true; dirty = true; } }
     if (refitOnSettle && alpha < 0.05 && W && !morph) { const p = refitOnSettle; refitOnSettle = null; if (!cam.userMoved) { fit(p, 400); more = true; } }
     if (!fitted && (alpha < 0.05 || neural() || mapView()) && W && !morph) { fitted = true; fit(neural() ? n => !special(n) : mapView() ? mapFitPred() : null, 600); more = true; }
     if (more) kick();
@@ -597,13 +596,8 @@
     try { await opts.writeNote(`${FOLDERS.scenes}/${title}.md`, md, { mode: "create", open: true }); toast(`Created ${title}`, "ok"); }
     catch (e) { toast(e.message, "warn"); }
   }
-  function logDiscovery(text) {
-    if (!cos.log) cos.log = [];
-    cos.log.unshift({ date: today(), text }); cos.log = cos.log.slice(0, 200);
-    const rule = XP_FOR.find(([re]) => re.test(text)); if (rule) awardXp(rule[1], text);
-    if (typeof updateDaily === "function") updateDaily(true);
-    persistSoon();
-  }
+  // an action changed something (here or in the sidebar): tick Today's three and save
+  function actionDone() { updateToday(); persistSoon(); }
 
   // ---------------------------------------------------------------- legend + status + HUD + toasts
   // a glyph's colour is picked for the scene it names, not for the page behind the legend: each one is moved only as far as it takes to read there
