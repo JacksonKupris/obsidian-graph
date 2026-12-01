@@ -168,6 +168,8 @@ if (process.argv.includes("--analyse")) {
     await p.writeGraphFile();
     const data = JSON.parse(disk[file]); delete data.built;   // which PC ran it
     fs.writeFileSync(path.join(__dirname, "sample-graph.json"), JSON.stringify(data, null, 1) + "\n");
+    // the day marker is the last thing written: older than the graph data means the two weren't made together (tests/env.js)
+    fs.writeFileSync(path.join(OUT, ".generated-day"), iso(TODAY) + "\n");
     console.log(`Wrote fixtures/sample-graph.json (${data.nodes.length} notes, ${data.links.length} links, ${data.clusters.length} topics)`);
   })().catch(e => { console.error(e); process.exitCode = 1; }).finally(() => fs.rmSync(tmp, { recursive: true, force: true }));   // the temp copy goes, even when a step fails
 }

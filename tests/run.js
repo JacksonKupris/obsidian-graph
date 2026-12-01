@@ -7,13 +7,31 @@
 //                                            uncommitted and new files included; a shared file changed runs them all (tests/select.js)
 //   --list                                   print the steps that would run, and stop
 // GitHub runs every step on every pull request, whatever was picked here.
+//   --jobs=<n>                               steps side by side (default: JOBS below; 1 with --vault)
+//   --shard=i/n                              part i of n, the parts filled to about equal time (times.json), as GitHub runs them
+//   --times=<log>                            rewrite times.json from a run's log (gh run view <id> --log > run.log)
+//   --dir=<folder>                           the test files of another folder, without a build (test_runner.js)
+//   --verbose                                every step's last line and its time, not only failures
+// A step in ALONE rewrites what others read, so it runs first, by itself.
 // live_e2e.js acts on every suggestion in a copy of the vault. Slower, by hand: click_all.js (every control, ~5 min), layout_random.js, shots.js, polish_loop.js.
-const fs = require("fs"), os = require("os"), path = require("path"), { spawnSync } = require("child_process");
+const fs = require("fs"), os = require("os"), path = require("path"), { spawn, spawnSync } = require("child_process");
 const env = require("./env"), build = require("../build"), select = require("./select");
+
+// remakes the sample vault
+const ALONE = ["test_fixture_dates.js"];
+// Each browser step runs its own Chrome. The graphs library measured 4 at a time as the most that keeps timing checks passing.
+const JOBS = Math.max(1, Math.min(4, Math.floor(os.availableParallelism() / 2)));
+const stop = msg => { console.error("FAIL  " + msg); process.exit(1); };
+const value = name => { const a = process.argv.find(x => x.startsWith(name + "=")); return a === undefined ? undefined : a.slice(name.length + 1); };
+const jobsArg = value("--jobs"), folderArg = value("--dir"), logArg = value("--times");
+if (jobsArg !== undefined && !/^[1-9]\d*$/.test(jobsArg)) stop(`--jobs=${jobsArg}: use a whole number from 1`);
+const jobs = jobsArg ? Number(jobsArg) : env.VAULT ? 1 : JOBS;
+const folder = folderArg ? path.resolve(folderArg) : null, from = folder || __dirname;
 
 // the plugin as it would be installed, built with the rules under test
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vg-build-"));
-for (const [f, text] of Object.entries(build.buildPlugin(env.rules))) fs.writeFileSync(path.join(dir, f), text);
+process.on("exit", () => fs.rmSync(dir, { recursive: true, force: true }));
+if (!folder) for (const [f, text] of Object.entries(build.buildPlugin(env.rules))) fs.writeFileSync(path.join(dir, f), text);
 
 const steps = [
   ["main.js", ["--check", path.join(dir, "main.js")]],
@@ -262,10 +280,24 @@ const steps = [
   ["test_select.js", [path.join(__dirname, "test_select.js")]],
   ["smoke_page.js", [path.join(__dirname, "smoke_page.js"), ...env.args]]
 ];
+if (folder) steps.length = 0;
 // every other tests/test_*.js is a step too, in file order, so a new test needs no line here (test_every_test_runs.js guards it)
 { const have = new Set(steps.map(s => s[0]));
-  for (const f of fs.readdirSync(__dirname).filter(f => /^test_.*\.js$/.test(f)).sort()) if (!have.has(f)) steps.push([f, [path.join(__dirname, f), ...env.args]]); }
-const stop = msg => { console.error("FAIL  " + msg); process.exit(1); };
+  for (const f of fs.readdirSync(from).filter(f => /^test_.*\.js$/.test(f)).sort()) if (!have.has(f)) steps.push([f, [path.join(from, f), ...env.args]]); }
+// seconds each step took on GitHub; a step not in it counts as a middling one
+const TIMES = path.join(from, "times.json");
+if (logArg !== undefined) {
+  const names = new Set(steps.map(s => s[0])), seen = {};
+  let text = ""; try { text = fs.readFileSync(logArg, "utf8"); } catch (e) { stop(`--times: ${e.message}`); }
+  for (const [, name, s] of text.matchAll(/\btime (\S+\.js) (\d+(?:\.\d+)?)/g)) if (names.has(name)) seen[name] = Number(s);
+  if (!Object.keys(seen).length) stop(`No "time <step> <seconds>" lines in ${logArg}.`);
+  fs.writeFileSync(TIMES, JSON.stringify(Object.fromEntries(Object.entries(seen).sort()), null, 1) + "\n");
+  console.log(`${Object.keys(seen).length} of ${steps.length} steps timed in ${TIMES}`);
+  process.exit(0);
+}
+const times = fs.existsSync(TIMES) ? JSON.parse(fs.readFileSync(TIMES, "utf8")) : {};
+const known = Object.values(times).sort((a, b) => a - b), middle = known[known.length >> 1] || 1;
+const weight = s => times[s[0]] ?? middle;
 // --only and --changed narrow the steps; picked stays null when every step runs
 let picked = null, pickedBy = "";
 const onlyAt = process.argv.indexOf("--only"), changedArg = process.argv.find(a => a === "--changed" || a.startsWith("--changed="));
@@ -290,31 +322,53 @@ if (changedArg) {
   console.error(`  pick  --changed since ${ref}: ${r.names.length} of ${steps.length} tests (${files.length ? r.why : "no file changed"})`);
 }
 const run = picked ? steps.filter(s => picked.has(s[0])) : steps;
-// --shard=i/n runs every n-th step starting at i (GitHub runs the shards side by side); no flag runs all of them
-const shardArg = (process.argv.find(a => a.startsWith("--shard=")) || "").slice(8);
-const [shard, shards] = shardArg ? shardArg.split("/").map(Number) : [1, 1];
-if (!(shards >= 1 && shard >= 1 && shard <= shards)) { console.error("FAIL  --shard=" + shardArg + ": use --shard=i/n with 1 <= i <= n"); process.exit(1); }
-const label = (env.VAULT ? env.VAULT : "sample vault") + (shards > 1 ? ", shard " + shard + "/" + shards : "") + (picked ? `, ${run.length} of ${steps.length} tests picked by ${pickedBy}` : "");
-if (process.argv.includes("--list")) { console.log(run.filter((_, i) => i % shards === shard - 1).map(x => x[0]).join("\n")); process.exit(0); }
+// --shard=i/n: slowest first, each into the part with the least so far
+const shardArg = value("--shard");
+const [shard, shards] = shardArg !== undefined ? shardArg.split("/").map(Number) : [1, 1];
+if (!(Number.isInteger(shard) && Number.isInteger(shards) && shard >= 1 && shard <= shards)) stop(`--shard=${shardArg}: use --shard=i/n with 1 <= i <= n`);
+const slowest = [...run].sort((a, b) => weight(b) - weight(a) || (a[0] < b[0] ? -1 : 1));
+const parts = Array.from({ length: shards }, () => ({ total: 0, names: new Set() }));
+for (const s of slowest) { const p = parts.reduce((best, q) => (q.total < best.total ? q : best)); p.total += weight(s); p.names.add(s[0]); }
+const mine = parts[shard - 1].names;
+const label = (folder || env.VAULT || "sample vault") + (shards > 1 ? ", shard " + shard + "/" + shards : "") + (picked ? `, ${run.length} of ${steps.length} tests picked by ${pickedBy}` : "");
+if (process.argv.includes("--list")) { console.log(run.filter(s => mine.has(s[0])).map(s => s[0]).join("\n")); process.exit(0); }
 let ran = 0;
 let failed = 0, skipped = 0;
 // the repo's manifest.json (what BRAT reads) is the one the build makes: same id, same version as package.json
-if (shard === 1) { const want = build.buildPlugin(build.loadRules())["manifest.json"];
+if (shard === 1 && !folder) { const want = build.buildPlugin(build.loadRules())["manifest.json"];
   let got = ""; try { got = fs.readFileSync(path.join(build.ROOT, "manifest.json"), "utf8"); } catch (e) { /* missing */ }
   const ok = got.replace(/\r\n/g, "\n") === want;
   console.log(`  ${ok ? "test" : "FAIL"}  manifest.json: ${ok ? "ok - matches the build" : "out of date: run node build.js manifest"}`);
   failed += ok ? 0 : 1; }
-for (const [name, args] of run.filter((_, i) => i % shards === shard - 1)) {
-  const r = spawnSync(process.execPath, args, { encoding: "utf8", timeout: 10 * 60 * 1000 });
-  // only a clean exit 0 passes: a step killed (or timed out) has status null, one that didn't start has r.error
-  const bad = r.status !== 0, why = r.error ? [r.error.code === "ETIMEDOUT" ? "timed out after 10 minutes" : r.error.message] : r.signal ? [`killed (${r.signal})`] : [];
-  const out = [...((r.stdout || "").trim() || (r.stderr || "").trim() || "ok").split(/\r?\n/), ...why];
-  // a person at a terminal and GitHub see every step; a script or an agent reading the output sees failures and the total (--verbose for all)
-  if (bad || process.stdout.isTTY || process.env.CI || process.argv.includes("--verbose")) console.log(`  ${bad ? "FAIL" : "test"}  ${name}: ${bad ? out.slice(-30).join("\n") : out[out.length - 1]}`);
-  failed += bad ? 1 : 0; ran++;
-  skipped += /skipped: no Chrome/.test(r.stdout || "") ? 1 : 0;
-}
+// a person at a terminal and GitHub see every step; a script or an agent reading the output sees failures and the total (--verbose for all)
+const loud = process.stdout.isTTY || process.env.CI || process.argv.includes("--verbose");
+const LIMIT = 10 * 60 * 1000;
+const one = ([name, args]) => new Promise(done => {
+  let stdout = "", stderr = "", error = null;
+  const began = Date.now(), p = spawn(process.execPath, args, { timeout: LIMIT });
+  p.stdout.setEncoding("utf8").on("data", d => stdout += d);
+  p.stderr.setEncoding("utf8").on("data", d => stderr += d);
+  p.on("error", e => error = e);
+  p.on("close", (status, signal) => {
+    // only a clean exit 0 passes: a step killed (or timed out) has status null
+    const bad = status !== 0, seconds = (Date.now() - began) / 1000;
+    const why = error ? [error.message] : signal ? [seconds * 1000 >= LIMIT ? "timed out after 10 minutes" : `killed (${signal})`] : [];
+    const out = [...(stdout.trim() || stderr.trim() || (bad ? `ended with code ${status}` : "ok")).split(/\r?\n/), ...why];
+    if (bad || loud) console.log(`  ${bad ? "FAIL" : "test"}  ${name}: ${bad ? out.slice(-30).join("\n") : out[out.length - 1]}`);
+    if (loud) console.log(`  time ${name} ${seconds.toFixed(1)}`);
+    failed += bad ? 1 : 0; ran++;
+    skipped += /skipped: no Chrome/.test(stdout) ? 1 : 0;
+    done();
+  });
+});
+(async () => {
+const queue = slowest.filter(s => mine.has(s[0]));
+// the sample vault is made once here, so two steps never make it at the same time
+if (!folder && !env.VAULT && jobs > 1) env.dir();
+for (const s of queue.filter(s => ALONE.includes(s[0]))) await one(s);
+const together = queue.filter(s => !ALONE.includes(s[0]));
+await Promise.all(Array.from({ length: Math.min(jobs, together.length) }, async () => { while (together.length) await one(together.shift()); }));
 if (skipped) console.log(`  note  ${skipped} browser tests skipped: no Chrome found (set CHROME_PATH to its program). GitHub runs them before it publishes.`);
-fs.rmSync(dir, { recursive: true, force: true });
 console.log(failed ? `${failed} of ${ran} failed (${label})` : `ok - ${ran} passed, ${label}`);
 process.exit(failed ? 1 : 0);
+})();
