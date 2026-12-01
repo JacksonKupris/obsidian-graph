@@ -46,7 +46,7 @@ const D = "window.vaultGraph._debug", A = `${D}.scenes().city.api`;
     ok(seen.length > 1 && new Set(names).size === seen.length, `each press shows another plan and its name: ${JSON.stringify(names)}`);
     ok((await plan()).id === first.id, `and it comes round to the first: ${JSON.stringify(seen)}`);
     await press("Show the next city plan"); await sleep(1800);
-    ok(!!seen[1] && (await saved()).cityPlan === seen[1], "the plan is saved"); planKept = seen[1];
+    ok(!!seen[1] && !!await tab.waitFor(`(window.__saved && window.__saved.view.cityPlan) === ${JSON.stringify(seen[1])}`, 15000), "the plan is saved"); planKept = seen[1];
     await press("Show the city at night"); await sleep(2200);
     ok((await plan()).id === seen[1] && (await state()).night === true, "Night keeps the plan");
     await tab.ev(`${D}.setView("2d")`); await sleep(600); await tab.ev(`${D}.setView("city")`); await sleep(1600);
