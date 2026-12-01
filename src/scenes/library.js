@@ -159,7 +159,7 @@
     },
   });
   scene("cosmos3d", {
-    name: "Cosmos 3D", icon: "orbit", menu: "see", space: true, lib: true, hint: "Your Cosmos sky in full 3D: the same bodies, to compare with Cosmos",
+    name: "Cosmos 3D", icon: "galaxy", menu: "see", space: true, lib: true, hint: "Your Cosmos sky in full 3D: the same bodies, to compare with Cosmos",
     toast: "Cosmos 3D — the bodies of your Cosmos sky. A star is a map and the notes it leads to circle it; a black hole takes the notes its filter finds. Drag a body to move it; add and remove change both views.",
     layout: () => ({ pos: new Map(), bounds: [] }),
     draw: () => {
