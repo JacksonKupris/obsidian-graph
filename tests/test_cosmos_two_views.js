@@ -71,6 +71,29 @@ const env = require("./env");
     const added = await tab.ev(`${D}.saved.bodies().filter(b => !${JSON.stringify(had)}.includes(b.id))`);
     ok(added.length === 1 && [added[0].x, added[0].y, added[0].rx, added[0].vx].every(Number.isFinite) && !("matches" in added[0]), `the new body is in the shared sky with a place in the old view too: ${JSON.stringify(added)}`);
 
+    // speed: the button names the pace and a press moves it on
+    const pace = () => tab.ev(`(() => { const b = [...document.querySelectorAll(".vg-lib button")].find(b => b.offsetParent && /^Speed/.test(b.textContent.trim())); return b && b.textContent.trim(); })()`);
+    ok((await pace()) === "Speed 1×", "the speed button starts at normal speed: " + (await pace()));
+    ok(await button("Speed") && (await pace()) === "Speed 2×", "and a press makes it faster: " + (await pace()));
+    ok(await button("Speed") && await button("Speed") && (await pace()) === "Speed 0.25×", "going round to the slowest: " + (await pace()));
+    await button("Speed"); await button("Speed");
+    ok((await pace()) === "Speed 1×", "and back to normal: " + (await pace()));
+    // populate: what the old view's Populate proposes is offered here, added together, and one Undo takes it back
+    const mapStar = (await tab.ev(`${D}.saved.bodies()`)).filter(b => b.type === "star" && env.data().nodes.some(n => n.id === b.target && n.moc)).map(b => b.id);
+    ok(mapStar.length > 0, "a star sits on a map note to remove");
+    const known = await tab.ev(`${D}.saved.bodies().length`);
+    await tab.ev(`${A}.handle().api.pick(${JSON.stringify(mapStar[0])})`); await sleep(300); await calm();
+    ok(await button("Remove"), "a map's star is removed");
+    ok(await button("Populate"), "Populate is offered, the map having no body now");
+    const list = await tab.ev(`document.querySelector(".vg-lib .vgv-controls").innerText`);
+    ok(/bod(y|ies) proposed/.test(list), "it lists what it would add: " + list.split("\n").join(" | "));
+    ok((await tab.ev(`${D}.saved.bodies().length`)) === known - 1, "and adds nothing until asked");
+    ok(await button("Add all"), "Add all");
+    const grown = await tab.ev(`${D}.saved.bodies().length`);
+    ok(grown > known - 1, `the proposed bodies are in the shared sky (${known - 1} then ${grown})`);
+    ok(await button("Undo") && (await tab.ev(`${D}.saved.bodies().length`)) === known - 1, "one Undo takes them all out");
+    ok(await button("Populate") && await button("Add all"), "and they can be added again");
+
     // back in the old view: every body has a real position
     const total = await tab.ev(`${D}.saved.bodies().length`);
     await tab.ev(`${D}.setView("cosmos")`); await sleep(1200); await calm();
