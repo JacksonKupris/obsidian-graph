@@ -7,7 +7,7 @@ Setting up a computer, branches, pull requests and `npm run sync`: [CONTRIBUTING
 
 ## Merging is the release
 
-Merge a pull request and GitHub does the rest. `test.yml` runs the tests in shards on every push to `main`; its `release` job needs them, so it only runs on code that passed. `scripts/ci_release.js` then looks at what changed since the last version tag:
+Merge a pull request and GitHub does the rest. `test.yml` runs the tests in shards on every pull request, and on a push to `main` unless its files are exactly the ones the pull request's run passed (`scripts/ci_seen.js`; the run says which). Its `release` job needs that result, so it only runs on code that passed. `scripts/ci_release.js` then looks at what changed since the last version tag:
 
 | What changed | Result |
 |---|---|

@@ -27,7 +27,7 @@ assert.deepStrictEqual([p({ tagHasRelease: false, files: [] }).action, p({ tagHa
 // the wiring: the release job needs the aggregate check, which needs every shard; release.yml shares the publish step
 const test = fs.readFileSync(path.join(__dirname, "../.github/workflows/test.yml"), "utf8"), rel = fs.readFileSync(path.join(__dirname, "../.github/workflows/release.yml"), "utf8");
 assert.match(test, /release:\n(?:.*\n)*?\s+needs: tests/, "the release job must need the tests check");
-assert.match(test, /tests:\n(?:.*\n)*?\s+needs: test\n/, "the tests check must need the shards");
+assert.match(test, /tests:\n(?:.*\n)*?\s+needs: \[seen, test\]\n/, "the tests check must need the shards");
 assert.match(test, /fetch-depth: 0/, "the release job needs the tags and history");
 assert.match(rel, /ci_release\.js --publish/, "release.yml must publish through the shared step");
 assert.ok(!/gh release create/.test(rel), "release.yml must not keep its own copy of the publish command");
