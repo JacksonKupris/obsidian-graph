@@ -408,7 +408,7 @@ function mountVaultGraph(root, DATA, opts) {
 
   // ---------------------------------------------------------------- state
   const st = {
-    gaps: true, leaves: false, isolated: false, three: false, angles: {}, cityNight: false, view: "2d", vision: "std", sizeBy: "bc", colorBy: "cluster",
+    gaps: true, leaves: false, isolated: false, three: false, angles: {}, cityNight: false, cityPlan: "", view: "2d", vision: "std", sizeBy: "bc", colorBy: "cluster",
     hidden: new Set(), hiddenClusters: new Set(), overlays: new Set(), focus: null, focusDepth: 1, focusDist: null,
     selected: null, hover: null, highlight: null, highlightLabel: null, preset: "explore", tab: "insights", path: null,
     cohesion: true, layers: { wanted: false, people: false, tasks: false, mocs: true, attention: true }, multi: null, lasso: false, quietFocus: false,

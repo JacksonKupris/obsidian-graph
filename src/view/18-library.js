@@ -26,8 +26,8 @@
   const declinedList = () => [...(opts.dismissedPairs ? opts.dismissedPairs().map(p => ({ from: p.a, to: p.b })) : []), ...[...declinedLinks].map(k => { const [from, to] = k.split(" > "); return { from, to }; })];
   const declineLink = (from, to) => { if (opts.dismissPair) return opts.dismissPair(from, to, "slime"); declinedLinks.add(from + " > " + to); try { localStorage.setItem(DECLINED_KEY, JSON.stringify([...declinedLinks])); } catch (e) { /* nothing to keep it in */ } };
   const LIB_ACTIONS = {
-    // a view with two looks (City: Day / Night): keep the choice, then mount it again, turned as it was
-    look: d => setTimeout(() => { if (destroyed || !LIBV.handle || LIBV.handle.view !== "city") return; st.cityNight = !!(d && d.night); LIBV.turn = LIBV.handle.turn(); libDrop(); renderLegend(); persistSoon(); dirty = true; kick(); }),
+    // the City's looks (Day / Night and the town plan): keep the choice, then mount it again, turned as it was
+    look: d => setTimeout(() => { if (destroyed || !LIBV.handle || LIBV.handle.view !== "city") return; st.cityNight = !!(d && d.night); if (d && d.plan) st.cityPlan = d.plan; LIBV.turn = LIBV.handle.turn(); libDrop(); renderLegend(); persistSoon(); dirty = true; kick(); }),
     graph: () => setView("2d"), "guide-scan": () => openLens("guide"), triage: () => startTriage(),
     "add-link": d => { if (d && d.from && d.to) VGActions.runToday({ kind: "link", from: d.from, to: d.to, names: [VGShared.nameOf(d.from), VGShared.nameOf(d.to)], title: "Link " + VGShared.nameOf(d.from) + " to " + VGShared.nameOf(d.to), why: "suggested by the slime mould simulation" }, actionCtx(), null); },
     "decline-link": async d => { if (d && d.from && d.to) { await declineLink(d.from, d.to); if (LIBV.handle) LIBV.handle.update({ declined: declinedList() }); } },
