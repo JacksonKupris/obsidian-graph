@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
-const source = fs.readFileSync(require("node:path").join(__dirname, "../src/view/50-cosmos.js"), "utf8");
+const source = fs.readFileSync(require("node:path").join(__dirname, "../src/graph/view/50-cosmos.js"), "utf8");
 const start = source.indexOf("  function cosmosCapture()");
 const end = source.indexOf("  // ---- orbital mechanics", start);
 function capture(bodies) {

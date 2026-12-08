@@ -10,6 +10,6 @@ const text = Object.fromEntries(files.map(f => [f, fs.readFileSync(path.join(src
 for (const f of files) for (const bad of ["\"Orphans", "Orphans,", "stale, orphans", "\"Hard to find\""]) check(!text[f].includes(bad), f + " still names it " + bad);
 check(/noIn: "Nothing links here"/.test(text["rules.js"]), "the shared words name notes nothing links to");
 check(/oneWay: "Links out, nothing links back"/.test(text["rules.js"]), "and notes that only link out");
-for (const [f, use] of [["view/00-core.js", "LINK_WORDS.noIn"], ["view/50-cosmos.js", "LINK_WORDS.noIn"], ["view/60-lenses.js", "LINK_WORDS.oneWay"]])
+for (const [f, use] of [["graph/view/00-core.js", "LINK_WORDS.noIn"], ["graph/view/50-cosmos.js", "LINK_WORDS.noIn"], ["graph/view/60-lenses.js", "LINK_WORDS.oneWay"]])
   check(text[f].includes(use), f + " uses " + use);
 finish(fails, "Link problems have one set of names", "link names");

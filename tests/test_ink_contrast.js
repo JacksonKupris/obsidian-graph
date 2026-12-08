@@ -2,7 +2,7 @@
 // inkOn(colour, background): the colour moved toward black or white only as far as needed to be readable text on that background (4.5:1),
 // and left alone when it already is. Property: for any colour and either background, the result passes.
 const assert = require("assert"), fs = require("fs"), path = require("path"), build = require("../build");
-const S = new Function(`${fs.readFileSync(path.join(build.ROOT, "src", "shared.js"), "utf8")}; return VGShared;`)();
+const S = new Function(`${fs.readFileSync(path.join(build.ROOT, "src", "core", "shared.js"), "utf8")}; return VGShared;`)();
 assert.strictEqual(typeof S.inkOn, "function", "VGShared.inkOn must exist");
 const light = "#ffffff", dark = "#16161a";
 // the colours the design critic measured: teal 2.85:1, olive 3.13:1, orange 3.31:1 on white

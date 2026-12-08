@@ -8,10 +8,10 @@ const read = f => fs.readFileSync(path.join(build.ROOT, f), "utf8");
 (async () => {
   let tab;
   try {
-    const S = new Function(`${read("src/shared.js")}; return VGShared;`)();
+    const S = new Function(`${read("src/core/shared.js")}; return VGShared;`)();
     const list = S.PALETTES || [];
     check(list.length >= 5 && list[0][0] === "obsidian", `PALETTES should start with "obsidian" (follow the vault's theme) and offer at least four of its own: ${JSON.stringify(list)}`);
-    const css = read("src/tokens.css") + read("src/hq.css");
+    const css = read("src/core/tokens.css") + read("src/hq/hq.css");
     const need = ["--background-primary", "--background-secondary", "--background-modifier-border", "--text-normal", "--text-muted", "--text-faint", "--interactive-accent", "--text-on-accent", "--text-accent"];
     for (const [key] of list.slice(1).filter(p => p[0] !== "custom")) {   // custom is built from four colours in shared.js, checked in test_palette_editor
       const m = css.match(new RegExp(`\\.vg-hq\\[data-vg-palette="${key}"\\][^{]*\\{([^}]*)\\}`));

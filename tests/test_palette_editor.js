@@ -8,7 +8,7 @@ const { fails, ok: check } = checks();
 (async () => {
   let tab;
   try {
-    const S = new Function(`${fs.readFileSync(path.join(build.ROOT, "src/shared.js"), "utf8")}; return VGShared;`)();
+    const S = new Function(`${fs.readFileSync(path.join(build.ROOT, "src/core/shared.js"), "utf8")}; return VGShared;`)();
     check(S.PALETTES.some(p => p[0] === "custom"), "PALETTES offers Custom");
     const key = S.customKey(["#101010", "#202020", "#eeeeee", "#ff8800"].concat(S.CUSTOM_DEFAULT.slice(4)));
     check(S.CUSTOM_DEFAULT.length === 8, "a custom theme has eight colours: page, panel, text, accent, good, warning, error, link");

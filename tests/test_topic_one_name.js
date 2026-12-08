@@ -8,9 +8,9 @@ const { fails, ok: check } = checks();
 (async () => {
   // 1. no view draws a cluster's raw name where a person reads it: the shared clusterName decides
   const raw = [];
-  for (const f of fs.readdirSync(path.join(build.ROOT, "src/view"))) {
+  for (const f of fs.readdirSync(path.join(build.ROOT, "src/graph/view"))) {
     if (!/\.js$/.test(f)) continue;
-    fs.readFileSync(path.join(build.ROOT, "src/view", f), "utf8").split("\n").forEach((line, i) => {
+    fs.readFileSync(path.join(build.ROOT, "src/graph/view", f), "utf8").split("\n").forEach((line, i) => {
       const code = line.replace(/\/\/.*$/, "").replace(/const clusterName = .*/, "");   // the one place that picks label or name
       if (/clusterById\[[^\]]*\]\.name|\(clusterById\[[^\]]*\] \|\| \{ name: "\?" \}\)\.name|esc\(c\.name\)/.test(code)) raw.push(`${f}:${i + 1}`);
     });

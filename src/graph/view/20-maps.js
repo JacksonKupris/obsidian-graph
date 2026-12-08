@@ -32,7 +32,7 @@
   view("cosmos", { kind: "graph", name: "Cosmos", icon: "orbit", menu: "see", hint: "Maps become stars; place planets and fly between them",
     space: true, flatFirst: true, home: { yaw: 0.5, pitch: -0.75 }, fit: n => !n.ghost && !n.isolated });
   // ---------------------------------------------------------------- scene registry
-  // A scene registers everything about itself in one call, in its own file (src/scenes/*.js, put here by
+  // A scene registers everything about itself in one call, in its own file (src/graph/scenes/*.js, put here by
   // the build): scene(key, { name, icon, hint, menu, toast, layout(geo) -> { pos: Map(id -> [x, y]), ... }, draw(now), fps,
   // iso ("iso" | "tilt": drawn with isoKit, framed to match), press(phase, x, y) -> true (takes a drag off the notes, e.g. painting),
   // pointer(phase, event, x, y) -> true, wheel(event), escape() -> true, game: true (a game owns the canvas: raw pointers, keeps

@@ -2,7 +2,7 @@
   // A view from the graphs library (vault-graph-views, built into this file by build.js) draws on its own canvas laid over the
   // plugin's. This is the one host side of it: the data, the selection and the theme go in, and what it asks for comes back (a
   // note opened, the stat line, the Today strip, the actions it names). It is used two ways: a scene that is only the
-  // library's (src/scenes/library.js, lib: true), and the 3D of a view whose 2D the plugin draws (deep: { view, inputs() }).
+  // library's (src/graph/scenes/library.js, lib: true), and the 3D of a view whose 2D the plugin draws (deep: { view, inputs() }).
   const LIBV = { host: null, key: null, handle: null, selected: undefined, size: "", marked: undefined, turn: null };
   function libDrop() { if (LIBV.handle) LIBV.handle.dispose(); LIBV.handle = null; LIBV.key = null; }   // the next draw mounts the library view again
   function libHide() {

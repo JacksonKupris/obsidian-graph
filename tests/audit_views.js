@@ -21,7 +21,7 @@ const MOBILE = process.argv.includes("--mobile"), ONLY = arg("--view", ""), OUT 
 const SAYS = "automatically|right away|straight away|immediately|in the background|no refresh|without (a )?refresh|joins the|Live ·|don't worry|behind the scenes|re-?analysed|updates itself";
 
 const HOW = {
-  panels: "A side panel (the graph's Insights and Topics, the plugin's Suggestions, Local graph and HQ) must follow the same rules as a view: named, big enough, inside its pane, rows that open the shared detail, empty states that say what to do next. Build each from the shared panel helpers (src/parts.js) so one fix reaches all.",
+  panels: "A side panel (the graph's Insights and Topics, the plugin's Suggestions, Local graph and HQ) must follow the same rules as a view: named, big enough, inside its pane, rows that open the shared detail, empty states that say what to do next. Build each from the shared panel helpers (src/core/parts.js) so one fix reaches all.",
   explains: "Give the view a hint (its registry entry, read by the picker) and a legend or sub-title from the shared frame, so a first-time user can read what it shows and what the colours and sizes mean.",
   named: "A control with no name or under the minimum tap size. Name it through the shared button helper (aria-label, title) and size it with the shared token, not per view.",
   fits: "Something runs off the pane or sits on another control. Fix it in the shared frame (toolbar, dock, sheet) so every view gets it, then re-measure at 360 px.",

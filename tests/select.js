@@ -5,10 +5,10 @@
 // and a test uses an area when its source names one of the area's loaders (uses). A changed file in no area is shared
 // by everything (the rules, the shared parts, the build, the test kit, the fixtures), and every test runs.
 const AREAS = [
-  { name: "hq", files: /^src\/hq(\/|\.css$)/, uses: /\bhq(Page|Data)\b|buildHQPage/ },
-  { name: "graph", files: /^src\/(view\/|scenes\/|view\.css$|tour\.js$)/, uses: /\benv\.page\b|\bpageWith\b|\bviewSource\b|\bviewParts\b|\bbuildPage\b|src\/view\b/ },
-  { name: "plugin", files: /^src\/(plugin\/|actions\.js$)/, uses: /\bplugin_stub\b|\bpluginSource\b|\bactionsSource\b/ },
-  { name: "analysis", files: /^src\/(engine|science)\.js$/, uses: /\bengineSource\b|\bscienceSource\b|src\/(engine|science)\b/ },
+  { name: "hq", files: /^src\/hq\//, uses: /\bhq(Page|Data)\b|buildHQPage/ },
+  { name: "graph", files: /^src\/graph\//, uses: /\benv\.page\b|\bpageWith\b|\bviewSource\b|\bviewParts\b|\bbuildPage\b|graph\/view\b/ },
+  { name: "plugin", files: /^src\/(plugin\/|core\/actions\.js$)/, uses: /\bplugin_stub\b|\bpluginSource\b|\bactionsSource\b/ },
+  { name: "analysis", files: /^src\/core\/(engine|science)\.js$/, uses: /\bengineSource\b|\bscienceSource\b|core\/(engine|science)\b/ },
   { name: "scripts", files: /^(scripts|\.github)\//, uses: /\bscripts\/|\.github\b/ },
 ];
 const DOCS = /\.md$|^docs\/|^LICENSE$|^\.gitignore$/;   // read by people, loaded by no test

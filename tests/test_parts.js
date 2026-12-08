@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// The shared interface parts (src/parts.js): what they write, cards opening what's behind them on a real page, Task survival built
+// The shared interface parts (src/core/parts.js): what they write, cards opening what's behind them on a real page, Task survival built
 // from them as the pattern, and no view writing its own again.
 //   node tests/test_parts.js [--vault [dir]]        exit 0 = pass
 const assert = require("assert"), fs = require("fs"), path = require("path");
 const { sleep, checks, finish, openPage } = require("./kit"), env = require("./env"), build = require("../build");
 const SRC = path.join(build.ROOT, "src");
-const P = new Function(`${fs.readFileSync(path.join(SRC, "shared.js"), "utf8")}\n${fs.readFileSync(path.join(SRC, "parts.js"), "utf8")}; return VGParts;`)();
+const P = new Function(`${fs.readFileSync(path.join(SRC, "core", "shared.js"), "utf8")}\n${fs.readFileSync(path.join(SRC, "core", "parts.js"), "utf8")}; return VGParts;`)();
 const { fails, ok: check } = checks();
 
 // ---- what they write: anything with nothing behind it isn't a button, and text is escaped

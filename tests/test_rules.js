@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Regression tests for the shared rulebook (src/rules.js + a rules file) and the code that uses it.
+// Regression tests for the shared rulebook (src/core/rules.js + a rules file) and the code that uses it.
 //   node tests/test_rules.js [--vault [dir]]        exit 0 = pass
 // 1. the rules themselves; 3. no surface re-grows its own copy of a shared rule (the drift this module ended);
 // 4. one action path; 6. note actions, scenes, shared state; the graph data and search on the vault under test.
@@ -7,7 +7,7 @@
 const { checks } = require("./kit");
 const fs = require("fs"), path = require("path"), { execFileSync } = require("child_process");
 const env = require("./env"), S = path.join(env.ROOT, "src"), S_DIR = S, build = require("../build");
-const srcOf = f => (f === "view.js" ? build.viewSource() : f === "plugin.js" ? build.pluginSource() : fs.readFileSync(path.join(S, f), "utf8"));   // the renderer: src/view/*.js joined
+const srcOf = f => (f === "view.js" ? build.viewSource() : f === "plugin.js" ? build.pluginSource() : fs.readFileSync(path.join(S, f), "utf8"));   // the renderer: src/graph/view/*.js joined
 const PY = process.platform === "win32" ? "python" : "python3";   // Linux has no plain "python"
 const R = env.rules;
 const VGRules = new Function(`${require("../build").rulesSource(R)}; return VGRules;`)();
@@ -444,13 +444,13 @@ for (const f of ["view.js", "plugin.js", "hq"]) {
     VGActions.ACTIONS.forEach(a => { if (!viewIcons.has(a.icon)) fails.push(`action ${a.key}: icon "${a.icon}" missing from the view's ICON set`);
       if (!lucide.has(a.icon)) fails.push(`action ${a.key}: icon "${a.icon}" missing from the plugin's LUCIDE map`); });
     // folder names come from the rules file's "folders" (so the plugin works in another vault): none in code
-    const scenes = fs.readdirSync(path.join(S, "scenes")).map(f => [f, fs.readFileSync(path.join(S, "scenes", f), "utf8")]);
-    [["view.js", view], ["plugin.js", plugin], ["actions.js", fs.readFileSync(path.join(S, "actions.js"), "utf8")], ...scenes].forEach(([f, t]) =>
+    const scenes = fs.readdirSync(path.join(S, "graph", "scenes")).map(f => [f, fs.readFileSync(path.join(S, "graph", "scenes", f), "utf8")]);
+    [["view.js", view], ["plugin.js", plugin], ["actions.js", fs.readFileSync(path.join(S, "core", "actions.js"), "utf8")], ...scenes].forEach(([f, t]) =>
       t.split(/\r?\n/).forEach((l, i) => { const code = l.replace(/\/\/.*$/, ""); if (/["'`/(](00-Inbox|01-Daily|04-People|05-Archive|_scripts|_System|_templates|03-Resources)\b/.test(code) || /\$\{[^}]*\}\s*in 00-Inbox/.test(code)) fails.push(`${f}:${i + 1} names a vault folder (use VGRules.folders)`); }));
     // one vault's own systems (its stack words, platform tags) live in the rules file's "stack", not in the engine or
     // the analysis: a quoted system name in their code (comments aside) fails
     const SYSTEM_WORD = /["'](?:project\/)?(rti|cvr|odoo|resgrid|clickup|rti-console|us-cellular)["']/i;
-    [["engine.js", fs.readFileSync(path.join(S, "engine.js"), "utf8"), /\/\/.*$/]].forEach(([f, t, comment]) =>
+    [["engine.js", fs.readFileSync(path.join(S, "core", "engine.js"), "utf8"), /\/\/.*$/]].forEach(([f, t, comment]) =>
       t.split(/\r?\n/).forEach((l, i) => { if (SYSTEM_WORD.test(l.replace(comment, ""))) fails.push(`${f}:${i + 1} names one vault's system (put it in the rules file's "stack")`); }));
     // the content log's paths come from the rules file's "files": the backup outside the plugin folder is what
     // survives a plugin reinstall (2026-10-22), so no part names its own path
@@ -462,7 +462,7 @@ for (const f of ["view.js", "plugin.js", "hq"]) {
       if (/["'`/]content-log\.json/.test(l.replace(/(\/\/|#).*$/, ""))) fails.push(`${f}:${i + 1} names the content log's path (use the rules' "files")`); }));
     // scenes use the shared topic helpers (topicNotes, topicBusy, topicPair, topicsWithNotes, daylight, topicLabel), not their own copies
     scenes.forEach(([f, t]) => [[/n\.cluster === c(\.id)?\b/, "topicNotes"], [/DATA\.(pairs|gaps)\b/, "topicPair"], [/getHours\(\)/, "daylight"], [/reduce\(\(s, n\) => s \+ activity\(n\)/, "topicBusy"], [/l\.kind === "(gap|similar)"[^;]*l\.kind === "(gap|similar)"|near_dupes/, "reactionsAmong"]]
-      .forEach(([re, helper]) => { if (re.test(t)) fails.push(`scenes/${f} repeats what ${helper}() does`); }));
+      .forEach(([re, helper]) => { if (re.test(t)) fails.push(`graph/scenes/${f} repeats what ${helper}() does`); }));
     // the shared parts (UI settings, gridDims, chance) aren't rewritten by a view or scene: a square grid, a random
     // event per frame, or the selection colour as a literal
     [...build.viewParts(), ...scenes.map(([f, t]) => ["scenes/" + f, t])].forEach(([f, t]) => t.split(/\r?\n/).forEach((l, i) => {

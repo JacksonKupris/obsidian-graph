@@ -13,7 +13,7 @@ const offBase = (colour, base) => { const [r, g, b] = [1, 3, 5].map(i => parseIn
 (async () => {
   let tab;
   try {
-    const S = new Function(`${fs.readFileSync(path.join(build.ROOT, "src/shared.js"), "utf8")}; return VGShared;`)();
+    const S = new Function(`${fs.readFileSync(path.join(build.ROOT, "src/core/shared.js"), "utf8")}; return VGShared;`)();
     const bins = new Set(), pageBins = new Set();
     for (let seed = 1; seed <= 600; seed++) { const c = S.suggestPalette(seed, true); bins.add(Math.floor(hueOf(c[3]) / 30)); bins.add(Math.floor(hueOf(c[7]) / 30)); }
     check(bins.size >= 8, `accent and link hues spread round the wheel (${bins.size} of 12 thirty-degree bands in 600 suggestions)`);

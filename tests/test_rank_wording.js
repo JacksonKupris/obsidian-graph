@@ -6,7 +6,7 @@ const fs = require("fs"), path = require("path");
 const { sleep, checks, finish, openPage } = require("./kit"), env = require("./env"), build = require("../build");
 const { fails, ok: check } = checks();
 (async () => {
-  const dirs = ["src/view", "src/hq", "src"], seen = new Set(), hits = [];
+  const dirs = ["src/graph/view", "src/hq", "src"], seen = new Set(), hits = [];
   for (const d of dirs) for (const f of fs.readdirSync(path.join(build.ROOT, d))) {
     const p = path.join(d, f); if (!/\.js$/.test(f) || seen.has(p)) continue; seen.add(p);
     fs.readFileSync(path.join(build.ROOT, p), "utf8").split("\n").forEach((line, i) => {

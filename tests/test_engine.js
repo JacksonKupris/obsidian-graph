@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The analysis engine (src/engine.js) on its own: Python's random draws and shuffle (values taken from CPython's
+// The analysis engine (src/core/engine.js) on its own: Python's random draws and shuffle (values taken from CPython's
 // random.Random(7)), Louvain on two linked cliques, betweenness on a path, small topics joining their neighbour.
 // Parity with the Python analysis on a real vault is the vault's test (_scripts/tests/test_graph_vault.js).
 //   node tests/test_engine.js        exit 0 = pass

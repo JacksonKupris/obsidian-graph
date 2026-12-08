@@ -1,4 +1,4 @@
-/* the interface's shared pieces (src/parts.js), the same in the graph and in Vault HQ. The selectors name the root, since Obsidian's rules for every button win over a single class. */
+/* the interface's shared pieces (src/core/parts.js), the same in the graph and in Vault HQ. The selectors name the root, since Obsidian's rules for every button win over a single class. */
 .ds-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 4px 0 10px; }
 .ds-cards.is-small { grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); }
 .vg-root .ds-card, .vg-hq .ds-card, .ds-card { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; height: auto; min-width: 0; padding: 8px 10px; white-space: normal; text-align: left; color: var(--ds-text); background: var(--ds-surface); border: 1px solid var(--ds-line); border-radius: var(--ds-r-sm); box-shadow: none; font: inherit; }
