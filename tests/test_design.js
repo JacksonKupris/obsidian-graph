@@ -33,8 +33,8 @@ for (const [file, text] of Object.entries(files)) {
   if (important > cap) fails.push(`${file}: ${important} !important, more than ${cap}`);
 }
 // spacing: the scale (--ds-space-1..7) in HQ and the shared parts. Hairlines (1px), 0, em, % and auto are fine, and so is
-// a one-off clearance of 40px or more. The graph's own sheet moves over later (briefs/design-system.md).
-for (const file of ["hq.css", "parts.css"]) {
+// a one-off clearance of 40px or more.
+for (const file of ["hq.css", "parts.css", "view.css"]) {
   for (const prop of ["padding", "padding-top", "padding-bottom", "padding-left", "padding-right", "margin", "margin-top", "margin-bottom", "margin-left", "margin-right", "gap", "row-gap", "column-gap"]) {
     eachDecl(files[file], prop, (v, i) => { const off = (v.replace(/var\([^)]*\)/g, "").match(/-?\d+(\.\d+)?px/g) || []).filter(x => Math.abs(parseFloat(x)) > 1 && Math.abs(parseFloat(x)) < 40); if (off.length) fails.push(`${file}:${i} ${prop} ${v} isn't on the spacing scale`); });
   }
