@@ -61,7 +61,7 @@ const env = require("./env");
       // a badge can lie under the banner or a caption (a real vault fills the pane): tap one that is in the open
       const open = await tab.ev(`window.vaultGraph._debug.ringBadges().find(b => { const e = document.elementFromPoint(${rect[0]} + b.x, ${rect[1]} + b.y); return e && e.tagName === "CANVAS"; }) || null`);
       assert.ok(open, "a badge must be in the open to tap");
-      for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await tab.send("Input.dispatchMouseEvent", { type, x: rect[0] + open.x, y: rect[1] + open.y, button: type === "mouseMoved" ? "none" : "left", clickCount: type === "mouseMoved" ? 0 : 1 });
+      for (const type of ["mousePressed", "mouseReleased"]) await tab.send("Input.dispatchMouseEvent", { type, x: rect[0] + open.x, y: rect[1] + open.y, button: "left", clickCount: 1 });
       let sel = 0;   // up to 3 s: a busy runner takes longer than a fixed pause to open the panel
       for (let i = 0; i < 30 && !sel; i++) { await sleep(100); sel = await tab.ev(`document.querySelector(".vg-inspector") && !document.querySelector(".vg-inspector").hidden ? 1 : 0`); }
       assert.ok(sel, "tapping a badge must open the notes behind it " + (sel ? "" : JSON.stringify({ tapped: open, now: await tab.ev(`window.vaultGraph._debug.ringBadges().slice(0, 4)`) })));
