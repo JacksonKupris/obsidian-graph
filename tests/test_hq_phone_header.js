@@ -22,7 +22,7 @@ const { sleep, checks, openPage, tools } = require("./kit"), env = require("./en
       bars[s] = m;
       check(m.h && m.h <= 60, `${s}: the top bar is one slim row (height ${m.h})`);
       check(m.search !== null && m.menu !== null, `${s}: the bar has a search button and a menu button`);
-      check(m.stripIn, `${s}: the week strip scrolls with the content`);
+      check(s === "home" ? m.stripIn : !m.stripIn, `${s}: the week strip is on Home only, and scrolls with the content`);
       check(m.nextIn, `${s}: the Next line scrolls with the content`);
       check(!m.chips, `${s}: the count chips are not drawn on a phone`);
       check(!m.trayShown, `${s}: the search, layout and theme controls wait behind the buttons`);

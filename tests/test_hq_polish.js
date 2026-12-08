@@ -74,7 +74,8 @@ assert.strictEqual(R.hqNextStep({ list: [{ key: "j", group: "needs", kind: "job"
     const x = async s => { await tab.ev(`window.vaultHQ.setScreen("${s}")`); await sleep(100); return tab.ev(`document.querySelector(".vg-hq-nextchip").getBoundingClientRect().left`); };
     const a = await x("needs"), b = await x("review"), d = await x("people"); check(a === b && b === d, `the chip moves between screens: ${a}, ${b}, ${d}`);
     // today's date isn't the screen's loud thing; Add task isn't until there's something to add
-    check(await tab.ev(`getComputedStyle(document.querySelector(".vg-hq-day.is-today")).backgroundColor !== getComputedStyle(document.querySelector(".vg-hq-nextdot")).backgroundColor`), "today's date is filled with the accent, like the next step");
+    await tab.ev(`window.vaultHQ.setScreen("home")`); await sleep(100);
+    check(await tab.ev(`getComputedStyle(document.querySelector(".vg-hq-day.is-today")).backgroundColor !== getComputedStyle(document.querySelector(".vg-hq-dockbtn.is-on")).color`), "today's date is filled with the accent, like the next step");
     await tab.ev(`window.vaultHQ.setScreen("today")`); await sleep(100);
     const add = `getComputedStyle(document.querySelector("[data-capture='task']")).backgroundColor`, quiet = await tab.ev(add);
     await tab.ev(`(() => { const i = document.querySelector(".vg-hq-captureinput"); i.value = "x"; })()`); await sleep(250);
@@ -108,7 +109,7 @@ assert.strictEqual(R.hqNextStep({ list: [{ key: "j", group: "needs", kind: "job"
     await tab.ev(`(() => { window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { state: {}, api: { hqMark: async () => {}, hqFocus: async () => {}, openNote() {}, capture: async () => {} } }); })()`); await sleep(100);
     // nothing raw on the projects
     await tab.ev(`window.vaultHQ.setScreen("projects")`); await sleep(100);
-    check(await tab.ev(`document.querySelector(".vg-hq-lede").textContent.includes("Ticks")`), "the ticks on project cards should say what they are");
+    check(await tab.ev(`!!document.querySelector(".vg-hq-proj") && !document.querySelector(".vg-hq-proj .vg-hq-sum, .vg-hq-proj svg, .vg-hq-proj i")`), "a project card is its kind, status, title, system and date");
     const raw = await tab.ev(`[...document.querySelectorAll(".vg-hq-pill")].map(p => p.textContent).filter(t => /-/.test(t))`); check(!raw.length, `raw statuses: ${[...new Set(raw)].join(", ")}`);
     // the graph: a tile's number sits over its label, and the status says what the total holds
     const g = await cdp.open({ html: env.page() });

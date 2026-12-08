@@ -37,7 +37,7 @@
 .vg-hq-top { position: relative; z-index: 7; display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; padding: 10px 24px 10px var(--hq-gutter); border-bottom: 1px solid var(--hq-line); }
 .vg-hq .vg-hq-crumb { color: var(--hq-muted); } .vg-hq .vg-hq-crumb b { color: var(--hq-text); }
 @container (min-width: 761px) { .vg-hq .vg-hq-crumb { flex: 0 0 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }   /* the chip and the search stay put from screen to screen */
-.vg-hq .vg-hq-clock { color: var(--hq-muted); font-size: var(--ds-fs-md); white-space: nowrap; } .vg-hq .vg-hq-clock b { color: var(--hq-text); font-size: var(--ds-fs-lg); font-variant-numeric: tabular-nums; margin-right: 4px; }
+
 .vg-hq .vg-hq-global-tools { display: flex; align-items: end; gap: 8px; flex: 1; min-width: 180px; max-width: 520px; }
 .vg-hq .vg-hq-global-searchlabel { display: grid; flex: 1; min-width: 0; gap: 4px; color: var(--hq-muted); font-size: var(--ds-fs-xs); }
 .vg-hq .vg-hq-global-search { width: 100%; min-width: 0; padding: 7px 10px; border: 1px solid var(--hq-line); border-radius: var(--hq-r-sm); background: var(--hq-surface); color: var(--hq-text); font: inherit; }
@@ -214,7 +214,7 @@
 @container (max-width: 760px) {
   .vg-hq .vg-hq-tricard { padding: 12px; gap: 8px; }
   .vg-hq .vg-hq-tricard .vg-hq-tritext { font-size: var(--ds-fs-md); }
-  .vg-hq .vg-hq-top { padding: 10px 16px 8px; flex-wrap: wrap; align-items: center; } .vg-hq .vg-hq-clock { display: none; }   /* the phone shows its own clock; the time took a header row alone */
+  .vg-hq .vg-hq-top { padding: 10px 16px 8px; flex-wrap: wrap; align-items: center; }   /* the phone shows its own clock; the time took a header row alone */
   .vg-hq .vg-hq-global-tools { order: 3; flex-basis: 100%; max-width: none; }
   .vg-hq .vg-hq-strip { flex-direction: column; align-items: stretch; margin: 8px 16px 0; } .vg-hq .vg-hq-week { grid-template-columns: repeat(7, minmax(0, 1fr)); } .vg-hq .vg-hq-chips { display: flex; } .vg-hq .vg-hq-chips .vg-hq-chip { flex: 1 1 auto; }
   .vg-hq .vg-hq-chip { min-width: min-content; padding: 6px 8px; gap: 6px; } .vg-hq .vg-hq-chip span { min-width: min-content; } .vg-hq .vg-hq-chip b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .vg-hq .vg-hq-chip small { overflow-wrap: anywhere; }   /* the words wrap onto a second line instead of being cut off */
@@ -479,7 +479,6 @@
 @container (max-width: 760px) { .vg-hq .vg-hq-person h3 .vg-hq-linkbtn { min-height: 44px; min-width: 44px; } }
 .vg-hq .vg-historybtns { display: inline-flex; gap: 2px; } .vg-hq .vg-historybtn { min-width: 32px; } .vg-hq .vg-historybtn:disabled { opacity: 0.4; }
 @container (min-width: 761px) { .vg-hq .vg-historybtn { min-width: 0; padding: 4px 6px; } .vg-hq .vg-hq-global-tools { min-width: 120px; } }   /* the header keeps fitting at 800 with the two history buttons */
-@container (min-width: 761px) and (max-width: 900px) { .vg-hq .vg-hq-clock span { display: none; } }   /* the date goes first when the header is tight; the time stays */
 
 /* layouts of Today: a select in the header, Workbench lenses and the Day spine */
 .vg-hq-layoutsel { height: 28px; padding: 0 6px; border-radius: var(--ds-r-sm); border: 1px solid var(--background-modifier-border); background: var(--background-secondary); color: var(--text-normal); font: inherit; font-size: var(--ds-fs-sm); cursor: pointer; }
@@ -591,3 +590,8 @@ div.vg-hq-densehead { color: var(--hq-muted); border-top: 0; }
 .vg-hq .vg-hq-colourchecks li span { color: var(--hq-muted); } .vg-hq .vg-hq-colourchecks li.is-note { color: var(--hq-muted); }
 .vg-hq .vg-hq-colours .vg-hq-row-end { flex-wrap: wrap; }
 .vg-hq .vg-hq-legend-dots { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+/* one question per screen: the menu behind one button, folds for the rest, long lines stop at two */
+.vg-hq .vg-hq-top:not(.is-phone) .vg-hq-tray { position: absolute; top: 100%; right: 24px; z-index: 12; display: none; flex-direction: column; align-items: stretch; gap: 8px; padding: 12px; min-width: 200px; background: var(--hq-bg); border: 1px solid var(--hq-line); border-radius: var(--hq-r); }
+.vg-hq.tray-open .vg-hq-top:not(.is-phone) .vg-hq-tray { display: flex; }
+.vg-hq .vg-hq-calpanel li, .vg-hq .vg-hq-doneline, .vg-hq .vg-hq-person .vg-hq-item .vg-hq-txt b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.vg-hq .vg-hq-doneline { padding: 2px 0; color: var(--hq-muted); }

@@ -128,7 +128,7 @@ const AUDIT = a11yAudit(".vg-hq", ".vg-hq-sr");
     await tab.ev(`window.vaultHQ.update(DATA)`); await sleep(40);
     check(await tab.ev(`document.activeElement.matches(".vg-hq-captureinput") && document.activeElement.value === "half typed" && document.activeElement.selectionStart === 4`), "an update while typing should leave the box, the words and the cursor");
     await tab.ev(`document.querySelector(".vg-hq-captureinput").focus()`); await screen("people"); check(await tab.ev(`document.activeElement.matches(".vg-hq-main")`), `going to another screen should move the focus off the old one: ${await active()}`); await screen("today");
-    await tab.ev(`document.querySelector('[data-keys]').focus(); document.querySelector('[data-keys]').click()`); await sleep(30);
+    await tab.ev(`document.querySelector('[data-tray="menu"]').click(); document.querySelector('[data-keys]').focus(); document.querySelector('[data-keys]').click()`); await sleep(30);
     check(await tab.ev(`document.querySelector(".vg-hq-dialog").getAttribute("aria-modal")`) === "true", "a dialog should be modal");
     const inDialog = () => tab.ev(`!!document.activeElement.closest(".vg-hq-dialog")`);
     for (let i = 0; i < 4; i++) { await key("Tab"); check(await inDialog(), "Tab should stay in the dialog"); } await key("Tab", ", shiftKey: true"); check(await inDialog(), "Shift Tab should stay in the dialog");

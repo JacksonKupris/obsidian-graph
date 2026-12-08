@@ -8,8 +8,10 @@ const { fails, ok: check } = checks();
   try {
     tab = await openPage({ html: env.hqPage(""), mobile: true });
     if (!await tab.waitFor("window.vaultHQ ? 1 : 0", 20000)) throw new Error("HQ didn't mount");
-    await tools(tab, { wait: 150 }).screen("calendar"); await sleep(200);
-    const r = await tab.ev(`(() => { const L = e => e ? { text: e.innerText.replace(/\\s+/g, " ").trim(), j: !!e.querySelector("i.is-j"), s: !!e.querySelector("i.is-s") } : null;
+    const t = tools(tab, { wait: 150 }); await t.screen("home"); await sleep(200);
+    const stripLegend = await tab.ev(`(document.querySelector(".vg-hq-weeklegend .vg-hq-legend-dots") || {}).outerHTML || ""`);
+    await t.screen("calendar"); await sleep(200);
+    const r = await tab.ev(`(() => { document.body.insertAdjacentHTML("beforeend", '<div class="vg-hq-weeklegend" id="kept">' + ${JSON.stringify(stripLegend)} + '</div>'); const L = e => e ? { text: e.innerText.replace(/\\s+/g, " ").trim(), j: !!e.querySelector("i.is-j"), s: !!e.querySelector("i.is-s") } : null;
       const legend = e => e && e.querySelector(".vg-hq-legend-dots") ? L(e.querySelector(".vg-hq-legend-dots")) : null;
       return { strip: legend(document.querySelector(".vg-hq-weeklegend")), month: legend(document.querySelector(".vg-hq-calkey")), calkey: (document.querySelector(".vg-hq-calkey") || {}).innerText || "",
         cellJ: document.querySelectorAll(".vg-hq-calday .vg-hq-marks i.is-j").length, cellAny: document.querySelectorAll(".vg-hq-calday .vg-hq-marks i").length }; })()`);

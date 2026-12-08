@@ -9,6 +9,7 @@ const { VGRules } = env.notes();
   try {
     if (!await tab.waitFor("window.vaultHQ ? 1 : 0", 20000)) throw new Error("HQ didn't mount");
     await tab.ev(`window.vaultHQ.setScreen("home")`);
+    await tab.ev(`document.querySelectorAll(".vg-hq-homemore").forEach(d => d.open = true)`);
     await sleep(500);
     const text = await tab.ev(`document.querySelector(".vg-hq").innerText`);
     for (const [bad, why] of [[/off plan/, "'off plan' doesn't say against what"], [/none picked/, "'picked' is undefined"], [/in the dailies/, "'the dailies' is jargon"], [/co-mentions/, "'co-mentions' is jargon"], [/not touched lately/, "'lately' has no cut-off"]])

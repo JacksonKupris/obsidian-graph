@@ -8,6 +8,7 @@ const env = require("./env");
   try {
     if (!await tab.waitFor("window.vaultHQ ? 1 : 0", 20000)) throw new Error("HQ didn't mount");
     await tab.ev(`window.vaultHQ.setScreen("home")`);
+    await tab.ev(`document.querySelectorAll(".vg-hq-homemore").forEach(d => d.open = true)`);
     await sleep(500);
     const cards = await tab.ev(`JSON.stringify([...document.querySelectorAll(".vg-hq-feedcard")].map(c => ({
       title: (c.querySelector("h2") || {}).textContent || "",
