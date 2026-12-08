@@ -12,6 +12,8 @@ const ANYWHERE = ["no-sideways-scroll", "touch-target", "readable-text", "named-
     if (!await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000)) throw new Error("the graph didn't mount");
     const rules = RULES.filter(r => ANYWHERE.includes(r.id));
     check(rules.length === ANYWHERE.length, "a rule went missing: " + rules.map(r => r.id));
+    // said outright, so a PC in dark mode checks what GitHub's light one does
+    await tab.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
     for (const [w, mobile] of [[390, true], [820, false], [1500, false]]) {
       await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: 900, deviceScaleFactor: 1, mobile });
       await noTour(tab);
