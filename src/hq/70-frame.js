@@ -80,7 +80,7 @@
     const open = item => () => { setScreen(item.kind === "project" ? "work" : "today"); select(item); };
     const groups = [
       ["Add", v && api.capture ? [[`Add task: ${v}`, () => addTask(v)]] : []],
-      ["Go to", [...SCREENS.map(([id, label]) => [label, () => setScreen(id)]), ["Colour theme", openColourEditor], ...(api.openDaily ? [["Open today's journal", () => api.openDaily(day())]] : [])].filter(([n]) => has(n))],
+      ["Go to", [...SCREENS.map(([id, label]) => [label, () => setScreen(id)]), ["Colour theme", openColourEditor], ...(api.openDaily ? [["Open today's journal", () => api.openDaily(day())]] : []), ...(api.openStandup ? [["Open today's standup", () => api.openStandup(day())]] : [])].filter(([n]) => has(n))],
       ["Projects", v ? projects().filter(p => has(p.title)).slice(0, 4).map(p => [p.title, open(asItem(p))]) : []],
       ["Tasks", v ? LIST.filter(it => has(it.title)).slice(0, 6).map(it => [it.title, open(it)]) : []],
     ];
@@ -124,7 +124,7 @@
   return {
     update(next, state) { DATA = next || DATA; if (state) STATE = state; relist(); if (!el.querySelector(".vg-hq-dialog")) render(); },
     setScreen, screen: () => cur, palette: openPalette,
-    next() { setScreen("today"); const first = todays()[0] || (suggestions()[0] || {}).it; if (first) select(first); },
+    next() { const n = VGRules.hqNextOf(DATA, { review: STATE.review, today: day() }); if (n && n.key === "standup" && api.openStandup) return api.openStandup(day()); if (n && n.screen === "past") return setScreen("past"); setScreen("today"); const first = todays()[0] || (suggestions()[0] || {}).it; if (first) select(first); },
     showRows: path => ctx().showRows(path),
     pickNote: (placeholder, filter) => ctx().pick(placeholder, filter),
     items() { compute(); return LIST.slice(); },

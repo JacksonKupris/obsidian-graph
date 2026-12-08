@@ -5,7 +5,7 @@ const { openPage, sleep, tools } = require("./kit");
 const assert = require("assert"), env = require("./env");
 const shotsAt = process.argv.indexOf("--shots"), SHOTS = shotsAt > 0 ? process.argv[shotsAt + 1] : null;
 // stand-ins that record what the plugin would have written
-const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open", p]), capture: async t => { window.__log.push(["capture", t]); },
+const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open", p]), openStandup: async d => { window.__log.push(["standup", d]); }, planLine: async x => { window.__log.push(["planline", x]); return true; }, capture: async t => { window.__log.push(["capture", t]); },
   setTaskStatus: async (...a) => { window.__log.push(["status", ...a]); }, setTasksStatus: async (rows, s) => { window.__log.push(["batch", rows.length, s]); return rows.length; },
   hqMark: async (k, v) => { window.__log.push(["mark", k, v]); }, hqFocus: async keys => { window.__log.push(["focus", keys]); },
   setProjectStatus: async (p, s) => { window.__log.push(["project", p, s]); }, setProjectNext: async (p, t) => { window.__log.push(["next", p, t]); } }),`;
@@ -18,6 +18,11 @@ const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open
     try {
       assert(await tab.waitFor("window.vaultHQ ? 1 : 0", 20000), `${where}: HQ did not mount`);
       assert((await ev("window.vaultHQ.items().length")) > 0, "the page has no work to show");
+      // inside a tab as Obsidian builds one, HQ is the tab's height and its list scrolls inside it
+      await ev(`(() => { const root = document.getElementById("hq"), host = document.createElement("div"); host.className = "vg-hq-host"; host.style.height = "300px"; root.parentNode.insertBefore(host, root); host.append(root); root.className = "vg-hq-root"; root.removeAttribute("style"); window.vaultHQ.setScreen("today"); })()`);
+      const tall = await ev(`document.querySelector(".vg-hq").offsetHeight`);
+      assert(tall <= 301, `${where}: HQ is ${tall}px tall in a 300px tab`);
+      assert(await ev(`(() => { const m = document.querySelector(".vg-hq-main"); return m.scrollHeight > m.clientHeight; })()`), `${where}: the list does not scroll inside the tab`);
       for (const screen of ["today", "work", "past"]) {
         await ev(`window.vaultHQ.setScreen("${screen}")`);
         assert.strictEqual(await ev("window.vaultHQ.screen()"), screen);
@@ -41,6 +46,10 @@ const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open
         await shot(`hq-layout-${layout}-${where}`);
       }
       await ev(`(() => { const s = document.querySelector(".vg-hq-picker"); s.value = "list"; s.onchange(); })()`);
+      // the day's standup is one press from Past, and the status bar's next step only names screens that exist
+      await ev(`window.__log.length = 0; window.vaultHQ.setScreen("past")`);
+      assert(await ev(`(() => { const b = [...document.querySelectorAll(".vg-hq-main button")].find(x => x.textContent === "Today's standup"); if (!b) return 0; b.click(); return 1; })()`), `${where}: no way to open today's standup`);
+      assert(await tab.waitFor(`window.__log.some(x => x[0] === "standup") ? 1 : 0`, 3000), `${where}: the standup button did nothing`);
       // old saved screen names still land somewhere
       await ev(`window.vaultHQ.setScreen("home")`); assert.strictEqual(await ev("window.vaultHQ.screen()"), "today");
       await ev(`window.vaultHQ.setScreen("projects")`); assert.strictEqual(await ev("window.vaultHQ.screen()"), "work");
