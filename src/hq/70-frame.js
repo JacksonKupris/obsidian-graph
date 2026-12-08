@@ -5,7 +5,8 @@
     <div class="vg-hq-main" tabindex="-1"></div></div><aside class="vg-hq-panel"></aside>`;
   root.appendChild(el); el.appendChild(toastEl);
   const hist = el.querySelector(".vg-hq-hist");
-  const drawHistory = () => { hist.innerHTML = VGParts.historyButtons(VGActions.history.state(), icon, "vg-hq-btn vg-hq-link"); };
+  // shown once there is something to go back to
+  const drawHistory = () => { const h = VGActions.history.state(); hist.innerHTML = h.canUndo || h.canRedo || h.canPrevious ? VGParts.historyButtons(h, icon, "vg-hq-btn vg-hq-link") : ""; };
   hist.addEventListener("click", e => VGActions.history.press(e.target.closest("button"), at => { if (at.path && api.openNote) api.openNote(at.path); }));
   const unhistory = VGActions.history.subscribe(() => { relist(); render(); });
   drawHistory();
@@ -16,7 +17,7 @@
   function refocus(key, index = -1) {
     const same = byKey(key); if (same) return same.focus({ preventScroll: true });
     const rows = main.querySelectorAll(".vg-hq-item");
-    if (index >= 0 && rows.length) rows[Math.min(index, rows.length - 1)].focus({ preventScroll: true });
+    if (index >= 0 && rows.length) rows[Math.min(index, rows.length - 1)].focus({ preventScroll: true }); else main.focus({ preventScroll: true });
   }
   function render() {
     compute(); drawHistory();
@@ -31,16 +32,20 @@
     });
     const systems = node('<div class="vg-hq-systems"><h5>Systems</h5></div>');
     systemNames().sort().forEach(s => systems.append(button(s, () => { systemOnly = systemOnly === s ? "" : s; sel = null; render(); }, { link: true, on: systemOnly === s, key: `system|${s}` })));
-    nav.append(systems);
+    if (systems.children.length > 1) nav.append(systems);
     applyPalette();
     const page = node('<div class="vg-hq-page"></div>'); main.replaceChildren(page); SCREEN[cur](page);
-    const head = page.querySelector(".vg-hq-title"); if (head) head.after(customise());
+    const head = page.querySelector(".vg-hq-title");
+    if (head && systemOnly) { const only = node('<div class="vg-hq-only"></div>'); only.append(button(`Only ${systemOnly}  ×`, () => { systemOnly = ""; render(); }, { key: "only" })); head.after(only); }
+    const settings = customise(); if (narrow()) { if (head) head.after(settings); } else nav.append(settings);
     drawPanel(page);
     main.scrollTop = scroll;
     if (inside && (!had.isConnected || document.activeElement === document.body)) refocus(key, index);
   }
   function drawPanel(page) {
     panel.replaceChildren(); panel.className = "vg-hq-panel";
+    // an open project is drawn from what it is now, not what it was when opened
+    if (sel && sel.kind === "project") { const fresh = projects().find(p => p.path === sel.path); if (fresh) sel = asItem(fresh); }
     if (!sel) {
       if (cur === "today") (narrow() ? page : panel).append(...sideLists());
       return;
@@ -53,74 +58,100 @@
     if (facts) panel.append(node(`<p class="vg-hq-rest">${esc(facts)}</p>`));
     if (it.next) panel.append(node(`<p><b>Next:</b> ${esc(it.next)}</p>`));
     if (it.summary) panel.append(node(`<p class="vg-hq-rest">${esc(it.summary)}</p>`));
-    const acts = node('<div class="vg-hq-acts"></div>'); actionsFor(it).forEach(([label, , go], i) => acts.append(button(label, go, { primary: !i, key: `act|${label}` }))); panel.append(acts);
+    const make = ([label, letter, go], i) => { const b = button(label, go, { primary: !i, key: `act|${label}` }); if (letter) { b.dataset.hint = letter; b.setAttribute("aria-keyshortcuts", letter); } return b; };
+    const all = actionsFor(it), few = all.length > 4 ? 3 : all.length, acts = node('<div class="vg-hq-acts"></div>');
+    acts.append(...all.slice(0, few).map(make)); panel.append(acts);
+    if (all.length > few) { const rest = node('<div class="vg-hq-acts"></div>'); rest.append(...all.slice(few).map((a, i) => make(a, i + 1))); panel.append(fold("moreacts", "More", [rest])); }
     if (it.path) panel.append(node(`<small class="vg-hq-src">${esc(it.path)}</small>`));
+    if (narrow()) panel.append(button("Close", () => select(null), { key: "close2" }));
   }
   function select(item) {
     const from = sel && sel.key;
     sel = item; render();
     if (item) panel.querySelector("h3").focus({ preventScroll: true }); else refocus(from, 0);
   }
+  const places = {};   // where each screen was scrolled to
   function setScreen(name) {
-    const to = screenName(name);
-    if (to !== cur) { cur = to; sel = null; main.scrollTop = 0; if (opts.onScreen) opts.onScreen(to); }
+    const to = screenName(name), moved = to !== cur;
+    if (moved) { places[cur] = main.scrollTop; cur = to; sel = null; if (opts.onScreen) opts.onScreen(to); }
     render();
+    if (moved) main.scrollTop = places[to] || 0;
   }
-  // ---- the command box: add a task, find a task or project, or jump to a screen
-  let choices = [], at = 0;
-  const closeMenu = () => { menu.hidden = true; search.setAttribute("aria-expanded", "false"); };
-  const markChoice = () => choices.forEach(([b], i) => { b.classList.toggle("is-sel", i === at); b.setAttribute("aria-selected", String(i === at)); });
+  // ---- the command box: add a task, find a task or project, or jump to a screen. When what is typed matches
+  // something, Enter goes there; when nothing does, Enter adds it as a task.
+  let choices = [], at = 0, adding = false;
+  const KEYS = [["/ or Ctrl K", "this box"], ["j / k", "next or previous row"], ["Enter", "open a row"], ["1 2 3", "Today, Work, Past"], ["z", "undo"], ["Esc", "close, or clear a filter"]];
+  const closeMenu = () => { menu.hidden = true; adding = false; search.setAttribute("aria-expanded", "false"); search.removeAttribute("aria-activedescendant"); };
+  const markChoice = () => choices.forEach(([b], i) => { b.classList.toggle("is-sel", i === at); b.setAttribute("aria-selected", String(i === at)); if (i === at) search.setAttribute("aria-activedescendant", b.id); });
+  const leave = () => { search.value = ""; closeMenu(); main.focus({ preventScroll: true }); };
   async function addTask(text) {
     try { await api.capture(text, "task"); setScreen("today"); toast("Added"); }
     catch (e) { toast(`Couldn't add it: ${(e && e.message) || e}`, null, true); search.value = text; }
   }
+  const showSomeday = () => { folds.add("someday"); setScreen("today"); const s = byKey("someday"); if (s) { s.scrollIntoView({ block: "start" }); s.focus(); } };
   function drawMenu() {
     compute();
     const v = search.value.trim(), words = v.toLowerCase().split(/\s+/).filter(Boolean), has = s => words.every(w => String(s).toLowerCase().includes(w));
     const open = item => () => { setScreen(item.kind === "project" ? "work" : "today"); select(item); };
+    const go = [...SCREENS.map(([id, label]) => [label, () => setScreen(id)]), ["Someday", showSomeday], ["Colour theme", openColourEditor], ...(api.openDaily ? [["Open today's journal", () => api.openDaily(day())]] : []), ...(api.openStandup ? [["Open today's standup", () => api.openStandup(day())]] : [])];
     const groups = [
       ["Add", v && api.capture ? [[`Add task: ${v}`, () => addTask(v)]] : []],
-      ["Go to", [...SCREENS.map(([id, label]) => [label, () => setScreen(id)]), ["Colour theme", openColourEditor], ...(api.openDaily ? [["Open today's journal", () => api.openDaily(day())]] : []), ...(api.openStandup ? [["Open today's standup", () => api.openStandup(day())]] : [])].filter(([n]) => has(n))],
+      ["Go to", adding && !v ? [] : go.filter(([n]) => has(n))],
       ["Projects", v ? projects().filter(p => has(p.title)).slice(0, 4).map(p => [p.title, open(asItem(p))]) : []],
       ["Tasks", v ? LIST.filter(it => has(it.title)).slice(0, 6).map(it => [it.title, open(it)]) : []],
     ];
     menu.replaceChildren(); choices = [];
+    if (adding && !v) menu.append(node('<p class="vg-hq-rest">Type the task, then press Enter.</p>'));
+    let match = -1;
     groups.forEach(([label, list]) => {
       if (!list.length) return;
       menu.append(node(`<h6>${label}</h6>`));
-      list.forEach(([name, go]) => {
-        const pick = () => { search.value = ""; closeMenu(); search.blur(); go(); };
-        const b = button(name, pick, { link: true }); b.setAttribute("role", "option"); b.onmousedown = e => e.preventDefault(); menu.append(b); choices.push([b, pick]);
+      list.forEach(([name, act]) => {
+        const pick = () => { leave(); act(); };
+        const b = button(name, pick, { link: true }); b.id = `vg-hq-opt${choices.length}`; b.tabIndex = -1; b.setAttribute("role", "option"); b.onmousedown = e => e.preventDefault(); menu.append(b);
+        if (match < 0 && label !== "Add") match = choices.length;
+        choices.push([b, pick]);
       });
     });
-    at = 0; markChoice(); menu.hidden = !choices.length; search.setAttribute("aria-expanded", String(!menu.hidden));
+    if (v === "?") { menu.replaceChildren(node(`<div class="vg-hq-keys">${KEYS.map(([key, what]) => `<p><b>${esc(key)}</b> ${esc(what)}</p>`).join("")}</div>`)); choices = []; }
+    at = v && match >= 0 ? match : 0; markChoice(); menu.hidden = !menu.children.length; search.setAttribute("aria-expanded", String(!menu.hidden));
   }
   search.oninput = search.onfocus = drawMenu; search.onblur = closeMenu;
   search.onkeydown = e => {
     e.stopPropagation();
     if ((e.key === "ArrowDown" || e.key === "ArrowUp") && choices.length) { e.preventDefault(); at = (at + (e.key === "ArrowDown" ? 1 : choices.length - 1)) % choices.length; markChoice(); }
     if (e.key === "Enter" && choices[at]) { e.preventDefault(); choices[at][1](); }
-    if (e.key === "Escape") { search.value = ""; search.blur(); }
+    if (e.key === "Escape") { e.preventDefault(); leave(); }
   };
   const openPalette = () => { search.focus(); drawMenu(); };
+  const openAdd = () => { adding = true; openPalette(); };
+  // from the row with the keyboard, or the open one; an open panel follows
   function walk(step) {
-    const rows = [...el.querySelectorAll(".vg-hq-item")].filter(r => !r.closest("details:not([open])")); if (!rows.length) return;
-    const i = rows.indexOf(document.activeElement); rows[i < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, i + step))].focus();
+    const rows = [...el.querySelectorAll(".vg-hq-main .vg-hq-item, .vg-hq-panel .vg-hq-item")].filter(r => !r.closest("details:not([open])")); if (!rows.length) return;
+    let i = rows.indexOf(document.activeElement); if (i < 0 && sel) i = rows.findIndex(r => r.dataset.key === sel.key);
+    const to = rows[i < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, i + step))];
+    if (!sel) return to.focus();
+    const key = to.dataset.key; to.click();
+    const now_ = byKey(key); if (now_) { now_.focus(); now_.scrollIntoView({ block: "nearest" }); }
   }
   el.addEventListener("keydown", e => {
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === "k") { e.preventDefault(); e.stopPropagation(); return openPalette(); }
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches("input, textarea, select")) return;
     if (k === "/") { e.preventDefault(); return openPalette(); }
+    if (k === "?") { e.preventDefault(); openPalette(); search.value = "?"; return drawMenu(); }
     if (["arrowdown", "arrowup", "j", "k"].includes(k)) { e.preventDefault(); return walk(k === "arrowdown" || k === "j" ? 1 : -1); }
     if (k === "z") { e.preventDefault(); const undo = toastEl.querySelector("[data-undo]"); if (undo && !toastEl.hidden) undo.click(); else VGActions.history.press(hist.querySelector("[data-hundo]")); return; }
     if (k === "escape" && sel) { e.preventDefault(); e.stopPropagation(); return select(null); }
+    if (k === "escape" && (systemOnly || dayOnly || workOnly)) { e.preventDefault(); e.stopPropagation(); systemOnly = dayOnly = workOnly = ""; return render(); }
     if (/^[123]$/.test(k) && !sel) { e.preventDefault(); return setScreen(SCREENS[+k - 1][0]); }
     const a = sel && actionsFor(sel).find(x => x[1] === k); if (a) { e.preventDefault(); a[2](); }
   });
   const watch = typeof ResizeObserver === "function" ? new ResizeObserver(() => { if (el.classList.contains("is-narrow") !== narrow()) render(); }) : null;
   if (watch) watch.observe(el);
   render();
+  // the keys work as soon as HQ is open, unless something else already has the keyboard
+  if (el.clientWidth && (!document.activeElement || document.activeElement === document.body)) main.focus({ preventScroll: true });
   return {
     update(next, state) { DATA = next || DATA; if (state) STATE = state; relist(); if (!el.querySelector(".vg-hq-dialog")) render(); },
     setScreen, screen: () => cur, palette: openPalette,

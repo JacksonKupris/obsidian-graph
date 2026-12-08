@@ -58,8 +58,10 @@
     toast(`${words}: ${p.title}`, async () => { await api.setProjectStatus(p.path, before); setState(p, before); relist(); render(); });
   }
   async function nextStep(p, then) {
-    const said = await dialog(then ? `Next step ${then.at} of ${then.of}` : "Next step", p.title, "Save", "What happens next?", p.next);
+    const edited = p.updated ? ` · note edited ${agoWords(daysAgo(p.updated))}` : "";
+    const said = await dialog(then ? `Next step ${then.at} of ${then.of}` : "Next step", p.title + edited, "Save", "What happens next?", p.next, !!then);
     if (said === null) return false;
+    if (said === undefined) return true;
     if (said !== (p.next || "")) { await api.setProjectNext(p.path, said); keep(p, { next: said }); render(); toast("Next step saved"); }
     return true;
   }
@@ -68,26 +70,36 @@
   function projectActions(p) {
     const can = !!api.setProjectStatus;
     if (waitingOn(p)) return [
-      ...(can ? [["Approved", "a", () => projectStatus(p, "in-progress", "Approved")]] : []),
-      ["Copy the ask", "y", () => copyText(`Can you approve "${p.title}"?`)],
+      ...(can ? [["Approve", "a", () => projectStatus(p, "in-progress", "Approved")]] : []),
+      ["Copy approval request", "y", () => copyText(`Can you approve "${p.title}"?`)],
     ];
     return [
       ...(api.setProjectNext ? [[p.next ? "Change next step" : "Add next step", "n", () => nextStep(p)]] : []),
       ...(can ? [["Park", "s", () => projectStatus(p, "on-hold", "Parked")], ["Finished", "d", () => projectStatus(p, "done", "Finished")]] : []),
     ];
   }
-  // one at a time through a pile, with number keys
-  function review(items, label) {
+  // a pile in the order worth looking at: urgent and faults first, a machine's repeats last and only the newest of each
+  const MACHINE = /security updates? waiting|dependabot|usn-\d|security advisory|open alerts/i;
+  const skipped = new Set();
+  function reviewOrder(items) {
+    const seen = new Set(), rank = it => (it.urgent ? 20 : 0) + ((SIGNALS.find(s => s[0].test(it.title)) || [0, 0])[1]) - (MACHINE.test(it.title) ? 10 : 0);
+    return [...items].sort((a, b) => rank(b) - rank(a) || (a.age || 0) - (b.age || 0))
+      .filter(it => { if (skipped.has(it.key)) return false; if (!MACHINE.test(it.title)) return true; const from = it.title.replace(/\d+/g, "#"); if (seen.has(from)) return false; seen.add(from); return true; });
+  }
+  // one at a time through a pile, with number keys. It starts on Skip, so a stray Enter changes nothing.
+  function review(all, label) {
+    const items = reviewOrder(all);
     let i = 0;
-    const body = node("<div></div>"), d = openDialog(label, [body]);
+    const body = node('<div aria-live="polite"></div>'), d = openDialog(label, [body]);
     const step = () => {
       const it = items[i];
       if (!it) { body.replaceChildren(empty("All looked at.", ["Go to Work", () => { d.close(); setScreen("work"); }]), footer(button("Close", d.close, { primary: true }))); body.querySelector("button").focus(); return; }
       const [head, rest] = split(it.title), acts = actionsFor(it).filter(a => a[1] !== "o").slice(0, 4);
-      const next = go => async () => { if (go) await go(); i++; step(); };
-      const bar = footer(...acts.map(([name, , go], n) => { const b = button(`${n + 1}  ${name}`, next(go), { primary: n === 0 }); b.dataset.n = n + 1; return b; }), button("Skip", next(null)), button("Stop", d.close, { link: true }));
+      const next = go => async () => { if (go) await go(); else skipped.add(it.key); i++; step(); };
+      const skip = button("Skip", next(null), { primary: true });
+      const bar = footer(...acts.map(([name, , go], n) => { const b = button(`${n + 1}  ${name}`, next(go)); b.dataset.n = n + 1; return b; }), skip, button("Stop", d.close, { link: true }));
       body.replaceChildren(node(`<div><small>${i + 1} of ${items.length}${it.why ? " · " + esc(it.why) : ""}</small><h3>${esc(head)}</h3><p>${esc(rest)}</p></div>`), bar);
-      bar.querySelector("button").focus();
+      skip.focus();
     };
     d.box.addEventListener("keydown", e => { const b = body.querySelector(`[data-n="${e.key}"]`); if (b) { e.preventDefault(); b.click(); } });
     step();

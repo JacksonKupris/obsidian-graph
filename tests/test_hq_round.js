@@ -1,0 +1,92 @@
+#!/usr/bin/env node
+// What the 2026-12-08 persona round found, each as a check that failed first.
+const { openPage, sleep } = require("./kit");
+const assert = require("assert"), env = require("./env");
+const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open", p]), capture: async t => { window.__log.push(["capture", t]); },
+  setTaskStatus: async () => {}, setTasksStatus: async rows => rows.length, hqMark: async (k, v) => { window.__log.push(["mark", k, v]); }, hqFocus: async () => {},
+  setProjectStatus: async () => {}, setProjectNext: async () => {} }),`;
+const fails = [];
+const check = (ok, what) => { if (!ok) fails.push(what); };
+
+(async () => {
+  const build = require("../build"), R = new Function(`${build.rulesSource({ ...env.rules, hq: { ...env.rules.hq, standup_skip: "gardener" } })}; return VGRules;`)();
+  check(typeof R.workNews === "function", "VGRules.workNews is the one rule for what goes in a work update");
+  if (R.workNews) {
+    check(!R.workNews("Ninja Arena (personal): trained"), "personal lines stay out");
+    check(!R.workNews("Gardener: runs by itself weekly"), "the vault's upkeep stays out");
+    check(R.workNews("Checked ten former kiosks: seven matched"), "work stays in");
+  }
+  const tab = await openPage({ html: env.hqPage(OPTS) });
+  const ev = c => tab.ev(c);
+  const key = async k => { for (const type of ["keyDown", "keyUp"]) await tab.send("Input.dispatchKeyEvent", { type, key: k, code: k, windowsVirtualKeyCode: k === "Enter" ? 13 : k === "Escape" ? 27 : 0, text: type === "keyDown" ? (k === "Enter" ? "\r" : k.length === 1 ? k : undefined) : undefined }); await sleep(90); };
+  const press = text => ev(`(() => { const b = [...document.querySelectorAll(".vg-hq button")].find(x => x.textContent.startsWith(${JSON.stringify(text)})); if (!b) return 0; b.focus(); b.click(); return 1; })()`);
+  const inside = () => ev(`document.querySelector(".vg-hq").contains(document.activeElement)`);
+  const search = async text => { await ev(`(() => { const s = document.querySelector(".vg-hq-search"); s.focus(); s.value = ${JSON.stringify(text)}; s.dispatchEvent(new Event("input")); })()`); await key("Enter"); };
+  try {
+    assert(await tab.waitFor("window.vaultHQ ? 1 : 0", 20000), "HQ did not mount");
+    check(await inside(), "opening HQ leaves the keyboard on the page: / and j do nothing");
+
+    // searching for a screen goes there, and writes nothing
+    await search("past");
+    check(await ev("window.vaultHQ.screen()") === "past", "Enter on 'past' did not go to Past");
+    check(!(await ev(`window.__log.some(x => x[0] === "capture")`)), "searching added a task");
+    check(await inside(), "after a search the keyboard fell to the page");
+
+    // a filter keeps the keyboard
+    await ev(`window.vaultHQ.setScreen("work")`);
+    check(await press("Needs approval"), "no approval filter");
+    check(await inside(), "pressing a filter dropped the keyboard");
+    await press("All");
+
+    // the open project's panel follows what was just done to it
+    await ev(`(() => { const p = document.querySelector(".vg-hq-main .vg-hq-pill.is-proposed, .vg-hq-main .vg-hq-pill.is-pending"); if (p) p.closest(".vg-hq-item").click(); })()`);
+    check(await press("Approve"), "no Approve action");
+    await sleep(150);
+    check(await ev(`![...document.querySelectorAll(".vg-hq-panel button")].some(b => b.textContent === "Approve")`), "the panel still offers Approve after approving");
+
+    // the system filter says it is on, and the side lists follow it
+    await ev(`window.vaultHQ.setScreen("today")`); await key("Escape");
+    const had = await ev(`(() => { const b = document.querySelector(".vg-hq-systems button"); if (!b) return ""; const n = b.textContent; b.click(); return n; })()`);
+    if (had) {
+      check(await ev(`!!document.querySelector(".vg-hq-only")`), "a filtered screen does not say so");
+      check(await ev(`[...document.querySelectorAll(".vg-hq-panel .vg-hq-chip")].every(c => c.textContent === ${JSON.stringify(had)})`), "the side lists ignore the system filter");
+      await ev(`document.querySelector(".vg-hq-only button").click()`);
+      check(!(await ev(`!!document.querySelector(".vg-hq-only")`)), "the filter could not be cleared from the screen");
+    }
+
+    // the carried-over buttons account for every carried task
+    const sum = await ev(`(() => { const card = document.querySelector(".vg-hq-plan"); if (!card) return null; const total = parseInt(card.querySelector("b").textContent, 10); const parts = [...card.querySelectorAll("button")].map(b => +((b.textContent.match(/\\d+/g) || []).pop())); return [total, parts]; })()`);
+    if (sum) check(sum[1].reduce((a, b) => a + b, 0) === sum[0], `carried over says ${sum[0]}, its buttons add to ${sum[1].join("+")}`);
+    // a review starts on Skip, so a stray Enter finishes nothing
+    if (await press("Review the last")) {
+      check(await ev(`document.activeElement.textContent === "Skip"`), "a review starts on an action that changes the task");
+      await key("Escape");
+    }
+
+    // j moves from the open row, and the panel follows
+    await ev(`document.querySelectorAll(".vg-hq-main .vg-hq-item")[1].click()`);
+    const first = await ev(`document.querySelector(".vg-hq-panel h3").textContent`);
+    await key("j");
+    check(await ev(`document.activeElement === document.querySelectorAll(".vg-hq-main .vg-hq-item")[2] && document.querySelector(".vg-hq-panel h3").textContent !== ${JSON.stringify(first)}`), "j did not move on from the open row with its panel");
+    await key("Escape");
+
+    // at most a few buttons before "More", none cut off
+    await ev(`document.querySelector(".vg-hq-main .vg-hq-item").click()`);
+    check(await ev(`document.querySelector(".vg-hq-panel > .vg-hq-acts").children.length <= 4`), "the panel shows every action at once");
+    check(await ev(`[...document.querySelectorAll(".vg-hq-panel button")].every(b => b.scrollWidth <= b.clientWidth + 1)`), "a panel button is cut off");
+    await key("Escape");
+
+    // the history buttons never lie on the search box
+    check(await ev(`(() => { const a = document.querySelector(".vg-hq-search").getBoundingClientRect(), h = document.querySelector(".vg-hq-hist").getBoundingClientRect(); return h.width === 0 || h.left >= a.right || h.right <= a.left; })()`), "Undo and Redo overlap the search box");
+    // the column does not jump when a panel opens
+    await ev(`window.vaultHQ.setScreen("work")`);
+    const x1 = await ev(`document.querySelector(".vg-hq-title").getBoundingClientRect().left`);
+    await ev(`document.querySelector(".vg-hq-main .vg-hq-item").click()`);
+    check(Math.abs(await ev(`document.querySelector(".vg-hq-title").getBoundingClientRect().left`) - x1) <= 1, "opening a row moves the list sideways");
+    // a row is read out by its title, not by its tick
+    check(await ev(`[...document.querySelectorAll(".vg-hq-item")].every(r => r.getAttribute("aria-label") && !r.getAttribute("aria-label").startsWith("Done:"))`), "rows have no name of their own");
+  } catch (e) { fails.push("crashed: " + e.message); }
+  await tab.close();
+  if (fails.length) { console.log("FAIL - persona round:\n  " + fails.join("\n  ")); process.exit(1); }
+  console.log("ok - persona round: search, focus, filter, review, panel and layout");
+})();

@@ -1,10 +1,7 @@
   // ---- Past: what got done, by day, and the weekly update
   // "Ninja Arena: trained" and "Ninja Arena: fixed" are one line of work
   const topicOf = text => (String(text).match(/^([^:.]{3,40}?)(?: \(personal\))?:\s/) || [])[1] || "";
-  const weekly = items => group(items).map(([area, list]) => {
-    const topics = new Map(); list.forEach(x => { const k = topicOf(x.title) || split(x.title)[0]; topics.set(k, (topics.get(k) || 0) + 1); });
-    return `${area || "Other"}\n${[...topics].map(([k, n]) => `- ${k}${n > 1 ? ` (${n} items)` : ""}`).join("\n")}`;
-  }).join("\n\n");
+  const weekly = items => group(items).map(([area, list]) => `${area || "Other"}\n${list.map(x => `- ${x.title}`).join("\n")}`).join("\n\n");
   SCREEN.past = main => {
     const days = []; for (let i = period - 1; i >= 0; i--) { const d = new Date(now()); d.setHours(12); d.setDate(d.getDate() - i); days.push(VGRules.localDay(d)); }
     const every = doneRows().filter(x => x.day >= days[0] && inSystem(x)), all = routine ? every : every.filter(workNews), hidden = every.length - all.length;
@@ -12,10 +9,11 @@
     const shown = all.filter(x => !dayOnly || x.day === dayOnly);
     main.append(title("Past", `${plural(all.length, routine ? "thing" : "work item")} done in the last ${period} days${hidden ? ` · ${hidden} personal and routine not shown` : ""}`));
     const bar = filters([[7, "7 days"], [14, "14 days"], [31, "Month"]].map(([n, label]) => [label, period === n, () => { period = n; render(); }]));
-    bar.append(button(period > 7 ? "Copy as rollup" : "Copy as weekly update", () => copyText(weekly(shown.filter(workNews))), { key: "copy" }));
-    if (api.openStandup) bar.append(button("Today's standup", () => api.openStandup(day()), { key: "standup" }));
-    bar.append(button("Show personal and routine", () => { routine = !routine; render(); }, { on: routine, key: "routine" }));
-    main.append(bar);
+    const update = shown.filter(workNews);
+    main.append(bar, tools(
+      button(period > 7 ? "Copy as rollup" : "Copy as weekly update", () => copyText(weekly(update), `Copied ${plural(update.length, "line")}`), { primary: true, key: "copy" }),
+      api.openStandup && button("Today's standup", () => api.openStandup(day()), { key: "standup" }),
+      button("Show personal and routine", () => { routine = !routine; render(); }, { on: routine, link: true, key: "routine" })));
     const most = Math.max(1, ...days.map(d => all.filter(x => x.day === d).length)), chart = node('<div class="vg-hq-chart"></div>');
     days.forEach(d => {
       const n = all.filter(x => x.day === d).length, date = new Date(`${d}T12:00`);

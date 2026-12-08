@@ -9,7 +9,7 @@
 // The screens are this list and no other. test_hq_kit.js holds the same list: a screen is added to both, on purpose.
 function mountVaultHQ(root, data, opts) {
   opts = opts || {};
-  const SCREENS = [["today", "Today", "tasks"], ["work", "Work", "folder"], ["past", "Past", "prev"]];
+  const SCREENS = [["today", "Today", "tasks"], ["work", "Work", "folder"], ["past", "Past", "past"]];
   // names saved by earlier versions
   const OLD = { home: "today", needs: "today", calendar: "past", people: "work", projects: "work" };
   const known = s => SCREENS.some(x => x[0] === s);
@@ -57,8 +57,7 @@ function mountVaultHQ(root, data, opts) {
     }));
     return out.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
   }
-  // what belongs in a work update: not personal notes, not the vault's own upkeep
-  const workNews = x => !/\(personal\)|\bvault\b|obsidian|dependabot|usn-\d|security (advisory|updates? waiting)/i.test(x.title);
+  const workNews = x => VGRules.workNews(x.title);
 
   // ---- the frame's element and the message with Undo
   const el = document.createElement("div");
