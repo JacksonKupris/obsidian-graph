@@ -28,7 +28,7 @@ async function run(options = {}) {
   };
   const context = {
     __dirname: path.join(__dirname, "../scripts"),
-    require: name => name === "fs" ? { readFileSync: () => options.pulled && calls.some(c => c[0] === "sync") ? '{"version":"0.6.14","devDependencies":{"lib":"1"}}' : '{"version":"0.6.14"}', writeFileSync: (...args) => writes.push(args), openSync: () => 9 } :
+    require: name => name === "fs" ? { readFileSync: () => options.pulled && calls.some(c => c[0] === "sync") ? '{"version":"0.6.14","devDependencies":{"lib":"1"}}' : '{"version":"0.6.14"}', writeFileSync: (...args) => writes.push(args), openSync: () => 9, existsSync: () => true } :
       name === "child_process" ? { spawnSync, spawn: (command, args) => { spawned.push([command, ...args]); return { once: (event, fn) => { if (event === "exit" && options.childExit !== undefined) fn(options.childExit); }, unref() { calls.push(["unref"]); } }; } } : name === "./sync" ? { sync: () => (calls.push(["sync"]), { ok: !options.behind, lines: [] }) } :
       name === "./lib" ? libWith(context) : require(name),
     process: { execPath: process.execPath, versions: process.versions, env: {}, argv: ["node", "release.js", "--no-wait", ...(options.args || [])], exit: code => { if (exit === null) exit = code; throw stop; } },
@@ -58,6 +58,9 @@ const t = (status, conclusion) => [{ path: ".github/workflows/test.yml", status,
 const good = await run();
 assert.strictEqual(good.exit, 0);
 assert.strictEqual(JSON.parse(good.writes[0][1]).version, "0.6.15");
+// the lock file carries the version too, in the same commit
+assert.deepStrictEqual(good.writes.slice(0, 2).map(w => [path.basename(w[0]), JSON.parse(w[1]).version]), [["package.json", "0.6.15"], ["package-lock.json", "0.6.15"]]);
+assert(good.calls.some(call => call[1] === "commit" && call.includes("package-lock.json")), "the version commit holds the lock file");
 assert(good.calls.some(call => call[0] === "sync"), "a release syncs with GitHub first");
 assert(good.calls.some(call => call.join(" ") === "git push --atomic -q origin main 0.6.15"), "main and the tag go together or not at all");
 assert(good.calls.some(call => call[1] === "commit"));
