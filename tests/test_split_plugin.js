@@ -39,7 +39,7 @@ async function start(which, hqEnabled, data, running) {
     const HQ = "vault-graph-hq";
     check(alone.views.includes(HQ) && alone.commands.includes("open-hq") && alone.commands.includes("open"), "Vault Graph alone still serves both");
     check(hq.views.join() === HQ, `Vault HQ registers only its screen: ${hq.views}`);
-    check(hq.commands.includes("open-hq") && !hq.commands.includes("open") && !hq.commands.includes("self-test"), `Vault HQ has no graph commands: ${hq.commands}`);
+    check(hq.commands.includes("open-hq") && hq.commands.includes("open-journal") && !hq.commands.includes("open") && !hq.commands.includes("self-test") && !hq.commands.includes("refresh"), `Vault HQ has no graph commands: ${hq.commands}`);
     check(!both.views.includes(HQ) && !both.commands.includes("open-hq"), "with Vault HQ enabled, Vault Graph leaves HQ alone");
     check(both.commands.includes("open"), "and keeps its own commands");
     check(!hq.other.includes("registerMarkdownCodeBlockProcessor"), "Vault HQ draws no graph blocks in notes");

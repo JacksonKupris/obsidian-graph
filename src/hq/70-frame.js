@@ -11,6 +11,7 @@
   const unhistory = VGActions.history.subscribe(() => { relist(); render(); });
   drawHistory();
   const nav = el.querySelector(".vg-hq-nav"), main = el.querySelector(".vg-hq-main"), panel = el.querySelector(".vg-hq-panel"), search = el.querySelector(".vg-hq-search"), menu = el.querySelector(".vg-hq-menu");
+  const openJournal = () => api.openDaily(day());
   const narrow = () => el.clientWidth > 0 && el.clientWidth <= 900;
   const byKey = key => (key ? [...el.querySelectorAll("[data-key]")].find(x => x.dataset.key === key) : null);
   // the screen is redrawn whole: whatever had the keyboard keeps it, or the row that took its place does
@@ -30,6 +31,7 @@
       const b = button("", () => setScreen(id), { link: true, on: cur === id, key: `screen|${id}` });
       b.dataset.screen = id; b.innerHTML = `${icon(glyph)}<span>${esc(label)}</span>${count ? `<small>${count}</small>` : ""}`; nav.append(b);
     });
+    if (api.openDaily) { const b = button("", openJournal, { link: true, key: "journal" }); b.innerHTML = `${icon("journal")}<span>Today's journal</span>`; nav.append(b); }
     const systems = node('<div class="vg-hq-systems"><h5>Systems</h5></div>');
     systemNames().sort().forEach(s => systems.append(button(s, () => { systemOnly = systemOnly === s ? "" : s; sel = null; render(); }, { link: true, on: systemOnly === s, key: `system|${s}` })));
     if (systems.children.length > 1) nav.append(systems);
@@ -80,7 +82,7 @@
   // ---- the command box: add a task, find a task or project, or jump to a screen. When what is typed matches
   // something, Enter goes there; when nothing does, Enter adds it as a task.
   let choices = [], at = 0, adding = false;
-  const KEYS = [["/ or Ctrl K", "this box"], ["j / k", "next or previous row"], ["Enter", "open a row"], ["1 2 3", "Today, Work, Past"], ["z", "undo"], ["Esc", "close, or clear a filter"]];
+  const KEYS = [["/ or Ctrl K", "this box"], ["j / k", "next or previous row"], ["Enter", "open a row"], ["1 2 3", "Today, Work, Past"], ["4", "today's journal"], ["z", "undo"], ["Esc", "close, or clear a filter"]];
   const closeMenu = () => { menu.hidden = true; adding = false; search.setAttribute("aria-expanded", "false"); search.removeAttribute("aria-activedescendant"); };
   const markChoice = () => choices.forEach(([b], i) => { b.classList.toggle("is-sel", i === at); b.setAttribute("aria-selected", String(i === at)); if (i === at) search.setAttribute("aria-activedescendant", b.id); });
   const leave = () => { search.value = ""; closeMenu(); main.focus({ preventScroll: true }); };
@@ -93,7 +95,7 @@
     compute();
     const v = search.value.trim(), words = v.toLowerCase().split(/\s+/).filter(Boolean), has = s => words.every(w => String(s).toLowerCase().includes(w));
     const open = item => () => { setScreen(item.kind === "project" ? "work" : "today"); select(item); };
-    const go = [...SCREENS.map(([id, label]) => [label, () => setScreen(id)]), ["Someday", showSomeday], ["Colour theme", openColourEditor], ...(api.openDaily ? [["Open today's journal", () => api.openDaily(day())]] : []), ...(api.openStandup ? [["Open today's standup", () => api.openStandup(day())]] : [])];
+    const go = [...SCREENS.map(([id, label]) => [label, () => setScreen(id)]), ["Someday", showSomeday], ["Colour theme", openColourEditor], ...(api.openDaily ? [["Open today's journal", openJournal]] : []), ...(api.openStandup ? [["Open today's standup", () => api.openStandup(day())]] : [])];
     const groups = [
       ["Add", v && api.capture ? [[`Add task: ${v}`, () => addTask(v)]] : []],
       ["Go to", adding && !v ? [] : go.filter(([n]) => has(n))],
@@ -144,6 +146,7 @@
     if (k === "z") { e.preventDefault(); const undo = toastEl.querySelector("[data-undo]"); if (undo && !toastEl.hidden) undo.click(); else VGActions.history.press(hist.querySelector("[data-hundo]")); return; }
     if (k === "escape" && sel) { e.preventDefault(); e.stopPropagation(); return select(null); }
     if (k === "escape" && (systemOnly || dayOnly || workOnly)) { e.preventDefault(); e.stopPropagation(); systemOnly = dayOnly = workOnly = ""; return render(); }
+    if (k === "4" && !sel && api.openDaily) { e.preventDefault(); return openJournal(); }
     if (/^[123]$/.test(k) && !sel) { e.preventDefault(); return setScreen(SCREENS[+k - 1][0]); }
     const a = sel && actionsFor(sel).find(x => x[1] === k); if (a) { e.preventDefault(); a[2](); }
   });
