@@ -44,11 +44,10 @@
   const DRAW = {
     list: p => [place("today", [heading("Today", p.mine.length), ...mineRows(p)]), place("done", doneFold(p)), ...planned(p)],
     day: p => {
-      const needs = projects().filter(x => waitingOn(x) && inSystem(x)).map(asItem), next = p.mine[0] || (p.picks[0] || {}).it;
-      return [heading("1. Waiting on approval", needs.length), ...(needs.length ? [...needs.slice(0, 3).map(it => row(it, { sub: "" }))] : [empty("Nothing waits for approval. ", ["Go to Work", () => setScreen("work")])]),
+      const waiting = projects().filter(x => waitingOn(x) && inSystem(x)).map(asItem);   // listed here, so not beside it too
+      return [heading("1. Waiting on approval", waiting.length), ...(waiting.length ? [...waiting.slice(0, 3).map(it => row(it, { sub: "" })), ...(waiting.length > 3 ? [button(`All ${waiting.length}`, () => { workOnly = "approval"; setScreen("work"); }, { link: true, key: "allapprovals" })] : [])] : [empty("Nothing waits for approval. ", ["Go to Work", () => setScreen("work")])]),
         place("today", [heading("2. Plan", p.mine.length), ...mineRows(p)]), ...planned(p),
-        heading("3. Next"), next ? taskRow(next, { chip: true }) : empty("No next step. ", ["Add a task", openAdd]),
-        heading("4. Wrap up", p.done.length), ...(p.done.length ? p.done.map(doneRow) : [empty("Nothing finished yet. ", ["Review what is carried over", () => review(p.pile, "Carried over")])])];
+        heading("3. Wrap up", p.done.length), ...(p.done.length ? p.done.map(doneRow) : [empty("Nothing finished yet. ", ["Review what is carried over", () => review(p.pile, "Carried over")])])];
     },
     one: p => {
       const queue = [...p.mine, ...p.picks.map(x => x.it), ...p.pile].filter((it, i, all) => all.findIndex(o => o.key === it.key) === i), it = queue[0];
@@ -88,7 +87,7 @@
   }
   // beside Today (under it on a narrow pane): approvals and everything else only you can decide
   function sideLists() {
-    const out = [], wait = projects().filter(x => waitingOn(x) && inSystem(x)), needs = LIST.filter(it => it.group === "needs" && it.kind !== "approval" && inSystem(it));
+    const out = [], wait = layout === "day" ? [] : projects().filter(x => waitingOn(x) && inSystem(x)), needs = LIST.filter(it => it.group === "needs" && it.kind !== "approval" && inSystem(it));
     if (wait.length) {
       out.push(heading("Waiting on approval", wait.length), ...wait.slice(0, 3).map(p => row(asItem(p), { sub: "", right: p.created ? `created ${agoWords(daysAgo(p.created))}` : "" })));
       if (wait.length > 3) out.push(button(`All ${wait.length}`, () => { workOnly = "approval"; setScreen("work"); }, { link: true, key: "allapprovals" }));

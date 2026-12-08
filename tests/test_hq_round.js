@@ -70,6 +70,14 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     check(await ev(`document.activeElement === document.querySelectorAll(".vg-hq-main .vg-hq-item")[2] && document.querySelector(".vg-hq-panel h3").textContent !== ${JSON.stringify(first)}`), "j did not move on from the open row with its panel");
     await key("Escape");
 
+    // nothing is on Today twice, in any layout
+    for (const layout of ["list", "day", "board", "compact", "systems"]) {
+      await ev(`window.vaultHQ.setScreen("today"); (() => { const s = document.querySelector(".vg-hq-picker"); s.value = "${layout}"; s.onchange(); })()`);
+      const twice = await ev(`(() => { const k = [...document.querySelectorAll(".vg-hq-main .vg-hq-item, .vg-hq-panel .vg-hq-item")].filter(r => !r.closest("details:not([open])")).map(r => r.dataset.key); return k.filter((x, i) => k.indexOf(x) !== i); })()`);
+      check(twice.length === 0, `${layout}: shown twice: ${twice.slice(0, 3).join(", ")}`);
+    }
+    await ev(`(() => { const s = document.querySelector(".vg-hq-picker"); s.value = "list"; s.onchange(); })()`);
+
     // at most a few buttons before "More", none cut off
     await ev(`document.querySelector(".vg-hq-main .vg-hq-item").click()`);
     check(await ev(`document.querySelector(".vg-hq-panel > .vg-hq-acts").children.length <= 4`), "the panel shows every action at once");
