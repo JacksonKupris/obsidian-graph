@@ -1,0 +1,338 @@
+// Light cones: time is the vertical axis and every note sits at the date it was written. A link between two notes joins an
+// earlier one to a later one, so following links down in time gives what a note could have rested on (its past cone) and
+// following them up gives what it could have touched (its future cone). Pick a note and it takes the axis: the notes of
+// both cones gather inside them and every other note moves outside, so what is connected is where it is, not only its colour.
+// Laid flat it is a timeline: time left to right (top to bottom on a tall pane), a lane per topic.
+// A link only counts when the notes have different dates: two notes of the same day can't have shaped one another.
+//   data.nodes[].born   the day the note was written ("2026-10-03"); a note without one is left out
+//   data.links          the written links (kind "link"); similar, gap, person and map links don't carry cause
+//   inputs.selected     the host's selected note
+//   onOpen(id)          a note
+import { InstancedMesh, SphereGeometry, CylinderGeometry, CircleGeometry, TubeGeometry, QuadraticBezierCurve3, Vector3, Group, Mesh, MeshStandardMaterial, MeshBasicMaterial, LineSegments, LineBasicMaterial, LineLoop, BufferGeometry, Float32BufferAttribute, Matrix4, Color, DoubleSide } from "three";
+import { sparks } from "../models/parts.js";
+import { importanceOf, special, hash } from "../notes.js";
+import { plural, clip, dayLabel, daysApart } from "../text.js";
+
+export const SIZE = 18, PAST = "#60a5fa", FUTURE = "#f59e0b";
+const DAY = 86400000, TOP = SIZE * 0.8, TRAVEL = 600;   // TRAVEL: ms for the notes to reach their new places
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const TUBES = 140, FLAT = { long: 40, across: 24, tallLong: 42, tallAcross: 20 };
+
+// The notes that have a day and are the vault's own writing, and the links between two of them that order them in time.
+// older Map(id -> [id]) the notes a note links with that are earlier · newer the same for later ones. Pure, so tests check it.
+export function causalGraph(nodes, links) {
+  const day = new Map();
+  for (const n of nodes) if (!special(n) && typeof n.born === "string" && Number.isFinite(Date.parse(n.born))) day.set(n.id, Date.parse(n.born) / DAY);
+  const older = new Map(), newer = new Map();
+  for (const id of day.keys()) { older.set(id, []); newer.set(id, []); }
+  const seen = new Set();
+  for (const l of links) {
+    if (l.kind !== "link" || !day.has(l.source) || !day.has(l.target) || day.get(l.source) === day.get(l.target)) continue;
+    const [a, b] = day.get(l.source) < day.get(l.target) ? [l.source, l.target] : [l.target, l.source], key = a + "\n" + b;
+    if (seen.has(key)) continue;
+    seen.add(key); older.get(b).push(a); newer.get(a).push(b);
+  }
+  return { day, older, newer };
+}
+
+// Every note a chain of links reaches from `id` in one direction (not `id` itself).
+export function reach(step, id) {
+  const out = new Set(), todo = [id];
+  while (todo.length) for (const next of step.get(todo.pop()) || []) if (!out.has(next)) { out.add(next); todo.push(next); }
+  return out;
+}
+
+// How wide a picked note's cone is, this far up or down from it.
+export const coneRadius = dy => 2 + 0.45 * Math.abs(dy);
+
+const spanOf = G => { const days = [...G.day.values()], from = Math.min(...days), to = Math.max(...days); return { from, to, span: Math.max(to - from, 1) }; };
+const topicsOf = (nodes, G) => { const byId = new Map(nodes.map(n => [n.id, n])); return { byId, clusters: [...new Set([...G.day.keys()].map(id => byId.get(id).cluster || 0))].sort((a, b) => a - b) }; };
+
+// Where a day falls between the first note (0) and the last (1): partly by the calendar, mostly by how many days with notes
+// come before it, so a busy month isn't squeezed into a sliver under years with little in them. Order is never changed.
+export function timeScale(G) {
+  const days = [...new Set(G.day.values())].sort((a, b) => a - b), first = days[0], last = days[days.length - 1], n = days.length - 1;
+  const knot = i => 0.35 * ((days[i] - first) / Math.max(last - first, 1)) + 0.65 * (n ? i / n : 0);
+  return day => {
+    if (!n || day <= first) return n ? 0 : 0.5;
+    if (day >= last) return 1;
+    let lo = 0, hi = n;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (days[m] <= day) lo = m; else hi = m; }
+    return knot(lo) + ((day - days[lo]) / (days[hi] - days[lo])) * (knot(hi) - knot(lo));
+  };
+}
+const heightOf = G => { const at = timeScale(G); return day => (at(day) - 0.5) * TOP * 2; };
+const two = h => [(h % 1000) / 1000, ((h >>> 10) % 1000) / 1000];   // two steady numbers of a note's own
+
+// Where each note sits in 3D: its height is its date, always. Its place around the axis is its topic's sector and a steady
+// nudge of its own. With a note picked, that note takes the axis, what is in its cones sits inside them, the rest outside.
+//   pos Map(id -> [x, y, z]) · from, to the first and last day · axis [x, y, z] the bottom and top of the time line
+//   sectors [{ cluster, angle }]
+export function conesLayout(nodes, G, focus = null) {
+  const { from, to } = spanOf(G), heightAt = heightOf(G), { byId, clusters } = topicsOf(nodes, G), wide = Math.PI * 2 / Math.max(clusters.length, 1);
+  const sectors = clusters.map((cluster, i) => ({ cluster, angle: i * wide }));
+  const past = focus && G.day.has(focus) ? reach(G.older, focus) : null, future = past && reach(G.newer, focus);
+  const mid = past ? heightAt(G.day.get(focus)) : 0, pos = new Map();
+  for (const id of G.day.keys()) {
+    const [u, v] = two(hash(id)), a = clusters.indexOf(byId.get(id).cluster || 0) * wide + (u - 0.5) * wide * 0.8, y = heightAt(G.day.get(id));
+    let r = SIZE * (0.25 + 0.65 * v);
+    if (past) {
+      const cone = coneRadius(y - mid);
+      r = id === focus ? 0 : past.has(id) || future.has(id) ? cone * (0.2 + 0.65 * v) : Math.max(r, cone + 2 + 3 * v);
+    }
+    pos.set(id, [Math.cos(a) * r, y, Math.sin(a) * r]);
+  }
+  return { pos, from, to, sectors, axis: [[0, -TOP, 0], [0, TOP, 0]] };
+}
+
+// The same notes as a timeline on the ground: time runs along x (along z on a tall pane), each topic keeps to a lane.
+//   pos · lanes [{ cluster, at, width }] across the other way · long, across the picture's size · timeAt(day)
+export function flatLayout(nodes, G, tall) {
+  const { from, to } = spanOf(G), share = timeScale(G), { byId, clusters } = topicsOf(nodes, G);
+  const long = tall ? FLAT.tallLong : FLAT.long, across = tall ? FLAT.tallAcross : FLAT.across, width = across / Math.max(clusters.length, 1);
+  const lanes = clusters.map((cluster, i) => ({ cluster, at: -across / 2 + (i + 0.5) * width, width }));
+  const timeAt = day => (share(day) - 0.5) * long, pos = new Map();
+  for (const id of G.day.keys()) {
+    const [u] = two(hash(id)), lane = lanes[clusters.indexOf(byId.get(id).cluster || 0)];
+    const t = timeAt(G.day.get(id)), c = lane.at + (u - 0.5) * lane.width * 0.7;
+    pos.set(id, tall ? [c, 0, t] : [t, 0, c]);
+  }
+  return { pos, lanes, long, across, from, to, timeAt };
+}
+
+// The month starts inside the span, or quarters or years when there would be more than twelve: height as dates.
+export function periodsOf(from, to) {
+  const first = new Date(from * DAY), start = first.getUTCFullYear() * 12 + first.getUTCMonth();
+  for (const step of [1, 3, 6, 12, 24, 60, 120]) {
+    const out = [];
+    for (let m = Math.ceil(start / step) * step; Date.UTC(Math.floor(m / 12), m % 12, 1) / DAY <= to; m += step) {
+      const day = Date.UTC(Math.floor(m / 12), m % 12, 1) / DAY;
+      if (day >= from) out.push({ day, text: step >= 12 ? String(Math.floor(m / 12)) : `${MONTHS[m % 12]} ${Math.floor(m / 12)}` });
+    }
+    if (out.length <= 12) return out;
+  }
+  return [];
+}
+
+const isoOf = day => new Date(day * DAY).toISOString().slice(0, 10);
+
+export const cones = {
+  id: "cones", name: "Light cones", hint: "What a note rested on and what it touched",
+  home: { yaw: 0.7, pitch: 0.32, dist: 52, fill: 0.88, min: 14, max: 120 }, stage: { light: "camera", fog: [70, 170], ambient: 0.6, glow: { strength: 0.5, radius: 0.4, threshold: 0.85 } },
+  actions: ["graph"],
+  build({ stage, frame, orbit, lift, data, inputs, motion, onOpen, onAction, theme, invalidate }) {
+    const G = causalGraph(data.nodes, data.links), ids = [...G.day.keys()];
+    if (ids.length < 2) {
+      const stat = () => plural(ids.length, "dated note");
+      frame.stat(stat());
+      frame.controls({ at: "centre", lines: ["Light cones needs notes with a date and links between them.", `${plural(ids.length, "dated note")} so far.`], buttons: [{ label: "Open the graph", title: "Open the graph", run: () => onAction("graph") }] });
+      return { targets: () => [], click() {}, update() {}, stat, today: () => null, api: { empty: true } };
+    }
+    const byId = new Map(data.nodes.map(n => [n.id, n])), importance = importanceOf(data.nodes), name = id => byId.get(id).name;
+    const topic = new Map((data.clusters || []).map(c => [c.id, c.name]));
+    const size = id => 0.28 + 0.62 * Math.sqrt(Math.max(0, importance(byId.get(id))));
+    const pal = theme.palette, tone = id => pal[(byId.get(id).cluster || 0) % pal.length], m = new Matrix4(), col = new Color();
+    const add = (o, to = stage.scene) => { to.add(o); return o; };
+    const lineOf = (points, color, opacity) => new LineSegments(new BufferGeometry().setAttribute("position", new Float32BufferAttribute(points, 3)), new LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
+    const drop = group => { for (const o of [...group.children]) { group.remove(o); if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); } };
+    const tall = (stage.camera.aspect || 1) < 1;
+    const flatL = flatLayout(data.nodes, G, tall), { from, to } = flatL, heightAt = heightOf(G);
+    // a date is written only where it has room: after a quiet stretch the floors sit close
+    const periods = periodsOf(from, to).reduceRight((out, p) => (!out.length || heightAt(out[0].day) - heightAt(p.day) > TOP * 0.16 ? [p, ...out] : out), []);
+    const quiet = !motion || !!(globalThis.matchMedia && globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches);
+
+    let selected = inputs.selected && G.day.has(inputs.selected) ? inputs.selected : null, hovered = null;
+    let flat = !orbit.tilted, L = conesLayout(data.nodes, G, selected);
+    const wanted = () => (flat ? flatL.pos : L.pos);
+    const now = new Map(ids.map(id => [id, [...wanted().get(id)]]));   // where each note is drawn now: moved in place, so names follow
+    let travel = null;
+    const cache = new Map();
+    const conesOf = id => { if (!cache.has(id)) cache.set(id, { past: reach(G.older, id), future: reach(G.newer, id) }); return cache.get(id); };
+    const focus = () => selected || hovered;
+
+    const bodies = add(new InstancedMesh(new SphereGeometry(1, 20, 14), new MeshStandardMaterial({ roughness: 0.35, metalness: 0.15 }), ids.length));
+    bodies.frustumCulled = false;
+    const pairs = []; for (const [b, list] of G.older) for (const a of list) pairs.push([a, b]);
+    const faint = add(lineOf(new Array(pairs.length * 6).fill(0), theme.muted, 0.14)); faint.frustumCulled = false;
+    const lit = add(new Group()), shell = add(new Group()), scale = add(new Group());
+    let litPairs = [], flow = null;
+
+    // the time axis and, in 3D, a floor at the start of each period: height is a date you can read
+    const dust = sparks(24, (i, t) => [0, ((i / 24 + t * 0.03) % 1 - 0.5) * TOP * 2, 0], { color: "#9cc4ff", size: 1.6, opacity: 0.4 }); add(dust.object);
+    stage.sky({ top: "#03050b", haze: "#0b1020" });
+    const periodAt = periods.map(() => [0, 0, 0]);   // where each period's date is written; frame() keeps it at the left edge
+    function drawScale() {
+      drop(scale);
+      if (flat) {
+        const half = flatL.across / 2, pts = [], xy = (t, c) => (tall ? [c, -0.4, t] : [t, -0.4, c]);
+        for (const p of periods) { const t = flatL.timeAt(p.day); pts.push(...xy(t, -half), ...xy(t, half)); }
+        for (const lane of flatL.lanes) pts.push(...xy(-flatL.long / 2, lane.at - lane.width / 2), ...xy(flatL.long / 2, lane.at - lane.width / 2));
+        pts.push(...xy(-flatL.long / 2, half), ...xy(flatL.long / 2, half));
+        add(lineOf(pts, theme.muted, 0.22), scale);
+        return;
+      }
+      add(lineOf([...L.axis[0], ...L.axis[1]], theme.muted, 0.5), scale);
+      const ys = [-TOP, ...periods.map(p => heightAt(p.day))];
+      ys.forEach((y, i) => {
+        const ring = [], R = SIZE * 1.05;
+        for (let k = 0; k < 96; k++) ring.push(Math.cos(k / 96 * Math.PI * 2) * R, y, Math.sin(k / 96 * Math.PI * 2) * R);
+        add(new LineLoop(new BufferGeometry().setAttribute("position", new Float32BufferAttribute(ring, 3)), new LineBasicMaterial({ color: PAST, transparent: true, opacity: i ? 0.22 : 0.45, depthWrite: false })), scale);
+        const disc = add(new Mesh(new CircleGeometry(R, 96), new MeshBasicMaterial({ color: "#16233f", transparent: true, opacity: i ? 0.05 : 0.4, side: DoubleSide, depthWrite: false })), scale);
+        disc.rotation.x = -Math.PI / 2; disc.position.y = y;
+      });
+    }
+
+    // the picked note's two cones: a see-through wall, a rim at the far end and ribs from the note to it
+    function drawCones() {
+      drop(shell);
+      if (!selected || flat) return;
+      const y = L.pos.get(selected)[1];
+      const C = conesOf(selected);
+      for (const [h, color, up, holds] of [[y + TOP, PAST, -1, C.past.size], [TOP - y, FUTURE, 1, C.future.size]]) {
+        if (h < 0.5 || !holds) continue;
+        const near = coneRadius(0), far = coneRadius(h);
+        const wall = add(new Mesh(new CylinderGeometry(up > 0 ? far : near, up > 0 ? near : far, h, 72, 1, true), new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.25, roughness: 0.2, transparent: true, opacity: 0.055, side: DoubleSide, depthWrite: false })), shell);
+        wall.position.y = y + (up * h) / 2;
+        const ribs = [];
+        for (let k = 0; k < 72; k++) {
+          const a = (k / 72) * Math.PI * 2, b = ((k + 1) / 72) * Math.PI * 2;
+          for (const [r, at] of [[far, y + up * h], [near, y]]) ribs.push(Math.cos(a) * r, at, Math.sin(a) * r, Math.cos(b) * r, at, Math.sin(b) * r);
+          if (k % 6 === 0) ribs.push(Math.cos(a) * near, y, Math.sin(a) * near, Math.cos(a) * far, y + up * h, Math.sin(a) * far);
+        }
+        add(lineOf(ribs, color, 0.28), shell);
+      }
+    }
+
+    // the links of the focused note's cones, as curves with width and light running up them in the direction of time
+    function curveOf([a, b]) {
+      const p = new Vector3(...now.get(a)), q = new Vector3(...now.get(b)), mid = p.clone().add(q).multiplyScalar(0.5), bow = p.distanceTo(q) * 0.14;
+      if (flat) mid.add(tall ? new Vector3(bow, 0, 0) : new Vector3(0, 0, -bow));
+      else { const out = new Vector3(mid.x, 0, mid.z); if (out.lengthSq() > 0.01) mid.add(out.normalize().multiplyScalar(bow)); }
+      return new QuadraticBezierCurve3(p, mid, q);
+    }
+    function drawLit() {
+      drop(lit);
+      if (flow) { flow.object.removeFromParent(); flow.object.geometry.dispose(); flow.object.material.dispose(); flow = null; }
+      const f = focus(), C = f ? conesOf(f) : null;
+      litPairs = !f ? [] : pairs.filter(([a, b]) => (C.past.has(a) && (b === f || C.past.has(b))) || (C.future.has(b) && (a === f || C.future.has(a))));
+      faint.material.opacity = f ? 0.04 : 0.14;
+      if (!litPairs.length) return;
+      const curves = litPairs.map(curveOf), plain = [[], []];
+      litPairs.forEach(([a, b], i) => {
+        const later = C.future.has(b), direct = a === f || b === f;
+        if (litPairs.length <= TUBES) add(new Mesh(new TubeGeometry(curves[i], 20, direct ? 0.1 : 0.05, 6), new MeshBasicMaterial({ color: later ? FUTURE : PAST, transparent: true, opacity: direct ? 0.95 : 0.6 })), lit);
+        else { const pts = curves[i].getPoints(12); for (let k = 0; k < 12; k++) plain[later ? 1 : 0].push(...pts[k].toArray(), ...pts[k + 1].toArray()); }
+      });
+      plain.forEach((pts, k) => { if (pts.length) add(lineOf(pts, k ? FUTURE : PAST, 0.7), lit); });
+      const run = Math.min(curves.length, 80), at = new Vector3();
+      flow = sparks(run * 2, (i, t) => curves[i % run].getPoint((t * 0.25 + Math.floor(i / run) * 0.5 + (i % run) * 0.137) % 1, at).toArray(), { color: "#ffffff", size: 3.6, opacity: 0.85 });
+      add(flow.object); flow.tick(0);
+    }
+
+    function drawNotes() {
+      const f = focus(), C = f ? conesOf(f) : null;
+      ids.forEach((id, i) => {
+        const mine = !C || id === f || C.past.has(id) || C.future.has(id), r = size(id) * (id === f ? 1.4 : mine ? 1 : 0.6) * (flat ? 0.75 : 1);
+        m.makeScale(r, r, r).setPosition(...now.get(id));
+        bodies.setMatrixAt(i, m);
+        if (!C) col.set(tone(id)); else if (id === f) col.set(theme.accent); else if (C.past.has(id)) col.set(PAST); else if (C.future.has(id)) col.set(FUTURE); else col.set(tone(id)).multiplyScalar(0.25);
+        bodies.setColorAt(i, col);
+      });
+      bodies.instanceMatrix.needsUpdate = true; if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true;
+      bodies.boundingSphere = null;
+      const a = faint.geometry.attributes.position;
+      pairs.forEach(([p, q], i) => { a.array.set(now.get(p), i * 6); a.array.set(now.get(q), i * 6 + 3); });
+      a.needsUpdate = true; faint.geometry.computeBoundingSphere();
+    }
+
+    const stat = () => (selected ? `${name(selected)} · ${plural(conesOf(selected).past.size, "note")} in its past · ${plural(conesOf(selected).future.size, "note")} in its future` : `${plural(ids.length, "dated note")} · ${plural(pairs.length, "link")} · ${daysApart(isoOf(from), isoOf(to))} days`);
+    const byWeight = list => [...list].sort((a, b) => importance(byId.get(b)) - importance(byId.get(a)));
+    function names() {
+      const f = focus(), C = f ? conesOf(f) : null, labels = [], lanes = [];
+      const note = (id, extra) => ({ text: clip(name(id), 28), at: now.get(id), dy: -16, run: () => open(id), title: `Open ${name(id)}`, ...extra });
+      if (f) {
+        labels.push(note(f, { text: clip(name(f), 34), strong: true, dy: -20 }));
+        for (const [list, color, dy] of [[G.older.get(f), PAST, 16], [G.newer.get(f), FUTURE, -16]]) for (const id of byWeight(list).slice(0, 4)) labels.push(note(id, { color, dy }));
+        if (!flat) {
+          if (C.past.size) labels.push({ text: `Rested on ${C.past.size}`, at: [0, -TOP, 0], dy: 16, color: PAST, strong: true });
+          if (C.future.size) labels.push({ text: `Could have touched ${C.future.size}`, at: [0, TOP, 0], dy: -16, color: FUTURE, strong: true });
+        }
+      }
+      periods.forEach((p, i) => labels.push({ text: p.text, at: periodAt[i], color: theme.muted, dy: flat && !tall ? 14 : 0 }));
+      // on a tall pane the lanes are narrower than their names: the names take three heights in turn
+      if (flat) flatL.lanes.forEach((lane, i) => { const t = -flatL.long / 2 - 0.6, c = lane.at; lanes.push({ text: clip(topic.get(lane.cluster) || "No topic", tall ? 12 : 22), at: tall ? [c, 0, t] : [t, 0, c - lane.width * 0.32], color: pal[lane.cluster % pal.length], ...(tall ? { dy: -(i % 3) * 22 } : { side: "right", dx: 12 }) }); });
+      else if (!f) for (const s of L.sectors.slice(0, 6)) labels.push({ text: clip(topic.get(s.cluster) || "No topic", 20), at: [Math.cos(s.angle) * SIZE * 0.95, TOP + 3, Math.sin(s.angle) * SIZE * 0.95], color: pal[s.cluster % pal.length] });
+      if (!f) for (const id of byWeight(ids).slice(0, 4)) labels.push(note(id));
+      labels.splice(f ? 1 : labels.length, 0, ...lanes);   // after the picked note's name, ahead of the names around it
+      frame.labels(labels);
+    }
+    // where the period dates go: down the left edge in 3D whichever way it is turned, along the top or left edge when flat
+    function placeDates() {
+      periods.forEach((p, i) => {
+        const at = periodAt[i];
+        if (flat) { const t = flatL.timeAt(p.day), c = -flatL.across / 2 - 0.7; at.splice(0, 3, ...(tall ? [flatL.across / 2 + 0.6, 0, t] : [t, 0, -c])); }
+        else at.splice(0, 3, -Math.cos(orbit.yaw) * SIZE * 1.1, heightAt(p.day), Math.sin(orbit.yaw) * SIZE * 1.1);
+      });
+    }
+
+    function say() {
+      const f = selected, nearest = (list, sign) => [...list].sort((a, b) => sign * (G.day.get(a) - G.day.get(b)))[0];
+      const before = f && nearest(G.older.get(f), -1), after = f && nearest(G.newer.get(f), 1), most = furthest();
+      frame.controls({
+        lines: f ? [`${clip(name(f), 40)} · ${dayLabel(isoOf(G.day.get(f)))}`] : ["Pick a note to open its cones"],
+        buttons: [
+          ...(before ? [{ label: "Earlier", title: `Step back to ${name(before)}`, run: () => open(before) }] : []),
+          ...(after ? [{ label: "Later", title: `Step on to ${name(after)}`, run: () => open(after) }] : []),
+          ...(f ? [{ label: "Clear", title: "Show every note", run: () => choose(null) }] : most ? [{ label: "Furthest reach", title: `Show ${name(most)}`, run: () => open(most) }] : []),
+          { label: orbit.tilted ? "Flat" : "Tilt", title: orbit.tilted ? "Lay it flat as a timeline" : "Stand it up: time runs upward", run: lift },
+        ],
+      });
+    }
+    const furthest = () => { const best = ids.reduce((a, b) => (a && conesOf(a).future.size >= conesOf(b).future.size ? a : b), null); return best && conesOf(best).future.size ? best : null; };
+
+    function paint() { drawLit(); drawNotes(); names(); frame.stat(stat()); say(); }
+    // send every note to where the layout now wants it
+    function move() {
+      L = conesLayout(data.nodes, G, selected);
+      travel = { start: performance.now(), from: new Map(ids.map(id => [id, [...now.get(id)]])) };
+      dust.object.visible = !flat;
+      drawCones(); invalidate();
+    }
+    function step() {
+      if (!travel) return;
+      const k = quiet ? 1 : Math.min(1, (performance.now() - travel.start) / TRAVEL), e = k * k * (3 - 2 * k), goal = wanted();
+      for (const id of ids) { const a = travel.from.get(id), b = goal.get(id), p = now.get(id); for (let i = 0; i < 3; i++) p[i] = a[i] + (b[i] - a[i]) * e; }
+      if (k >= 1) travel = null;
+      drawLit(); drawNotes();
+      if (travel) invalidate();
+    }
+    function choose(id) { selected = id && G.day.has(id) ? id : null; hovered = null; move(); paint(); }
+    function open(id) { choose(id); onOpen(id); }
+
+    const reachMost = furthest();
+    frame.explain({
+      plain: "Time runs upward: each note sits at the day it was written, with more room where more was written. Pick one and it moves to the middle. Below it, inside the blue cone, are the notes it could have rested on; above, in the amber cone, those it could have touched.",
+      about: "A link counts only between notes of different days, followed in one direction through time. A note with a small past was written with little to build on; link it to the earlier notes it used.",
+      legend: [{ color: PAST, text: "what it rested on" }, { color: FUTURE, text: "what it could have touched" }, { color: theme.muted, text: "a dot: a note, bigger with more links" }],
+      insights: reachMost ? [{ text: `${clip(name(reachMost), 40)} reaches the most: ${plural(conesOf(reachMost).future.size, "note")} in its future.`, label: "Show it", run: () => open(reachMost) }] : [],
+    });
+    drop(shell); drawScale(); drawCones(); placeDates(); dust.object.visible = !flat; paint();
+
+    return {
+      targets: () => ids.map(id => ({ at: now.get(id), r: size(id), key: { kind: "note", id, tip: `${name(id)} · ${byId.get(id).born}` } })),
+      tick(t) { dust.tick(t); if (flow) flow.tick(t); },
+      frame() { step(); placeDates(); },
+      click(k) { if (k.kind === "note") open(k.id); },
+      hover(k) { const h = k && k.kind === "note" ? k.id : null; if (h !== hovered) { hovered = h; if (!selected) { drawLit(); drawNotes(); names(); } } },
+      update(next) { if ("selected" in next && next.selected !== selected) choose(next.selected); },
+      relabel() { flat = !orbit.tilted; drawScale(); move(); placeDates(); paint(); },
+      fits: aspect => (aspect < 1) === tall,
+      // flat on a tall pane, the lanes' names stand in three rows above them: that much more is framed
+      keep: () => (flat && tall ? [[0, 0, -flatL.long / 2 - flatL.long * 0.13]] : []),
+      stat,
+      today: () => { const best = furthest(); return best ? { text: `${name(best)} reaches the most: ${plural(conesOf(best).future.size, "note")} in its future`, label: "Show it", run: () => { choose(best); invalidate(); } } : null; },
+      api: { layout: () => L, graph: () => G, cones: id => conesOf(id), selected: () => selected, notes: () => ids, pos: () => Object.fromEntries(now), settled: () => !travel, lit: () => (selected ? litPairs.length : 0), walls: () => shell.children.filter(o => o.isMesh).length, curves: () => lit.children.length, coneRadius },
+      dispose() { drop(lit); drop(shell); drop(scale); },
+    };
+  },
+};

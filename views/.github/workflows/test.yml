@@ -1,0 +1,31 @@
+# The tests, on every pull request (its checks show on the PR before merging) and every push to main.
+# The runner has Chrome; if it ever doesn't, the page test fails instead of skipping (tests/cdp.cjs reads CI).
+name: Test
+on:
+  pull_request:
+  push:
+    branches: [main]
+# The tests run in 8 parts side by side (tests/run.js --shard; test_runner.js checks none is dropped). One test at a time
+# in each part: the runner's 4 cores go to its one Chrome.
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test -- --jobs=1 --shard=${{ matrix.shard }}/8
+  # one name for "the tests passed", whatever the number of parts
+  tests:
+    if: always()
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.test.result }}" = "success"
