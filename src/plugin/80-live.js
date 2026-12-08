@@ -124,7 +124,7 @@ function liveMerge(app, data, since) {
     n.inlinks = inl.get(n.id) || 0; n.outlinks = outl.get(n.id) || 0; n.isolated = !deg.has(n.id);
     n.age = contentAge(app, n.id, n.age);   // real edits since the analysis count ("stale" goes away when you edit); bulk touches don't
     const f = fileIn(vault, n.id);   // tasks checked off or added since the analysis (the run counts "- [ ]" lines the same way)
-    if (f instanceof TFile && (!since || f.stat.mtime > since)) n.tasks = ((cache.getFileCache(f) || {}).listItems || []).filter(li => li.task === " ").length;
+    if (f instanceof TFile && (!since || f.stat.mtime > since)) n.tasks = VGRules.isChecklist(n) ? 0 : ((cache.getFileCache(f) || {}).listItems || []).filter(li => li.task === " ").length;
   }
   for (const n of added) {   // a new note joins its neighbours' most common cluster
     const votes = {};
