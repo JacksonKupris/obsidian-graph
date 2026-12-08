@@ -2,7 +2,7 @@
   const ctx = () => ({
     api, data: DATA,
     ask: opts.ask || ((t, x, ok) => dialog(t, x, ok)),
-    input: opts.input || ((t, x, ph, ok) => dialog(t, x, ok || "OK", ph || "Reason")),
+    input: opts.input || ((t, x, ph, ok, check) => dialog(t, x, ok || "OK", ph || "Reason", undefined, false, check)),
     done: (msg, undo) => { toast(msg, undo); if (opts.onDone) opts.onDone(msg); },
     fail: msg => toast(msg, null, true),
     chooseFolder: it => chooseFrom(`File “${it.title}”`, "Filter folders", folderChoices()),

@@ -54,6 +54,7 @@ const steps = [
   ["test_hidden_notes.js", [path.join(__dirname, "test_hidden_notes.js"), ...env.args]],
   ["test_today_picks.js", [path.join(__dirname, "test_today_picks.js"), ...env.args]],
   ["test_design_rules_graph.js", [path.join(__dirname, "test_design_rules_graph.js"), ...env.args]],
+  ["test_no_missing_functions.js", [path.join(__dirname, "test_no_missing_functions.js"), ...env.args]],
   ["test_split_plugin.js", [path.join(__dirname, "test_split_plugin.js"), ...env.args]],
   ["test_hq_round.js", [path.join(__dirname, "test_hq_round.js"), ...env.args]],
   ["test_hq_kit.js", [path.join(__dirname, "test_hq_kit.js"), ...env.args]],

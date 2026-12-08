@@ -6,6 +6,34 @@ const { Plugin, ItemView, MarkdownView, Notice, PluginSettingTab, Setting, Platf
 // One way to look up a note, read its frontmatter and read a JSON file. fileIn gives a note or null, whatever else is at the path.
 const fileIn = (vault, p) => { const f = vault.getAbstractFileByPath(normalizePath(p)); return f instanceof TFile ? f : null; };
 const fmIn = (cache, file) => (cache.getFileCache(file) || {}).frontmatter;
+// The two boxes every surface of the plugin asks with. Each answers before it closes: close() runs onClose at once, and a
+// promise keeps its first answer, so closing first turns every OK into a Cancel.
+function confirmModal(app, title, text, ok) {
+  return new Promise(resolve => {
+    const { Modal } = require("obsidian"), m = new Modal(app);
+    m.titleEl.setText(title); m.contentEl.createEl("p", { text });
+    const row = m.contentEl.createDiv({ cls: "modal-button-container" });
+    row.createEl("button", { text: "Cancel" }).onclick = () => { resolve(false); m.close(); };
+    row.createEl("button", { text: ok || "Do it", cls: "mod-cta" }).onclick = () => { resolve(true); m.close(); };
+    m.onClose = () => resolve(false); m.open();
+  });
+}
+// check(value) -> what is wrong with it, or "": a refused value keeps the box open and says why
+function inputModal(app, title, text, placeholder, ok, check) {
+  return new Promise(resolve => {
+    const { Modal } = require("obsidian"), m = new Modal(app);
+    m.titleEl.setText(title); m.contentEl.createEl("p", { text });
+    const input = m.contentEl.createEl("input", { type: "text", attr: { placeholder: placeholder || "" } }); input.style.width = "100%";
+    const wrong = m.contentEl.createEl("p", { text: "", attr: { role: "alert" } });
+    const row = m.contentEl.createDiv({ cls: "modal-button-container" });
+    const take = () => { const value = input.value.trim(), why = value && check ? check(value) : ""; if (why) { wrong.setText(why); input.focus(); return; } resolve(value); m.close(); };
+    row.createEl("button", { text: "Cancel" }).onclick = () => { resolve(null); m.close(); };
+    row.createEl("button", { text: ok || "OK", cls: "mod-cta" }).onclick = take;
+    input.addEventListener("keydown", e => { if (e.key === "Enter") take(); });
+    m.onClose = () => resolve(null); m.open(); setTimeout(() => input.focus(), 0);
+  });
+}
+
 const VIEW_TYPE = "vault-graph";
 const LOCAL_TYPE = "vault-graph-local";
 const HQ_TYPE = "vault-graph-hq";   // Vault HQ: the vault's home screen (src/hq.js)

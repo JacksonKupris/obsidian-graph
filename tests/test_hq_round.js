@@ -32,6 +32,21 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     check(!(await ev(`window.__log.some(x => x[0] === "capture")`)), "searching added a task");
     check(await inside(), "after a search the keyboard fell to the page");
 
+    // a day the box can't read keeps it open, says so, and takes the next try
+    {
+      await ev(`window.vaultHQ.setScreen("today")`); await sleep(200);
+      const found = await ev(`(async () => { for (const row of document.querySelectorAll(".vg-hq-main .vg-hq-item")) { row.click(); await new Promise(r => setTimeout(r, 60));
+        const more = document.querySelector(".vg-hq-panel details:not([open]) > summary"); if (more) more.click();
+        const b = [...document.querySelectorAll(".vg-hq-panel button")].find(x => x.textContent.startsWith("Pick a day")); if (b) { window.__log.length = 0; b.click(); return 1; } } return 0; })()`);
+      check(found, "no row offers 'Pick a day'");
+      const typeDay = async v => { await ev(`(() => { const i = document.querySelector(".vg-hq-dialog input"); i.focus(); i.value = ${JSON.stringify(v)}; })()`); await key("Enter"); await sleep(150); };
+      await sleep(150); await typeDay("banana");
+      check(await ev(`!!document.querySelector(".vg-hq-dialog input")`), "a wrong date closed the box");
+      check(await ev(`/isn.t a day/.test((document.querySelector(".vg-hq-dialog") || {}).textContent || "")`), "the box doesn't say what was wrong");
+      await typeDay("2 weeks");
+      check(await ev(`!document.querySelector(".vg-hq-dialog") && window.__log.some(x => x[0] === "mark" && /^until:/.test(x[2]))`), "a good date after a wrong one was not taken");
+    }
+
     // a filter keeps the keyboard
     await ev(`window.vaultHQ.setScreen("work")`);
     check(await press("Needs approval"), "no approval filter");
