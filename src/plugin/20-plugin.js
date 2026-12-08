@@ -89,6 +89,10 @@ module.exports = class VaultGraphPlugin extends Plugin {
       this.registerEvent(this.app.workspace.on("file-open", file => { if (!file) return; this.cacheStale = true; clearTimeout(this.hqTimer); this.hqTimer = setTimeout(() => this.refreshHQViews(), 800); }));
       this.addCommand({ id: "open-journal", name: "Open today's journal", callback: () => this.openDaily() });
       this.addCommand({ id: "capture-task", name: "Capture a task", callback: captureFrom("task") });
+      // "Cancel task" for the line being edited: a command (give it a hotkey) and the editor's right-click menu
+      const cancelAt = (editor, check) => { const n = editor.getCursor().line, next = VGRules.cancelLine(editor.getLine(n)); if (next === null) return false; if (!check) editor.setLine(n, next); return true; };
+      this.addCommand({ id: "cancel-task", name: "Cancel task on this line", editorCheckCallback: (checking, editor) => cancelAt(editor, checking) });
+      this.registerEvent(this.app.workspace.on("editor-menu", (menu, editor) => { if (cancelAt(editor, true)) menu.addItem(i => i.setTitle("Cancel task").setIcon("x").onClick(() => cancelAt(editor))); }));
       this.addCommand({ id: "capture-note", name: "Capture a note", callback: captureFrom("note") });
       this.addCommand({ id: "hq-palette", name: "Find or do anything (HQ)", callback: async () => { const leaf = await this.openHQ(); if (leaf.view.handle) leaf.view.handle.palette(); } });
       this.addRibbonIcon("layout-dashboard", "Open Vault HQ", () => this.openHQ());
