@@ -487,7 +487,7 @@ const VGRules = (() => {
   const taskField = (line, key, value) => new RegExp(`\\[${key}::`).test(line) ? line : `${String(line).replace(/\s+$/, "")} [${key}:: ${value}]`;
   // a task's words without its inline fields, links as their text, bold and code marks gone
   const stripAnsi = t => String(t).replace(/\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007]*(?:\u0007|\u001b\\))/g, "");
-  const plainTask = t => VGShared.plainLinks(stripAnsi(t).replace(/\[[\w-]+::[^\]]*\]/g, "").replace(/✅ ?\d{4}-\d{2}-\d{2}/g, "")).replace(/\*\*|__|`/g, "").replace(/\s+/g, " ").trim();
+  const plainTask = t => VGShared.plainLinks(stripAnsi(t).replace(/<!--[\s\S]*?(-->|$)/g, "").replace(/\[[\w-]+::[^\]]*\]/g, "").replace(/✅ ?\d{4}-\d{2}-\d{2}/g, "")).replace(/\*\*|__|`/g, "").replace(/\s+/g, " ").trim();
   const inlineField = (t, key) => { const m = String(t).match(new RegExp(`\\[${key}::\\s*([^\\]]*)\\]`)); return m ? m[1].trim() : ""; };
   // frontmatter as plain values: scalars and lists, enough for type, status, dates and tags
   function frontOf(text) {
@@ -670,7 +670,7 @@ const VGRules = (() => {
         hq.projects.push({ path: f.path, name, kind: PROJECT_TYPES[projectType(fm)], title: codeNameWords(titleOf(f.text, f.path).replace(/^(Scope of Work|User Story)\s*[—–:-]\s*/i, "")),
         status: String(fm.status || "").toLowerCase(), group: statusGroup(fm.status), summary: scopeSummary(f.text), estimate: scopeEstimate(f.text), created: String(fm.created || ""),
         tags, systems, tasks, chunks: recallChunks(f.text), parents: references(fm.parent || fm["Parent task"]), related: references(fm.related),
-        updated: String(fm.updated || fm.modified || fm.created || "") });
+        updated: String(fm.updated || fm.modified || fm.created || ""), next: plainTask(fm.next || "") });
       }
       else if (kind === "inbox") hq.inbox.push({ path: f.path, name, title: titleOf(f.text, f.path), status: String(fm.status || "").toLowerCase() });
       else if (kind === "backlog") tasksIn(f.text).filter(t => t.mark === " ").forEach(t => hq.backlog.push({ path: f.path, ...t }));

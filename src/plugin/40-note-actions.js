@@ -294,6 +294,7 @@
       focusNow: () => this.focusNow || null,
       resolveLink: (target, from) => { const f = this.app.metadataCache.getFirstLinkpathDest(target, from || ""); return f ? f.path : null; },
       hqFocus: keys => this.hqFocus(keys),
+      setProjectNext: (notePath, text) => this.setProjectNext(notePath, text),
       hqSession: (day, minutes, project) => this.updateShared(sh => { sh.review = sh.review || {}; sh.review.sessions = VGRules.sessionAdded(sh.review, day, minutes); if (project) sh.review.sessionFor = { ...(sh.review.sessionFor || {}), [project]: VGRules.projectMinutes(sh.review, project) + minutes }; return sh; }),
       readNote: async notePath => { const f = this.fileAt(notePath); if (!(f instanceof TFile)) throw new Error("missing note"); return this.app.vault.cachedRead(f); },
       hqHome: hidden => this.updateShared(sh => { sh.review = sh.review || {}; sh.review.hqHome = hidden; return sh; }),
