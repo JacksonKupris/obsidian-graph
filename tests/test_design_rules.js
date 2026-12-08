@@ -12,7 +12,7 @@ const env = require("./env"), RULES = require("./design_rules");
     check(RULES.length >= 7, "the rulebook shrank to " + RULES.length + " rules");
     for (const screen of ["today", "work", "past"]) for (const [w, mobile] of [[390, true], [820, false], [1500, false]]) {
       await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: 900, deviceScaleFactor: 1, mobile });
-      await tab.ev(`(() => { window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: {}, mobile: ${mobile} }); window.vaultHQ.setScreen(${JSON.stringify(screen)}); })()`);
+      await tab.ev(`(() => { window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { hqFocus: async () => {} }, mobile: ${mobile} }); window.vaultHQ.setScreen(${JSON.stringify(screen)}); })()`);
       await sleep(150);
       check(await tab.ev(`document.querySelectorAll(".vg-hq button").length > 3`), `${screen} at ${w}px drew nothing to check`);   // a rule over an empty page passes for nothing
       for (const r of RULES) { const bad = await tab.ev(r.js); if (bad.length > r.max) check(false, `${r.id} (${r.from}) on ${screen} ${w}px: ${bad.join(", ")}`); }

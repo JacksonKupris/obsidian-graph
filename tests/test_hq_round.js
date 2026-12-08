@@ -80,6 +80,13 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     }
     await ev(`(() => { const s = document.querySelector(".vg-hq-picker"); s.value = "list"; s.onchange(); })()`);
 
+    // Jump back in opens the note itself, and an approval says how long and offers the request
+    await ev(`window.vaultHQ.setScreen("today"); DATA.hq.recent = [{ path: "Notes/Printer Fault.md", title: "Printer Fault" }]; window.vaultHQ.update(DATA)`);
+    check(await ev(`(() => { const b = [...document.querySelectorAll(".vg-hq-panel button")].find(x => x.textContent === "Printer Fault"); if (!b) return false; window.__log && (window.__log.length = 0); b.click(); return true; })()`), "no Jump back in list");
+    check(await ev(`!!window.__log && window.__log.some(x => x[0] === "open" && x[1] === "Notes/Printer Fault.md")`), "a recent note does not open in one press");
+    const waits = await ev(`(() => { const h = [...document.querySelectorAll(".vg-hq-panel h4, .vg-hq-panel h2, .vg-hq-panel h3")].find(x => /Waiting on approval/.test(x.textContent)); if (!h) return null; return [...document.querySelectorAll(".vg-hq-panel .vg-hq-item")].filter(r => !r.closest("details")).map(r => !![...r.querySelectorAll("button")].find(b => b.textContent === "Copy request")); })()`);
+    check(!waits || waits.length > 0 && waits.every(Boolean), `an approval row has no request button: ${waits}`);
+
     // at most a few buttons before "More", none cut off
     await ev(`document.querySelector(".vg-hq-main .vg-hq-item").click()`);
     check(await ev(`document.querySelector(".vg-hq-panel > .vg-hq-acts").children.length <= 4`), "the panel shows every action at once");

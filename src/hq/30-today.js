@@ -39,12 +39,17 @@
     card.append(fold("pilemore", "More", more));
     return [card];
   }
+  const approvalRow = p => {
+    const it = asItem(p), since = String(p.updated || p.created || "").slice(0, 10), ask = actionsFor(it).find(a => a[0] === "Copy approval request");
+    return row(it, { sub: p.approver ? `Waiting on ${p.approver}` : "", right: since ? `updated ${agoWords(daysAgo(since))}` : "", action: ask ? ["Copy request", ask[2]] : undefined });
+  };
+  const allApprovals = n => (n > 3 ? [button(`All ${n}`, () => { workOnly = "approval"; setScreen("work"); }, { link: true, key: "allapprovals" })] : []);
   const planned = p => [...(p.picks.length ? [heading("Plan today"), ...pickRows(p)] : []), ...pileParts(p.pile)];
   const DRAW = {
     list: p => [place("today", [heading("Today", p.mine.length), ...mineRows(p)]), place("done", doneFold(p)), ...planned(p)],
     day: p => {
-      const waiting = projects().filter(x => waitingOn(x) && inSystem(x)).map(asItem);   // listed here, so not beside it too
-      return [heading("1. Waiting on approval", waiting.length), ...(waiting.length ? [...waiting.slice(0, 3).map(it => row(it, { sub: "" })), ...(waiting.length > 3 ? [button(`All ${waiting.length}`, () => { workOnly = "approval"; setScreen("work"); }, { link: true, key: "allapprovals" })] : [])] : [empty("Nothing waits for approval. ", ["Go to Work", () => setScreen("work")])]),
+      const waiting = projects().filter(x => waitingOn(x) && inSystem(x));   // listed here, so not beside it too
+      return [heading("1. Waiting on approval", waiting.length), ...(waiting.length ? [...waiting.slice(0, 3).map(approvalRow), ...allApprovals(waiting.length)] : [empty("Nothing waits for approval. ", ["Go to Work", () => setScreen("work")])]),
         place("today", [heading("2. Plan", p.mine.length), ...mineRows(p)]), ...planned(p),
         heading("3. Wrap up", p.done.length), ...(p.done.length ? p.done.map(doneRow) : [empty("Nothing finished yet. ", ["Clear a few older tasks", () => clearSome(p.pile)])])];
     },
@@ -88,8 +93,7 @@
   function sideLists() {
     const out = [], wait = layout === "day" ? [] : projects().filter(x => waitingOn(x) && inSystem(x)), needs = LIST.filter(it => it.group === "needs" && it.kind !== "approval" && inSystem(it));
     if (wait.length) {
-      out.push(heading("Waiting on approval", wait.length), ...wait.slice(0, 3).map(p => row(asItem(p), { sub: "", right: p.created ? `created ${agoWords(daysAgo(p.created))}` : "" })));
-      if (wait.length > 3) out.push(button(`All ${wait.length}`, () => { workOnly = "approval"; setScreen("work"); }, { link: true, key: "allapprovals" }));
+      out.push(heading("Waiting on approval", wait.length), ...wait.slice(0, 3).map(approvalRow), ...allApprovals(wait.length));
     }
     if (needs.length) {
       // a dated series ("Backlog Reconciliation 2026-12-04") shows its newest; the older ones wait under "more"
@@ -99,5 +103,7 @@
       const rows = [...newest.map(({ it, n }) => row(it, { sub: n ? `${it.why || ""} · ${n} older` : it.why })), ...older.map(it => row(it, { sub: it.why }))];
       out.push(fold("needs", `Needs you (${needs.length})`, rows));   // housekeeping: a count until you open it
     }
+    const recent = api.openNote ? DATA.hq.recent || [] : [];
+    if (recent.length) out.push(heading("Jump back in"), ...recent.map(n => button(n.title, () => api.openNote(n.path), { link: true, key: `recent|${n.path}` })));
     return out;
   }

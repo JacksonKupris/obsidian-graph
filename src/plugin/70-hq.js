@@ -81,7 +81,9 @@
       if (dir && await io.exists(dir)) for (const p of (await io.list(dir)).files.filter(x => x.endsWith(".json")))
         { const json = await this.readJson(p); if (json) files.push({ path: p, json }); }   // none: a record being written
     } catch (e) { /* no run records on this device */ }
-    return VGRules.hqGather(files, { today: day });
+    const hq = VGRules.hqGather(files, { today: day }), ws = this.app.workspace;
+    hq.recent = VGRules.recentNotes((ws.getLastOpenFiles ? ws.getLastOpenFiles() : []).filter(p => this.fileAt(p)), { day });
+    return hq;
   }
   // The status bar's next step and where it leads
   nextStepSoon(ms = 1500) { if (!this.nextEl) return; clearTimeout(this.nextTimer); this.nextTimer = setTimeout(() => this.updateNextStep(), ms); }

@@ -4,6 +4,8 @@
 // every page that test_design.js opens is held to it.
 const label = `(e => (typeof e.className === "string" && e.className) || e.tagName)`;
 module.exports = [
+  { id: "one-main-button", from: "Linear and Notion: one loud action per screen", max: 1, js: `[...document.querySelectorAll(".vg-hq .is-primary")].filter(e => e.getBoundingClientRect().width && !e.closest("details:not([open]), .vg-hq-dialog")).map(e => e.textContent)` },
+  { id: "short-side-column", from: "Superhuman and Linear: the side column is a glance, not a second list", max: 8, js: `[...document.querySelectorAll(".vg-hq-panel:not(.is-open) .vg-hq-item")].filter(e => e.getBoundingClientRect().width && !e.closest("details:not([open])")).map(e => "row")` },
   { id: "no-sideways-scroll", from: "every responsive site", max: 0, js: `document.documentElement.scrollWidth > innerWidth + 1 ? ["page"] : []` },
   { id: "touch-target", from: "Apple HIG and Material: big enough to hit", max: 0, js: `(min => [...document.querySelectorAll("button, select, a[href], input:not([type=hidden])")].filter(e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width && s.visibility !== "hidden" && r.height < min && r.width < min; }).map(${label}).slice(0, 8))(innerWidth < 600 ? 28 : 20)` },
   { id: "readable-text", from: "Stripe and GitHub: nothing under 11px", max: 0, js: `[...document.querySelectorAll("body *")].filter(e => [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim()) && e.getBoundingClientRect().width && parseFloat(getComputedStyle(e).fontSize) < 11).map(${label}).slice(0, 8)` },

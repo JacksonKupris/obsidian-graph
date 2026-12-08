@@ -26,5 +26,8 @@ try {
   check(/^Overdue/.test(picks[0].why) && picks[1].why === "Due today" && picks[2].why === "High priority" && picks[3].why === "In your last standup's plan" && /^Left open/.test(picks[4].why), `each says why: ${picks.map(p => p.why)}`);
   check(R.todayPicks(list, { day }).length === 3, "three at most");
   check(R.plainTask("renew the thing ⏫ 📅 2026-12-08 [priority:: high]") === "renew the thing", `marks stay out of the title: "${R.plainTask("renew the thing ⏫ 📅 2026-12-08 [priority:: high]")}"`);
+  // Jump back in: the notes you opened last, without today's journal (it has its own button) or the vault's plumbing
+  const recent = R.recentNotes(["Daily/2026/12-December/Journal/2026-12-08.md", "Systems/Kiosk/Printer Fault.md", "_templates/Note.md", "Systems/Kiosk/Printer Fault.md", "a.png", ".trash/x.md", "B.md", "C.md", "D.md", "E.md", "F.md"], { day });
+  check(recent.map(r => r.title).join() === "Printer Fault,B,C,D,E", `five real notes, newest first: ${recent.map(r => r.title)}`);
 } catch (e) { fails.push("crashed: " + e.message); }
 finish(fails, "Today suggests only what you decided: due, priority, urgent, planned, left open", "today picks");
