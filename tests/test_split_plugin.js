@@ -48,6 +48,25 @@ async function start(which, hqEnabled, data, running) {
     check(build.buildHQPlugin(env.rules)["main.js"].startsWith('var VG_PART = "hq";'), "the HQ build says it is HQ before any code reads it");
     const late = await start("hq", false, null, true);
     check(late.restarts.join(" | ") === "off jk-vault-graph | on jk-vault-graph, HQ enabled: true", `turned on while Vault Graph runs, it restarts it: ${late.restarts.join(" | ")}`);
+    // HQ ships without the graph's drawing code (step 2c), and nothing it keeps asks for a name only that code declares.
+    // mountVaultGraph is the one allowed: it is only called from graph views, blocks and the self-test, which HQ never registers.
+    const hqMain = out["main.js"], graphMain = build.buildPlugin(env.rules)["main.js"];
+    check(hqMain.length < graphMain.length / 2 && !/function mountVaultGraph\b/.test(hqMain) && /function mountVaultGraph\b/.test(graphMain), `Vault HQ leaves the graph code out: ${hqMain.length} of ${graphMain.length} characters`);
+    const acorn = require("acorn"), fs = require("fs"), path = require("path");
+    const topNames = src => acorn.parse(src, { ecmaVersion: "latest" }).body.flatMap(n => (n.type === "VariableDeclaration" ? n.declarations.map(d => d.id.name) : n.id ? [n.id.name] : [])).filter(Boolean);
+    const graphOnly = [...topNames(fs.readFileSync(path.join(__dirname, "..", "node_modules", "vault-graph-views", "dist", "vault-graph-views.js"), "utf8")), ...topNames(build.viewSource())];
+    check(graphOnly.includes("mountVaultGraph"), `the renderer's names were read: ${graphOnly.slice(0, 8)}`);
+    const asked = new Set(), known = new Set(topNames(hqMain));
+    (function walk(n) {
+      if (!n || typeof n.type !== "string") return;
+      if (n.type === "Identifier") asked.add(n.name);
+      for (const [k, v] of Object.entries(n)) {
+        if ((k === "property" && n.type === "MemberExpression" && !n.computed) || (k === "key" && !n.computed && !n.shorthand)) continue;
+        if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === "object") walk(v);
+      }
+    })(acorn.parse(hqMain, { ecmaVersion: "latest" }));
+    const missing = graphOnly.filter(name => name !== "mountVaultGraph" && name.length > 2 && asked.has(name) && !known.has(name));
+    check(!missing.length, `Vault HQ uses names it no longer has: ${missing}`);
     let themed = 0;
     const apply = both.plugin.settings; apply.themeObsidian = true;
     document.body.style.setProperty = () => { themed++; };
