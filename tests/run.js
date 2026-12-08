@@ -50,6 +50,7 @@ const steps = [
   ["test_task_source.js", [path.join(__dirname, "test_task_source.js"), ...env.args]],
   ["test_escape_timelapse.js", [path.join(__dirname, "test_escape_timelapse.js"), ...env.args]],
   ["test_tour_waits.js", [path.join(__dirname, "test_tour_waits.js"), ...env.args]],
+  ["test_checklists.js", [path.join(__dirname, "test_checklists.js"), ...env.args]],
   ["test_dialog_a11y.js", [path.join(__dirname, "test_dialog_a11y.js"), ...env.args]],
   ["test_panel_focus.js", [path.join(__dirname, "test_panel_focus.js"), ...env.args]],
   ["test_wording_units.js", [path.join(__dirname, "test_wording_units.js"), ...env.args]],
