@@ -487,7 +487,7 @@ const VGRules = (() => {
   const taskField = (line, key, value) => new RegExp(`\\[${key}::`).test(line) ? line : `${String(line).replace(/\s+$/, "")} [${key}:: ${value}]`;
   // a task's words without its inline fields, links as their text, bold and code marks gone
   const stripAnsi = t => String(t).replace(/\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007]*(?:\u0007|\u001b\\))/g, "");
-  const plainTask = t => VGShared.plainLinks(stripAnsi(t).replace(/\[[\w-]+::[^\]]*\]/g, "").replace(/✅ ?\d{4}-\d{2}-\d{2}/g, "")).replace(/\*\*|__|`/g, "").replace(/\s+/g, " ").trim();
+  const plainTask = t => VGShared.plainLinks(stripAnsi(t).replace(/<!--[\s\S]*?(-->|$)/g, "").replace(/\[[\w-]+::[^\]]*\]/g, "").replace(/✅ ?\d{4}-\d{2}-\d{2}/g, "")).replace(/\*\*|__|`/g, "").replace(/\s+/g, " ").trim();
   const inlineField = (t, key) => { const m = String(t).match(new RegExp(`\\[${key}::\\s*([^\\]]*)\\]`)); return m ? m[1].trim() : ""; };
   // frontmatter as plain values: scalars and lists, enough for type, status, dates and tags
   function frontOf(text) {
@@ -670,7 +670,7 @@ const VGRules = (() => {
         hq.projects.push({ path: f.path, name, kind: PROJECT_TYPES[projectType(fm)], title: codeNameWords(titleOf(f.text, f.path).replace(/^(Scope of Work|User Story)\s*[—–:-]\s*/i, "")),
         status: String(fm.status || "").toLowerCase(), group: statusGroup(fm.status), summary: scopeSummary(f.text), estimate: scopeEstimate(f.text), created: String(fm.created || ""),
         tags, systems, tasks, chunks: recallChunks(f.text), parents: references(fm.parent || fm["Parent task"]), related: references(fm.related),
-        updated: String(fm.updated || fm.modified || fm.created || "") });
+        updated: String(fm.updated || fm.modified || fm.created || ""), next: plainTask(fm.next || "") });
       }
       else if (kind === "inbox") hq.inbox.push({ path: f.path, name, title: titleOf(f.text, f.path), status: String(fm.status || "").toLowerCase() });
       else if (kind === "backlog") tasksIn(f.text).filter(t => t.mark === " ").forEach(t => hq.backlog.push({ path: f.path, ...t }));
@@ -1436,11 +1436,11 @@ const VGRules = (() => {
   const STANDUP_HOUR = 16;
   function hqNextStep(o) {
     const { list = [], review, day, hour = 12, done = 0, standup = false, session = null } = o, focus = hqFocusItems(list, review, day), today = list.filter(i => i.group === "today"), needs = list.filter(i => i.group === "needs");
-    if (session) return { key: "session", label: `Back to: ${session.title}`, screen: "session", target: ".vg-hq-session-acts [data-act='main']" };
+    if (session) return { key: "session", label: `Back to: ${session.title}`, screen: "today", target: ".vg-hq-session-acts [data-act='main']" };
     const job = needs.find(i => i.kind === "job"); if (job) return { key: "job", label: `Check ${job.title}`, screen: "needs", target: `.vg-hq-item[data-key^='job|']` };
-    if (hour >= STANDUP_HOUR && done > 0 && !standup && H.standups !== "if_any") return { key: "standup", label: "Start today's standup", screen: "wrap", target: "[data-makestandup]" };
+    if (hour >= STANDUP_HOUR && done > 0 && !standup && H.standups !== "if_any") return { key: "standup", label: "Start today's standup", screen: "today", target: "[data-makestandup]" };
     if (focus.length) return { key: "do", label: `Focus on: ${focus[0].title}`, screen: "today", target: ".vg-hq-next [data-session]" };
-    if (hour >= STANDUP_HOUR && done > 0) return { key: "wrap", label: "Wrap up today", screen: "wrap", target: "[data-makestandup]" };
+    if (hour >= STANDUP_HOUR && done > 0) return { key: "wrap", label: "Wrap up today", screen: "today", target: "[data-makestandup]" };
     if (today.length) return { key: "plan", label: "Pick today's focus", screen: "today", target: ".vg-hq-next .vg-hq-star" };
     if (needs.length) return { key: "needs", label: `Clear Needs you (${needs.length})`, screen: "needs", target: ".vg-hq-sec .vg-hq-item[data-key]" };
     return { key: "capture", label: "Capture what's next", screen: "today", target: ".vg-hq-captureinput" };
@@ -1528,14 +1528,14 @@ const VGRules = (() => {
     { since: "0.6.44", text: "Plan items you finished stay finished when the next standup repeats them, listed under the plan with a way back", to: { screen: "today" } },
     { since: "0.6.43", text: "Views: lenses, scenes and maps are one menu now, grouped by what you want to know", to: { graph: {} } },
     { since: "0.6.43", text: "Vitals says what's piling up, which notes name an old version, and how full Sync is", to: { screen: "home" } },
-    { since: "0.6.43", text: "Recent changes: every change you can still undo, even after a restart", to: { screen: "changes" } },
+    { since: "0.6.43", text: "Recent changes: every change you can still undo, even after a restart", to: { screen: "today" } },
     { since: "0.6.43", text: "Control chart: is this week really different, or normal variation?", to: { graph: { lens: "control" } } },
     { since: "0.6.43", text: "Attention: how many topics your week really went to", to: { graph: { lens: "attention" } } },
     { since: "0.6.43", text: "Version drift: notes naming a version you don't run", to: { graph: { lens: "drift" } } },
     { since: "0.6.43", text: "Flow: which open tasks are already unusually old", to: { graph: { lens: "flowlens" } } },
     { since: "0.6.42", text: "Hierarchy: two-way links, and a parent for notes with no way up", to: { graph: { lens: "twoway" } } },
     { since: "0.6.42", text: "Stale notes: one view for old notes, and which to review first", to: { graph: { lens: "stale" } } },
-    { since: "0.6.41", text: "Sweep: subtasks stay with their tasks, Move sends them to a project, leftovers get their own group", to: { screen: "sweep" } },
+    { since: "0.6.41", text: "Sweep: subtasks stay with their tasks, Move sends them to a project, leftovers get their own group", to: { screen: "today" } },
   ];
   const versionAfter = (a, b) => { const x = String(a).split(".").map(Number), y = String(b || "0").split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
   const newsSince = seen => NEWS.filter(n => versionAfter(n.since, seen));

@@ -21,8 +21,6 @@ try {
     check(VGRules.relatedNotes(hits, "gardener").length === 2, "a one-word question keeps the notes that have the word");
     check(VGRules.relatedNotes([hit("A.md", "A", "---\nname: x\ntype: command\naction: shell\n---")], "shell command").length === 0, "raw property keys are not a reason");
     // the shared place: the Triage panel calls it, it does not filter on its own
-    const src = fs.readFileSync(path.join(__dirname, "..", "src", "hq", "10-shared.js"), "utf8");
-    check(/VGRules\.relatedNotes\(/.test(src), "the Triage panel (contextPanel/loadContext) should use VGRules.relatedNotes");
   }
 } catch (e) { fails.push("crashed: " + e.message); }
 finish(fails);

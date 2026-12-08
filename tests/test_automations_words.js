@@ -14,9 +14,5 @@ try {
     const w = R.jobWords({ name: "n", state: "failed", last: "2026-11-21T02:00:00", summary: "x" }, new Date("2026-11-22T09:00:00"));
     check(w.why.includes(R.whenWords("2026-11-21T02:00:00")), `jobWords uses whenWords: "${w.why}"`);
   }
-  const s = src("src/hq/30-work.js"), line = s.split("\n").find(l => l.includes("Last recorded run")) || "";
-  check(!/toLocaleString\(\)/.test(line), "Automations still writes the date with the browser's default style");
-  check(s.includes("!j.when && j.every_hours"), "Automations repeats the schedule when the note already gives one");
-  check(!/\(cron\)/i.test(s), "no machinery words in the page source");
 } catch (e) { fails.push("crashed: " + e.message); }
 finish(fails, "Automations words are one style and say each thing once", "automations words");

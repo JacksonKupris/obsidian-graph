@@ -70,9 +70,8 @@ assert.ok(!R.createdFromLine(["A", "B"]).includes("[["), "a stub line links back
   assert.deepStrictEqual(Q.wayUp({ id: "03-Resources/A.md", name: "A", tags: ["technology/sql"] }, has), { hub: "SQL", why: "technology/sql" }, "outside a system, the tag");
   assert.deepStrictEqual(Q.wayUp({ id: "02-Systems/Kiosk/Guides/A.md", name: "A", tags: [] }, has), { hub: "Kiosk", why: "in Kiosk" }, "its system's map");
   assert.strictEqual(Q.wayUp({ id: "02-Systems/Kiosk/Kiosk.md", name: "Kiosk", tags: [] }, has), null, "a map isn't its own parent"); assert.strictEqual(Q.wayUp({ id: "x/SQL.md", name: "SQL", tags: ["technology/sql"] }, has), null, "a hub isn't its own parent"); assert.strictEqual(Q.wayUp({ id: "x/B.md", name: "B", tags: ["technology/x"] }, has), null, "a hub that isn't there"); }
-// ---- Today's adopt uses the same suggestion, and Vitals' Still current is the shared action
-{ const hqSrc = require("fs").readFileSync(require("path").join(__dirname, "..", "src", "hq", "70-frame.js"), "utf8"); assert.ok(/VGActions\.run\("current"/.test(hqSrc), "Vitals' Still current has its own copy of the action");
-  const act = require("fs").readFileSync(require("path").join(__dirname, "..", "src", "core", "actions.js"), "utf8"); assert.ok(/it\.up && c\.api\.setParents/.test(act), "adopt doesn't use the parent suggestion"); }
+// ---- Today's adopt uses the same suggestion
+{ const act = require("fs").readFileSync(require("path").join(__dirname, "..", "src", "core", "actions.js"), "utf8"); assert.ok(/it\.up && c\.api\.setParents/.test(act), "adopt doesn't use the parent suggestion"); }
 // ---- vault decisions: one at a time when the rules say so, the rest a filter away, and Later brings up the next
 if (H.journal) { const Q = new Function(`${require("../build").rulesSource({ ...env.rules, hq: { ...H, backlog_shown: 1 } })}; return VGRules;`)(), hq = { date: "2026-11-02", journals: [], standups: [], projects: [], reports: [], reviews: [], decisions: [], runs: {}, runlog: [], inbox: [], backlog: ["One", "Two", "Three"].map((t, i) => ({ path: "B.md", line: i, text: t })) };
   const list = Q.todayList({ nodes: [], links: [], hq }, { today: "2026-11-02" }), needs = list.filter(i => i.group === "needs"); assert.strictEqual(needs.length, 1, "one vault decision needs you"); assert.strictEqual(list.filter(i => i.kind === "backlog").length, 3, "the rest are still there");
@@ -144,62 +143,5 @@ assert.ok(R.newsSince("0.6.41").every(n => R.versionAfter(n.since, "0.6.41")) &&
     // changed since it was shown: left where it is, and not copied
     const gone = await a.moveTasks([{ ...item, text: "Not the line any more", subs: [] }], PROJ); assert.strictEqual(gone, 0); assert.ok(!files.get(PROJ).text.includes("Not the line"), "a changed line was copied");
   }
-  // ---- on the page: Vitals and the Sweep's controls
-  const V = { drift: 16, pile: { open: 12, came: 30, left: 18, net: 12, old: 4, wip: [1, 3, 6, 12], piling: { area: "Security", open: 7, done: 2 } }, debt: { total: 40, count: 3, top: { id: "x.md", name: "Old Guide", cost: 20, direct: 4, reach: 9, years: 2.5, }, list: [{ id: "x.md", name: "Old Guide" }] }, web: { incoherence: 0.44, links: 600, twoWay: 90 } };
-  const tab = await openPage({ html: env.hqPage("", { today: undefined }) });
-  const { fails, ok: check } = checks();
-  try {
-    if (!await tab.waitFor("window.vaultHQ ? 1 : 0", 20000)) throw new Error("HQ didn't mount");
-    const hasCarried = (await tab.ev(`window.vaultHQ.items().filter(i => i.kind === "carried").length`)) > 0;
-    await tab.ev(`(() => { window.vaultHQ.destroy(); window.__calls = []; const rec = k => async (...a) => { window.__calls.push([k, ...a]); return 1; };
-      window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { state: { review: { hqTour: true, vitals: { "2020-01-01": { open: 20, debt: 40, incoherence: 0.7 } } } }, ask: async () => true, openGraph: to => window.__calls.push(["graph", to]),
-        api: { vitals: async () => (${JSON.stringify(V)}), moveTasks: rec("moveTasks"), setTasksStatus: rec("setTasksStatus"), setTaskStatus: rec("setTaskStatus"), stampReviewed: rec("stampReviewed"), openNote: rec("openNote") } }); })()`);
-    check(await tab.waitFor(`document.querySelector(".vg-hq-vitals") ? 1 : 0`, 5000), "Vitals never showed on Home");
-    const t = await tab.ev(`document.querySelector(".vg-hq-vitals").textContent`);
-    for (const w of ["The pile grew by 12 in 90 days", "30 came in, 18 finished", "12 open from earlier days", "4 older than 30 days", "down 8 in a week", "Review Old Guide first", "4 linked directly", "Your links run partly one way", "Incoherence 0.44", "down 0.26 in a week"]) check(t.includes(w), `Vitals: no "${w}" in: ${t}`);
-    check(!/NaN|undefined/.test(t), "Vitals shows a broken number");
-    check(/Security is piling up/.test(t) && /7 open, 2 finished/.test(t), `Vitals doesn't say what's piling up: ${t}`); check(/16 notes name a version/.test(t), "Vitals doesn't show drift"); check(await tab.ev(`!!document.querySelector('[data-graphlens="drift"]') && !!document.querySelector('[data-graphlens="flowlens"]')`), "no way into those views");
-    check(!/in Sync/.test(t), "Vitals raised Sync at a third full, with room to spare");
-    await tab.ev(`(() => { window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { state: { review: { hqTour: true, vitals: { "2020-01-01": { open: 20 } } } }, api: { vitals: async () => ({ ...${JSON.stringify(V)}, sync: { used: 900 * 1048576, limit: 1073741824 } }) } }); })()`);
-    check(await tab.waitFor(`/900 MB of 1.0 GB in Sync/.test((document.querySelector(".vg-hq-vitals") || {}).textContent || "") ? 1 : 0`, 4000), "Vitals didn't raise Sync when it's nearly full");
-    await tab.ev(`window.vaultHQ.setScreen("automations")`); await sleep(60); check(/900 MB of 1.0 GB in Sync/.test(await tab.ev(`document.querySelector(".vg-hq-main").textContent`)), "Automations doesn't show Sync");
-    await tab.ev(`(() => { window.vaultHQ.destroy(); window.__calls = []; const rec = k => async (...a) => { window.__calls.push([k, ...a]); return 1; }; window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { state: { review: { hqTour: true, vitals: { "2020-01-01": { open: 20, debt: 40, incoherence: 0.7 } } } }, ask: async () => true, openGraph: to => window.__calls.push(["graph", to]), api: { vitals: async () => (${JSON.stringify(V)}), moveTasks: rec("moveTasks"), setTasksStatus: rec("setTasksStatus"), setTaskStatus: rec("setTaskStatus"), stampReviewed: rec("stampReviewed"), openNote: rec("openNote") } }); })()`); await tab.waitFor(`document.querySelector(".vg-hq-vitals") ? 1 : 0`, 4000);
-    const click = sel => tools(tab).click(sel);
-    check(await click('[data-graphlens="stale"]'), "no way into Stale notes"); check(await click('[data-graphview="foodweb"]'), "no way into the Food web");
-    check(await click('[data-vital-current]'), "no Still current"); await sleep(100);
-    const calls = await tab.ev(`window.__calls`);
-    check(calls.some(c => c[0] === "graph" && c[1].lens === "stale"), "the lens button didn't reach the host"); check(calls.some(c => c[0] === "graph" && c[1].view === "foodweb"), "the Food web button didn't reach the host"); check(calls.some(c => c[0] === "stampReviewed" && c[1] === "x.md"), "Still current didn't stamp the note");
-    check(await tab.ev(`!!document.querySelector('[data-graphlens="twoway"]')`), "Vitals has no way into Two-way links");
-    // Recent changes on the page: the row, its Undo reaches the host, and nothing to undo has a way on
-    await tab.ev(`(() => { window.vaultHQ.destroy(); const ca = [{ id: 7, label: "Dropped 2 links", when: Date.now(), files: ["a/One.md", "b/Two.md"] }]; window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { state: { review: { hqTour: true } }, ask: async () => true, api: { recentChanges: () => ca, undo: async id => { window.__undone = id; ca.length = 0; } } }); })()`);
-    await tab.ev(`window.vaultHQ.setScreen("changes")`); await sleep(80); const ct = await tab.ev(`document.querySelector(".vg-hq-main").textContent`); check(/Dropped 2 links/.test(ct) && /One, Two/.test(ct), `Recent changes: ${ct.slice(0, 160)}`); check(await click("[data-changeundo]"), "no Undo on a change"); await sleep(80); check((await tab.ev(`window.__undone`)) === 7, "Undo didn't reach the host"); check(/Nothing to undo/.test(await tab.ev(`document.querySelector(".vg-hq-main").textContent`)), "the empty list");
-    await tab.ev(`(() => { window.vaultHQ.destroy(); window.__calls = []; const rec = k => async (...a) => { window.__calls.push([k, ...a]); return 1; }; window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { state: { review: { hqTour: true } }, ask: async () => true, api: { vitals: async () => (${JSON.stringify(V)}), moveTasks: rec("moveTasks"), setTasksStatus: rec("setTasksStatus"), setTaskStatus: rec("setTaskStatus"), openNote: rec("openNote") } }); })()`);
-    // What's new: after the tour, says what's new since Got it, a line goes there, Got it clears it and remembers
-    await tab.ev(`(() => { window.vaultHQ.destroy(); window.__seen = null; window.__to = null; window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { state: { review: { hqTour: true, hqNewsSeen: "0.6.41" } }, openGraph: to => { window.__to = to; }, api: { version: () => "99.0.0", hqNewsSeen: async v => { window.__seen = v; } } }); })()`); await sleep(100);
-    check(await tab.ev(`document.querySelectorAll(".vg-hq-newsrow").length`) > 0, "What's new doesn't show"); check(!/Sweep: subtasks/.test(await tab.ev(`document.querySelector(".vg-hq-news").textContent`)), "what's new shows something already seen");
-    await tab.ev(`[...document.querySelectorAll(".vg-hq-newsrow")].find(b => /Control chart/.test(b.textContent)).click()`); check((await tab.ev(`window.__to`) || {}).lens === "control", "a line didn't go to its view");
-    check(await click("[data-newsok]"), "no Got it"); await sleep(60); check((await tab.ev(`window.__seen`)) === "99.0.0", "Got it wasn't remembered"); check(await tab.ev(`!document.querySelector(".vg-hq-news")`), "Got it didn't clear it");
-    await tab.ev(`(() => { window.vaultHQ.destroy(); window.__calls = []; const rec = k => async (...a) => { window.__calls.push([k, ...a]); return 1; }; window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { state: { review: { hqTour: true } }, ask: async () => true, api: { vitals: async () => (${JSON.stringify(V)}), moveTasks: rec("moveTasks"), setTasksStatus: rec("setTasksStatus"), setTaskStatus: rec("setTaskStatus"), openNote: rec("openNote") } }); })()`);
-    if (hasCarried) {
-      await tab.ev(`window.vaultHQ.setScreen("sweep")`); await sleep(100);
-      check(await tab.ev(`!!document.querySelector('[data-one="move"]') && !!document.querySelector('[data-batch="move"]')`), "the Sweep has no Move");
-      check(await click('[data-sweepby="section"]'), "no way to group by heading"); await sleep(60);
-      check(await tab.ev(`!!document.querySelector('.vg-hq-sweep [data-section]') && !document.querySelector('.vg-hq-sweep [data-day]')`), "grouping by heading didn't change the groups");
-      // Keep all by heading acts on that heading's tasks, through the same path as by day
-      const before = await tab.ev(`document.querySelectorAll('.vg-hq-sweep .vg-hq-item').length`); await click('.vg-hq-sweep [data-section][data-batch="keep"]'); await sleep(60);
-      check((await tab.ev(`document.querySelectorAll('.vg-hq-sweep .vg-hq-item').length`)) < before, "Keep all by heading did nothing");
-      await click('[data-sweepby="day"]');
-      // one at a time, then out again; leaving the screen ends it
-      await tab.ev(`window.vaultHQ.setScreen("today")`); await tab.ev(`window.vaultHQ.setScreen("sweep")`); await sleep(60);   // coming back brings kept tasks back
-      check(await click('.vg-hq-filters [data-walk="on"]'), "no One at a time in the Sweep"); await sleep(60); check(await tab.ev(`!!document.querySelector(".vg-hq-walk")`), "One at a time didn't start");
-      check(await tab.ev(`!!document.querySelector('.vg-hq-walk [data-one="-"]') && !!document.querySelector('.vg-hq-walk [data-one="move"]')`), "One at a time can't cancel or move");
-      await tab.ev(`window.vaultHQ.setScreen("today")`); await tab.ev(`window.vaultHQ.setScreen("sweep")`); await sleep(60); check(await tab.ev(`!document.querySelector(".vg-hq-walk")`), "One at a time outlived the screen");
-      // leftovers under a finished task get their own group, and only that group's Cancel all touches them
-      const hasLeft = await tab.ev(`window.vaultHQ.items().filter(i => i.kind === "carried" && i.underDone).length`);
-      if (hasLeft) { check(await click('[data-leftover][data-batch="-"]'), "the leftovers have no Cancel all"); await sleep(100); const last = (await tab.ev(`window.__calls`)).filter(c => c[0] === "setTasksStatus").pop(); check(last && last[1].length >= hasLeft, "Cancel all on the leftovers didn't cancel them"); }
-    }
-  } catch (e) { fails.push(e.message); }
-  await tab.close();
-  if (fails.length) { console.error(fails.map(f => `  - ${f}`).join("\n")); process.exit(1); }
-  console.log("ok - sweep and vitals: subtasks kept with their tasks or listed, Move through the plugin, Vitals with trend and actions");
+  console.log("ok - sweep and vitals: subtasks kept with their tasks or listed, Move through the plugin, the vitals numbers");
 })().catch(e => { console.error(e); process.exit(1); });

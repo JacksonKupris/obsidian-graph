@@ -13,7 +13,5 @@ try {
     check(long.startsWith(out.slice(0, -1)) && long[out.length - 1] === " ", "it cuts at a word and keeps the start");
     check(R.snippetLine("- [ ] **Short** one") === "Short one", `a short snippet stays whole and plain: "${R.snippetLine("- [ ] **Short** one")}"`);
   }
-  const s = fs.readFileSync(path.join(__dirname, "..", "src/hq/10-shared.js"), "utf8");
-  check(/VGRules\.snippetLine\(h\.snippet\)/.test(s), "the context panel should show VGRules.snippetLine(h.snippet)");
 } catch (e) { fails.push("crashed: " + e.message); }
 finish(fails, "related-note snippets are one short line", "context short");

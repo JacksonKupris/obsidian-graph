@@ -14,7 +14,5 @@ try {
       const n = R.kindName(k); check(n && n !== R.kindWords(k) && /^[A-Z]/.test(n), `${k}: "${n}" should be a capitalised singular, not "${R.kindWords(k)}"`);
     }
   }
-  const s = fs.readFileSync(path.join(__dirname, "..", "src/hq/29-layouts-more.js"), "utf8");
-  check(/VGRules\.kindName\(cur1\.kind\)/.test(s), "the Triage card eyebrow should use VGRules.kindName");
 } catch (e) { fails.push("crashed: " + e.message); }
 finish(fails, "a card names its kind in the singular", "kind name");

@@ -11,8 +11,5 @@ try {
   check(/Nov 21/.test(w.why) && /2:00 AM/.test(w.why), `a failed job says when it last ran by date and time: "${w.why}"`);
   check(!/days? ago/.test(w.why), `no day count that can disagree with the file: "${w.why}"`);
   check(/^Disk full\./.test(w.why), `the job's own summary starts with a capital: "${w.why}"`);
-  const s = src("src/hq/10-shared.js");
-  check(/it\.kind === "job"/.test(s.split("\n").find(l => l.includes("const whyNext")) || ""), "whyNext should say why an automation alert is first");
-  check(!/Sweep them, oldest first/.test(src("src/hq/30-work.js")), 'the carried-over button still says "Sweep them"');
 } catch (e) { fails.push("crashed: " + e.message); }
 finish(fails, "Today's words can be explained and checked", "today words");

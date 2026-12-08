@@ -257,8 +257,8 @@ const VGActions = (() => {
   // the ticked rows and remembers the skipped ones
   function runRow(row, mark, c) {
     const words = short(VGRules.plainRow(row.text));
-    return run({ label: () => (mark === "x" ? "Tick" : "Skip"), title: () => words,
-      run: async () => { await c.api.setTaskStatus(row.path, row.line, row.text, mark); return `${mark === "x" ? "Ticked" : "Skipped"}: ${words}`; } }, row, c);
+    return run({ label: () => (mark === "x" ? "Tick" : mark === " " ? "Reopen" : "Skip"), title: () => words,
+      run: async () => { await c.api.setTaskStatus(row.path, row.line, row.text, mark); return `${mark === "x" ? "Ticked" : mark === " " ? "Reopened" : "Skipped"}: ${words}`; } }, row, c);
   }
   // Run one of them: the same confirm, report and Undo as every action. Later has no note change to undo, so its Undo
   // takes the mark back.

@@ -1,0 +1,93 @@
+  // ---- the actions: one list per kind of thing, used by the row, the panel and the keys alike
+  const ctx = () => ({
+    api, data: DATA,
+    ask: opts.ask || ((t, x, ok) => dialog(t, x, ok)),
+    input: opts.input || ((t, x, ph, ok) => dialog(t, x, ok || "OK", ph || "Reason")),
+    done: (msg, undo) => { toast(msg, undo); if (opts.onDone) opts.onDone(msg); },
+    fail: msg => toast(msg, null, true),
+    chooseFolder: it => chooseFrom(`File “${it.title}”`, "Filter folders", folderChoices()),
+    pick: opts.pick || ((placeholder, filter) => chooseFrom(placeholder || "Choose a note", "Filter notes", (DATA.nodes || []).filter(n => !n.ghost && (!filter || filter(n.id))).map(n => ({ value: n.id, label: n.name })))),
+    showRows: path => api.openNote && api.openNote(path),   // a report's rows are ticked in the report
+  });
+  function folderChoices() {
+    const counts = new Map(); (DATA.nodes || []).forEach(n => { const f = String(n.folder || ""); if (f.includes("/")) counts.set(f, (counts.get(f) || 0) + 1); });
+    return [...counts].filter(([f]) => !f.startsWith(VGRules.folders.inbox) && !f.startsWith(VGRules.folders.archive) && !f.startsWith("_")).sort((a, b) => b[1] - a[1]).map(([f]) => ({ value: f, label: f }));
+  }
+  // after a write that changes the item, it leaves at once and the next one takes the keyboard
+  async function settle(key, running) {
+    const ok = await running;
+    if (ok) { takeOff(key); if (sel && sel.key === key) sel = null; relist(); render(); if (opts.onNext) opts.onNext(); }
+    return ok;
+  }
+  const run = (it, which) => settle(it.key, which === "main" ? VGActions.runToday(it, ctx()) : VGActions.runMore(which, it, ctx()));
+  const isChosen = it => chosen().some(c => c.key === it.key);
+  async function choose(it, on) {
+    const keys = chosen().map(c => c.key).filter(k => k !== it.key);
+    if (on) keys.push(it.key);
+    STATE = { ...STATE, review: { ...STATE.review, focus: { day: day(), keys } } };
+    await api.hqFocus(keys); relist(); render();
+    toast(on ? "Added to today" : "Taken off today", () => choose(it, !on));
+  }
+  async function mark(it, value, words) {
+    await api.hqMark(it.key, value); takeOff(it.key); if (sel && sel.key === it.key) sel = null; relist(); render();
+    toast(words, async () => { await api.hqMark(it.key, null); goneAt.delete(it.key); relist(); render(); });
+  }
+  const WORK = new Set(["task", "plan", "carried"]);
+  // [label, key, run] for any item
+  function actionsFor(it) {
+    const out = [], c = ctx(), open = it.path && api.openNote ? ["Open note", "o", () => api.openNote(it.path)] : null;
+    if (it.kind === "project") return [...projectActions(it), ...(open ? [open] : [])];
+    if (it.kind === "done") return [...(api.setTaskStatus ? [["Reopen", "r", () => settle(it.key, VGActions.runRow({ path: it.path, line: it.line, text: it.text }, " ", c))]] : []), ...(open ? [open] : [])];
+    if (VGActions.todayWhen(it, c)) out.push([VGActions.todayLabel(it), "d", () => run(it, "main")]);
+    if (WORK.has(it.kind) && it.kind !== "task" && api.hqFocus) out.push(isChosen(it) ? ["Not today", "t", () => choose(it, false)] : ["Do today", "t", () => choose(it, true)]);
+    if (WORK.has(it.kind) && api.hqMark) out.push(["Someday", "s", () => mark(it, SOMEDAY, "Moved to Someday")]);
+    if (WORK.has(it.kind) && it.line !== undefined && api.setTasksStatus) out.push(["Cancel task", "c", () => settle(it.key, VGActions.runBatch([it], "-", c))]);
+    VGActions.todayMore(it, c).filter(m => ["later", "nextweek", "snooze", "delegate", "reject", "file", "reviewed", "rows"].includes(m.key))
+      .forEach(m => out.push([m.label, "", () => run(it, m.key)]));
+    if (open && !VGActions.todayOpens(it)) out.push(open);
+    return out;
+  }
+  const waitingOn = p => p.group === "waiting";
+  // the list hands out copies of each project, so a change is written to the record they are made from
+  const keep = (p, change) => Object.assign((DATA.hq.projects || []).find(x => x.path === p.path) || p, change);
+  const setState = (p, status) => keep(p, { status, group: VGRules.statusGroup(status) });
+  async function projectStatus(p, status, words) {
+    const before = p.status;
+    await api.setProjectStatus(p.path, status); setState(p, status); relist(); render();
+    toast(`${words}: ${p.title}`, async () => { await api.setProjectStatus(p.path, before); setState(p, before); relist(); render(); });
+  }
+  async function nextStep(p, then) {
+    const said = await dialog(then ? `Next step ${then.at} of ${then.of}` : "Next step", p.title, "Save", "What happens next?", p.next);
+    if (said === null) return false;
+    if (said !== (p.next || "")) { await api.setProjectNext(p.path, said); keep(p, { next: said }); render(); toast("Next step saved"); }
+    return true;
+  }
+  async function nextSteps(list) { for (let i = 0; i < list.length; i++) if (!await nextStep(list[i], { at: i + 1, of: list.length })) return; }
+  function copyText(text, words) { if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => toast("Couldn't copy", null, true)); toast(words || "Copied"); }
+  function projectActions(p) {
+    const can = !!api.setProjectStatus;
+    if (waitingOn(p)) return [
+      ...(can ? [["Approved", "a", () => projectStatus(p, "in-progress", "Approved")]] : []),
+      ["Copy the ask", "y", () => copyText(`Can you approve "${p.title}"?`)],
+    ];
+    return [
+      ...(api.setProjectNext ? [[p.next ? "Change next step" : "Add next step", "n", () => nextStep(p)]] : []),
+      ...(can ? [["Park", "s", () => projectStatus(p, "on-hold", "Parked")], ["Finished", "d", () => projectStatus(p, "done", "Finished")]] : []),
+    ];
+  }
+  // one at a time through a pile, with number keys
+  function review(items, label) {
+    let i = 0;
+    const body = node("<div></div>"), d = openDialog(label, [body]);
+    const step = () => {
+      const it = items[i];
+      if (!it) { body.replaceChildren(empty("All looked at.", ["Go to Work", () => { d.close(); setScreen("work"); }]), footer(button("Close", d.close, { primary: true }))); body.querySelector("button").focus(); return; }
+      const [head, rest] = split(it.title), acts = actionsFor(it).filter(a => a[1] !== "o").slice(0, 4);
+      const next = go => async () => { if (go) await go(); i++; step(); };
+      const bar = footer(...acts.map(([name, , go], n) => { const b = button(`${n + 1}  ${name}`, next(go), { primary: n === 0 }); b.dataset.n = n + 1; return b; }), button("Skip", next(null)), button("Stop", d.close, { link: true }));
+      body.replaceChildren(node(`<div><small>${i + 1} of ${items.length}${it.why ? " · " + esc(it.why) : ""}</small><h3>${esc(head)}</h3><p>${esc(rest)}</p></div>`), bar);
+      bar.querySelector("button").focus();
+    };
+    d.box.addEventListener("keydown", e => { const b = body.querySelector(`[data-n="${e.key}"]`); if (b) { e.preventDefault(); b.click(); } });
+    step();
+  }
