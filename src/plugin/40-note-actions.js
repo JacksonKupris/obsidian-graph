@@ -202,7 +202,11 @@
           } finally { if (engine) await engine.end_templater_task(path); }
         }
       }
-      await this.app.workspace.getLeaf("tab").openFile(file);
+      // already open in a tab: go to it rather than stacking another
+      const tabs = this.app.workspace.getLeavesOfType ? this.app.workspace.getLeavesOfType("markdown") : [];
+      const open = tabs.find(l => ((l.getViewState && l.getViewState().state) || {}).file === file.path);
+      if (open) await this.app.workspace.revealLeaf(open);
+      else await this.app.workspace.getLeaf("tab").openFile(file);
       return file.path;
     };
     const pending = (this.dailyQueue || Promise.resolve()).catch(() => {}).then(run);

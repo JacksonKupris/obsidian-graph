@@ -86,6 +86,7 @@ module.exports = class VaultGraphPlugin extends Plugin {
       this.addCommand({ id: "recent-changes", name: "Recent changes", callback: async () => { const leaf = await this.openHQ(); if (leaf.view.handle) leaf.view.handle.setScreen("past"); } });
       // from anywhere in Obsidian, without leaving the note you're in; give them a hotkey
       const captureFrom = kind => async () => { const text = await inputModal(this.app, kind === "note" ? "Capture a note" : "Capture a task", kind === "note" ? "It goes in the capture folder." : "It goes in today's journal.", kind === "note" ? "An idea…" : "Something to do…"); if (!text || !text.trim()) return; try { await this.capture(text, kind); new Notice(kind === "note" ? "Note saved" : "Added to today"); } catch (e) { new Notice(`Couldn't save that: ${e.message}`, 8000); } };
+      this.addCommand({ id: "open-journal", name: "Open today's journal", callback: () => this.openDaily() });
       this.addCommand({ id: "capture-task", name: "Capture a task", callback: captureFrom("task") });
       this.addCommand({ id: "capture-note", name: "Capture a note", callback: captureFrom("note") });
       this.addCommand({ id: "hq-palette", name: "Find or do anything (HQ)", callback: async () => { const leaf = await this.openHQ(); if (leaf.view.handle) leaf.view.handle.palette(); } });
@@ -119,7 +120,7 @@ module.exports = class VaultGraphPlugin extends Plugin {
       });
       this.addCommand({ id: "open-local", name: "Open local graph (follows the active note)", callback: () => this.openLocal() });
     }
-    this.addCommand({
+    if (this.servesGraph) this.addCommand({
       id: "refresh", name: "Re-analyse now (normally automatic)",
       checkCallback: checking => { if (!Platform.isDesktopApp) return false; if (!checking) this.refresh(); return true; },
     });

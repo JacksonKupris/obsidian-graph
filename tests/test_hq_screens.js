@@ -5,7 +5,7 @@ const { openPage, sleep, tools } = require("./kit");
 const assert = require("assert"), env = require("./env");
 const shotsAt = process.argv.indexOf("--shots"), SHOTS = shotsAt > 0 ? process.argv[shotsAt + 1] : null;
 // stand-ins that record what the plugin would have written
-const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open", p]), openStandup: async d => { window.__log.push(["standup", d]); }, planLine: async x => { window.__log.push(["planline", x]); return true; }, capture: async t => { window.__log.push(["capture", t]); },
+const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open", p]), openDaily: async d => { window.__log.push(["daily", d]); }, openStandup: async d => { window.__log.push(["standup", d]); }, planLine: async x => { window.__log.push(["planline", x]); return true; }, capture: async t => { window.__log.push(["capture", t]); },
   setTaskStatus: async (...a) => { window.__log.push(["status", ...a]); }, setTasksStatus: async (rows, s) => { window.__log.push(["batch", rows.length, s]); return rows.length; },
   hqMark: async (k, v) => { window.__log.push(["mark", k, v]); }, hqFocus: async keys => { window.__log.push(["focus", keys]); },
   setProjectStatus: async (p, s) => { window.__log.push(["project", p, s]); }, setProjectNext: async (p, t) => { window.__log.push(["next", p, t]); } }),`;
@@ -18,6 +18,16 @@ const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open
     try {
       assert(await tab.waitFor("window.vaultHQ ? 1 : 0", 20000), `${where}: HQ did not mount`);
       assert((await ev("window.vaultHQ.items().length")) > 0, "the page has no work to show");
+      // today's journal: one press from every screen, and the 4 key (1 2 3 are the screens)
+      for (const s of ["today", "work", "past"]) {
+        await ev(`window.__log.length = 0; window.vaultHQ.setScreen("${s}")`);
+        assert(await ev(`(() => { const b = [...document.querySelectorAll(".vg-hq-nav button")].find(x => x.textContent.trim() === "Today's journal"); if (!b || !b.offsetWidth) return false; b.click(); return true; })()`), `${where} ${s}: no journal button in the sidebar`);
+        assert(await ev(`window.__log.some(x => x[0] === "daily" && /^\\d{4}-\\d{2}-\\d{2}$/.test(x[1]))`), `${where} ${s}: the button did not open today's journal`);
+      }
+      await ev(`window.__log.length = 0; window.vaultHQ.setScreen("work"); document.querySelector(".vg-hq-main").focus()`);
+      await key("4", "Digit4");
+      assert(await ev(`window.__log.some(x => x[0] === "daily")`), `${where}: 4 did not open today's journal`);
+      await ev(`window.vaultHQ.setScreen("today")`);
       // inside a tab as Obsidian builds one, HQ is the tab's height and its list scrolls inside it
       await ev(`(() => { const root = document.getElementById("hq"), host = document.createElement("div"); host.className = "vg-hq-host"; host.style.height = "300px"; root.parentNode.insertBefore(host, root); host.append(root); root.className = "vg-hq-root"; root.removeAttribute("style"); window.vaultHQ.setScreen("today"); })()`);
       const tall = await ev(`document.querySelector(".vg-hq").offsetHeight`);
