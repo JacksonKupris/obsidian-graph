@@ -308,7 +308,7 @@
     box.hidden = false; root.classList.add("has-inspector");
     // the reasons behind any rings in the selection, counted by reason: a ring number opens notes, and this says why they were flagged
     const tally = new Map(); if (st.layers.attention) ids.forEach(id => reasonsOf(id).forEach(k => tally.set(k, (tally.get(k) || 0) + 1)));
-    const why = tally.size ? `<p class="vg-ins-why">Needs attention: ${[...tally].sort((a, b) => b[1] - a[1]).map(([k, n]) => `<span class="vg-lg-attn-name" style="--ring:${VGActions.reasonLook(k).color}">${esc(VGActions.reasonLook(k).label)} · ${n}</span>`).join(" ")}</p>` : "";
+    const why = tally.size ? `<p class="vg-ins-why">Needs attention: ${[...tally].sort((a, b) => b[1] - a[1]).map(([k, n]) => reasonName(k, n)).join(" ")}</p>` : "";
     box.innerHTML = `<div class="vg-sheet-handle" aria-hidden="true"></div>
       <div class="vg-ins-head"><span class="vg-chip" style="--c:${css("--vg-accent")}">Selection</span>
         <button class="vg-ibtn vg-ins-close" aria-label="Close" title="Close (Esc)">${icon("close")}</button></div>
@@ -618,9 +618,8 @@
   // one entry, so the legend stays on one line: a dot per reason present, the labels in its tooltip
   const attentionLegend = () => {
     if (!st.layers.attention || !attentionOf().size) return "";
-    const seen = new Set(); for (const ks of attnWhy.values()) ks.forEach(k => seen.add(k));
-    const looks = [...seen].map(k => VGActions.reasonLook(k));
-    return `<span class="vg-lg-item vg-lg-attn-set" role="button" tabindex="0" aria-expanded="${root.classList.contains("legend-open")}" title="A number groups the flagged notes that sit close together on screen; zoom in or widen the pane to split it. A ring says why a note needs attention: ${looks.map(l => l.label).join(", ")}"><span class="vg-lg-dots">${looks.map(l => `<i class="vg-lg-attn" style="--ring:${l.color}"></i>`).join("")}</span>needs attention · reasons<span class="vg-lg-attn-names">${looks.map(l => `<span class="vg-lg-attn-name" style="--ring:${l.color}">${l.label}</span>`).join("")}<span class="vg-lg-attn-note">A number groups the flagged notes that sit close together; zoom in or widen the pane to split it.</span></span></span>`;
+    const seen = reasonsShown(), looks = seen.map(k => VGActions.reasonLook(k));
+    return `<span class="vg-lg-item vg-lg-attn-set" role="button" tabindex="0" aria-expanded="${root.classList.contains("legend-open")}" title="A number groups the flagged notes that sit close together on screen; zoom in or widen the pane to split it. A ring says why a note needs attention: ${looks.map(l => l.label).join(", ")}"><span class="vg-lg-dots">${looks.map(l => `<i class="vg-lg-attn" style="--ring:${l.color}"></i>`).join("")}</span>needs attention · reasons<span class="vg-lg-attn-names">${seen.map(k => reasonName(k)).join("")}<span class="vg-lg-attn-note">A number groups the flagged notes that sit close together; zoom in or widen the pane to split it.</span></span></span>`;
   };
   // A scene's own counts (alchemy's reactions, radar's tasks) go in the status pill like every other view's,
   // instead of text painted on the canvas where the banner or legend can cover it

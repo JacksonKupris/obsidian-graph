@@ -50,6 +50,9 @@
   }
   let attnWhy = new Map();   // id -> the reasons (problem keys) behind its ring, filled together with attnCache
   const reasonsOf = id => (attentionOf(), attnWhy.get(id) || []);
+  // a reason named beside its ring colour, worded once for the legend, the selection panel and How to read this
+  const reasonName = (k, count) => `<span class="vg-lg-attn-name" style="--ring:${VGActions.reasonLook(k).color}">${esc(VGActions.reasonLook(k).label)}${count ? ` · ${count}` : ""}</span>`;
+  const reasonsShown = () => (attentionOf(), [...new Set([...attnWhy.values()].flat())]);
   // one arc of the ring per reason, in that reason's colour (one reason: the whole ring)
   function ringArcs(x, y, r, keys, width, alpha) {
     const n = keys.length, gap = n > 1 ? 0.18 : 0; ctx.lineWidth = width; ctx.globalAlpha = alpha;
