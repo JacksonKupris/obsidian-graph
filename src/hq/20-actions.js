@@ -48,15 +48,18 @@
     return out;
   }
   const waitingOn = p => p.group === "waiting";
+  // the list hands out copies of each project, so a change is written to the record they are made from
+  const keep = (p, change) => Object.assign((DATA.hq.projects || []).find(x => x.path === p.path) || p, change);
+  const setState = (p, status) => keep(p, { status, group: VGRules.statusGroup(status) });
   async function projectStatus(p, status, words) {
     const before = p.status;
-    await api.setProjectStatus(p.path, status); p.status = status; p.group = VGRules.statusGroup(status); relist(); render();
-    toast(`${words}: ${p.title}`, async () => { await api.setProjectStatus(p.path, before); p.status = before; p.group = VGRules.statusGroup(before); relist(); render(); });
+    await api.setProjectStatus(p.path, status); setState(p, status); relist(); render();
+    toast(`${words}: ${p.title}`, async () => { await api.setProjectStatus(p.path, before); setState(p, before); relist(); render(); });
   }
   async function nextStep(p, then) {
     const said = await dialog(then ? `Next step ${then.at} of ${then.of}` : "Next step", p.title, "Save", "What happens next?", p.next);
     if (said === null) return false;
-    if (said !== (p.next || "")) { await api.setProjectNext(p.path, said); p.next = said; render(); toast("Next step saved"); }
+    if (said !== (p.next || "")) { await api.setProjectNext(p.path, said); keep(p, { next: said }); render(); toast("Next step saved"); }
     return true;
   }
   async function nextSteps(list) { for (let i = 0; i < list.length; i++) if (!await nextStep(list[i], { at: i + 1, of: list.length })) return; }

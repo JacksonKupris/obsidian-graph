@@ -1,9 +1,14 @@
   // ---- the frame: nav, the one command box, the panel, keys, and the handle the plugin holds
   el.className = "vg-hq" + (opts.mobile ? " is-mobile" : "");
   el.innerHTML = `<nav class="vg-hq-nav" aria-label="Vault HQ"></nav>
-    <div class="vg-hq-col"><header class="vg-hq-top"><div class="vg-hq-box"><input class="vg-hq-search" type="search" placeholder="Add a task, search, or jump…" aria-label="Add a task, or search" role="combobox" aria-expanded="false"><div class="vg-hq-menu" role="listbox" hidden></div></div></header>
+    <div class="vg-hq-col"><header class="vg-hq-top"><span class="vg-hq-hist"></span><div class="vg-hq-box"><input class="vg-hq-search" type="search" placeholder="Add a task, search, or jump…" aria-label="Add a task, or search" role="combobox" aria-expanded="false"><div class="vg-hq-menu" role="listbox" hidden></div></div></header>
     <div class="vg-hq-main" tabindex="-1"></div></div><aside class="vg-hq-panel"></aside>`;
   root.appendChild(el); el.appendChild(toastEl);
+  const hist = el.querySelector(".vg-hq-hist");
+  const drawHistory = () => { hist.innerHTML = VGParts.historyButtons(VGActions.history.state(), icon, "vg-hq-btn vg-hq-link"); };
+  hist.addEventListener("click", e => VGActions.history.press(e.target.closest("button"), at => { if (at.path && api.openNote) api.openNote(at.path); }));
+  const unhistory = VGActions.history.subscribe(() => { relist(); render(); });
+  drawHistory();
   const nav = el.querySelector(".vg-hq-nav"), main = el.querySelector(".vg-hq-main"), panel = el.querySelector(".vg-hq-panel"), search = el.querySelector(".vg-hq-search"), menu = el.querySelector(".vg-hq-menu");
   const narrow = () => el.clientWidth > 0 && el.clientWidth <= 900;
   const byKey = key => (key ? [...el.querySelectorAll("[data-key]")].find(x => x.dataset.key === key) : null);
@@ -14,7 +19,7 @@
     if (index >= 0 && rows.length) rows[Math.min(index, rows.length - 1)].focus({ preventScroll: true });
   }
   function render() {
-    compute();
+    compute(); drawHistory();
     const had = document.activeElement, inside = !!had && el.contains(had) && had !== search && !had.closest(".vg-hq-dialog");
     const key = inside && had.dataset ? had.dataset.key : "", index = inside ? [...main.querySelectorAll(".vg-hq-item")].indexOf(had.closest(".vg-hq-item")) : -1, scroll = main.scrollTop;
     el.classList.toggle("is-narrow", narrow()); el.dataset.screen = cur; el.dataset.layout = cur === "today" ? layout : "";
@@ -108,7 +113,7 @@
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches("input, textarea, select")) return;
     if (k === "/") { e.preventDefault(); return openPalette(); }
     if (["arrowdown", "arrowup", "j", "k"].includes(k)) { e.preventDefault(); return walk(k === "arrowdown" || k === "j" ? 1 : -1); }
-    if (k === "z") { e.preventDefault(); const undo = toastEl.querySelector("[data-undo]"); if (undo && !toastEl.hidden) undo.click(); else VGActions.history.undoLast(); return; }
+    if (k === "z") { e.preventDefault(); const undo = toastEl.querySelector("[data-undo]"); if (undo && !toastEl.hidden) undo.click(); else VGActions.history.press(hist.querySelector("[data-hundo]")); return; }
     if (k === "escape" && sel) { e.preventDefault(); e.stopPropagation(); return select(null); }
     if (/^[123]$/.test(k) && !sel) { e.preventDefault(); return setScreen(SCREENS[+k - 1][0]); }
     const a = sel && actionsFor(sel).find(x => x[1] === k); if (a) { e.preventDefault(); a[2](); }
@@ -123,6 +128,6 @@
     showRows: path => ctx().showRows(path),
     pickNote: (placeholder, filter) => ctx().pick(placeholder, filter),
     items() { compute(); return LIST.slice(); },
-    destroy() { clearTimeout(toastTimer); if (watch) watch.disconnect(); el.remove(); },
+    destroy() { unhistory(); clearTimeout(toastTimer); if (watch) watch.disconnect(); el.remove(); },
   };
 }

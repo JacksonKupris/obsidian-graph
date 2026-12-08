@@ -2,6 +2,7 @@
   // Screens combine these and nothing else (test_hq_kit.js), which is what keeps them alike.
   const ICON = {
     tasks: '<path d="M4 6h2M4 12h2M4 18h2"/><path d="M9 6h11M9 12h11M9 18h11"/>', folder: '<path d="M3 6h6l2 2h10v11H3z"/>',
+    undo: '<path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 016 6"/>', redo: '<path d="M15 7l5 5-5 5"/><path d="M20 12H10a6 6 0 00-6 6"/>',
     prev: '<path d="M3 12a9 9 0 109-9 9.7 9.7 0 00-6.7 2.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
   };
   const icon = k => `<svg class="vg-hq-ic" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k] || ""}</svg>`;

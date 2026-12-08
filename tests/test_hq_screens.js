@@ -67,6 +67,25 @@ const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open
         await sleep(100);
         await ev(`window.__log.length = 0`);
       }
+      // a project change stays on screen: approve one, and write a next step on another
+      await ev(`window.vaultHQ.setScreen("work")`);
+      const counts = () => ev(`[...document.querySelectorAll(".vg-hq-main .vg-hq-filters button")].map(b => b.textContent).find(x => x.startsWith("Needs approval"))`);
+      const act = label => ev(`(() => { const b = [...document.querySelectorAll(".vg-hq-panel .vg-hq-acts button")].find(x => x.textContent === ${JSON.stringify(label)}); if (!b) return 0; b.click(); return 1; })()`);
+      const before = await counts(), n = +before.split(" ").pop();
+      assert(n > 0, "the page has no project waiting for approval to try");
+      await ev(`document.querySelector(".vg-hq-main .vg-hq-pill.is-proposed, .vg-hq-main .vg-hq-pill.is-pending").closest(".vg-hq-item").click()`);
+      assert(await act("Approved"), `${where}: no Approved action`);
+      await sleep(150);
+      assert.strictEqual(await counts(), `Needs approval ${n - 1}`, `${where}: the approved project went back to waiting`);
+      await ev(`document.querySelector(".vg-hq-toast [data-undo]").click()`); await sleep(150);
+      assert.strictEqual(await counts(), before, `${where}: Undo did not put it back`);
+      await ev(`[...document.querySelectorAll(".vg-hq-main .vg-hq-pill.is-in")][0].closest(".vg-hq-item").click()`);
+      assert(await act("Add next step") || await act("Change next step"), `${where}: no next step action`);
+      await ev(`(() => { const i = document.querySelector(".vg-hq-dialog input"); i.value = "zebra step"; i.focus(); })()`);
+      await key("Enter");
+      assert(await tab.waitFor(`[...document.querySelectorAll(".vg-hq-main .vg-hq-b")].some(x => x.textContent === "Next: zebra step") ? 1 : 0`, 4000), `${where}: the next step vanished from the row`);
+      await key("Escape");
+      await ev(`window.vaultHQ.setScreen("today")`);
       // adding a task from the one box
       await ev(`(() => { const s = document.querySelector(".vg-hq-search"); s.focus(); s.value = "zebra paper"; s.dispatchEvent(new Event("input")); })()`);
       await key("Enter");

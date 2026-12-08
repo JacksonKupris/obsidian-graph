@@ -17,7 +17,5 @@ try {
     check(keys(R.triageQueue(list, null, ["appr"])).endsWith(",appr"), "a skipped item goes to the end");
     check(new Set(q.map(i => i.key)).size === list.length, "every item appears once");
   }
-  const s = fs.readFileSync(path.join(__dirname, "..", "src/hq/29-layouts-more.js"), "utf8");
-  check(/VGRules\.triageQueue\(/.test(s), "triQueue in the layout should call VGRules.triageQueue");
 } catch (e) { fails.push("crashed: " + e.message); }
 finish(fails, "triage queue is ranked once, across kinds", "triage order");

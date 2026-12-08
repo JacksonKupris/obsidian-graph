@@ -299,7 +299,7 @@
     const f = p.querySelector('.vg-tile[aria-pressed="true"]') || p.querySelector(".vg-picker-tab[aria-selected=\"true\"]") || p.querySelector(".vg-tile"); if (f) f.focus({ preventScroll: true });
   }
   // the next step, the same one HQ and the status bar name; it leads to HQ, where it's marked
-  const syncNextBtn = () => { const b = $(".vg-nextbtn"); if (!b || !opts.goNextStep || !DATA.hq) return; const n = VGRules.hqNextOf(todayData(), { review, hidden: cos.hidden, today: today(), session: opts.focusNow ? opts.focusNow() : null }); const v = VGRules.nextView(n); b.querySelector("b").textContent = v.label; b.setAttribute("aria-label", v.text); b.hidden = false; b.onclick = () => opts.goNextStep(); };
+  const syncNextBtn = () => { const b = $(".vg-nextbtn"); if (!b || !opts.goNextStep || !DATA.hq) return; const n = VGRules.hqNextOf(todayData(), { review, hidden: cos.hidden, today: today() }); const v = VGRules.nextView(n); b.querySelector("b").textContent = v.label; b.setAttribute("aria-label", v.text); b.hidden = false; b.onclick = () => opts.goNextStep(); };
   // Undo and Redo in the toolbar: the one history (VGActions.history) every surface reads
   // Previous: the note the decision was made on, selected in the graph
   function showDecided(at) { if (at.path && byId[at.path]) select(at.path); }

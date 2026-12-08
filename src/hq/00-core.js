@@ -23,7 +23,8 @@ function mountVaultHQ(root, data, opts) {
   const takeOff = key => goneAt.set(key, clock());
   const isGone = key => goneAt.has(key) && clock() - goneAt.get(key) < GONE_HOLD;
   const now = () => opts.now || new Date(), day = () => VGRules.localDay(now());
-  const esc = VGShared.escapeHtml, plural = VGShared.plural;
+  const esc = VGShared.escapeHtml;
+  const plural = VGShared.plural;
   const daysAgo = d => (d ? Math.max(0, Math.round((Date.parse(day()) - Date.parse(String(d).slice(0, 10))) / VGShared.DAY_MS)) : null);
   const agoWords = n => (n === null ? "no date" : n === 0 ? "today" : n === 1 ? "yesterday" : `${n} days ago`);
 

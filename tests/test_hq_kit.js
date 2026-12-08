@@ -30,5 +30,5 @@ const css = read("hq.css"), rules = css.slice(css.indexOf("}", css.indexOf(".vg-
 const colours = rules.match(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/g) || [];
 assert.deepStrictEqual(colours.filter(c => c !== "#0008"), [], "a colour outside the named ones: add it to the .vg-hq block and use its name");
 const fonts = rules.match(/font-size:\s*[\d.]+(px|em|rem)/g) || [];
-assert.deepStrictEqual(fonts, [], "a font size outside the named ones (--hq-small, --hq-body, --hq-head, --hq-big)");
+assert.deepStrictEqual(fonts, [], "a font size outside the design system's scale (--ds-fs-*)");
 console.log("ok - HQ keeps one design: three screens, one kit, one set of colours");
