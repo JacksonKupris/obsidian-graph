@@ -43,7 +43,9 @@ async function start(which, hqEnabled, data, running) {
     check(!both.views.includes(HQ) && !both.commands.includes("open-hq"), "with Vault HQ enabled, Vault Graph leaves HQ alone");
     check(both.commands.includes("open"), "and keeps its own commands");
     check(!hq.other.includes("registerMarkdownCodeBlockProcessor"), "Vault HQ draws no graph blocks in notes");
-    check(hq.plugin.updater === undefined, "Vault HQ does not download Vault Graph's releases over itself");
+    const repoOf = which => new Function((which === "hq" ? 'var VG_PART = "hq";\n' : "") + build.releaseSource() + "\nreturn VGRelease;")().REPO;
+    check(!!hq.plugin.updater && repoOf("hq") !== repoOf("graph") && /vault-hq$/.test(repoOf("hq")), `Vault HQ updates from its own repository: ${repoOf("hq")}`);
+    check(build.buildHQPlugin(env.rules)["main.js"].startsWith('var VG_PART = "hq";'), "the HQ build says it is HQ before any code reads it");
     const late = await start("hq", false, null, true);
     check(late.restarts.join(" | ") === "off jk-vault-graph | on jk-vault-graph, HQ enabled: true", `turned on while Vault Graph runs, it restarts it: ${late.restarts.join(" | ")}`);
     let themed = 0;

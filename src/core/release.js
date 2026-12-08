@@ -2,7 +2,9 @@
 // plugin updates itself with it (plugin/85-update.js) and scripts/install_release.js installs with it, so the two can't
 // disagree about a release. Pure: it reads nothing and writes nothing.
 const VGRelease = (() => {
-  const REPO = "JacksonKupris/obsidian-graph";
+  // each plugin's releases: Vault Graph's are made here; Vault HQ's repository builds itself from this one (release-repos/)
+  const GRAPH_REPO = "JacksonKupris/obsidian-graph", HQ_REPO = "JacksonKupris/obsidian-vault-hq";
+  const REPO = typeof VG_PART !== "undefined" && VG_PART === "hq" ? HQ_REPO : GRAPH_REPO;
   const FILES = ["main.js", "manifest.json", "styles.css"];   // what Obsidian and BRAT install
   const SEMVER = /^\d+\.\d+\.\d+$/;
   // is version a newer than b? Only plain x.y.z counts, so a pre-release or a stray tag never replaces a release
@@ -30,5 +32,5 @@ const VGRelease = (() => {
   // installing an older release while Update automatically is on: the plugin installs the latest again at its next check
   const rollbackNote = (installed, latest, autoUpdate) => latest && autoUpdate && newer(latest, installed)
     ? `${latest} is the latest release, and Update automatically will install it again: turn that off in Settings > Vault Graph to stay on ${installed}` : null;
-  return { REPO, FILES, newer, assetUrls, missing, problem, rollbackNote };
+  return { REPO, HQ_REPO, FILES, newer, assetUrls, missing, problem, rollbackNote };
 })();

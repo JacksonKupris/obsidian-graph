@@ -48,26 +48,27 @@ class VaultGraphUpdater {
   async check({ manual = false } = {}) {
     if (this.busy) return "busy";
     this.busy = true;
+    const name = this.plugin.manifest.name || "Vault Graph";
     const say = (text, important) => { if (manual || important) new Notice(text, 8000); };
     try {
       this.plugin.settings.lastUpdateCheck = Date.now();
       const rel = await this.latest();
-      if (!rel) { say(`Vault Graph ${this.version} is the latest`); return "current"; }
-      if (!manual && this.plugin.settings.autoUpdate === false) { say(`Vault Graph ${rel.tag_name} is out (this is ${this.version}). Run "Update Vault Graph" to install it`, true); return "found"; }
+      if (!rel) { say(`${name} ${this.version} is the latest`); return "current"; }
+      if (!manual && this.plugin.settings.autoUpdate === false) { say(`${name} ${rel.tag_name} is out (this is ${this.version}). Run "Update ${name}" to install it`, true); return "found"; }
       await this.install(rel);
-      new Notice(`Vault Graph updated ${this.version} to ${rel.tag_name}`, 8000);
+      new Notice(`${name} updated ${this.version} to ${rel.tag_name}`, 8000);
       await this.plugin.saveSettings();
       await this.reload();
       return "updated";
     } catch (e) {
-      say(`Vault Graph couldn't update: ${e.message}`, !/Request failed|net::|offline/i.test(String(e.message)));
+      say(`${name} couldn't update: ${e.message}`, !/Request failed|net::|offline/i.test(String(e.message)));
       return "failed";
     } finally { this.busy = false; }
   }
   // on start (once a few minutes have passed since the last check) and every six hours after
   start() {
     const p = this.plugin, HOUR = 3600e3;
-    p.addCommand({ id: "update", name: "Update Vault Graph", callback: () => this.check({ manual: true }) });
+    p.addCommand({ id: "update", name: `Update ${p.manifest.name || "Vault Graph"}`, callback: () => this.check({ manual: true }) });
     p.app.workspace.onLayoutReady(() => setTimeout(() => { if (p.settings.autoUpdate !== false && Date.now() - (p.settings.lastUpdateCheck || 0) > HOUR / 4) this.check(); }, 20000));
     p.registerInterval(window.setInterval(() => { if (p.settings.autoUpdate !== false) this.check(); }, 6 * HOUR));
   }
