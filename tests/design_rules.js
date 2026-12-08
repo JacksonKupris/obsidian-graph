@@ -2,7 +2,7 @@
 // and similar). Written from well-known practice, not scraped live: each rule names the pattern it comes from. A rule is a
 // function run inside the page that returns the offending elements; the test fails when any are found. Add a rule here and
 // every page that test_design.js opens is held to it.
-const label = `(e => (typeof e.className === "string" && e.className) || e.tagName)`;
+const label = `(e => { let b = e; while (b && /rgba\\(0, 0, 0, 0\\)|transparent/.test(getComputedStyle(b).backgroundColor)) b = b.parentElement; return ((typeof e.className === "string" && e.className) || e.tagName) + " '" + (e.textContent || "").trim().slice(0, 24) + "' " + getComputedStyle(e).color + " on " + (b ? getComputedStyle(b).backgroundColor + " " + ((typeof b.className === "string" && b.className) || b.tagName) : "nothing"); })`;
 module.exports = [
   { id: "one-main-button", from: "Linear and Notion: one loud action per screen", max: 1, js: `[...document.querySelectorAll(".vg-hq .is-primary")].filter(e => e.getBoundingClientRect().width && !e.closest("details:not([open]), .vg-hq-dialog")).map(e => e.textContent)` },
   { id: "short-side-column", from: "Superhuman and Linear: the side column is a glance, not a second list", max: 8, js: `[...document.querySelectorAll(".vg-hq-panel:not(.is-open) .vg-hq-item")].filter(e => e.getBoundingClientRect().width && !e.closest("details:not([open])")).map(e => "row")` },
