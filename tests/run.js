@@ -92,7 +92,6 @@ const steps = [
   ["test_chip_units_phone.js", [path.join(__dirname, "test_chip_units_phone.js"), ...env.args]],
   ["test_home_cards_plain.js", [path.join(__dirname, "test_home_cards_plain.js"), ...env.args]],
   ["test_phone_dock_clears.js", [path.join(__dirname, "test_phone_dock_clears.js"), ...env.args]],
-  ["test_phone_clock_row.js", [path.join(__dirname, "test_phone_clock_row.js"), ...env.args]],
   ["test_brief_person_source.js", [path.join(__dirname, "test_brief_person_source.js"), ...env.args]],
   ["test_home_rail_on_pick.js", [path.join(__dirname, "test_home_rail_on_pick.js"), ...env.args]],
   ["test_brief_needs_count.js", [path.join(__dirname, "test_brief_needs_count.js"), ...env.args]],

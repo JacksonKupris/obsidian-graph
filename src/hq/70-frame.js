@@ -261,7 +261,7 @@
   // no update from the host. Every few minutes the list is worked out again; the screen is redrawn only if that changed anything.
   const LIST_RECHECK = 5 * 60000; let checkedAt = now().getTime(), shownDay = day();
   function tick() {
-    const t = now(), c = el.querySelector(".vg-hq-clock b"); if (c) c.textContent = t.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/i, "");
+    const t = now();
     if (t.getTime() - checkedAt < LIST_RECHECK) return; checkedAt = t.getTime();
     const keys = () => LIST.map(it => it.key).join("\n"), was = keys(); relist(); compute();
     if (keys() !== was || day() !== shownDay) { shownDay = day(); render(); }

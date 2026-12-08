@@ -9,6 +9,7 @@ const env = require("./env");
   try {
     if (!await tab.waitFor("window.vaultHQ ? 1 : 0", 20000)) throw new Error("HQ didn't mount");
     await tab.ev(`window.vaultHQ.setScreen("home")`);
+    await tab.ev(`document.querySelectorAll(".vg-hq-homemore").forEach(d => d.open = true)`);
     await sleep(400);
     const text = await tab.ev(`document.querySelector(".vg-hq").innerText`);
     check(!/by links through it|lists notes about|isn't listed/.test(text), "an upkeep reason reads as machinery");

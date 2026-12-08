@@ -8,6 +8,7 @@ const env = require("./env");
   try {
     if (!await tab.waitFor("window.vaultHQ ? 1 : 0", 20000)) throw new Error("HQ didn't mount");
     await tab.ev(`window.vaultHQ.setScreen("home")`);
+    await tab.ev(`document.querySelectorAll(".vg-hq-homemore").forEach(d => d.open = true)`);
     await sleep(500);
     const sub = await tab.ev(`(() => { const c = [...document.querySelectorAll(".vg-hq-feedcard")].find(x => /Latest agent run/.test(x.textContent)); return c ? c.innerText : ""; })()`);
     check(!!sub, "Home shows no latest-run card to check");

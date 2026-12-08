@@ -15,7 +15,7 @@ const env = require("./env");
     const at = name => heads.findIndex(h => h.startsWith(name));
     check(at("Automations") === 0, `a failed automation should be the first section: ${JSON.stringify(heads)}`);
     check(at("Inbox") === heads.length - 1, `the inbox should be the last section: ${JSON.stringify(heads)}`);
-    const lede = await tab.ev(`document.querySelector(".vg-hq-lede").textContent`);
+    const lede = await tab.ev(`document.querySelector(".vg-hq-col").innerText.slice(0, 200)`);
     check(!/decisions only you/i.test(lede), `the inbox isn't a decision, so the line shouldn't call everything one: "${lede}"`);
     await tab.ev(`document.querySelector('[data-walk="on"]').click()`);
     await sleep(200);
