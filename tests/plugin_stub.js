@@ -19,6 +19,12 @@ function load(rules, overrides = {}, which = "graph") {
   finally { Module._load = orig; fs.unlinkSync(file); }
 }
 
+// the little of window and document that starting the plugin touches
+function fakeDom() {
+  global.window = global.window || { setInterval: () => 0, setTimeout: () => 0, clearTimeout() {}, addEventListener() {} };
+  global.document = global.document || { body: { classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, style: { setProperty() {}, removeProperty() {} }, removeAttribute() {}, setAttribute() {}, dataset: {} }, addEventListener() {} };
+}
+
 // frontmatter tags as Obsidian reads them, for the simple frontmatter the sample vault has
 function frontmatter(text) {
   const m = text.match(/^---\r?\n([\s\S]*?)\r?\n---/); if (!m) return undefined;
@@ -106,4 +112,4 @@ function liveVault(dir, TFile, o = {}) {
     workspace: { getLeavesOfType: () => [], getLeaf: () => ({ openFile: async () => {} }) } };
 }
 
-module.exports = { load, fakeVault, liveVault, frontmatter };
+module.exports = { fakeDom, load, fakeVault, liveVault, frontmatter };

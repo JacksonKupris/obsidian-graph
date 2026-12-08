@@ -28,7 +28,7 @@ function undoNotice(msg, undo) {
 }
 
 module.exports = class VaultGraphPlugin extends Plugin {
-  onunload() { this.turnedOff = true; VGShared.applyPalette(document.body, "obsidian"); }   // hands Obsidian its own colours back
+  onunload() { this.turnedOff = true; if (this.servesHQ !== false) VGShared.applyPalette(document.body, "obsidian"); }   // hands Obsidian its own colours back
   // The plugin can be turned off while onload is still reading files (a quick off and on, an update). Obsidian never
   // takes back what an unloaded plugin registers, so after every read: stop if turnedOff.
   async onload() {
@@ -36,9 +36,15 @@ module.exports = class VaultGraphPlugin extends Plugin {
     // side too unless Vault HQ is enabled, so each job has exactly one plugin doing it.
     this.servesGraph = typeof VG_PART === "undefined" || VG_PART !== "hq";
     this.servesHQ = !this.servesGraph || !(this.app.plugins && this.app.plugins.enabledPlugins && this.app.plugins.enabledPlugins.has("jk-vault-hq"));
+    // turned on while Vault Graph is running: restart it, so it lets go of HQ's screen before this registers it
+    const plugins = this.app.plugins, graph = !this.servesGraph && plugins && plugins.plugins && plugins.plugins["jk-vault-graph"];
+    if (graph && graph.servesHQ) {
+      plugins.enabledPlugins.add("jk-vault-hq");   // Obsidian records this only after onload; Vault Graph reads it now
+      await plugins.disablePlugin("jk-vault-graph"); await plugins.enablePlugin("jk-vault-graph");
+    }
     let saved = await this.loadData();
     if (!saved && !this.servesGraph) {   // Vault HQ's first start: copy (never move) Vault Graph's settings
-      try { saved = JSON.parse(await this.app.vault.adapter.read(`${this.app.vault.configDir}/plugins/jk-vault-graph/data.json`)); } catch (e) { saved = null; }
+      saved = await this.readJson(`${this.app.vault.configDir}/plugins/jk-vault-graph/data.json`);
     }
     this.settings = Object.assign({}, DEFAULTS, saved);
     await this.loadRules();   // before anything reads a folder name or threshold

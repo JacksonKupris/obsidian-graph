@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Vault HQ as its own plugin (split step 2). The two never do the same job at once: HQ alone brings only HQ's screen,
-// commands, status bar and date stamping; while it is enabled, Vault Graph leaves those alone; turned off, Vault Graph
-// serves them again.
+// commands, status bar and date stamping; while it is enabled, Vault Graph leaves those alone. Turned on while Vault
+// Graph is running, it restarts Vault Graph so the screen has one owner.
 //   node tests/test_split_plugin.js
 const { checks, finish } = require("./kit");
 const env = require("./env"), stub = require("./plugin_stub"), build = require("../build");
 const { fails, ok: check } = checks();
 
-async function start(which, hqEnabled, data) {
+async function start(which, hqEnabled, data, running) {
   const { Plugin } = stub.load(env.rules, {}, which);
   const views = [], commands = [], other = [];
   const p = Object.create(Plugin.prototype), nothing = () => ({});
@@ -19,13 +19,18 @@ async function start(which, hqEnabled, data) {
   const el = { addClass() {}, setText() {}, onClickEvent() {}, createSpan: nothing, createEl: nothing, setAttribute() {}, setAttr() {}, addEventListener() {}, classList: { add() {} } };
   for (const m of ["register", "registerEvent", "registerDomEvent", "registerInterval", "registerHoverLinkSource", "registerMarkdownCodeBlockProcessor", "addSettingTab", "registerObsidianProtocolHandler", "registerEditorSuggest", "registerMarkdownPostProcessor"]) p[m] = () => { other.push(m); };
   p.registerView = t => views.push(t); p.addCommand = c => commands.push(c.id); p.addRibbonIcon = () => el; p.addStatusBarItem = () => el;
+  const restarts = [];
+  if (running) {   // Vault Graph is already running and serving HQ when this one is turned on
+    app.plugins.plugins["jk-vault-graph"] = { servesHQ: true };
+    app.plugins.disablePlugin = async id => restarts.push("off " + id);
+    app.plugins.enablePlugin = async id => restarts.push(`on ${id}, HQ enabled: ${app.plugins.enabledPlugins.has("jk-vault-hq")}`);
+  }
   await p.onload();
-  return { views, commands, other, plugin: p };
+  return { views, commands, other, restarts, plugin: p };
 }
 
 (async () => {
-  global.window = global.window || { setInterval: () => 0, setTimeout: () => 0, clearTimeout() {}, addEventListener() {} };
-  global.document = global.document || { body: { classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, style: { setProperty() {}, removeProperty() {} }, removeAttribute() {}, setAttribute() {} } };
+  stub.fakeDom();
   try {
     check(typeof build.buildHQPlugin === "function", "build.js builds Vault HQ as its own plugin");
     const out = build.buildHQPlugin(env.rules), manifest = JSON.parse(out["manifest.json"]);
@@ -39,8 +44,15 @@ async function start(which, hqEnabled, data) {
     check(both.commands.includes("open"), "and keeps its own commands");
     check(!hq.other.includes("registerMarkdownCodeBlockProcessor"), "Vault HQ draws no graph blocks in notes");
     check(hq.plugin.updater === undefined, "Vault HQ does not download Vault Graph's releases over itself");
+    const late = await start("hq", false, null, true);
+    check(late.restarts.join(" | ") === "off jk-vault-graph | on jk-vault-graph, HQ enabled: true", `turned on while Vault Graph runs, it restarts it: ${late.restarts.join(" | ")}`);
+    let themed = 0;
+    const apply = both.plugin.settings; apply.themeObsidian = true;
+    document.body.style.setProperty = () => { themed++; };
+    both.plugin.syncAppTheme(); both.plugin.onunload();
+    check(themed === 0, "with Vault HQ enabled, Vault Graph leaves Obsidian's colours to it");
     const first = await start("hq", true, { hqPalette: "midnight", hqLayout: "board" });
     check(first.plugin.settings.hqPalette === "midnight" && first.plugin.settings.hqLayout === "board", "Vault HQ's first start copies the theme and layout from Vault Graph");
-  } catch (e) { fails.push("crashed: " + e.message); }
+  } catch (e) { fails.push("crashed: " + String(e.stack).slice(0, 700)); }
   finish(fails, "Vault HQ and Vault Graph never do the same job at once", "split plugin");
 })();
