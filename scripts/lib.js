@@ -22,4 +22,14 @@ const nextVersion = (current, step) => {
 const shipsInPlugin = file => /^(src\/|views\/(src\/|dist\/)|config\/|build\.js$|package(-lock)?\.json$|manifest\.json$)/.test(String(file).replace(/\\/g, "/"));
 // the step a merge asks for in its message (a pull request's title is in its merge commit): "[major]" or "[minor]", else patch
 const stepFromMessages = messages => /\[major\]/i.test(messages) ? "major" : /\[minor\]/i.test(messages) ? "minor" : "patch";
-module.exports = { nextVersion, shipsInPlugin, stepFromMessages, ROOT, fail, gitIn, gitOrFail, githubSlug, localConfig, python };
+// Writes a release's version where npm keeps it. -> the files written, for the version commit.
+const writeVersion = (version, root = ROOT) => {
+  const fs = require("fs"), path = require("path"), files = ["package.json", "package-lock.json"].filter(f => fs.existsSync(path.join(root, f)));
+  for (const f of files) {
+    const json = JSON.parse(fs.readFileSync(path.join(root, f), "utf8"));
+    json.version = version; if (json.packages && json.packages[""]) json.packages[""].version = version;
+    fs.writeFileSync(path.join(root, f), JSON.stringify(json, null, 2) + "\n");
+  }
+  return files;
+};
+module.exports = { writeVersion, nextVersion, shipsInPlugin, stepFromMessages, ROOT, fail, gitIn, gitOrFail, githubSlug, localConfig, python };

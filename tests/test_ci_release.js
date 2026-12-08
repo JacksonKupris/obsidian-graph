@@ -24,6 +24,20 @@ assert.strictEqual(p({ behind: true }).action, "skip");
 // a tag that never got its GitHub release (a run that died after the push) is published on the next run, even with nothing new
 assert.deepStrictEqual([p({ tagHasRelease: false, files: [] }).action, p({ tagHasRelease: false, files: [] }).version], ["publish", "0.6.84"]);
 
+// a release raises the version everywhere npm keeps it, so a clone that runs `npm install` afterwards stays clean
+{
+  const fs = require("fs"), os = require("os"), path = require("path"), { writeVersion } = require("../scripts/lib");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "vg-version-"));
+  fs.writeFileSync(path.join(dir, "package.json"), '{ "name": "x", "version": "1.0.0" }');
+  fs.writeFileSync(path.join(dir, "package-lock.json"), '{ "name": "x", "version": "1.0.0", "packages": { "": { "name": "x", "version": "1.0.0" } } }');
+  assert.deepStrictEqual(writeVersion("1.0.1", dir), ["package.json", "package-lock.json"]);
+  const at = f => JSON.parse(fs.readFileSync(path.join(dir, f), "utf8")), lock = at("package-lock.json");
+  assert.deepStrictEqual([at("package.json").version, lock.version, lock.packages[""].version], ["1.0.1", "1.0.1", "1.0.1"]);
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+// and the version in the repository's own lock file matches
+assert.strictEqual(require("../package-lock.json").version, require("../package.json").version, "package-lock.json carries the released version");
+
 // the wiring: the release job needs the aggregate check, which needs every shard; release.yml shares the publish step
 const test = fs.readFileSync(path.join(__dirname, "../.github/workflows/test.yml"), "utf8"), rel = fs.readFileSync(path.join(__dirname, "../.github/workflows/release.yml"), "utf8");
 assert.match(test, /release:\n(?:.*\n)*?\s+needs: tests/, "the release job must need the tests check");
