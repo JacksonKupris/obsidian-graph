@@ -86,6 +86,7 @@ module.exports = class VaultGraphPlugin extends Plugin {
       this.addCommand({ id: "recent-changes", name: "Recent changes", callback: async () => { const leaf = await this.openHQ(); if (leaf.view.handle) leaf.view.handle.setScreen("past"); } });
       // from anywhere in Obsidian, without leaving the note you're in; give them a hotkey
       const captureFrom = kind => async () => { const text = await inputModal(this.app, kind === "note" ? "Capture a note" : "Capture a task", kind === "note" ? "It goes in the capture folder." : "It goes in today's journal.", kind === "note" ? "An idea…" : "Something to do…"); if (!text || !text.trim()) return; try { await this.capture(text, kind); new Notice(kind === "note" ? "Note saved" : "Added to today"); } catch (e) { new Notice(`Couldn't save that: ${e.message}`, 8000); } };
+      this.registerEvent(this.app.workspace.on("file-open", file => { if (!file) return; this.cacheStale = true; clearTimeout(this.hqTimer); this.hqTimer = setTimeout(() => this.refreshHQViews(), 800); }));
       this.addCommand({ id: "open-journal", name: "Open today's journal", callback: () => this.openDaily() });
       this.addCommand({ id: "capture-task", name: "Capture a task", callback: captureFrom("task") });
       this.addCommand({ id: "capture-note", name: "Capture a note", callback: captureFrom("note") });

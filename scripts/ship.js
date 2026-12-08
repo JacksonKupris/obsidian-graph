@@ -58,7 +58,7 @@ function releaseOutcome(run, tagBefore, tagNow, releaseUrl) {
   if (!run) return { ok: false, why: "GitHub has not started testing main's newest commit (see its Actions page)" };
   if (run.status !== "completed") return { action: "wait" };
   if (run.conclusion !== "success") return { ok: false, why: `GitHub's run on main ${run.conclusion}: ${run.url}. Re-run its failed jobs; a tag with no release is published then` };
-  return tagNow && tagNow !== tagBefore ? { ok: true, done: `Released ${tagNow}: ${releaseUrl}` } : { ok: true, done: "No release: only docs, tests or scripts changed, so nothing new ships" };
+  return tagNow && tagNow !== tagBefore ? { ok: true, done: `Released ${tagNow}: ${releaseUrl}` } : { ok: true, done: "No release from this run: nothing that ships changed, or a newer merge releases it (npm run release:check says which)" };
 }
 const latestTag = () => { gitIn(ROOT)("fetch", "--tags", "--quiet", "origin"); return gitIn(ROOT)("tag", "--list", "--sort=-v:refname").out.split(/\r?\n/).find(t => /^\d+\.\d+\.\d+$/.test(t)) || ""; };
 // After a merge GitHub tests main and releases it by itself; this waits for that run and says what came out
