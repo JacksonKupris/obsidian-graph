@@ -8,7 +8,7 @@
 // changes to what ships (src/, config/, build.js, package files) release, so a docs or test merge doesn't reach every device.
 // By hand, or when this job fails: RELEASING.md.
 const fs = require("fs"), path = require("path"), { spawnSync } = require("child_process");
-const { ROOT, gitIn, nextVersion, shipsInPlugin, stepFromMessages } = require("./lib");
+const { ROOT, writeVersion, gitIn, nextVersion, shipsInPlugin, stepFromMessages } = require("./lib");
 
 // what to do about main -> { action: "skip" | "publish" | "release", why, version?, step? }   (the one rule; plan() in tests)
 //   last: the newest version tag ("0.6.84") or ""; tagHasRelease: GitHub has a release for it; files / messages: changed since it
@@ -51,10 +51,9 @@ function main() {
   console.log(`${p.action}: ${p.why}${p.version ? ` (${p.version})` : ""}`);
   if (dry || p.action === "skip") return;
   if (p.action === "release") {
-    const pkgFile = path.join(ROOT, "package.json"), pkg = JSON.parse(fs.readFileSync(pkgFile, "utf8"));
-    pkg.version = p.version; fs.writeFileSync(pkgFile, JSON.stringify(pkg, null, 2) + "\n");
+    const written = writeVersion(p.version);
     if (spawnSync(process.execPath, ["build.js", "manifest"], { cwd: ROOT, stdio: "inherit" }).status) process.exit(1);
-    out("-c", "user.name=github-actions[bot]", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com", "commit", "-q", "-m", `Release ${p.version}`, "--", "package.json", "manifest.json");
+    out("-c", "user.name=github-actions[bot]", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com", "commit", "-q", "-m", `Release ${p.version}`, "--", ...written, "manifest.json");
     out("tag", p.version);
     out("push", "--atomic", "origin", "HEAD:main", p.version);   // refused if main moved: a newer run releases it all
   }
