@@ -22,6 +22,16 @@ const ANYWHERE = ["no-sideways-scroll", "touch-target", "readable-text", "named-
         for (const r of rules) { const bad = await tab.ev(r.js); if (bad.length > r.max) check(false, `${r.id} on ${view} ${w}px: ${bad.slice(0, 4).join(", ")}`); }
       }
     }
+    // the suggestion banner sits above a view's own heading and legend, never over them
+    await tab.ev(`window.vaultGraph._debug.setView("city")`); await sleep(2200);
+    for (const w of [820, 1500]) {
+      await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(600);
+      await tab.ev(`(() => { const bar = document.querySelector(".vg-today"); bar.hidden = false; bar.querySelector(".vg-today-text").textContent = "A suggestion long enough to run across the view's heading and its legend"; })()`);
+      await sleep(400);   // the room under the banner is measured once it is laid out
+      const m = await tab.ev(`(() => { const bar = document.querySelector(".vg-today"), frame = document.querySelector(".vg-lib .vgv-frame"); if (!bar || !frame) return null;
+        return { bar: Math.round(bar.getBoundingClientRect().bottom), frame: Math.round(frame.getBoundingClientRect().top), shown: bar.getBoundingClientRect().height > 0 }; })()`);
+      check(m && m.shown && m.frame >= m.bar, `the banner covers the view's heading at ${w}px: ${JSON.stringify(m)}`);
+    }
   } catch (e) { fails.push("crashed: " + e.message); }
   await tab.close();
   finish(fails, "design rules hold on the graph at three widths", "design rules on the graph");
