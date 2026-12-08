@@ -73,4 +73,9 @@ async function steady(tab, expr, { still = 250, step = 50, limit = 30000 } = {})
   }
   throw new Error(`still changing after ${limit} ms: ${expr} (last: ${last})`);
 }
-module.exports = { steady, noteOn, sleep, checks, finish, openPage, tools, a11yAudit, contrast, FLEXOKI };
+// Stop the graph's first-run tour the way a person does: a key press so it never starts, Escape if it already has.
+// Deleting its box from the page (as many older tests do) leaves the tour running, and it then takes the next Escape.
+const noTour = tab => tab.ev(`(() => { const r = document.querySelector(".vg-root"), key = k => r.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+  key("Shift"); if (document.querySelector(".vg-tour, .vg-tour-card")) key("Escape"); })()`);
+
+module.exports = { noTour, steady, noteOn, sleep, checks, finish, openPage, tools, a11yAudit, contrast, FLEXOKI };

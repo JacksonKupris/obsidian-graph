@@ -3,20 +3,21 @@
 // tap and Escape close it. (The legend used to be hidden under 460 px wide, so a phone had no key to what the colours mean.)
 // Neural and Cosmos draw their own labels and hide the legend on every screen; they are the only exceptions.
 // A library view draws its own key inside the view: that is its legend, and it has to be on screen.
-const { sleep, checks, finish, openPage } = require("./kit"), env = require("./env");
+const { noTour, sleep, checks, finish, openPage } = require("./kit"), env = require("./env");
 const { fails, ok: check } = checks();
 const OWN_LABELS = ["neural", "cosmos"];
 (async () => {
   const tab = await openPage({ html: env.pageWith("", env.data()), mobile: true }), D = "window.vaultGraph._debug";
   try {
     check(await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000), "the graph must mount");
+    await noTour(tab);
     const views = (await tab.ev(`${D}.allViews()`)).filter(v => v.kind !== "lens" && !OWN_LABELS.includes(v.key));
     check(views.length > 20, "the sweep must find the canvas views: " + views.length);
     const state = () => tab.ev(`(() => { const own = document.querySelector(".vg-lib:not([hidden]) .vgv-legend"), l = own || document.querySelector(".vg-legend"), k = own ? document.querySelector(".vg-lib:not([hidden]) .vgv-key") : document.querySelector(".vg-legend-key");
       const seen = e => { if (!e) return false; const b = e.getBoundingClientRect(), cs = getComputedStyle(e); return cs.display !== "none" && cs.visibility !== "hidden" && b.width > 8 && b.height > 8 && b.right <= innerWidth + 1; };
       return { legend: seen(l), key: seen(k), text: ((l || {}).textContent || "").trim().length }; })()`);
     for (const v of views) {
-      await tab.ev(`document.querySelectorAll(".vg-tour, .vg-tour-card").forEach(x => x.remove()); ${D}.setView(${JSON.stringify(v.key)})`); await sleep(v.key.endsWith("-lib") ? 1900 : 500);
+      await tab.ev(`${D}.setView(${JSON.stringify(v.key)})`); await sleep(v.key.endsWith("-lib") ? 1900 : 500);
       await tab.ev(`${D}.drawNow && ${D}.drawNow()`); await sleep(100);
       let s = await state(); if (!s.text) continue;   // test_view_legends.js holds every view to having one
       if (!s.legend) {
