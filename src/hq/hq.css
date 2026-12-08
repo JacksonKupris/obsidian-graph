@@ -66,7 +66,7 @@
 .vg-hq-panel { width: 320px; overflow: auto; border-left: 1px solid var(--hq-line); background: var(--hq-side); padding: var(--ds-space-5); }
 .vg-hq-panel h3 { font-size: var(--ds-fs-lg); margin: var(--ds-space-4) 0; }
 .vg-hq-rest { color: var(--hq-dim); margin: 0 0 var(--ds-space-4); }
-.vg-hq-panel .vg-hq-acts { display: grid; grid-template-columns: 1fr 1fr; margin-top: var(--ds-space-5); }
+.vg-hq-panel .vg-hq-acts { display: grid; grid-template-columns: 1fr; margin-top: var(--ds-space-5); }   /* one per row: every button the same size, long labels included */
 .vg-hq-src { display: block; margin-top: var(--ds-space-5); word-break: break-all; }
 .vg-hq-toast { position: absolute; z-index: 8; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; gap: var(--ds-space-4); align-items: center; max-width: calc(100% - 24px); padding: var(--ds-space-3) var(--ds-space-4) var(--ds-space-3) var(--ds-space-5); background: var(--hq-text); color: var(--hq-bg); border-radius: var(--hq-radius); box-shadow: var(--hq-shadow); }
 .vg-hq-toast[hidden] { display: none; }

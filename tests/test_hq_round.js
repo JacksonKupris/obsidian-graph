@@ -2,7 +2,7 @@
 // What the 2026-12-08 persona round found, each as a check that failed first.
 const { openPage, sleep } = require("./kit");
 const assert = require("assert"), env = require("./env");
-const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open", p]), capture: async t => { window.__log.push(["capture", t]); },
+const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open", p]), planLine: async () => {}, hqFocus: async () => {}, setTaskStatus: async () => {}, hqMark: async () => {}, capture: async t => { window.__log.push(["capture", t]); },
   setTaskStatus: async () => {}, setTasksStatus: async rows => rows.length, hqMark: async (k, v) => { window.__log.push(["mark", k, v]); }, hqFocus: async () => {},
   setProjectStatus: async () => {}, setProjectNext: async () => {} }),`;
 const fails = [];
@@ -86,6 +86,18 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     check(await ev(`!!window.__log && window.__log.some(x => x[0] === "open" && x[1] === "Notes/Printer Fault.md")`), "a recent note does not open in one press");
     const waits = await ev(`(() => { const h = [...document.querySelectorAll(".vg-hq-panel h4, .vg-hq-panel h2, .vg-hq-panel h3")].find(x => /Waiting on approval/.test(x.textContent)); if (!h) return null; return [...document.querySelectorAll(".vg-hq-panel .vg-hq-item")].filter(r => !r.closest("details")).map(r => !![...r.querySelectorAll("button")].find(b => b.textContent === "Copy request")); })()`);
     check(!waits || waits.length > 0 && waits.every(Boolean), `an approval row has no request button: ${waits}`);
+
+    // every button in the sidebar is the same size: a label that wraps makes one taller than its neighbours
+    await ev(`window.vaultHQ.setScreen("today")`);
+    const rowsToTry = await ev(`document.querySelectorAll(".vg-hq-main .vg-hq-item").length`), seen = new Set(), tall = new Set();
+    for (let i = 0; i < Math.min(rowsToTry, 30); i++) {
+      const got = await ev(`(() => { const r = document.querySelectorAll(".vg-hq-main .vg-hq-item")[${i}]; if (!r || r.closest("details:not([open])")) return null; r.click(); const p = document.querySelector(".vg-hq-panel"); p.querySelectorAll("details").forEach(d => d.open = true);
+        return [...p.querySelectorAll(".vg-hq-acts button")].map(b => { const range = document.createRange(); range.selectNodeContents(b); const tops = new Set([...range.getClientRects()].map(x => Math.round(x.top / 8))); return [b.textContent, Math.round(b.getBoundingClientRect().height)]; }); })()`);
+      (got || []).forEach(([label, h]) => { seen.add(label); if (h > 40) tall.add(`${label} (${h}px)`); });
+    }
+    check([...seen].some(l => /tomorrow/.test(l)), `the long label was not on any panel: ${[...seen]}`);
+    check(!tall.size, `a sidebar button is taller than the rest: ${[...tall]}`);
+    await key("Escape");
 
     // at most a few buttons before "More", none cut off
     await ev(`document.querySelector(".vg-hq-main .vg-hq-item").click()`);
