@@ -291,7 +291,6 @@
       capture: (text, kind, to) => this.capture(text, kind, to),
       hqTourSeen: () => this.updateShared(sh => { sh.review = sh.review || {}; sh.review.hqTour = true; return sh; }),
       goNextStep: () => this.goNextStep(),
-      focusNow: () => this.focusNow || null,
       resolveLink: (target, from) => { const f = this.app.metadataCache.getFirstLinkpathDest(target, from || ""); return f ? f.path : null; },
       hqFocus: keys => this.hqFocus(keys),
       setProjectNext: (notePath, text) => this.setProjectNext(notePath, text),

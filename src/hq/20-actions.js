@@ -16,7 +16,7 @@
   // after a write that changes the item, it leaves at once and the next one takes the keyboard
   async function settle(key, running) {
     const ok = await running;
-    if (ok) { takeOff(key); if (sel && sel.key === key) sel = null; relist(); render(); }
+    if (ok) { takeOff(key); if (sel && sel.key === key) sel = null; relist(); render(); if (opts.onNext) opts.onNext(); }
     return ok;
   }
   const run = (it, which) => settle(it.key, which === "main" ? VGActions.runToday(it, ctx()) : VGActions.runMore(which, it, ctx()));
