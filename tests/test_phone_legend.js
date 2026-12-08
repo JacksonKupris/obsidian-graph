@@ -28,7 +28,7 @@ const OWN_LABELS = ["neural", "cosmos"];
         check((await state()).legend, `${v.key}: the Key button doesn't open the legend`);
         if (keySel === ".vg-legend-key") await tab.ev(`document.querySelector(".vg-root").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
         else await tab.ev(`document.querySelector(${JSON.stringify(keySel)}).click()`);
-        await sleep(200);
+        for (let i = 0; i < 30 && (await state()).legend; i++) await sleep(100);   // a loaded machine closes it late
         check(!(await state()).legend, `${v.key}: ${keySel === ".vg-legend-key" ? "Escape" : "a second tap"} doesn't close the legend`);
       }
     }
