@@ -591,3 +591,8 @@ div.vg-hq-densehead { color: var(--hq-muted); border-top: 0; }
 .vg-hq .vg-hq-colourchecks li span { color: var(--hq-muted); } .vg-hq .vg-hq-colourchecks li.is-note { color: var(--hq-muted); }
 .vg-hq .vg-hq-colours .vg-hq-row-end { flex-wrap: wrap; }
 .vg-hq .vg-hq-legend-dots { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+/* one question per screen: the menu behind one button, folds for the rest, long lines stop at two */
+.vg-hq .vg-hq-top:not(.is-phone) .vg-hq-tray { position: absolute; top: 100%; right: 24px; z-index: 12; display: none; flex-direction: column; align-items: stretch; gap: 8px; padding: 12px; min-width: 200px; background: var(--hq-bg); border: 1px solid var(--hq-line); border-radius: var(--hq-r); }
+.vg-hq.tray-open .vg-hq-top:not(.is-phone) .vg-hq-tray { display: flex; }
+.vg-hq .vg-hq-calpanel li, .vg-hq .vg-hq-doneline, .vg-hq .vg-hq-person .vg-hq-item .vg-hq-txt b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.vg-hq .vg-hq-doneline { padding: 2px 0; color: var(--hq-muted); }

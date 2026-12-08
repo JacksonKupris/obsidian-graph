@@ -17,7 +17,7 @@ const emptied = () => {
   try {
     tab = await openPage({ html: env.hqPage("", { hq: emptied() }), mobile: true });
     if (!await tab.waitFor("window.vaultHQ ? 1 : 0", 20000)) throw new Error("HQ didn't mount");
-    await tools(tab, { wait: 150 }).screen("calendar"); await sleep(200);
+    await tools(tab, { wait: 150 }).screen("home"); await sleep(200);
     const days = await tab.ev(`[...document.querySelectorAll(".vg-hq-strip .vg-hq-day")].map(b => ({ label: b.getAttribute("aria-label"), j: !!b.querySelector(".is-j"), s: !!b.querySelector(".is-s") }))`);
     check(days.length === 7, "the strip has seven days (" + days.length + ")");
     check(days.some(d => d.j || d.s) && days.some(d => !d.j && !d.s), "the sample has days with dots and days without, so this can fail (" + days.map(d => (d.j ? "J" : "-") + (d.s ? "S" : "-")).join(" ") + ")");

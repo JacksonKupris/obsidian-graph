@@ -77,8 +77,8 @@
     const status = `<p class="vg-hq-status">${plural(nodes0(), "note")} · ${plural((DATA.clusters || []).length, "topic")}${DATA.date ? ` · analysed ${esc(shortDate(DATA.date))}` : ""}${api.recentChanges ? ' · <button class="vg-hq-linkbtn" data-go="changes">Recent changes</button>' : ""}${opts.openGraph ? ' · <button class="vg-hq-linkbtn" data-graph>Open the graph</button>' : ""}</p>`;
     const off = new Set((STATE.review || {}).hqHome || []), on = k => !off.has(k);
     if (isNewVault()) return `<h1 class="vg-hq-h1">Welcome</h1>${welcomeHtml()}`;
-    return `<h1 class="vg-hq-h1">${greeting()}</h1>${on("brief") ? briefHtml() : ""}${captureBox()}${on("loop") ? flow() : ""}${journalWarning()}${hiddenKindsLine()}${newsHtml()}${on("cards") ? tiles : ""}${on("vitals") ? vitalsHtml() : ""}${on("momentum") ? momentumHtml() : ""}${on("threads") ? threadsHtml(6) : ""}${on("feed") ? feed : ""}` +
-      (on("upkeep") && upkeep.length ? section("Vault upkeep", upkeep) : "") + status + customizeHtml(off);
+    return `<h1 class="vg-hq-h1">${greeting()}</h1>${on("brief") ? briefHtml() : ""}${captureBox()}${journalWarning()}${hiddenKindsLine()}${newsHtml()}${on("cards") ? tiles : ""}` +
+      VGParts.more({ cls: "vg-hq-homemore", label: "More from your vault", body: `${on("loop") ? flow() : ""}${on("vitals") ? vitalsHtml() : ""}${on("momentum") ? momentumHtml() : ""}${on("threads") ? threadsHtml(6) : ""}${on("feed") ? feed : ""}${on("upkeep") && upkeep.length ? section("Vault upkeep", upkeep) : ""}${status}${customizeHtml(off)}` });
   }
   // Home's parts, each one yours to turn off
   const HOME_PARTS = [["brief", "Morning brief"], ["loop", "Plan, Do, Wrap up"], ["cards", "Do next, Needs you, Projects"], ["vitals", "Vitals"], ["momentum", "Momentum"], ["threads", "Threads"], ["feed", "On this day and more"], ["upkeep", "Vault upkeep"]];
@@ -119,7 +119,7 @@
     return capture("task", to === TODAY ? null : projects.find(p => p.path === to), given);
   }
   // ---- People: who your open work is about, for the moment before you talk to them
-  const PERSON_NOTES = 4, PEOPLE_QUIET = 24;
+  const PERSON_NOTES = 4, PEOPLE_QUIET = 24, PERSON_TASKS = 3;
   function peopleScreen() {
     const people = VGRules.hqPeople(DATA, LIST), withWork = people.filter(p => p.items.length), others = people.filter(p => !p.items.length);
     const name = p => api.openNote ? `<button class="vg-hq-linkbtn" data-open="${esc(p.id)}">${esc(p.name)}</button>` : esc(p.name);
@@ -128,7 +128,7 @@
     const about = p => (p.notes.length ? `<p class="vg-hq-status">${p.notes.length > PERSON_NOTES ? `Linked in ${plural(p.notes.length, "note")}, most used first` : "Linked in"}</p><div class="vg-hq-row">${p.notes.slice(0, PERSON_NOTES).map(noteBtn).join("")}</div>` : "") +
       (p.decisions.length ? `<div class="vg-hq-row">${p.decisions.map(d => `<button class="vg-hq-btn vg-hq-btn-sm vg-hq-btn-ghost" data-open="${esc(d.path)}">Decided: ${esc(d.title)}</button>`).join("")}</div>` : "");
     const count = p => p.items.length ? `<span>${p.items.length} open</span>` : p.mentions ? `<span title="Times your journals name them">${plural(p.mentions, "mention")}</span>` : "";
-    const card = p => `<section class="vg-hq-sec vg-hq-person"><h3>${name(p)}${count(p)}</h3>${p.items.length ? taskRows(p.items) : `<p class="vg-hq-status">Nothing open.</p>`}${about(p)}</section>`;
+    const card = p => `<section class="vg-hq-sec vg-hq-person"><h3>${name(p)}${count(p)}</h3>${p.items.length ? taskRows(p.items.slice(0, PERSON_TASKS)) : `<p class="vg-hq-status">Nothing open.</p>`}${p.items.length > PERSON_TASKS ? VGParts.more({ label: `${p.items.length - PERSON_TASKS} more`, body: taskRows(p.items.slice(PERSON_TASKS)) }) : ""}${about(p) ? VGParts.more({ label: `About ${p.name}`, body: about(p) }) : ""}</section>`;
     const quiet = others.slice(0, PEOPLE_QUIET);
     return `<h1 class="vg-hq-h1">People</h1><p class="vg-hq-lede">${withWork.length ? `${plural(withWork.length, "person", "people")} in your open work.` : people.length ? `No open work names anyone. ${plural(people.length, "person", "people")} in your notes.` : "No open work names anyone yet."}</p>` +
       (people.length ? withWork.map(card).join("") + quiet.map(card).join("") +

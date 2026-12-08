@@ -33,10 +33,10 @@ const VGParts = (() => {
   // a redraw (after an action, or new data) leaves what was open open. Known by its words and not its numbers: a count changes as you work.
   const words = t => t.replace(/\d+/g, "#");
   const moreKey = d => { const s = d.closest(".ds-section"), h = s && s.querySelector("h4"), m = d.querySelector("summary"); return words(`${h ? h.textContent : ""}|${m ? m.textContent : ""}`); };
-  const opened = root => ({ cards: [...root.querySelectorAll('[data-card][aria-expanded="true"]')].map(c => words(c.dataset.cardLabel)), mores: [...root.querySelectorAll("details.ds-more[open]")].map(moreKey) });
+  const opened = root => ({ cards: [...root.querySelectorAll('[data-card-label][aria-expanded="true"]')].map(c => words(c.dataset.cardLabel)), mores: [...root.querySelectorAll("details.ds-more[open]")].map(moreKey) });
   function reopen(root, was) {
     if (!was) return;
-    root.querySelectorAll("[data-card]").forEach(c => { if (was.cards.includes(words(c.dataset.cardLabel))) c.click(); });
+    root.querySelectorAll("[data-card-label]").forEach(c => { if (was.cards.includes(words(c.dataset.cardLabel))) c.click(); });
     root.querySelectorAll("details.ds-more").forEach(d => { if (was.mores.includes(moreKey(d))) d.open = true; });
   }
 

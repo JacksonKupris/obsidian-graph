@@ -22,7 +22,7 @@
       ${project ? `<div class="vg-hq-railblock"><div class="vg-hq-eyebrow">Thread</div><button class="vg-hq-link" data-proj="${esc(project.path)}">${esc(project.title)}<small>${esc(statusWord(project))} · ${plural(th.items.length, "open item")}</small></button></div>` : ""}
       ${who.length ? `<div class="vg-hq-railblock"><div class="vg-hq-eyebrow">People</div><div class="vg-hq-row">${who.map(p => `<button class="vg-hq-btn vg-hq-btn-sm" data-open="${esc(p.id)}">${esc(p.name)}</button>`).join("")}</div></div>` : ""}
       ${decisions.length ? `<div class="vg-hq-railblock"><div class="vg-hq-eyebrow">Decided</div>${decisions.map(d => `<button class="vg-hq-link" data-open="${esc(d.path)}">${esc(d.title)}<small>${esc(d.date || "")}</small></button>`).join("")}</div>` : ""}
-      ${contextPanel(it, true)}${src && api.openNote ? `<div class="vg-hq-row vg-hq-railfoot"><button class="vg-hq-linkbtn" data-open="${esc(src)}">Open ${esc(nameOf(src))}</button></div>` : ""}`;
+      ${api.searchNotes ? VGParts.more({ cls: "vg-hq-railmore", label: "Related notes", body: contextPanel(it, true) }) : ""}${src && api.openNote ? `<div class="vg-hq-row vg-hq-railfoot"><button class="vg-hq-linkbtn" data-open="${esc(src)}">Open ${esc(nameOf(src))}</button></div>` : ""}`;
   }
   // the rail takes room only when it has something to say: with nothing picked the list has the width
   const railAside = () => railOn() && selected() ? `<aside class="vg-hq-rail" aria-label="About the selected item" aria-live="polite">${railHtml()}</aside>` : "";

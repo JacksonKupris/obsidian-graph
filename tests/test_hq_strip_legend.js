@@ -8,7 +8,7 @@ const { sleep, checks, openPage, tools } = require("./kit"), env = require("./en
   try {
     if (!await tab.waitFor("window.vaultHQ ? 1 : 0", 20000)) throw new Error("HQ didn't mount");
     await tab.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true }); await sleep(200);
-    await tools(tab, { wait: 150 }).screen("today");
+    await tools(tab, { wait: 150 }).screen("home");
     const r = await tab.ev(`(() => { const l = document.querySelector(".vg-hq-weeklegend"); return l ? { text: l.textContent.replace(/\\s+/g, " ").trim(), fits: l.scrollWidth <= l.clientWidth + 1 } : null; })()`);
     check(r, "the week strip has a legend");
     if (r) {

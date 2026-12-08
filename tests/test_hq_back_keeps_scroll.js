@@ -7,7 +7,7 @@ const env = require("./env");
   const { fails, ok: check } = checks();
   try {
     if (!await tab.waitFor("window.vaultHQ ? 1 : 0", 20000)) throw new Error("HQ didn't mount");
-    for (const [w, h, label] of [[1280, 800, "desktop"], [390, 780, "phone"]]) {
+    for (const [w, h, label] of [[1280, 420, "desktop"], [390, 560, "phone"]]) {
       await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: w < 500 });
       for (const screen of ["today", "needs", "people"]) {
         await tab.ev(`window.vaultHQ.setScreen("${screen}")`); await sleep(400);

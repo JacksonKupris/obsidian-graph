@@ -8,7 +8,7 @@
   // The page as last drawn, and whether this drawing is the host's (new data) and not yours (a click, a key).
   // The host's data arrives twice around every write, so a drawing of its that would show the same page is skipped:
   // the page keeps its scroll, its open parts and what you were typing, and nothing flickers.
-  let drawn = null, fromHost = false;
+  let drawn = null, fromHost = false, drawnScreen = null;
   // a phone-width pane gets the slim bar; the same width the CSS container queries use
   const isPhone = () => el.clientWidth > 0 && el.clientWidth <= 760;
   function render() {
@@ -26,24 +26,26 @@
     // Home has no Next pill: its Do next tile is the next step
     const phone = isPhone(); el.classList.toggle("is-phone", phone);
     if (cur !== trayScreen) { trayScreen = cur; el.classList.remove("tray-open"); }   // moving to another screen closes the tray
-    const trayOpen = phone && el.classList.contains("tray-open");
+    const trayOpen = el.classList.contains("tray-open");
     const toolsHtml = `<div class="vg-hq-global-tools"><label class="vg-hq-global-searchlabel"><input class="vg-hq-global-search vg-hq-project-search" type="search" value="${esc(globalQuery)}"
         placeholder="Search projects, tasks, and notes  ( / )" aria-label="Search all HQ and vault notes"></label>
-        ${globalQuery ? '<button class="vg-hq-btn vg-hq-btn-sm vg-hq-global-clear" data-clear-global aria-label="Clear HQ search">Clear</button>' : ""}<button class="vg-hq-btn vg-hq-btn-sm vg-hq-btn-ghost vg-hq-keysbtn" data-keys aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button></div>`, clockHtml = `<span class="vg-hq-clock"><b>${t.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/i, "")}</b> <span>${esc(t.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }))}${(() => { const d = VGRules.doneToday(DATA, STATE.review, day()).length, m = VGRules.sessionMinutes(STATE.review, day()); return d || m ? ` · ${d} done${m ? ` · ${VGRules.minutesWords(m)}` : ""}` : ""; })()}</span></span>`;
+        ${globalQuery ? '<button class="vg-hq-btn vg-hq-btn-sm vg-hq-global-clear" data-clear-global aria-label="Clear HQ search">Clear</button>' : ""}</div>`;
+    // everything that is not this screen's job sits behind one button, the same on a phone and a desktop
+    const trayButton = (kind, name, glyph) => `<button class="vg-hq-btn vg-hq-btn-ghost vg-hq-iconbtn" data-tray="${kind}" aria-label="${name}" title="${name}" aria-expanded="${trayOpen}">${icon(glyph, 18)}</button>`;
+    const menuHtml = `${VGParts.historyButtons(VGActions.history.state(), icon)}${layoutSelect()}${paletteSelect()}${VGRules.hqJobs(DATA || {}, now()).length ? `<button class="vg-hq-btn vg-hq-btn-sm" data-go="automations">Automations</button>` : ""}<button class="vg-hq-btn vg-hq-btn-sm vg-hq-btn-ghost vg-hq-keysbtn" data-keys aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>`;
+    const backHtml = canGoBack() ? `<button class="vg-hq-btn vg-hq-btn-sm vg-hq-btn-ghost vg-hq-backbtn" data-back aria-label="Back" title="Back (Esc)">${icon("left", 14)} Back</button>` : "";
+    const week = cur === "home" ? strip() : "";
     const contentRaw = `<div class="vg-hq-cols"><div class="vg-hq-col">${globalQuery.trim() ? searchScreen() : ({ home, session: sessionScreen, calendar: calendarScreen, threads: threadsScreen, review: reviewScreen, wrap: wrapScreen, today: todayScreen, needs: needsScreen, people: peopleScreen, projects: projectsScreen, automations: automationsScreen, sweep: sweepScreen, changes: changesScreen, rows: rowsScreen })[cur]()}</div>${railAside()}</div>`;
     // on a phone the top bar already names the screen: a page heading with the same words stays for screen readers but is not shown twice
     const content = phone ? contentRaw.replace(`<h1 class="vg-hq-h1">${esc(label)}</h1>`, `<h1 class="vg-hq-h1 vg-hq-sr">${esc(label)}</h1>`) : contentRaw;
-    // a phone: one slim bar (the screen's name, search, menu); the week strip and the Next line scroll away with the content, nothing is hidden by script
+    // a phone: one slim bar (the screen's name, search, menu); the Next line scrolls away with the content, nothing is hidden by script
     const frameHtml = phone
-      ? `<header class="vg-hq-top is-phone">${canGoBack() ? `<button class="vg-hq-btn vg-hq-btn-sm vg-hq-btn-ghost vg-hq-backbtn" data-back aria-label="Back" title="Back (Esc)">${icon("left", 14)} Back</button>` : ""}<span class="vg-hq-crumb"><b>${esc(label)}</b></span>` +
-        `<button class="vg-hq-btn vg-hq-btn-ghost vg-hq-iconbtn" data-tray="search" aria-label="Search" aria-expanded="${trayOpen}">${icon("search", 18)}</button>` +
-        `<button class="vg-hq-btn vg-hq-btn-ghost vg-hq-iconbtn" data-tray="menu" aria-label="Menu" aria-expanded="${trayOpen}">${icon("more", 18)}</button>` +
-        `<div class="vg-hq-tray">${VGParts.historyButtons(VGActions.history.state(), icon)}${toolsHtml}${layoutSelect()}${paletteSelect()}${VGRules.hqJobs(DATA || {}, now()).length ? `<button class="vg-hq-btn vg-hq-btn-sm" data-go="automations">Automations</button>` : ""}</div></header><main class="vg-hq-main" tabindex="-1">${strip()}${nextChip()}${content}</main>`
-      : `<header class="vg-hq-top">${canGoBack() ? `<button class="vg-hq-btn vg-hq-btn-sm vg-hq-btn-ghost vg-hq-backbtn" data-back aria-label="Back" title="Back (Esc)">${icon("left", 14)} Back</button>` : ""}<span class="vg-hq-crumb"><b>Vault HQ</b> / ${esc(label)}</span>${VGParts.historyButtons(VGActions.history.state(), icon)}${nextChip()}
-      ${toolsHtml}${layoutSelect()}${paletteSelect()}${clockHtml}</header>${strip()}<main class="vg-hq-main" tabindex="-1">${content}</main>`;
+      ? `<header class="vg-hq-top is-phone">${backHtml}<span class="vg-hq-crumb"><b>${esc(label)}</b></span>${trayButton("search", "Search", "search")}${trayButton("menu", "Menu", "more")}<div class="vg-hq-tray">${toolsHtml}${menuHtml}</div></header><main class="vg-hq-main" tabindex="-1">${week}${nextChip()}${content}</main>`
+      : `<header class="vg-hq-top">${backHtml}<span class="vg-hq-crumb"><b>Vault HQ</b> / ${esc(label)}</span>${nextChip()}${toolsHtml}${trayButton("menu", "Menu", "more")}<div class="vg-hq-tray">${menuHtml}</div></header>${week}<main class="vg-hq-main" tabindex="-1">${content}</main>`;
     const html = frameHtml + dock() + bulkBar() + peekHtml();
     if (fromHost && html === drawn && el.querySelector(".vg-hq-main")) return;
-    drawn = html; el.innerHTML = html;
+    const wasOpen = drawnScreen === cur ? VGParts.opened(el) : null; drawnScreen = cur;
+    drawn = html; el.innerHTML = html; VGParts.reopen(el, wasOpen);
     el.appendChild(toastEl); el.appendChild(sayEl); overlays.forEach(o => el.appendChild(o)); markNext();
     const main = el.querySelector(".vg-hq-main"); if (main) { main.scrollTop = scroll; el.style.setProperty("--hq-panel-top", `${main.offsetTop}px`); }
     if (restoreSearch !== null) { const next = el.querySelector(".vg-hq-global-search"); if (next) { next.focus(); next.setSelectionRange(...restoreSearch); } }

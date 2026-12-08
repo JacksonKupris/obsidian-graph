@@ -46,3 +46,6 @@ Avoid: shapes that float or don't touch (a roof hovering over its walls, a flag 
 ## Words
 
 One word for each thing, on every screen: **topic** (a group of notes found from their links; never "cluster"), **map** (a note that lists a topic's notes; never "MOC" or "hub"), **view** (a way of looking at the vault; never "lens"). `tests/test_words.js` walks the page and reads the source. Code keeps its old names (`cluster`, `moc`, `lens`), and saved keys and report file names (`MOC Alignment`) stay so nothing already written breaks. "Upkeep" is the graph's list of vault care; "Today" belongs to Vault HQ.
+
+## One question per screen
+Each HQ screen shows what answers its own question first. The header is the screen name, Next, search and one menu button; the week strip is on Home only. Anything else (extras, a list tail, related notes) goes in the shared fold (`VGParts.more`), not in a new always-on block. `tests/test_hq_focus.js` checks it.

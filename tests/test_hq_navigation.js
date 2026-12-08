@@ -12,7 +12,7 @@ const assert = require("assert"), env = require("./env");
       for (const from of ["home", "needs", "projects", "automations"]) {
         for (const to of ["needs", "projects", "automations"]) {
           await tab.ev(`window.vaultHQ.setScreen(${JSON.stringify(from)})`);
-          if (mobile && to === "automations") await tab.ev(`(() => { const h = document.querySelector('.vg-hq'); if (!h.classList.contains('tray-open')) { const m = document.querySelector('[data-tray="menu"]'); if (m) m.click(); } })()`);   // a phone's only shortcut to Automations is in its menu
+          if (to === "automations") await tab.ev(`(() => { const h = document.querySelector('.vg-hq'); if (!h.classList.contains('tray-open')) { const m = document.querySelector('[data-tray="menu"]'); if (m) m.click(); } })()`);   // Automations is in the menu on every screen
           const point = await tab.ev(`(() => {
             const b = [...document.querySelectorAll('.vg-hq-chips [data-go="${to}"], .vg-hq-dock [data-go="${to}"], .vg-hq-tray [data-go="${to}"]')].find(x => x.getBoundingClientRect().width);
             if (!b) return null;
@@ -32,6 +32,7 @@ const assert = require("assert"), env = require("./env");
       await tab.ev(`window.vaultHQ.setScreen("automations")`);
       assert.strictEqual(await tab.ev("document.querySelectorAll('.vg-hq-main .vg-hq-item').length"),
         env.rules.hq.automations.length, "Automations must show healthy and failed jobs alike");
+      await tab.ev(`window.vaultHQ.setScreen("home")`);
       const needsTarget = await tab.ev(`document.querySelector('.vg-hq-chips [data-go="needs"]').dataset.go`);
       assert.strictEqual(needsTarget, "needs");
       assert.deepStrictEqual(await tab.ev("window.__navigationErrors"), []);
