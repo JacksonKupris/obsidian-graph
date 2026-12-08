@@ -831,6 +831,8 @@ const VGRules = (() => {
     const at = lines.findIndex(l => /^#{1,6}\s/.test(l) && l.replace(/^#+\s*/, "").trim().toLowerCase().includes(heading.toLowerCase()));
     if (at < 0) return text.replace(/\s*$/, "") + nl + nl + line + nl;
     let i = at + 1; for (let j = at + 1; j < lines.length; j++) { if (/^#{1,6}\s/.test(lines[j]) || /^```/.test(lines[j])) break; if (/^\s*[-*] \[.\]/.test(lines[j])) i = j + 1; }
+    // what is indented under the last task belongs to it (links, subtasks, a blank line between): go after all of it
+    if (i > at + 1) for (let j = i; j < lines.length && (!lines[j].trim() || /^\s+\S/.test(lines[j])); j++) if (lines[j].trim()) i = j + 1;
     lines.splice(i, 0, line); return lines.join(nl);
   }
   // A new task in a project's note: after the tasks under its task heading, or in a Tasks section of its own, ahead of the

@@ -10,6 +10,9 @@ assert.strictEqual(VGRules.addTaskLine(j, "new"), `# Day\n\n### ${heading}\n- [ 
 assert.strictEqual(VGRules.addTaskLine(`### ${heading}\n\n### Next\n`, "a"), `### ${heading}\n- [ ] a\n\n### Next\n`);
 assert.strictEqual(VGRules.addTaskLine("no heading\n", "a"), "no heading\n\n- [ ] a\n", "a note without the heading lost the task");
 assert.strictEqual(VGRules.addTaskLine(`### ${heading}\r\n- [ ] one\r\n`, "a"), `### ${heading}\r\n- [ ] one\r\n- [ ] a\r\n`, "line endings changed");
+// a task's details (indented lines, with or without a blank line before them) stay with it: the new task goes after them
+const detailed = `### ${heading}\n- [ ] advisory\n\n\t- https://example.org/notice\n\t- fix: update\n\n### Later\n`;
+assert.strictEqual(VGRules.addTaskLine(detailed, "new"), `### ${heading}\n- [ ] advisory\n\n\t- https://example.org/notice\n\t- fix: update\n- [ ] new\n\n### Later\n`, "the new task split a task from its details");
 const ppl = VGRules.hqPeople({ nodes: [{ id: "p/Brian.md", name: "Brian", person: true }, { id: "p/Show.md", name: "Show", person: true }, { id: "p/Ann.md", name: "Ann", person: true }, { id: "x.md", name: "X" }] },
   [{ key: "a", kind: "task", text: "Ask [[Brian]] about AWS" }, { key: "b", kind: "task", title: "Show and Tell prep" }, { key: "c", kind: "plan", text: "Send to [[Show]]" }, { key: "d", kind: "carried", title: "Brian wants the report" }, { key: "e", kind: "link", title: "Link Brian Review to Other" }, { key: "f", kind: "backlog", title: "the [[Brian links" }]);
 assert.deepStrictEqual(ppl.map(p => [p.name, p.items.map(i => i.key)]), [["Brian", ["a", "d"]], ["Show", ["c"]], ["Ann", []]], "people matched wrongly (Show and Tell isn't Show)");
