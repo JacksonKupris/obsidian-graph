@@ -487,8 +487,24 @@ const VGRules = (() => {
   const taskField = (line, key, value) => new RegExp(`\\[${key}::`).test(line) ? line : `${String(line).replace(/\s+$/, "")} [${key}:: ${value}]`;
   // a task's words without its inline fields, links as their text, bold and code marks gone
   const stripAnsi = t => String(t).replace(/\u001b(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007]*(?:\u0007|\u001b\\))/g, "");
-  const plainTask = t => VGShared.plainLinks(stripAnsi(t).replace(/<!--[\s\S]*?(-->|$)/g, "").replace(/\[[\w-]+::[^\]]*\]/g, "").replace(/✅ ?\d{4}-\d{2}-\d{2}/g, "")).replace(/\*\*|__|`/g, "").replace(/\s+/g, " ").trim();
+  const plainTask = t => VGShared.plainLinks(stripAnsi(t).replace(/<!--[\s\S]*?(-->|$)/g, "").replace(/\[[\w-]+::[^\]]*\]/g, "").replace(/(✅|📅) ?\d{4}-\d{2}-\d{2}/g, "").replace(/🔺|⏫|🔼|🔽|⏬/g, "")).replace(/\*\*|__|`/g, "").replace(/\s+/g, " ").trim();
   const inlineField = (t, key) => { const m = String(t).match(new RegExp(`\\[${key}::\\s*([^\\]]*)\\]`)); return m ? m[1].trim() : ""; };
+  // the marks a person puts on a task (the Tasks plugin's emoji or a Dataview field)
+  const dueOf = t => (String(t).match(/📅 ?(\d{4}-\d{2}-\d{2})/) || [])[1] || (inlineField(t, "due").match(/^\d{4}-\d{2}-\d{2}/) || [""])[0];
+  const highPriority = t => /🔺|⏫/.test(t) || /^(high|highest)$/i.test(inlineField(t, "priority"));
+  // What Today suggests: only what the person decided, best first, each with its reason. A word that happens to be in a
+  // title is not a decision, and neither is age alone. "Left open" means open in the newest journal that has any.
+  function todayPicks(list, { day, max = 3 } = {}) {
+    const lastAge = Math.min(...list.filter(it => it.kind === "carried").map(it => it.age));
+    return list.map((it, i) => {
+      const text = it.text || it.title, due = dueOf(text);
+      const [score, why] = due && due < day ? [60, `Overdue · was due ${VGShared.shortDate(due)}`] : due === day ? [50, "Due today"]
+        : due ? [0, ""]   // dated for later: it comes up then
+        : highPriority(text) ? [40, "High priority"] : it.urgent ? [30, "Urgent"] : it.kind === "plan" ? [20, "In your last standup's plan"]
+        : it.kind === "carried" && it.age === lastAge && it.age <= 14 ? [10, `Left open ${VGShared.shortDate(it.date)}`] : [0, ""];
+      return { it, why, score, i };
+    }).filter(x => x.score).sort((a, b) => b.score - a.score || a.i - b.i).slice(0, max).map(({ it, why }) => ({ it, why }));
+  }
   // frontmatter as plain values: scalars and lists, enough for type, status, dates and tags
   function frontOf(text) {
     const m = String(text).match(/^---\r?\n([\s\S]*?)\r?\n---/); if (!m) return {};
@@ -1581,7 +1597,7 @@ const VGRules = (() => {
     const kept = all.filter(p => p[1] / total >= floor), rest = all.filter(p => p[1] / total < floor);
     return rest.length === 1 ? { kept: all, rest: [] } : { kept, rest };
   };
-  return { isChecklist, noRefsValue, settleRefs, pathScore, sectionWords, whenWords, placeWords, jobWords, hqBriefLines, ringClusters, ringBudget, foldSmall, errorIsElsewhere, ENGINE_PARTS, engineOwns, applyEngineNotes, applyEngineTopics, mocNode, hqJournalDate, hqStandupDate, twoWayDrop, taskEdit, noteTaskEdits, NEWS, newsSince, versionAfter, areaOfText, inDaily, standupsInUse, formatPattern, formatDate, wayUp, unmentioned, createdFromLine, bareLinkLine, LINK_KINDS, linkKindOf, forStandup, workNews, taskRowsOf, writtenLinks, plainSnippet, whyWords, hqPutOff, hqPlanDone, taskWords, noteCounts, LINK_WORDS, journalOf, statusWords, codeNameWords, hqThreads, hqBrief, FOCUS_MAX, focusKeys, hqFocusItems, doneToday, addTaskLine, addProjectTask, hqPeople, reactionNudge, canHideKind, kindWords, kindName, nameDate, bornDate, HQ: H, PROJECT_TYPES, STATUS_CHOICES: H.status_choices || [], projectType, projectStatusTag, withStatusTag, tagsOf, openTaskLines, closeMark, TASK_LINE, taskLine, completionStamp, hasCompletion, stampsDone, addWorkLine, reportRows, plainRow, plainRowFull, stripAnsi, taskField, plainTask, inlineField, frontOf, tasksIn, itemsUnder, scopeSummary, scopeEstimate, hqJournalDate, dailyNotePath, canonicalDailyPath, canonicalJournalPath, canonicalJournal, hqKind, hqGather, hqJobs, hqProjects, hqProjectSearch, fuzzyScore, todayGroup, TODAY_GROUP, statusGroup,
+  return { todayPicks, dueOf, highPriority, isChecklist, noRefsValue, settleRefs, pathScore, sectionWords, whenWords, placeWords, jobWords, hqBriefLines, ringClusters, ringBudget, foldSmall, errorIsElsewhere, ENGINE_PARTS, engineOwns, applyEngineNotes, applyEngineTopics, mocNode, hqJournalDate, hqStandupDate, twoWayDrop, taskEdit, noteTaskEdits, NEWS, newsSince, versionAfter, areaOfText, inDaily, standupsInUse, formatPattern, formatDate, wayUp, unmentioned, createdFromLine, bareLinkLine, LINK_KINDS, linkKindOf, forStandup, workNews, taskRowsOf, writtenLinks, plainSnippet, whyWords, hqPutOff, hqPlanDone, taskWords, noteCounts, LINK_WORDS, journalOf, statusWords, codeNameWords, hqThreads, hqBrief, FOCUS_MAX, focusKeys, hqFocusItems, doneToday, addTaskLine, addProjectTask, hqPeople, reactionNudge, canHideKind, kindWords, kindName, nameDate, bornDate, HQ: H, PROJECT_TYPES, STATUS_CHOICES: H.status_choices || [], projectType, projectStatusTag, withStatusTag, tagsOf, openTaskLines, closeMark, TASK_LINE, taskLine, completionStamp, hasCompletion, stampsDone, addWorkLine, reportRows, plainRow, plainRowFull, stripAnsi, taskField, plainTask, inlineField, frontOf, tasksIn, itemsUnder, scopeSummary, scopeEstimate, hqJournalDate, dailyNotePath, canonicalDailyPath, canonicalJournalPath, canonicalJournal, hqKind, hqGather, hqJobs, hqProjects, hqProjectSearch, fuzzyScore, todayGroup, TODAY_GROUP, statusGroup,
     RULES: R, NEXT_NOTE, WELL_LINKED, nextView, nextItem, SCALES, VIEW_SCALES, viewScale, folders: R.folders, files: R.files, mergeShared, sharedSnapshot, GUIDE_LOG_KEEP, ledgerAdd, applyLedgers, ledgerDismissed, ledgerMoves, movedPath, followMoves, ledgerMoved, followLedgers, systemLabel, triageFrom, triageDeck, triagePoints, FOE_KINDS, foeStats, foeKind, wikiraceRoute, wikiraceScore, hqCalendar, monthShift, sessionMinutes, sessionAdded, minutesWords, BOARD_GROUPS, statusForGroup, hqNextStep, hqNextOf, reportTitle, hqSearchQuery, hqSearchPasses, notePreview, previewParts, parseDay, weekReview, weekStart, projectMinutes, focusByProject, linkedByName, isRecord, isStale, localDay, today, safeName, stem, pairKey, dismissKey, onMap, mapForCluster, isMapCandidate, isHubName, isHub, noteKind, SUGGESTION_KINDS, isSuggestion, isPrivate, isContextNote, contextTopic, claims, mentionNames, trophicLevels, joinsWhenLinked,
     SCENE_WHEN, SCENE_PARTS, sceneSpec, sceneYaml, sceneKey, recallWords, recallChunks, recallNoteDate, recallTimeRange, recallNearTarget, recallSearch, todayList, todayPick, TODAY_KINDS, questDone, missionValid, graph };
   }
