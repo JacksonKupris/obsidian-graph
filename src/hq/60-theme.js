@@ -1,12 +1,13 @@
-  // ---- colour themes: the shared list (VGShared.PALETTES) swaps the variables hq.css reads. The picker sits under the
-  // nav and in the command box, the same on every screen.
+  // ---- colour themes: the shared list (VGShared.PALETTES) swaps the variables hq.css reads. Chosen under "Customise"
+  // on every screen, with Today's layout.
   let hqPalette = opts.palette || "obsidian";
   const paletteNow = () => VGShared.paletteOf(hqPalette);
   const applyPalette = () => VGShared.applyPalette(el, hqPalette);
-  function themeControls() {
-    const box = node(`<div class="vg-hq-theme"><select class="vg-hq-input" data-palette data-key="theme" aria-label="Theme" title="Colour theme">${VGShared.PALETTES.map(([k, name]) => `<option value="${k}"${VGShared.paletteIs(paletteNow(), k) ? " selected" : ""}>${esc(name)}</option>`).join("")}</select></div>`);
-    box.querySelector("select").onchange = e => setPalette(e.target.value);
-    const edit = button("Edit colours", openColourEditor, { link: true, key: "editcolors" }); edit.dataset.editcolors = ""; box.append(edit);
+  function customise() {
+    const theme = picker("Theme", VGShared.PALETTES, VGShared.PALETTES.find(p => VGShared.paletteIs(paletteNow(), p[0]))[0], setPalette); theme.dataset.palette = ""; theme.title = "Colour theme";
+    const edit = button("Edit colours", openColourEditor, { link: true, key: "editcolors" }); edit.dataset.editcolors = "";
+    const box = fold("custom", "Customise", [...(cur === "today" ? [picker("Layout", LAYOUTS, layout, setLayout)] : []), theme, edit]);
+    box.classList.add("vg-hq-custom");
     return box;
   }
   function setPalette(p) {

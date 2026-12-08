@@ -32,6 +32,15 @@ const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open
         assert.strictEqual(await ev(`!!document.querySelector(".vg-hq-panel.is-open")`), false, `${where}: ${screen}: Escape did not close the panel`);
         assert.strictEqual(await ev(`document.activeElement.classList.contains("vg-hq-item")`), true, `${where}: ${screen}: closing the panel lost the keyboard`);
       }
+      for (const layout of ["list", "day", "one", "board", "compact", "systems"]) {
+        await ev(`window.vaultHQ.setScreen("today"); (() => { const s = document.querySelector(".vg-hq-picker"); s.value = "${layout}"; s.onchange(); })()`);
+        assert.strictEqual(await ev(`document.querySelector(".vg-hq").dataset.layout`), layout, `${where}: the ${layout} layout did not apply`);
+        assert((await ev(`document.querySelectorAll(".vg-hq-main .vg-hq-item").length`)) > 0, `${where}: ${layout} shows no work`);
+        const wide = await ev(`(() => { const m = document.querySelector(".vg-hq-main"); return m.scrollWidth - m.clientWidth; })()`);
+        assert(wide <= 1, `${where}: ${layout} scrolls sideways by ${wide}px`);
+        await shot(`hq-layout-${layout}-${where}`);
+      }
+      await ev(`(() => { const s = document.querySelector(".vg-hq-picker"); s.value = "list"; s.onchange(); })()`);
       // old saved screen names still land somewhere
       await ev(`window.vaultHQ.setScreen("home")`); assert.strictEqual(await ev("window.vaultHQ.screen()"), "today");
       await ev(`window.vaultHQ.setScreen("projects")`); assert.strictEqual(await ev("window.vaultHQ.screen()"), "work");
@@ -42,6 +51,22 @@ const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open
       assert(await tab.waitFor(`window.__log.some(x => x[0] === "focus" && x[1].length === 1) ? 1 : 0`, 4000), `${where}: + Today wrote nothing`);
       await ev(`document.querySelector(".vg-hq-toast [data-undo]").click()`);
       assert(await tab.waitFor(`window.__log.some(x => x[0] === "focus" && x[1].length === 0) ? 1 : 0`, 4000), `${where}: Undo did not take it off`);
+      // drag with a real mouse: a card from "To choose" onto "Today" on the board
+      if (!mobile) {
+        await ev(`window.__log.length = 0; (() => { const s = document.querySelector(".vg-hq-picker"); s.value = "board"; s.onchange(); })()`);
+        const spot = sel => ev(`(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return [r.left + 40, r.top + Math.min(20, r.height / 2)]; })()`);
+        const from = await spot(`[data-zone="choose"] .vg-hq-item`), to = await spot(`[data-zone="today"]`);
+        const mouse = (type, [x, y], buttons) => tab.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: 1 });
+        await mouse("mousePressed", from, 1);
+        for (let i = 1; i <= 6; i++) await mouse("mouseMoved", [from[0] + (to[0] - from[0]) * i / 6, from[1] + (to[1] - from[1]) * i / 6], 1);
+        assert(await ev(`!!document.querySelector(".vg-hq-ghost") && !!document.querySelector('[data-zone="today"].is-over')`), "dragging showed no card and no target");
+        await mouse("mouseReleased", to, 0);
+        assert(await tab.waitFor(`window.__log.some(x => x[0] === "focus" && x[1].length === 1) ? 1 : 0`, 4000), "dropping on Today wrote nothing");
+        assert.strictEqual(await ev(`!!document.querySelector(".vg-hq-ghost") || !!document.querySelector(".vg-hq-panel.is-open")`), false, "the drop left the card behind or opened the row");
+        await ev(`document.querySelector(".vg-hq-toast [data-undo]").click(); (() => { const s = document.querySelector(".vg-hq-picker"); s.value = "list"; s.onchange(); })()`);
+        await sleep(100);
+        await ev(`window.__log.length = 0`);
+      }
       // adding a task from the one box
       await ev(`(() => { const s = document.querySelector(".vg-hq-search"); s.focus(); s.value = "zebra paper"; s.dispatchEvent(new Event("input")); })()`);
       await key("Enter");

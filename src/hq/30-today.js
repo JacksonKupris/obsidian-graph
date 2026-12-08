@@ -10,24 +10,66 @@
   }
   const todays = () => { const picked = chosen(); return [...picked, ...LIST.filter(it => it.kind === "task" && !picked.some(c => c.key === it.key))]; };
   const tickFor = it => (VGActions.todayWhen(it, ctx()) ? () => run(it, "main") : null);
-  const taskRow = (it, o) => row(it, { tick: tickFor(it), ...o });
+  const taskRow = (it, o) => movable(row(it, { tick: tickFor(it), ...o }), it);
+  const doneRow = x => movable(row(x), x);
+  // what a drop means. Each one is an action the panel also offers.
+  async function drop(it, to) {
+    if (it.kind === "done") { if (to !== "done") await actionsFor(it)[0][2](); return; }
+    if (to === "done") { const finish = tickFor(it); return finish ? finish() : toast("This one is finished from its note", null, true); }
+    if (to === "today" && it.kind !== "task" && !isChosen(it) && api.hqFocus) return choose(it, true);
+    if (to === "choose") { if (isChosen(it)) return choose(it, false); if (it.kind === "task") toast("It is written in today's journal, so it stays on today"); }
+  }
+  const place = (name, nodes) => { const box = zone(node("<section></section>"), it => drop(it, name)); box.dataset.zone = name; box.append(...nodes); return box; };
   const SCREEN = {};
+  // ---- layouts: one list of work, arranged differently. Every row, button and rule is the same in each.
+  const LAYOUTS = [["list", "List"], ["day", "Day"], ["one", "One at a time"], ["board", "Board"], ["compact", "Compact"], ["systems", "By system"]];
+  const OLD_LAYOUT = { queue: "list", bench: "list", triage: "one", table: "compact", threads: "systems", week: "day" };
+  let layout = LAYOUTS.some(l => l[0] === opts.layout) ? opts.layout : OLD_LAYOUT[opts.layout] || "list";
+  function setLayout(k) { layout = k; sel = null; if (opts.onLayout) opts.onLayout(k); render(); }
+  const parts = () => ({ mine: todays().filter(inSystem), done: doneRows().filter(x => x.day === day()), pile: carried(), picks: suggestions() });
+  const mineRows = p => (p.mine.length ? p.mine.map(it => taskRow(it, { chip: true })) : [empty("Nothing chosen yet. ", ["Add a task", openPalette])]);
+  const pickRows = p => p.picks.map(({ it, why }) => taskRow(it, { sub: why, action: api.hqFocus ? ["+ Today", () => choose(it, true)] : undefined }));
+  const doneFold = p => (p.done.length ? [fold("done", `Done today (${p.done.length})`, p.done.map(doneRow))] : []);
+  // the carried-over pile: what to do with it in one go, then the lists
+  function pileParts(pile) {
+    if (!pile.length) return [];
+    const recent = pile.filter(it => it.age <= 14), old = pile.filter(it => it.age > 30), oldUrgent = old.filter(urgent), oldOther = old.filter(it => !urgent(it));
+    const card = node(`<div class="vg-hq-plan"><p><b>${pile.length} carried over</b></p></div>`);
+    if (recent.length) card.append(button(`Review the last 2 weeks (${recent.length})`, () => review(recent, "Last 2 weeks"), { key: "review" }));
+    if (oldUrgent.length) card.append(button(`Check ${plural(oldUrgent.length, "old urgent one")}`, () => review(oldUrgent, "Old and urgent"), { link: true, key: "oldurgent" }));
+    if (oldOther.length && api.hqMark) card.append(button(`Set aside ${plural(oldOther.length, "other old one")}`, () => setAside(oldOther), { link: true, key: "setaside" }));
+    return [card, ...group(pile).map(([area, items]) => fold("pile" + area, `${area || "Other"} (${items.length})`, items.map(it => taskRow(it, { right: agoWords(it.age) }))))];
+  }
+  const planned = p => [...(p.picks.length ? [heading("Plan today"), ...pickRows(p)] : []), ...pileParts(p.pile)];
+  const DRAW = {
+    list: p => [place("today", [heading("Today", p.mine.length), ...mineRows(p)]), place("done", doneFold(p)), ...planned(p)],
+    day: p => {
+      const needs = LIST.filter(it => it.group === "needs"), next = p.mine[0] || (p.picks[0] || {}).it;
+      return [heading("1. Waiting on you", needs.length), ...(needs.length ? [...needs.slice(0, 3).map(it => row(it, { sub: it.why }))] : [empty("Nothing needs a decision. ", ["Go to Work", () => setScreen("work")])]),
+        place("today", [heading("2. Plan", p.mine.length), ...mineRows(p)]), ...planned(p),
+        heading("3. Next"), next ? taskRow(next, { chip: true }) : empty("No next step. ", ["Add a task", openPalette]),
+        heading("4. Wrap up", p.done.length), ...(p.done.length ? p.done.map(doneRow) : [empty("Nothing finished yet. ", ["Review what is carried over", () => review(p.pile, "Carried over")])])];
+    },
+    one: p => {
+      const queue = [...p.mine, ...p.picks.map(x => x.it), ...p.pile].filter((it, i, all) => all.findIndex(o => o.key === it.key) === i), it = queue[0];
+      if (!it) return [empty("Nothing to do. ", ["Add a task", openPalette]), ...doneFold(p)];
+      const card = node(`<div class="vg-hq-focus"><small>1 of ${queue.length}</small></div>`), bar = node('<div class="vg-hq-acts"></div>');
+      actionsFor(it).forEach(([label, , go], i) => bar.append(button(label, go, { primary: !i, key: `one|${label}` })));
+      card.append(row(it, { chip: true, sub: it.why || "" }), bar);
+      return [card, ...doneFold(p)];
+    },
+    board: p => {
+      const board = columns([["To choose", [...p.picks.map(({ it }) => taskRow(it)), ...p.pile.filter(it => !p.picks.some(x => x.it.key === it.key)).slice(0, 7).map(it => taskRow(it, { right: agoWords(it.age) }))]], ["Today", p.mine.map(it => taskRow(it))], ["Done", [...p.done.slice(0, 6).map(doneRow), ...(p.done.length > 6 ? [fold("boarddone", `${p.done.length - 6} more`, p.done.slice(6).map(doneRow))] : [])]]]);
+      [...board.children].forEach((c, n) => { const name = ["choose", "today", "done"][n]; c.dataset.zone = name; zone(c, it => drop(it, name)); });
+      return [board];
+    },
+    compact: p => [place("today", [heading("Today", p.mine.length), ...p.mine.map(it => taskRow(it, { sub: "", chip: true }))]), heading("Carried over", p.pile.length), ...p.pile.slice(0, 100).map(it => taskRow(it, { sub: "", chip: true, right: agoWords(it.age) })), ...doneFold(p)],
+    systems: p => [...group([...p.mine, ...p.pile]).flatMap(([area, items]) => [heading(area || "Other", items.length), ...items.slice(0, 6).map(it => taskRow(it, { right: it.age ? agoWords(it.age) : "today" })), ...(items.length > 6 ? [fold("sys" + area, `${items.length - 6} more`, items.slice(6).map(it => taskRow(it, { right: agoWords(it.age) })))] : [])]), ...doneFold(p)],
+  };
   SCREEN.today = main => {
-    const mine = todays().filter(inSystem), done = doneRows().filter(x => x.day === day()), hour = now().getHours();
-    main.append(title(hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening", `${now().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })} · ${plural(done.length, "thing")} done so far`));
-    main.append(heading("Today", mine.length), ...mine.map(it => taskRow(it, { chip: true, sub: split(it.title)[1] })));
-    if (!mine.length) main.append(empty("Nothing chosen yet. ", ["Add a task", openPalette]));
-    if (done.length) main.append(fold("done", `Done today (${done.length})`, done.map(x => row(x))));
-    const pile = carried(), picks = suggestions();
-    if (picks.length) main.append(heading("Plan today"), ...picks.map(({ it, why }) => taskRow(it, { sub: why, action: api.hqFocus ? ["+ Today", () => choose(it, true)] : undefined })));
-    if (pile.length) {
-      const recent = pile.filter(it => it.age <= 14), old = pile.filter(it => it.age > 30), oldUrgent = old.filter(urgent), oldOther = old.filter(it => !urgent(it));
-      const card = node(`<div class="vg-hq-plan"><p><b>${pile.length} carried over</b></p></div>`);
-      if (recent.length) card.append(button(`Review the last 2 weeks (${recent.length})`, () => review(recent, "Last 2 weeks"), { key: "review" }));
-      if (oldUrgent.length) card.append(button(`Check ${plural(oldUrgent.length, "old urgent one")}`, () => review(oldUrgent, "Old and urgent"), { link: true, key: "oldurgent" }));
-      if (oldOther.length && api.hqMark) card.append(button(`Set aside ${plural(oldOther.length, "other old one")}`, () => setAside(oldOther), { link: true, key: "setaside" }));
-      main.append(card, ...[...group(pile)].map(([area, items]) => fold("pile" + area, `${area || "Other"} (${items.length})`, items.map(it => taskRow(it, { right: agoWords(it.age) })))));
-    }
+    const p = parts(), hour = now().getHours();
+    main.append(title(hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening", `${now().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })} · ${plural(p.done.length, "thing")} done so far`));
+    main.append(...DRAW[layout](p));
     const someday = VGRules.hqPutOff(DATA, { review: STATE.review, today: day() }).filter(it => String(marks()[it.key]) === SOMEDAY);
     if (someday.length) main.append(fold("someday", `Someday (${someday.length})`, someday.map(it => row(it, { action: ["Bring back", async () => { await api.hqMark(it.key, null); relist(); render(); toast("Brought back"); }] }))));
   };

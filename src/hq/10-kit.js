@@ -16,7 +16,7 @@
   const empty = (text, next) => { const d = node(`<div class="vg-hq-empty">${esc(text)}</div>`); if (next) d.append(button(next[0], next[1], { link: true, key: "next" })); return d; };
   const chip = area => (area ? `<span class="vg-hq-chip">${esc(area)}</span>` : "");
   // a long task line: the part before the first stop is the title, the rest is detail
-  const split = text => { const m = String(text).replace(/^(Security advisory|Dependabot weekly):\s*/, "").match(/^(.{12,72}?)(?:[.;:] | - | — )(.+)$/); return m ? [m[1], m[2]] : [String(text), ""]; };
+  const split = text => { const words = String(text).replace(/^(Security advisory|Dependabot weekly):\s*/, ""), m = words.match(/^(.{12,72}?)(?:[.;:] | - | — )(.+)$/); return m ? [m[1], m[2]] : [words, ""]; };
   function filters(list) { const bar = node('<div class="vg-hq-filters"></div>'); list.forEach(([label, on, run]) => bar.append(button(label, run, { on }))); return bar; }
   function fold(key, label, rows) {
     const d = node(VGParts.more({ label, body: "", open: folds.has(key), cls: "vg-hq-fold" }));
@@ -24,6 +24,45 @@
     d.ontoggle = () => (d.open ? folds.add(key) : folds.delete(key));
     d.lastElementChild.append(...rows);
     return d;
+  }
+  // side by side where there is room, stacked where there is not
+  function columns(list) {
+    const box = node('<div class="vg-hq-columns"></div>');
+    list.forEach(([name, items]) => { const c = node("<section></section>"); c.append(heading(name, items.filter(x => x.classList.contains("vg-hq-item")).length + items.reduce((n, x) => n + (x.matches("details") ? x.querySelectorAll(".vg-hq-item").length : 0), 0)), ...(items.length ? items : [empty("Nothing here. ", ["Add a task", openPalette])])); box.append(c); });
+    return box;
+  }
+  function picker(label, options, value, pick) {
+    const s = node(`<select class="vg-hq-input vg-hq-picker" data-key="${esc(label)}" aria-label="${esc(label)}">${options.map(([k, name]) => `<option value="${k}"${k === value ? " selected" : ""}>${esc(name)}</option>`).join("")}</select>`);
+    s.onchange = () => pick(s.value);
+    return s;
+  }
+  // ---- drag a row onto a place, with a mouse. Pointer events, not the browser's drag and drop. Nothing shows until a
+  // drag starts; a finger scrolls as usual and uses the row's actions instead.
+  const zone = (box, drop) => { box.classList.add("vg-hq-zone"); box.vgDrop = drop; return box; };
+  function movable(r, item) {
+    r.addEventListener("pointerdown", down => {
+      if (down.button || down.pointerType !== "mouse" || down.target.closest("button") || !el.querySelector(".vg-hq-zone")) return;
+      let ghost = null, over = null;
+      const aim = z => { if (over) over.classList.remove("is-over"); over = z; if (z) z.classList.add("is-over"); };
+      const move = e => {
+        if (!ghost && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 6) return;
+        if (!ghost) { ghost = node('<div class="vg-hq-ghost"></div>'); ghost.textContent = split(item.title)[0]; el.append(ghost); el.classList.add("is-dragging"); }
+        const at = el.getBoundingClientRect(); ghost.style.left = `${e.clientX - at.left + 12}px`; ghost.style.top = `${e.clientY - at.top + 8}px`;
+        const hit = el.ownerDocument.elementFromPoint(e.clientX, e.clientY); aim(hit && hit.closest(".vg-hq-zone"));
+        const m = el.querySelector(".vg-hq-main"), b = m.getBoundingClientRect(); if (e.clientY > b.bottom - 40) m.scrollTop += 14; else if (e.clientY < b.top + 40) m.scrollTop -= 14;
+      };
+      const stop = () => {
+        window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", stop); window.removeEventListener("keydown", esc_, true);
+        if (!ghost) return;
+        ghost.remove(); el.classList.remove("is-dragging"); aim(null);
+        const eat = e => { e.stopPropagation(); e.preventDefault(); };   // the release is not also a click on the row
+        window.addEventListener("click", eat, true); setTimeout(() => window.removeEventListener("click", eat, true), 0);
+      };
+      const up = () => { const to = over; stop(); if (to && !to.contains(r)) to.vgDrop(item); };
+      const esc_ = e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); stop(); } };
+      window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", stop); window.addEventListener("keydown", esc_, true);
+    });
+    return r;
   }
   // one row for everything. o: sub, right, pill, tick (a task's circle), action [label, run], chip
   function row(item, o = {}) {

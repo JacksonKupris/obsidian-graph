@@ -17,7 +17,7 @@
     compute();
     const had = document.activeElement, inside = !!had && el.contains(had) && had !== search && !had.closest(".vg-hq-dialog");
     const key = inside && had.dataset ? had.dataset.key : "", index = inside ? [...main.querySelectorAll(".vg-hq-item")].indexOf(had.closest(".vg-hq-item")) : -1, scroll = main.scrollTop;
-    el.classList.toggle("is-narrow", narrow()); el.dataset.screen = cur;
+    el.classList.toggle("is-narrow", narrow()); el.dataset.screen = cur; el.dataset.layout = cur === "today" ? layout : "";
     nav.replaceChildren(node('<div class="vg-hq-brand">Vault HQ</div>'));
     SCREENS.forEach(([id, label, glyph]) => {
       const count = id === "today" ? todays().length : id === "work" ? live().length : 0;
@@ -26,9 +26,10 @@
     });
     const systems = node('<div class="vg-hq-systems"><h5>Systems</h5></div>');
     systemNames().sort().forEach(s => systems.append(button(s, () => { systemOnly = systemOnly === s ? "" : s; sel = null; render(); }, { link: true, on: systemOnly === s, key: `system|${s}` })));
-    nav.append(systems, themeControls());
+    nav.append(systems);
     applyPalette();
     const page = node('<div class="vg-hq-page"></div>'); main.replaceChildren(page); SCREEN[cur](page);
+    const head = page.querySelector(".vg-hq-title"); if (head) head.after(customise());
     drawPanel(page);
     main.scrollTop = scroll;
     if (inside && (!had.isConnected || document.activeElement === document.body)) refocus(key, index);

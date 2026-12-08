@@ -16,9 +16,14 @@ assert.deepStrictEqual(drawn.sort(), [...SCREENS].sort(), "every screen is drawn
 for (const f of files.filter(x => /^[345]0-/.test(x))) {
   const src = read(f);
   for (const [bad, why] of [[/<button/, "use button()"], [/<input/, "use field()"], [/<details/, "use fold()"], [/<h[1-6]\b/, "use title() or heading()"], [/role="dialog"|vg-hq-dialog/, "use dialog()"],
-    [/createElement/, "use node() through the kit"], [/class="vg-hq-item/, "use row()"], [/\.style\.|style="(?!--h)/, "style it in hq.css"]])
+    [/createElement/, "use node() through the kit"], [/class="vg-hq-item/, "use row()"], [/<select/, "use picker()"], [/addEventListener|onpointer|draggable/, "drag is movable() and zone() in the kit"], [/\.style\.|style="(?!--h)/, "style it in hq.css"]])
     assert(!bad.test(src), `src/hq/${f}: ${why} (the kit is src/hq/10-kit.js)`);
 }
+
+// Today's layouts are a written list too, and every choice a person can make sits under "Customise".
+const LAYOUTS = ["list", "day", "one", "board", "compact", "systems"];   // 2026-12-07: asked for ("I like the customization options")
+assert.deepStrictEqual([...read("30-today.js").match(/const LAYOUTS = \[(.*?)\];/)[1].matchAll(/\["(\w+)",/g)].map(m => m[1]), LAYOUTS, "a layout is added only when asked for, here and in 30-today.js together");
+for (const f of files.filter(x => !["10-kit.js", "60-theme.js"].includes(x))) assert(!/\bpicker\(/.test(read(f)), `src/hq/${f}: a setting goes under Customise (customise() in 60-theme.js)`);
 
 // Colours and sizes are named once, at the top of hq.css.
 const css = read("hq.css"), rules = css.slice(css.indexOf("}", css.indexOf(".vg-hq {")) + 1);
