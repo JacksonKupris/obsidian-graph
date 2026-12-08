@@ -54,7 +54,7 @@ npm test -- --changed         # only the tests that load what this branch change
 npm test -- --only lens_load  # only the named tests, comma-separated (npm test -- --list shows the names)
 npm run test:vault            # the same on a real vault (local.json's "vault", or --vault <dir>)
 npm run build                 # dist/: main.js, styles.css, manifest.json, rules.js (sample rules)
-npm run deploy                # test on the vault, install its check file there (--plugin: this build too, until the next release)
+npm run deploy                # test on the vault, install its check file there (--plugin: this build too, until the next release, testing only what the branch changed)
 npm run release [-- minor]    # bump, test, tag and push from main; CI publishes the release, then it's installed in local.json's vault
 npm run sync                  # this computer and GitHub the same, on any branch (before work, after each commit)
 npm run queue                 # open pull requests and their checks, merged-not-released, branches with no pull request
