@@ -61,8 +61,8 @@ const env = require("./env");
       const open = await tab.ev(`window.vaultGraph._debug.ringBadges().find(b => { const e = document.elementFromPoint(${rect[0]} + b.x, ${rect[1]} + b.y); return e && e.tagName === "CANVAS"; }) || null`);
       assert.ok(open, "a badge must be in the open to tap");
       for (const type of ["mousePressed", "mouseReleased"]) await tab.send("Input.dispatchMouseEvent", { type, x: rect[0] + open.x, y: rect[1] + open.y, button: "left", clickCount: 1 });
-      await sleep(400);
-      const sel = await tab.ev(`document.querySelector(".vg-inspector") && !document.querySelector(".vg-inspector").hidden ? 1 : 0`);
+      let sel = 0;   // up to 3 s: a busy runner takes longer than a fixed pause to open the panel
+      for (let i = 0; i < 30 && !sel; i++) { await sleep(100); sel = await tab.ev(`document.querySelector(".vg-inspector") && !document.querySelector(".vg-inspector").hidden ? 1 : 0`); }
       assert.ok(sel, "tapping a badge must open the notes behind it");
     }
     // the switch turns it off
