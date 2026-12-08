@@ -3,6 +3,7 @@
   const ICON = {
     tasks: '<path d="M4 6h2M4 12h2M4 18h2"/><path d="M9 6h11M9 12h11M9 18h11"/>', folder: '<path d="M3 6h6l2 2h10v11H3z"/>',
     undo: '<path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 016 6"/>', redo: '<path d="M15 7l5 5-5 5"/><path d="M20 12H10a6 6 0 00-6 6"/>',
+    past: '<path d="M4 6h16v14H4z"/><path d="M4 10h16M9 3v4M15 3v4"/>',
     prev: '<path d="M3 12a9 9 0 109-9 9.7 9.7 0 00-6.7 2.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
   };
   const icon = k => `<svg class="vg-hq-ic" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k] || ""}</svg>`;
@@ -18,7 +19,9 @@
   const chip = area => (area ? `<span class="vg-hq-chip">${esc(area)}</span>` : "");
   // a long task line: the part before the first stop is the title, the rest is detail
   const split = text => { const words = String(text).replace(/^(Security advisory|Dependabot weekly):\s*/, ""), m = words.match(/^(.{12,72}?)(?:[.;:] | - | — )(.+)$/); return m ? [m[1], m[2]] : [words, ""]; };
-  function filters(list) { const bar = node('<div class="vg-hq-filters"></div>'); list.forEach(([label, on, run]) => bar.append(button(label, run, { on }))); return bar; }
+  function filters(list) { const bar = node('<div class="vg-hq-filters"></div>'); list.forEach(([label, on, run]) => bar.append(button(label, run, { on, key: `filter|${label.replace(/ \d+$/, "")}` }))); return bar; }
+  // things to do about a list, apart from the filters that narrow it
+  const tools = (...buttons) => { const bar = node('<div class="vg-hq-tools"></div>'); bar.append(...buttons.filter(Boolean)); return bar; };
   function fold(key, label, rows) {
     const d = node(VGParts.more({ label, body: "", open: folds.has(key), cls: "vg-hq-fold" }));
     d.querySelector("summary").dataset.key = key;
@@ -29,7 +32,7 @@
   // side by side where there is room, stacked where there is not
   function columns(list) {
     const box = node('<div class="vg-hq-columns"></div>');
-    list.forEach(([name, items]) => { const c = node("<section></section>"); c.append(heading(name, items.filter(x => x.classList.contains("vg-hq-item")).length + items.reduce((n, x) => n + (x.matches("details") ? x.querySelectorAll(".vg-hq-item").length : 0), 0)), ...(items.length ? items : [empty("Nothing here. ", ["Add a task", openPalette])])); box.append(c); });
+    list.forEach(([name, items]) => { const c = node("<section></section>"); c.append(heading(name, items.filter(x => x.classList.contains("vg-hq-item")).length + items.reduce((n, x) => n + (x.matches("details") ? x.querySelectorAll(".vg-hq-item").length : 0), 0)), ...(items.length ? items : [empty("Nothing here. ", ["Add a task", openAdd])])); box.append(c); });
     return box;
   }
   function picker(label, options, value, pick) {
@@ -68,12 +71,12 @@
   // one row for everything. o: sub, right, pill, tick (a task's circle), action [label, run], chip
   function row(item, o = {}) {
     const [head, rest] = split(item.title), sub = o.sub === undefined ? rest : o.sub;
-    const r = node(`<div class="vg-hq-item${sel && sel.key === item.key ? " is-sel" : ""}" role="button" tabindex="0" aria-expanded="${!!(sel && sel.key === item.key)}" data-key="${esc(item.key)}">
+    const r = node(`<div class="vg-hq-item${sel && sel.key === item.key ? " is-sel" : ""}" role="button" tabindex="0" aria-expanded="${!!(sel && sel.key === item.key)}" data-key="${esc(item.key)}" aria-label="${esc([head, sub, o.pill, o.right].filter(Boolean).join(", "))}">
       ${o.tick ? `<button type="button" class="vg-hq-tick" aria-label="Done: ${esc(head)}"></button>` : ""}
       <span class="vg-hq-text"><span class="vg-hq-a">${esc(head)}</span>${sub ? `<span class="vg-hq-b">${esc(sub)}</span>` : ""}</span>
       ${o.pill ? `<span class="vg-hq-pill is-${esc(o.pill.split(/[ -]/)[0])}">${esc(o.pill)}</span>` : ""}${o.chip ? chip(areaOf(item)) : ""}${o.right ? `<em>${esc(o.right)}</em>` : ""}</div>`);
     if (o.tick) r.querySelector(".vg-hq-tick").onclick = e => { e.stopPropagation(); o.tick(); };
-    if (o.action) r.append(button(o.action[0], o.action[1], { key: `${item.key}|${o.action[0]}` }));
+    if (o.action) r.append(button(o.action[0], o.action[1], { primary: o.first, key: `${item.key}|${o.action[0]}` }));
     r.onclick = () => select(sel && sel.key === item.key ? null : item);
     r.onkeydown = e => { if (e.target === r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); r.click(); } };
     return r;
@@ -87,6 +90,7 @@
     box.addEventListener("keydown", e => {
       e.stopPropagation();
       if (e.key === "Escape") { e.preventDefault(); close(); }
+      if (e.key === "z" && !e.target.matches("input, textarea")) { const u = toastEl.querySelector("[data-undo]"); if (u && !toastEl.hidden) { e.preventDefault(); u.click(); } }
       if (e.key !== "Tab") return;
       const f = [...box.querySelectorAll("button:not([disabled]), input")]; if (!f.length) return;
       const a = f[0], z = f[f.length - 1], at = document.activeElement;
@@ -98,12 +102,12 @@
   const footer = (...buttons) => { const f = node('<div class="vg-hq-end"></div>'); f.append(...buttons); return f; };
   const field = (placeholder, value) => { const i = node(`<input class="vg-hq-input" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}">`); i.value = value || ""; return i; };
   // a yes/no, or a line of text (resolves the text, or null)
-  function dialog(label, text, ok, placeholder, value) {
+  function dialog(label, text, ok, placeholder, value, skip) {
     return new Promise(resolve => {
       let answer = placeholder ? null : false;
       const input = placeholder ? field(placeholder, value) : null;
       const yes = button(ok || "OK", () => { answer = input ? input.value.trim() : true; d.close(); }, { primary: true });
-      const d = openDialog(label, [node(`<p>${esc(text)}</p>`), ...(input ? [input] : []), footer(button("Cancel", () => d.close()), yes)], input || yes);
+      const d = openDialog(label, [node(`<p>${esc(text)}</p>`), ...(input ? [input] : []), footer(button(skip ? "Stop" : "Cancel", () => d.close()), ...(skip ? [button("Skip", () => { answer = undefined; d.close(); })] : []), yes)], input || yes);
       if (input) input.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); yes.click(); } };
       d.box.onclosed = () => resolve(answer);
     });

@@ -5,7 +5,7 @@
   function suggestions() {
     return [...LIST.filter(it => it.kind === "plan" && inSystem(it) && !isChosen(it)), ...carried().filter(it => it.age <= 45 && workNews(it))]
       .map(it => { const hit = SIGNALS.find(s => s[0].test(it.title));
-        return { it, score: (hit ? hit[1] : 0) + (it.urgent ? 20 : 0) + (it.kind === "plan" ? 3 : Math.max(0, 14 - it.age) / 14), why: it.kind === "plan" ? "planned in your last standup" : `${hit ? hit[2] : "recent"} · ${agoWords(it.age)}` }; })
+        return { it, score: (hit ? hit[1] : 0) + (it.urgent ? 20 : 0) + (it.kind === "plan" ? 3 : Math.max(0, 14 - it.age) / 14), why: it.kind === "plan" ? "planned in your last standup" : `${hit ? `mentions "${it.title.match(hit[0])[0].toLowerCase()}"` : "recent"} · ${agoWords(it.age)}` }; })
       .sort((a, b) => b.score - a.score).slice(0, 3);
   }
   const todays = () => { const picked = chosen(); return [...picked, ...LIST.filter(it => it.kind === "task" && !picked.some(c => c.key === it.key))]; };
@@ -27,15 +27,15 @@
   let layout = LAYOUTS.some(l => l[0] === opts.layout) ? opts.layout : OLD_LAYOUT[opts.layout] || "list";
   function setLayout(k) { layout = k; sel = null; if (opts.onLayout) opts.onLayout(k); render(); }
   const parts = () => ({ mine: todays().filter(inSystem), done: doneRows().filter(x => x.day === day()), pile: carried(), picks: suggestions() });
-  const mineRows = p => (p.mine.length ? p.mine.map(it => taskRow(it, { chip: true })) : [empty("Nothing chosen yet. ", ["Add a task", openPalette])]);
-  const pickRows = p => p.picks.map(({ it, why }) => taskRow(it, { sub: why, action: api.hqFocus ? ["+ Today", () => choose(it, true)] : undefined }));
+  const mineRows = p => (p.mine.length ? p.mine.map(it => taskRow(it, { chip: true })) : [empty("Nothing chosen yet. ", ["Add a task", openAdd])]);
+  const pickRows = p => p.picks.map(({ it, why }, n) => taskRow(it, { sub: why, first: !n, action: api.hqFocus ? ["+ Today", () => choose(it, true)] : undefined }));
   const doneFold = p => (p.done.length ? [fold("done", `Done today (${p.done.length})`, p.done.map(doneRow))] : []);
   // the carried-over pile: what to do with it in one go, then the lists
   function pileParts(pile) {
     if (!pile.length) return [];
-    const recent = pile.filter(it => it.age <= 14), old = pile.filter(it => it.age > 30), oldUrgent = old.filter(urgent), oldOther = old.filter(it => !urgent(it));
+    const recent = pile.filter(it => it.age <= 30), old = pile.filter(it => it.age > 30), oldUrgent = old.filter(urgent), oldOther = old.filter(it => !urgent(it));
     const card = node(`<div class="vg-hq-plan"><p><b>${pile.length} carried over</b></p></div>`);
-    if (recent.length) card.append(button(`Review the last 2 weeks (${recent.length})`, () => review(recent, "Last 2 weeks"), { key: "review" }));
+    if (recent.length) card.append(button(`Review the last 30 days (${recent.length})`, () => review(recent, "Last 30 days"), { key: "review" }));
     if (oldUrgent.length) card.append(button(`Check ${plural(oldUrgent.length, "old urgent one")}`, () => review(oldUrgent, "Old and urgent"), { link: true, key: "oldurgent" }));
     if (oldOther.length && api.hqMark) card.append(button(`Set aside ${plural(oldOther.length, "other old one")}`, () => setAside(oldOther), { link: true, key: "setaside" }));
     return [card, ...group(pile).map(([area, items]) => fold("pile" + area, `${area || "Other"} (${items.length})`, items.map(it => taskRow(it, { right: agoWords(it.age) }))))];
@@ -44,15 +44,15 @@
   const DRAW = {
     list: p => [place("today", [heading("Today", p.mine.length), ...mineRows(p)]), place("done", doneFold(p)), ...planned(p)],
     day: p => {
-      const needs = LIST.filter(it => it.group === "needs"), next = p.mine[0] || (p.picks[0] || {}).it;
-      return [heading("1. Waiting on you", needs.length), ...(needs.length ? [...needs.slice(0, 3).map(it => row(it, { sub: it.why }))] : [empty("Nothing needs a decision. ", ["Go to Work", () => setScreen("work")])]),
+      const needs = projects().filter(x => waitingOn(x) && inSystem(x)).map(asItem), next = p.mine[0] || (p.picks[0] || {}).it;
+      return [heading("1. Waiting on approval", needs.length), ...(needs.length ? [...needs.slice(0, 3).map(it => row(it, { sub: "" }))] : [empty("Nothing waits for approval. ", ["Go to Work", () => setScreen("work")])]),
         place("today", [heading("2. Plan", p.mine.length), ...mineRows(p)]), ...planned(p),
-        heading("3. Next"), next ? taskRow(next, { chip: true }) : empty("No next step. ", ["Add a task", openPalette]),
+        heading("3. Next"), next ? taskRow(next, { chip: true }) : empty("No next step. ", ["Add a task", openAdd]),
         heading("4. Wrap up", p.done.length), ...(p.done.length ? p.done.map(doneRow) : [empty("Nothing finished yet. ", ["Review what is carried over", () => review(p.pile, "Carried over")])])];
     },
     one: p => {
       const queue = [...p.mine, ...p.picks.map(x => x.it), ...p.pile].filter((it, i, all) => all.findIndex(o => o.key === it.key) === i), it = queue[0];
-      if (!it) return [empty("Nothing to do. ", ["Add a task", openPalette]), ...doneFold(p)];
+      if (!it) return [empty("Nothing to do. ", ["Add a task", openAdd]), ...doneFold(p)];
       const card = node(`<div class="vg-hq-focus"><small>1 of ${queue.length}</small></div>`), bar = node('<div class="vg-hq-acts"></div>');
       actionsFor(it).forEach(([label, , go], i) => bar.append(button(label, go, { primary: !i, key: `one|${label}` })));
       card.append(row(it, { chip: true, sub: it.why || "" }), bar);
@@ -73,11 +73,14 @@
     const someday = VGRules.hqPutOff(DATA, { review: STATE.review, today: day() }).filter(it => String(marks()[it.key]) === SOMEDAY);
     if (someday.length) main.append(fold("someday", `Someday (${someday.length})`, someday.map(it => row(it, { action: ["Bring back", async () => { await api.hqMark(it.key, null); relist(); render(); toast("Brought back"); }] }))));
   };
+  // set aside in one go, and one Undo takes the lot back: from the message or from the Undo button later
   async function setAside(items) {
     if (!await ctx().ask("Set aside", `Move ${plural(items.length, "task")} older than 30 days to Someday? They stay in their journals.`, "Move them")) return;
-    for (const it of items) { await api.hqMark(it.key, SOMEDAY); takeOff(it.key); }
-    relist(); render();
-    toast(`Moved ${items.length} to Someday`, async () => { for (const it of items) { await api.hqMark(it.key, null); goneAt.delete(it.key); } relist(); render(); });
+    const apply = async on => { for (const it of items) { await api.hqMark(it.key, on ? SOMEDAY : null); if (on) takeOff(it.key); else goneAt.delete(it.key); } relist(); render(); return true; };
+    await apply(true);
+    const entry = { msg: `Moved ${items.length} to Someday`, at: {}, undo: () => apply(false), redo: () => apply(true) };
+    VGActions.history.record(entry);
+    toast(entry.msg, () => VGActions.history.undoEntry(entry));
   }
   function group(items) {
     const g = new Map(); items.forEach(i => { const a = areaOf(i); if (!g.has(a)) g.set(a, []); g.get(a).push(i); });
@@ -85,14 +88,20 @@
   }
   // beside Today (under it on a narrow pane): approvals and everything else only you can decide
   function sideLists() {
-    const out = [], wait = projects().filter(waitingOn), needs = LIST.filter(it => it.group === "needs" && it.kind !== "approval");
+    const out = [], wait = projects().filter(x => waitingOn(x) && inSystem(x)), needs = LIST.filter(it => it.group === "needs" && it.kind !== "approval" && inSystem(it));
     if (wait.length) {
-      out.push(heading("Waiting on approval", wait.length), ...wait.slice(0, 3).map(p => row(asItem(p), { sub: "", right: p.created ? `created ${daysAgo(p.created)}d ago` : "" })));
+      out.push(heading("Waiting on approval", wait.length), ...wait.slice(0, 3).map(p => row(asItem(p), { sub: "", right: p.created ? `created ${agoWords(daysAgo(p.created))}` : "" })));
       if (wait.length > 3) out.push(button(`All ${wait.length}`, () => { workOnly = "approval"; setScreen("work"); }, { link: true, key: "allapprovals" }));
     }
     if (needs.length) {
-      out.push(heading("Needs you", needs.length), ...needs.slice(0, 5).map(it => row(it, { sub: it.why })));
-      if (needs.length > 5) out.push(fold("needs", `${needs.length - 5} more`, needs.slice(5).map(it => row(it, { sub: it.why }))));
+      // a dated series ("Backlog Reconciliation 2026-12-04") shows its newest; the older ones wait under "more"
+      const seen = new Map(), newest = [], older = [];
+      [...needs].sort((a, b) => b.title.localeCompare(a.title)).forEach(it => { const name = it.title.replace(/\s*\d{4}-\d{2}-\d{2}$/, ""); if (seen.has(name)) { seen.get(name).n++; older.push(it); } else { const one = { it, n: 0 }; seen.set(name, one); newest.push(one); } });
+      newest.sort((a, b) => needs.indexOf(a.it) - needs.indexOf(b.it));
+      const line = it => row(it, { sub: it.why });
+      out.push(heading("Needs you", needs.length), ...newest.slice(0, 5).map(({ it, n }) => row(it, { sub: n ? `${it.why || ""} · ${n} older` : it.why })));
+      const rest = [...newest.slice(5).map(x => x.it), ...older];
+      if (rest.length) out.push(fold("needs", `${rest.length} more`, rest.map(line)));
     }
     return out;
   }
