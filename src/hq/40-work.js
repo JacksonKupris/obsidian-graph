@@ -11,7 +11,7 @@
     main.append(bar);
     const shown = all.filter(kinds.find(k => k[0] === workOnly)[2]);
     const line = p => row(p, { pill: p.state, sub: p.next ? `Next: ${p.next}` : p.summary || "", right: waitingOn(p) ? (p.created ? `created ${daysAgo(p.created)}d ago` : "") : age(p) === null ? "" : age(p) ? `updated ${age(p)}d` : "updated today" });
-    if (!shown.length) main.append(empty("Nothing here."));
+    if (!shown.length) main.append(empty("Nothing here. ", workOnly || systemOnly ? ["Show all", () => { workOnly = ""; systemOnly = ""; render(); }] : ["Go to Today", () => setScreen("today")]));
     const waiting = shown.filter(waitingOn), rest = shown.filter(p => !waitingOn(p)), quiet = workOnly ? [] : rest.filter(p => age(p) > 90);
     if (waiting.length) main.append(heading("Needs approval", waiting.length), ...waiting.map(line));
     group(rest.filter(p => !quiet.includes(p))).forEach(([area, items]) => main.append(heading(area || "Other", items.length), ...items.sort((a, b) => (age(a) ?? 999) - (age(b) ?? 999)).map(line)));

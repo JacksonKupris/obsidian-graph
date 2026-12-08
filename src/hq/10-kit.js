@@ -13,13 +13,14 @@
   }
   const heading = (text, count) => node(`<h2 class="vg-hq-h2">${esc(text)}${count === undefined ? "" : ` <small>${count}</small>`}</h2>`);
   const title = (name, sub) => node(`<div class="vg-hq-title"><h1>${esc(name)}</h1><p>${esc(sub)}</p></div>`);
-  const empty = text => node(`<div class="vg-hq-empty">${esc(text)}</div>`);
+  const empty = (text, next) => { const d = node(`<div class="vg-hq-empty">${esc(text)}</div>`); if (next) d.append(button(next[0], next[1], { link: true, key: "next" })); return d; };
   const chip = area => (area ? `<span class="vg-hq-chip">${esc(area)}</span>` : "");
   // a long task line: the part before the first stop is the title, the rest is detail
   const split = text => { const m = String(text).replace(/^(Security advisory|Dependabot weekly):\s*/, "").match(/^(.{12,72}?)(?:[.;:] | - | — )(.+)$/); return m ? [m[1], m[2]] : [String(text), ""]; };
   function filters(list) { const bar = node('<div class="vg-hq-filters"></div>'); list.forEach(([label, on, run]) => bar.append(button(label, run, { on }))); return bar; }
   function fold(key, label, rows) {
-    const d = node(`<details class="vg-hq-fold"${folds.has(key) ? " open" : ""}><summary data-key="${esc(key)}">${esc(label)}</summary><div></div></details>`);
+    const d = node(VGParts.more({ label, body: "", open: folds.has(key), cls: "vg-hq-fold" }));
+    d.querySelector("summary").dataset.key = key;
     d.ontoggle = () => (d.open ? folds.add(key) : folds.delete(key));
     d.lastElementChild.append(...rows);
     return d;
@@ -73,7 +74,7 @@
       let answer = null;
       const input = field(placeholder), list = node('<div class="vg-hq-choices"></div>');
       const draw = () => { const q = input.value.toLowerCase(); list.replaceChildren(...options.filter(o => o.label.toLowerCase().includes(q)).slice(0, 8).map(o => button(o.label, () => { answer = o.value; d.close(); }, { link: true })));
-        if (!list.children.length) list.append(empty("Nothing matches.")); };
+        if (!list.children.length) list.append(empty("Nothing matches. ", ["Clear the filter", () => { input.value = ""; draw(); input.focus(); }])); };
       const d = openDialog(label, [input, list, footer(button("Cancel", () => d.close()))], input);
       input.oninput = draw; input.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); const b = list.querySelector("button"); if (b) b.click(); } };
       d.box.onclosed = () => resolve(answer); draw();

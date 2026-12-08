@@ -30,5 +30,5 @@
       items.forEach(x => { const k = topicOf(x.title) || x.key; if (!topics.has(k)) topics.set(k, []); topics.get(k).push(x); });
       [...topics].sort((a, b) => b[1].length - a[1].length).forEach(([k, list]) => main.append(list.length === 1 ? row(list[0], { chip: true }) : fold(`${d}|${k}`, `${k} (${list.length})`, list.map(x => row(x)))));
     });
-    if (!shown.length) main.append(empty("Nothing finished in this time."));
+    if (!shown.length) main.append(empty("Nothing finished in this time. ", period < 31 ? ["Look back a month", () => { period = 31; render(); }] : ["Go to Today", () => setScreen("today")]));
   };

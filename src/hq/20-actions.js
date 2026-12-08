@@ -78,7 +78,7 @@
     const body = node("<div></div>"), d = openDialog(label, [body]);
     const step = () => {
       const it = items[i];
-      if (!it) { body.replaceChildren(empty("All looked at."), footer(button("Close", d.close, { primary: true }))); body.querySelector("button").focus(); return; }
+      if (!it) { body.replaceChildren(empty("All looked at.", ["Go to Work", () => { d.close(); setScreen("work"); }]), footer(button("Close", d.close, { primary: true }))); body.querySelector("button").focus(); return; }
       const [head, rest] = split(it.title), acts = actionsFor(it).filter(a => a[1] !== "o").slice(0, 4);
       const next = go => async () => { if (go) await go(); i++; step(); };
       const bar = footer(...acts.map(([name, , go], n) => { const b = button(`${n + 1}  ${name}`, next(go), { primary: n === 0 }); b.dataset.n = n + 1; return b; }), button("Skip", next(null)), button("Stop", d.close, { link: true }));

@@ -26,7 +26,8 @@
     });
     const systems = node('<div class="vg-hq-systems"><h5>Systems</h5></div>');
     systemNames().sort().forEach(s => systems.append(button(s, () => { systemOnly = systemOnly === s ? "" : s; sel = null; render(); }, { link: true, on: systemOnly === s, key: `system|${s}` })));
-    nav.append(systems);
+    nav.append(systems, themeControls());
+    applyPalette();
     const page = node('<div class="vg-hq-page"></div>'); main.replaceChildren(page); SCREEN[cur](page);
     drawPanel(page);
     main.scrollTop = scroll;
@@ -73,7 +74,7 @@
     const open = item => () => { setScreen(item.kind === "project" ? "work" : "today"); select(item); };
     const groups = [
       ["Add", v && api.capture ? [[`Add task: ${v}`, () => addTask(v)]] : []],
-      ["Go to", [...SCREENS.map(([id, label]) => [label, () => setScreen(id)]), ...(api.openDaily ? [["Open today's journal", () => api.openDaily(day())]] : [])].filter(([n]) => has(n))],
+      ["Go to", [...SCREENS.map(([id, label]) => [label, () => setScreen(id)]), ["Colour theme", openColourEditor], ...(api.openDaily ? [["Open today's journal", () => api.openDaily(day())]] : [])].filter(([n]) => has(n))],
       ["Projects", v ? projects().filter(p => has(p.title)).slice(0, 4).map(p => [p.title, open(asItem(p))]) : []],
       ["Tasks", v ? LIST.filter(it => has(it.title)).slice(0, 6).map(it => [it.title, open(it)]) : []],
     ];

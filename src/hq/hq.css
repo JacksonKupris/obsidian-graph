@@ -92,3 +92,10 @@
 .vg-hq.is-narrow .vg-hq-toast { bottom: 64px; }
 .vg-hq.is-mobile button { min-height: 40px; }
 .vg-hq.is-mobile .vg-hq-tick { min-height: 22px; }
+.vg-hq-theme { margin-top: auto; padding-top: 12px; display: flex; flex-direction: column; gap: 2px; }
+.vg-hq-colourbody { display: flex; flex-direction: column; gap: 10px; }
+.vg-hq-colourgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.vg-hq-colourgrid label { display: flex; flex-direction: column; gap: 4px; font-size: var(--hq-small); }
+.vg-hq-colourchecks { margin: 0; padding: 0; list-style: none; font-size: var(--hq-small); }
+.vg-hq-colourchecks .is-bad { color: var(--hq-bad); }
+.vg-hq.is-narrow .vg-hq-theme { display: none; }

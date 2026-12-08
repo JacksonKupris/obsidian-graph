@@ -16,7 +16,7 @@
     const mine = todays().filter(inSystem), done = doneRows().filter(x => x.day === day()), hour = now().getHours();
     main.append(title(hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening", `${now().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })} · ${plural(done.length, "thing")} done so far`));
     main.append(heading("Today", mine.length), ...mine.map(it => taskRow(it, { chip: true, sub: split(it.title)[1] })));
-    if (!mine.length) main.append(empty("Nothing chosen yet. Pick from below, or type above."));
+    if (!mine.length) main.append(empty("Nothing chosen yet. ", ["Add a task", openPalette]));
     if (done.length) main.append(fold("done", `Done today (${done.length})`, done.map(x => row(x))));
     const pile = carried(), picks = suggestions();
     if (picks.length) main.append(heading("Plan today"), ...picks.map(({ it, why }) => taskRow(it, { sub: why, action: api.hqFocus ? ["+ Today", () => choose(it, true)] : undefined })));
