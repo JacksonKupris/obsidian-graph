@@ -53,17 +53,18 @@ const env = require("./env");
     await tab.ev(`window.vaultGraph._debug.openView("neural")`); await sleep(1500);
     // the layout drifts while it settles (slower on a busy runner): wait for a badge that stays put
     let bd2 = await tab.ev(`window.vaultGraph._debug.ringBadges()`);
-    for (let i = 0; i < 20; i++) { await sleep(250); const next = await tab.ev(`window.vaultGraph._debug.ringBadges()`); const still = next.length && bd2.length && Math.hypot(next[0].x - bd2[0].x, next[0].y - bd2[0].y) < 0.5; bd2 = next; if (still) break; }
+    // every badge, not just the first: the one tapped is whichever lies in the open
+    for (let i = 0; i < 60; i++) { await sleep(250); const next = await tab.ev(`window.vaultGraph._debug.ringBadges()`); const still = next.length && next.length === bd2.length && next.every((b, k) => Math.hypot(b.x - bd2[k].x, b.y - bd2[k].y) < 0.5); bd2 = next; if (still) break; }
     assert.ok(bd2.length, "the neural view must show a badge to tap");
     {
       const rect = await tab.ev(`(() => { const r = document.querySelector(".vg-root canvas").getBoundingClientRect(); return [r.left, r.top]; })()`);
       // a badge can lie under the banner or a caption (a real vault fills the pane): tap one that is in the open
       const open = await tab.ev(`window.vaultGraph._debug.ringBadges().find(b => { const e = document.elementFromPoint(${rect[0]} + b.x, ${rect[1]} + b.y); return e && e.tagName === "CANVAS"; }) || null`);
       assert.ok(open, "a badge must be in the open to tap");
-      for (const type of ["mousePressed", "mouseReleased"]) await tab.send("Input.dispatchMouseEvent", { type, x: rect[0] + open.x, y: rect[1] + open.y, button: "left", clickCount: 1 });
+      for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) await tab.send("Input.dispatchMouseEvent", { type, x: rect[0] + open.x, y: rect[1] + open.y, button: type === "mouseMoved" ? "none" : "left", clickCount: type === "mouseMoved" ? 0 : 1 });
       let sel = 0;   // up to 3 s: a busy runner takes longer than a fixed pause to open the panel
       for (let i = 0; i < 30 && !sel; i++) { await sleep(100); sel = await tab.ev(`document.querySelector(".vg-inspector") && !document.querySelector(".vg-inspector").hidden ? 1 : 0`); }
-      assert.ok(sel, "tapping a badge must open the notes behind it");
+      assert.ok(sel, "tapping a badge must open the notes behind it " + (sel ? "" : JSON.stringify({ tapped: open, now: await tab.ev(`window.vaultGraph._debug.ringBadges().slice(0, 4)`) })));
     }
     // the switch turns it off
     await tab.ev(`window.vaultGraph._debug.openView("2d")`); await sleep(600);
