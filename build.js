@@ -72,6 +72,17 @@ function buildPlugin(rules) {
   };
 }
 
+// Vault HQ as its own plugin: the same sources told they are HQ (VG_PART), so it starts only HQ's side. It shares the
+// code rather than copying it; trimming the graph's code out of this bundle is the next step.
+function buildHQPlugin(rules) {
+  const graph = buildPlugin(rules);
+  return {
+    "main.js": 'var VG_PART = "hq";\n' + graph["main.js"],
+    "styles.css": graph["styles.css"],
+    "manifest.json": JSON.stringify({ ...JSON.parse(graph["manifest.json"]), id: "jk-vault-hq", name: "Vault HQ", description: "Your vault's home screen: what to do today, where each project stands, and what got done." }, null, 2) + "\n",
+  };
+}
+
 const PAGE = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -150,8 +161,9 @@ if (require.main === module) {
   } else {
     const out = arg("--out", path.join(ROOT, "dist"));
     for (const [f, text] of Object.entries(buildPlugin(rules))) writeIfChanged(path.join(out, f), text);
+    for (const [f, text] of Object.entries(buildHQPlugin(rules))) writeIfChanged(path.join(out, "vault-hq", f), text);
     console.log(`Built ${path.relative(process.cwd(), out) || "."}/ (${pluginId(rules)} ${pkg.version})`);
   }
 }
 
-module.exports = { ROOT, loadRules, pluginSource, rulesSource, engineSource, scienceSource, releaseSource, actionsSource, viewParts, viewSource, buildPlugin, buildPage, buildHQPage, HQ_OPTS, pluginId, writeIfChanged };
+module.exports = { ROOT, loadRules, pluginSource, rulesSource, engineSource, scienceSource, releaseSource, actionsSource, viewParts, viewSource, buildPlugin, buildHQPlugin, buildPage, buildHQPage, HQ_OPTS, pluginId, writeIfChanged };

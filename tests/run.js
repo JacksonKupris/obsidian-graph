@@ -52,6 +52,7 @@ const steps = [
   ["test_tour_waits.js", [path.join(__dirname, "test_tour_waits.js"), ...env.args]],
   ["test_boundaries.js", [path.join(__dirname, "test_boundaries.js"), ...env.args]],
   ["test_hidden_notes.js", [path.join(__dirname, "test_hidden_notes.js"), ...env.args]],
+  ["test_split_plugin.js", [path.join(__dirname, "test_split_plugin.js"), ...env.args]],
   ["test_hq_round.js", [path.join(__dirname, "test_hq_round.js"), ...env.args]],
   ["test_hq_kit.js", [path.join(__dirname, "test_hq_kit.js"), ...env.args]],
   ["test_hq_screens.js", [path.join(__dirname, "test_hq_screens.js"), ...env.args]],
