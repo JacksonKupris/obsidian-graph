@@ -19,9 +19,9 @@ const walk = (want, have, at) => Object.keys(want).filter(k => !k.startsWith("_"
 walk(build.loadRules(), env.rules, "");
 if (missing.length) { console.log(`FAIL - ${path.relative(env.VAULT, env.RULES_FILE)} is missing: ${missing.join(", ")} (see config/rules.json)`); process.exit(1); }
 
-// 2. the fast checks on this vault
+// 2. the checks on this vault. A trial install runs only what the branch changed (tests/select.js): GitHub runs the rest.
 if (!process.argv.includes("--no-tests")) {
-  const r = spawnSync(process.execPath, [path.join(__dirname, "..", "tests", "run.js"), "--vault", env.VAULT], { stdio: "inherit" });
+  const r = spawnSync(process.execPath, [path.join(__dirname, "..", "tests", "run.js"), "--vault", env.VAULT, ...(process.argv.includes("--plugin") ? ["--changed"] : [])], { stdio: "inherit" });
   if (r.status) { console.log("Not installed: tests failed"); process.exit(1); }
 }
 
