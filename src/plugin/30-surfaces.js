@@ -69,10 +69,7 @@
       compact: true, embed: true, mobile: Platform.isMobile, layoutSeed: () => this.layoutSeed(),
       initialView: (o.view || "").toLowerCase() || undefined,
       ...this.viewActions(null),
-      openNote: (notePath, newPane) => {
-        const file = this.fileAt(notePath);
-        if (file instanceof TFile) this.app.workspace.getLeaf(newPane ? "tab" : false).openFile(file);
-      },
+      openNote: (notePath, newPane) => this.openNote(notePath, newPane),
       onHoverNote: (notePath, event) => this.app.workspace.trigger("hover-link", {
         event, source: VIEW_TYPE, hoverParent: child, targetEl: host, linktext: notePath,
       }),
