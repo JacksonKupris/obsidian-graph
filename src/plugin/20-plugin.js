@@ -28,52 +28,73 @@ function undoNotice(msg, undo) {
 }
 
 module.exports = class VaultGraphPlugin extends Plugin {
-  onunload() { this.turnedOff = true; VGShared.applyPalette(document.body, "obsidian"); }   // hands Obsidian its own colours back
+  onunload() { this.turnedOff = true; if (this.servesHQ !== false) VGShared.applyPalette(document.body, "obsidian"); }   // hands Obsidian its own colours back
   // The plugin can be turned off while onload is still reading files (a quick off and on, an update). Obsidian never
   // takes back what an unloaded plugin registers, so after every read: stop if turnedOff.
   async onload() {
-    this.settings = Object.assign({}, DEFAULTS, await this.loadData());
+    // Two plugins are built from these sources. Vault HQ (VG_PART "hq") starts only HQ's side. Vault Graph starts HQ's
+    // side too unless Vault HQ is enabled, so each job has exactly one plugin doing it.
+    this.servesGraph = typeof VG_PART === "undefined" || VG_PART !== "hq";
+    this.servesHQ = !this.servesGraph || !(this.app.plugins && this.app.plugins.enabledPlugins && this.app.plugins.enabledPlugins.has("jk-vault-hq"));
+    // turned on while Vault Graph is running: restart it, so it lets go of HQ's screen before this registers it
+    const plugins = this.app.plugins, graph = !this.servesGraph && plugins && plugins.plugins && plugins.plugins["jk-vault-graph"];
+    if (graph && graph.servesHQ) {
+      plugins.enabledPlugins.add("jk-vault-hq");   // Obsidian records this only after onload; Vault Graph reads it now
+      await plugins.disablePlugin("jk-vault-graph"); await plugins.enablePlugin("jk-vault-graph");
+    }
+    let saved = await this.loadData();
+    if (!saved && !this.servesGraph) {   // Vault HQ's first start: copy (never move) Vault Graph's settings
+      saved = await this.readJson(`${this.app.vault.configDir}/plugins/jk-vault-graph/data.json`);
+    }
+    this.settings = Object.assign({}, DEFAULTS, saved);
     await this.loadRules();   // before anything reads a folder name or threshold
     if (this.turnedOff) return;
     this.syncAppTheme();
-    this.updater = new VaultGraphUpdater(this); this.updater.start();   // src/plugin/85-update.js
+    if (this.servesGraph) {
+      this.updater = new VaultGraphUpdater(this); this.updater.start();   // src/plugin/85-update.js
+    }
     // For notes and other plugins (the Hearth "Second Brain Brief"): read app.plugins.plugins["jk-vault-graph"].graphData()
     // and .rules, the same live state and rules the graph uses, never the data file or a rule of their own
     this.rules = VGRules;
     // Every change the plugin writes refreshes the open views, even ones the live signature can't see
     // (a task checked off, a note reviewed twice in a day): without this they kept the old state until the next analysis
     this.wrapWriteActions();
-    this.registerDoneDates();
+    if (this.servesHQ) {
+      this.registerDoneDates();
+    }
     await this.loadDismissed();   // dismissed pairs stop showing at once (the analysis drops them at its next run)
     CONTENT.log = {};
     for (const p of [CONTENT.path, VGRules.files.content_backup]) {   // the backup when a reinstall removed the plugin folder
       const log = await this.readJson(p); if (log) { CONTENT.log = log; break; }
     }
     if (this.turnedOff) return;
-    // keep the content log current: a note's "since" moves only when its fingerprint changes
-    this.registerEvent(this.app.vault.on("modify", file => { if (file instanceof TFile && file.extension === "md" && !this.ignoreEdit(file.path)) this.noteContent(file); }));
-    this.registerEvent(this.app.vault.on("rename", (file, old) => { if (CONTENT.log[old]) { CONTENT.log[file.path] = CONTENT.log[old]; delete CONTENT.log[old]; this.saveContentSoon(); } if (file instanceof TFile) this.noteMoved(file.path, old); }));
-    this.registerView(VIEW_TYPE, leaf => new VaultGraphView(leaf, this));
-    this.registerView(LOCAL_TYPE, leaf => new VaultGraphLocalView(leaf, this));
-    // after each plugin update, test every view and lens once in the background (desktop); a notice only if something broke
-    this.app.workspace.onLayoutReady(() => { if (Platform.isDesktopApp) setTimeout(async () => { const sig = await this.buildSig(); if (sig && (this.settings.lastSelfTest || {}).sig !== sig) this.selfTest(true); }, 45000); });
-    this.addCommand({ id: "gaps-report", name: "Write the Gaps & Bridges report", callback: () => this.writeGapsReport() });
-    this.addCommand({ id: "map-report", name: "Write the map alignment report", callback: () => this.writeMapReport() });
-    this.addCommand({ id: "state-note", name: "Write the State of the vault note", callback: () => this.writeStateNote() });
-    this.addCommand({ id: "self-test", name: "Run self-test (every view, in the background; writes a report to the reports folder)", callback: () => this.selfTest(false) });
-    this.addCommand({ id: "state-snapshots", name: "Add map snapshots to the latest State of the vault note", callback: () => this.stateSnapshots() });
-    this.registerView(SUGGEST_TYPE, leaf => new VaultGraphSuggestView(leaf, this));
-    this.registerView(HQ_TYPE, leaf => new VaultHQView(leaf, this));
-    this.addCommand({ id: "open-hq", name: "Open Vault HQ", callback: () => this.openHQ() });
-    this.addCommand({ id: "recent-changes", name: "Recent changes", callback: async () => { const leaf = await this.openHQ(); if (leaf.view.handle) leaf.view.handle.setScreen("past"); } });
-    // from anywhere in Obsidian, without leaving the note you're in; give them a hotkey
-    const captureFrom = kind => async () => { const text = await inputModal(this.app, kind === "note" ? "Capture a note" : "Capture a task", kind === "note" ? "It goes in the capture folder." : "It goes in today's journal.", kind === "note" ? "An idea…" : "Something to do…"); if (!text || !text.trim()) return; try { await this.capture(text, kind); new Notice(kind === "note" ? "Note saved" : "Added to today"); } catch (e) { new Notice(`Couldn't save that: ${e.message}`, 8000); } };
-    this.addCommand({ id: "capture-task", name: "Capture a task", callback: captureFrom("task") });
-    this.addCommand({ id: "capture-note", name: "Capture a note", callback: captureFrom("note") });
-    this.addCommand({ id: "hq-palette", name: "Find or do anything (HQ)", callback: async () => { const leaf = await this.openHQ(); if (leaf.view.handle) leaf.view.handle.palette(); } });
-    this.addRibbonIcon("layout-dashboard", "Open Vault HQ", () => this.openHQ());
-    this.app.workspace.onLayoutReady(() => { if (this.settings.hqAtStart !== false) this.openHQ().then(() => setTimeout(() => { this.oneHQ(); [HQ_TYPE, VIEW_TYPE].flatMap(t => this.app.workspace.getLeavesOfType(t)).forEach(l => l.updateHeader && l.updateHeader()); }, 1500)).catch(e => console.error("Vault Graph: HQ didn't open", e));   // HQ is the home screen. After a plugin update the old tab reconnects a moment after this opens a new one, so look again
-      setTimeout(() => this.recall("warm", 1).catch(() => {}), 8000); });   // read the notes and build search's index once things are quiet, so the first real search is instant
+    if (this.servesGraph) {
+      // keep the content log current: a note's "since" moves only when its fingerprint changes
+      this.registerEvent(this.app.vault.on("modify", file => { if (file instanceof TFile && file.extension === "md" && !this.ignoreEdit(file.path)) this.noteContent(file); }));
+      this.registerEvent(this.app.vault.on("rename", (file, old) => { if (CONTENT.log[old]) { CONTENT.log[file.path] = CONTENT.log[old]; delete CONTENT.log[old]; this.saveContentSoon(); } if (file instanceof TFile) this.noteMoved(file.path, old); }));
+      this.registerView(VIEW_TYPE, leaf => new VaultGraphView(leaf, this));
+      this.registerView(LOCAL_TYPE, leaf => new VaultGraphLocalView(leaf, this));
+      // after each plugin update, test every view and lens once in the background (desktop); a notice only if something broke
+      this.app.workspace.onLayoutReady(() => { if (Platform.isDesktopApp) setTimeout(async () => { const sig = await this.buildSig(); if (sig && (this.settings.lastSelfTest || {}).sig !== sig) this.selfTest(true); }, 45000); });
+      this.addCommand({ id: "gaps-report", name: "Write the Gaps & Bridges report", callback: () => this.writeGapsReport() });
+      this.addCommand({ id: "map-report", name: "Write the map alignment report", callback: () => this.writeMapReport() });
+      this.addCommand({ id: "state-note", name: "Write the State of the vault note", callback: () => this.writeStateNote() });
+      this.addCommand({ id: "self-test", name: "Run self-test (every view, in the background; writes a report to the reports folder)", callback: () => this.selfTest(false) });
+      this.addCommand({ id: "state-snapshots", name: "Add map snapshots to the latest State of the vault note", callback: () => this.stateSnapshots() });
+    }
+    if (this.servesHQ) {
+      this.registerView(HQ_TYPE, leaf => new VaultHQView(leaf, this));
+      this.addCommand({ id: "open-hq", name: "Open Vault HQ", callback: () => this.openHQ() });
+      this.addCommand({ id: "recent-changes", name: "Recent changes", callback: async () => { const leaf = await this.openHQ(); if (leaf.view.handle) leaf.view.handle.setScreen("past"); } });
+      // from anywhere in Obsidian, without leaving the note you're in; give them a hotkey
+      const captureFrom = kind => async () => { const text = await inputModal(this.app, kind === "note" ? "Capture a note" : "Capture a task", kind === "note" ? "It goes in the capture folder." : "It goes in today's journal.", kind === "note" ? "An idea…" : "Something to do…"); if (!text || !text.trim()) return; try { await this.capture(text, kind); new Notice(kind === "note" ? "Note saved" : "Added to today"); } catch (e) { new Notice(`Couldn't save that: ${e.message}`, 8000); } };
+      this.addCommand({ id: "capture-task", name: "Capture a task", callback: captureFrom("task") });
+      this.addCommand({ id: "capture-note", name: "Capture a note", callback: captureFrom("note") });
+      this.addCommand({ id: "hq-palette", name: "Find or do anything (HQ)", callback: async () => { const leaf = await this.openHQ(); if (leaf.view.handle) leaf.view.handle.palette(); } });
+      this.addRibbonIcon("layout-dashboard", "Open Vault HQ", () => this.openHQ());
+      this.app.workspace.onLayoutReady(() => { if (this.settings.hqAtStart !== false) this.openHQ().then(() => setTimeout(() => { this.oneHQ(); [HQ_TYPE, VIEW_TYPE].flatMap(t => this.app.workspace.getLeavesOfType(t)).forEach(l => l.updateHeader && l.updateHeader()); }, 1500)).catch(e => console.error("Vault Graph: HQ didn't open", e));   // HQ is the home screen. After a plugin update the old tab reconnects a moment after this opens a new one, so look again
+        setTimeout(() => this.recall("warm", 1).catch(() => {}), 8000); });   // read the notes and build search's index once things are quiet, so the first real search is instant
+    }
     // a note HQ reads changed (a task ticked in the journal, a draft's status set by hand): HQ and the sidebar redraw.
     // The live signature can't see these (no file or link count changes).
     this.registerEvent(this.app.metadataCache.on("changed", file => {
@@ -82,21 +103,24 @@ module.exports = class VaultGraphPlugin extends Plugin {
       this.cacheStale = true; clearTimeout(this.hqTimer);
       this.hqTimer = setTimeout(() => this.refreshHQViews(), 800);
     }));
-    this.addCommand({ id: "open-suggestions", name: "Open suggestions sidebar", callback: () => this.openSuggestions() });
-    this.app.workspace.onLayoutReady(() => { if (!this.settings.suggestShown) { this.settings.suggestShown = true; this.saveSettings(); this.openSuggestions(); } });
-    this.registerHoverLinkSource(VIEW_TYPE, { display: "Vault Graph", defaultMod: true });   // Ctrl+hover = preview
-    this.addRibbonIcon("git-fork", "Open Vault Graph", () => this.open());
-    this.addCommand({ id: "open", name: "Open graph", callback: () => this.open() });
-    this.addCommand({
-      id: "show-current-note", name: "Show current note in graph",
-      checkCallback: checking => {
-        const file = this.app.workspace.getActiveFile();
-        if (!file) return false;
-        if (!checking) this.open().then(leaf => leaf.view.focusNote && leaf.view.focusNote(file.path));
-        return true;
-      },
-    });
-    this.addCommand({ id: "open-local", name: "Open local graph (follows the active note)", callback: () => this.openLocal() });
+    if (this.servesGraph) {
+      this.registerView(SUGGEST_TYPE, leaf => new VaultGraphSuggestView(leaf, this));
+      this.addCommand({ id: "open-suggestions", name: "Open suggestions sidebar", callback: () => this.openSuggestions() });
+      this.app.workspace.onLayoutReady(() => { if (!this.settings.suggestShown) { this.settings.suggestShown = true; this.saveSettings(); this.openSuggestions(); } });
+      this.registerHoverLinkSource(VIEW_TYPE, { display: "Vault Graph", defaultMod: true });   // Ctrl+hover = preview
+      this.addRibbonIcon("git-fork", "Open Vault Graph", () => this.open());
+      this.addCommand({ id: "open", name: "Open graph", callback: () => this.open() });
+      this.addCommand({
+        id: "show-current-note", name: "Show current note in graph",
+        checkCallback: checking => {
+          const file = this.app.workspace.getActiveFile();
+          if (!file) return false;
+          if (!checking) this.open().then(leaf => leaf.view.focusNote && leaf.view.focusNote(file.path));
+          return true;
+        },
+      });
+      this.addCommand({ id: "open-local", name: "Open local graph (follows the active note)", callback: () => this.openLocal() });
+    }
     this.addCommand({
       id: "refresh", name: "Re-analyse now (normally automatic)",
       checkCallback: checking => { if (!Platform.isDesktopApp) return false; if (!checking) this.refresh(); return true; },
@@ -111,10 +135,12 @@ module.exports = class VaultGraphPlugin extends Plugin {
     // another device's ledger arriving by Sync (a new device's first one is a create)
     this.registerEvent(this.app.vault.on("create", file => { if (file.path.startsWith(normalizePath(VGRules.files.device_ledgers) + "/")) this.sharedChanged(file); }));
     this.registerEvent(this.app.vault.on("modify", file => { if (file.path.startsWith(normalizePath(VGRules.files.device_ledgers) + "/")) this.sharedChanged(file); }));
-    // links edited since the analysis are merged in live (see liveMerge); re-merge when you come back to the graph
-    this.registerEvent(this.app.metadataCache.on("resolved", () => { this.dirty = true; this.cacheStale = true; this.liveSoon(); }));
-    this.registerEvent(this.app.metadataCache.on("resolve", () => { this.dirty = true; this.cacheStale = true; this.liveSoon(); }));
-    ["create", "delete", "rename"].forEach(ev => this.registerEvent(this.app.vault.on(ev, () => this.liveSoon())));
+    if (this.servesGraph) {
+      // links edited since the analysis are merged in live (see liveMerge); re-merge when you come back to the graph
+      this.registerEvent(this.app.metadataCache.on("resolved", () => { this.dirty = true; this.cacheStale = true; this.liveSoon(); }));
+      this.registerEvent(this.app.metadataCache.on("resolve", () => { this.dirty = true; this.cacheStale = true; this.liveSoon(); }));
+      ["create", "delete", "rename"].forEach(ev => this.registerEvent(this.app.vault.on(ev, () => this.liveSoon())));
+    }
     // no starting signature on purpose: graphs open at startup drew from a half-built link index, so the first
     // "resolved" after launch must always refresh them (a signature taken at layout-ready made it look unchanged)
     this.registerEvent(this.app.workspace.on("active-leaf-change", leaf => {
@@ -126,21 +152,27 @@ module.exports = class VaultGraphPlugin extends Plugin {
     // bar only says so while it runs; between runs the live merge already shows every edit.
     if (Platform.isDesktopApp) {
       // the next step, on every note: the same one HQ marks
-      this.nextEl = this.addStatusBarItem(); this.nextEl.addClass("vg-nextstatus"); this.nextEl.onClickEvent(() => this.goNextStep());
-      this.app.workspace.onLayoutReady(() => this.nextStepSoon(3000));
-      this.registerInterval(window.setInterval(() => this.updateNextStep(), 5 * 60 * 1000));   // the day moves on by itself: the evening's standup
-      this.statusEl = this.addStatusBarItem();
-      this.statusEl.addClass("vg-status");
-      this.statusEl.setAttr("aria-label", "Vault Graph is updating its topics and suggestions");
-      const edited = file => { if (file instanceof TFile && file.extension === "md" && !this.ignoreEdit(file.path)) this.scheduleAutoRefresh(); };
-      ["modify", "create", "delete", "rename"].forEach(ev => this.registerEvent(this.app.vault.on(ev, edited)));
-      this.app.workspace.onLayoutReady(() => { this.updateStatus(); this.scheduleAutoRefresh(10); });   // catch up on edits made while closed (Sync, the other PC)
+    if (this.servesHQ) {
+        this.nextEl = this.addStatusBarItem(); this.nextEl.addClass("vg-nextstatus"); this.nextEl.onClickEvent(() => this.goNextStep());
+        this.app.workspace.onLayoutReady(() => this.nextStepSoon(3000));
+        this.registerInterval(window.setInterval(() => this.updateNextStep(), 5 * 60 * 1000));   // the day moves on by itself: the evening's standup
     }
-    // ```vault-graph``` blocks: a live local graph (or a MOC's whole topic) inside a note
-    this.registerMarkdownCodeBlockProcessor("vault-graph", (src, el, ctx) => this.embed(src, el, ctx));
-    // ```vault-graph-scene``` blocks: a scene written in a note. The block shows what it makes, what wasn't understood,
-    // and opens the graph on it
-    this.registerMarkdownCodeBlockProcessor(SCENE_LANG, (src, el, ctx) => this.sceneCard(src, el, ctx));
+    if (this.servesGraph) {
+        this.statusEl = this.addStatusBarItem();
+        this.statusEl.addClass("vg-status");
+        this.statusEl.setAttr("aria-label", "Vault Graph is updating its topics and suggestions");
+        const edited = file => { if (file instanceof TFile && file.extension === "md" && !this.ignoreEdit(file.path)) this.scheduleAutoRefresh(); };
+        ["modify", "create", "delete", "rename"].forEach(ev => this.registerEvent(this.app.vault.on(ev, edited)));
+        this.app.workspace.onLayoutReady(() => { this.updateStatus(); this.scheduleAutoRefresh(10); });   // catch up on edits made while closed (Sync, the other PC)
+    }
+    }
+    if (this.servesGraph) {
+      // ```vault-graph``` blocks: a live local graph (or a MOC's whole topic) inside a note
+      this.registerMarkdownCodeBlockProcessor("vault-graph", (src, el, ctx) => this.embed(src, el, ctx));
+      // ```vault-graph-scene``` blocks: a scene written in a note. The block shows what it makes, what wasn't understood,
+      // and opens the graph on it
+      this.registerMarkdownCodeBlockProcessor(SCENE_LANG, (src, el, ctx) => this.sceneCard(src, el, ctx));
+    }
     this.addSettingTab(new VaultGraphSettings(this.app, this));
   }
 
