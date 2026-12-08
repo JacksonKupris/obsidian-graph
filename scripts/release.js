@@ -81,14 +81,14 @@ async function bumpAndTag() {
   version = nextVersion(pkg.version, step);
   if (!version) fail(`unknown version step "${step}" (patch, minor, major or x.y.z)`);
   if (git("tag", "--list", version)) fail(`${version} is already tagged; pass a higher one: npm run release -- x.y.z`);
-  const restore = () => run("git", ["checkout", "--", "package.json", "package-lock.json", "manifest.json"]);
   // read again here: the sync above may have pulled a package.json that changed (a dependency added by a merged pull request)
-  writeVersion(version);
+  const written = writeVersion(version);
+  const restore = () => run("git", ["checkout", "--", ...written, "manifest.json"]);
   const m = run(process.execPath, ["build.js", "manifest"]);
   if (m.status) { restore(); fail(`node build.js manifest\n${(m.stderr || m.stdout).trim()}`); }
 
   // 4. commit, tag, push. A push that fails (offline, rejected) leaves the commit and tag here, to push later.
-  git("commit", "-q", "-m", `Release ${version}`, "--", "package.json", "package-lock.json", "manifest.json");
+  git("commit", "-q", "-m", `Release ${version}`, "--", ...written, "manifest.json");
   git("tag", version);
   const p = run("git", ["push", "--atomic", "-q", "origin", "main", version]);
   if (p.status) fail(`committed and tagged ${version} here, but the push failed:\n${(p.stderr || "").trim()}\nOnce that's sorted: git push origin main ${version}   then: npm run release -- --resume`);
