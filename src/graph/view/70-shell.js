@@ -672,6 +672,7 @@
       lobeSpots: () => lobeSpots.map(s => s.slice()),
       ringBadges: () => ringBadges.map(b => ({ ids: b.ids, x: b.x, y: b.y, r: b.r, reasons: b.reasons })),
       nameOfNote: id => label(id),
+      moving: () => alpha > 0.005 || !!tween || !!morph,   // the layout or camera hasn't come to rest: tests wait on this, not on a pause
       spotList: () => spots.map(([x, y, w, h, , title]) => ({ x, y, w, h, title })),
       attention: () => [...attentionOf()].map(([id, k]) => ({ id, k, why: reasonsOf(id), at: P.get(id) ? { x: P.get(id).x, y: P.get(id).y, r: P.get(id).r || 6 } : null })),
       lensDefs: () => LENSES,   // the test swaps a lens's load() to make it fail

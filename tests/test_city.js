@@ -31,7 +31,8 @@ const D = "window.vaultGraph._debug", A = `${D}.scenes().city.api`;
     ok((await saved() || {}).cityNight === true, "the choice is saved");
     await tab.ev(`${D}.setView("2d")`); await sleep(600); await tab.ev(`${D}.setView("city")`); await sleep(1600);
     ok((await state()).night === true, "leaving and coming back keeps it");
-    ok(await press("Show the city by day"), "a Day button leads back"); await sleep(2200);
+    ok(await press("Show the city by day"), "a Day button leads back");
+    for (let i = 0; i < 100 && ((await state()).night !== false || (await saved()).cityNight !== false); i++) await sleep(100);   // up to 10 s on a busy runner
     ok((await state()).night === false && (await saved()).cityNight === false, "Day is shown and saved");
     // the Plan button goes through every town plan and back to the first; the plan is kept with the view
     const plan = () => tab.ev(`(() => { const b = [...document.querySelectorAll(".vg-lib button")].find(x => x.title === "Show the next city plan"); return { id: ${A}.handle().api.layout().plan, label: b ? b.textContent : null }; })()`);

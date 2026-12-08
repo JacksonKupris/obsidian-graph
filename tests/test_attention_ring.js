@@ -51,10 +51,10 @@ const env = require("./env");
     assert.ok(badged > 0, "the sample's crowded views must draw at least one count badge");
     // tapping a badge selects the notes behind it
     await tab.ev(`window.vaultGraph._debug.openView("neural")`); await sleep(1500);
-    // the layout drifts while it settles (slower on a busy runner): wait for a badge that stays put
-    let bd2 = await tab.ev(`window.vaultGraph._debug.ringBadges()`);
-    // every badge, not just the first: the one tapped is whichever lies in the open
-    for (let i = 0; i < 60; i++) { await sleep(250); const next = await tab.ev(`window.vaultGraph._debug.ringBadges()`); const still = next.length && next.length === bd2.length && next.every((b, k) => Math.hypot(b.x - bd2[k].x, b.y - bd2[k].y) < 0.5); bd2 = next; if (still) break; }
+    // tap only once the layout and camera are at rest: on a busy runner two reads can match just because no frame was drawn
+    assert.ok(await tab.waitFor("window.vaultGraph._debug.moving() ? 0 : 1", 30000), "the neural layout must come to rest");
+    await tab.ev(`window.vaultGraph._debug.drawNow && window.vaultGraph._debug.drawNow()`);
+    const bd2 = await tab.ev(`window.vaultGraph._debug.ringBadges()`);
     assert.ok(bd2.length, "the neural view must show a badge to tap");
     {
       const rect = await tab.ev(`(() => { const r = document.querySelector(".vg-root canvas").getBoundingClientRect(); return [r.left, r.top]; })()`);
