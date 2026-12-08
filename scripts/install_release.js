@@ -7,7 +7,7 @@
 // Used by release.js once the release is published.
 const fs = require("fs"), path = require("path"), { spawnSync } = require("child_process");
 const { ROOT, gitIn, githubSlug, localConfig, python } = require("./lib");
-// the release rules shared with the plugin's own updater (src/release.js): which files a release holds, and what a good one is
+// the release rules shared with the plugin's own updater (src/core/release.js): which files a release holds, and what a good one is
 const VGRelease = new Function(require("../build").releaseSource() + "\nreturn VGRelease;")(), FILES = VGRelease.FILES;
 
 const slugOf = () => githubSlug(gitIn(ROOT)("remote", "get-url", "origin").out);

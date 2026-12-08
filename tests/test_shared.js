@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// The shared helpers (src/shared.js) do their job, every part of the plugin uses them, and no second copy has come back.
+// The shared helpers (src/core/shared.js) do their job, every part of the plugin uses them, and no second copy has come back.
 //   node tests/test_shared.js        exit 0 = pass
 const assert = require("assert"), fs = require("fs"), path = require("path"), build = require("../build"), env = require("./env");
 const SRC = path.join(build.ROOT, "src");
-const S = new Function(`${fs.readFileSync(path.join(SRC, "shared.js"), "utf8")}; return VGShared;`)();
+const S = new Function(`${fs.readFileSync(path.join(SRC, "core", "shared.js"), "utf8")}; return VGShared;`)();
 
 // ---- what they do
 assert.deepStrictEqual(S.scopeOf({ folder: "/Work/Kiosk/", tag: "#Project/Kiosk" }), { folder: "Work/Kiosk", tag: "project/kiosk", path: "" });
@@ -15,7 +15,7 @@ assert.strictEqual(S.scopeHas({ path: "Work/a.md" }, "Work/a.md", []), true, "a 
 assert.strictEqual(S.scopeHas({ tag: "project/kiosk" }, "a.md", ["project/kiosks"]), false); assert.strictEqual(S.scopeHas({ tag: "project" }, "a.md"), false, "no tags, not in a tag");
 assert.strictEqual(S.scopeHas({ folder: "Work", tag: "x" }, "Work/a.md", ["y"]), false, "a folder and a tag: both");
 // the Guide scan and the Cas9 scene ask the same rule which notes a scan covers
-for (const f of ["plugin/45-tasks-and-maps.js", "scenes/cas9.js"]) assert.ok(fs.readFileSync(path.join(SRC, f), "utf8").includes("VGShared.scopeHas("), `${f} has its own idea of what a scan covers`);
+for (const f of ["plugin/45-tasks-and-maps.js", "graph/scenes/cas9.js"]) assert.ok(fs.readFileSync(path.join(SRC, f), "utf8").includes("VGShared.scopeHas("), `${f} has its own idea of what a scan covers`);
 assert.strictEqual(S.escapeHtml(`<a b="c" d='e'>&`), "&lt;a b=&quot;c&quot; d=&#39;e&#39;&gt;&amp;");
 assert.strictEqual(S.escapeHtml(null), ""); assert.strictEqual(S.escapeHtml(undefined), ""); assert.strictEqual(S.escapeHtml(0), "0");
 for (const t of ["a.b*c", "C++ (notes)", "$&", "x|y", "[z]", "a/b", "back\\slash", "{1}", "^q?"]) {
@@ -43,7 +43,7 @@ assert.strictEqual(S.shiftDay("2026-03-01", -1), "2026-02-28"); assert.strictEqu
 (async () => {
   { const stats = {}; assert.strictEqual(await S.offThread({ makers: {}, listen: "", message: 0, here: () => "here", label: "x is", stats }), "here"); assert.strictEqual(stats.via, "here"); }
   { const G = { Worker: function () { throw new Error("blocked"); }, Blob: function () {}, URL: Object.assign(function () {}, { createObjectURL: () => "blob:x", revokeObjectURL() {} }) };
-    const T = new Function("Worker", "Blob", "URL", `${fs.readFileSync(path.join(SRC, "shared.js"), "utf8")}; return VGShared;`)(G.Worker, G.Blob, G.URL);
+    const T = new Function("Worker", "Blob", "URL", `${fs.readFileSync(path.join(SRC, "core", "shared.js"), "utf8")}; return VGShared;`)(G.Worker, G.Blob, G.URL);
     const warn = console.warn; let warned = ""; console.warn = (...a) => { warned = a.join(" "); };
     const stats = {}; const r = await T.offThread({ makers: {}, listen: "", message: 0, here: () => "here", label: "the job is", stats }); console.warn = warn;
     assert.strictEqual(r, "here"); assert.strictEqual(stats.via, "here"); assert.ok(/the job is running on the main thread: blocked/.test(warned), `no warning: ${warned}`); }
@@ -52,18 +52,18 @@ assert.strictEqual(S.shiftDay("2026-03-01", -1), "2026-02-28"); assert.strictEqu
   const bundle = build.buildPlugin(env.rules)["main.js"];
   assert.strictEqual((bundle.match(/^const VGShared = VGSharedMake\(\);/gm) || []).length, 1, "the plugin bundle should define the shared helpers exactly once");
   assert.ok(bundle.indexOf("const VGShared =") < bundle.indexOf("const VGRules"), "the shared helpers have to come before the rules");
-  for (const f of ["view/00-core.js", "hq/00-core.js", "tour.js"]) assert.ok(fs.readFileSync(path.join(SRC, f), "utf8").includes("const esc = VGShared.escapeHtml;"), `${f} has its own escaping`);
+  for (const f of ["graph/view/00-core.js", "hq/00-core.js", "core/tour.js"]) assert.ok(fs.readFileSync(path.join(SRC, f), "utf8").includes("const esc = VGShared.escapeHtml;"), `${f} has its own escaping`);
   const rulesAlone = new Function(`${build.rulesSource(env.rules)}; return VGRules;`)(); assert.ok(rulesAlone.RULES, "the rules need to load on their own");
   assert.ok(new Function(`${build.engineSource()}; return VGEngine;`)().run, "the engine needs to load on its own");
 
   // ---- no copy comes back. Each pattern must find shared.js's own, or this guard couldn't fail.
   const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith(".js") ? [path.join(d, e.name)] : []);
   const COPIES = [["HTML escaping", /["']&amp;["']/], ["regex escaping", /\.replace\(\/\[\.\*\+\?\^/], ["starting a worker", /new Worker\(/], ["taking a path apart", /\.split\("\/"\)\.pop\(\)/], ["the length of a day", /\b864e5\b/], ["padding to two digits", /padStart\(2, "0"\)/], ["a local noon", /new Date\([^)]*"T12:00(:00)?"\)/], ["a link's alias", /\/\\\[\\\[\(\?:\[\^\\\]\|\]\*\\\|\)\?/], ["plural", /\$\{n === 1 \? /]];
-  const shared = path.join(SRC, "shared.js");
+  const shared = path.join(SRC, "core", "shared.js");
   for (const [what, rx] of COPIES) {
     assert.ok(rx.test(fs.readFileSync(shared, "utf8")), `the guard for ${what} doesn't match the shared copy, so it can't catch another`);
     const copies = walk(SRC).filter(f => f !== shared && rx.test(fs.readFileSync(f, "utf8"))).map(f => path.relative(SRC, f));
-    assert.deepStrictEqual(copies, [], `${what} is written again in ${copies.join(", ")}: use src/shared.js`); }
+    assert.deepStrictEqual(copies, [], `${what} is written again in ${copies.join(", ")}: use src/core/shared.js`); }
   // ---- the plugin's parts join into a plugin: one class, with the settings tab after it
   assert.strictEqual((build.pluginSource().match(/extends Plugin \{/g) || []).length, 1, "the plugin class should start once");
   assert.ok(build.pluginSource().startsWith("// plugin/*.js"), "the parts are joined out of order");
@@ -78,10 +78,10 @@ assert.strictEqual(S.shiftDay("2026-03-01", -1), "2026-02-28"); assert.strictEqu
     assert.ok(rx.test(fs.readFileSync(LIB, "utf8")), `the guard for ${what} doesn't match scripts/lib.js`);
     const copies = scripts.filter(f => rx.test(fs.readFileSync(f, "utf8"))).map(f => path.basename(f)); assert.deepStrictEqual(copies, [], `${what} is written again in ${copies.join(", ")}: use scripts/lib.js`); }
   // Undo and Redo: every surface that changes notes has the one pair (VGParts.historyButtons), none draws its own
-  for (const f of ["hq/70-frame.js", "view/70-shell.js", "plugin/10-views.js"]) assert.ok(/VGParts\.historyButtons\(/.test(fs.readFileSync(path.join(SRC, f), "utf8")), `${f} has no Undo and Redo pair (VGParts.historyButtons)`);
+  for (const f of ["hq/70-frame.js", "graph/view/70-shell.js", "plugin/10-views.js"]) assert.ok(/VGParts\.historyButtons\(/.test(fs.readFileSync(path.join(SRC, f), "utf8")), `${f} has no Undo and Redo pair (VGParts.historyButtons)`);
   // and one wiring: a surface hands the click to history.press, none calls undoLast / redoLast or steps Previous for itself
-  for (const f of ["hq/70-frame.js", "view/70-shell.js", "plugin/10-views.js"]) { const s = fs.readFileSync(path.join(SRC, f), "utf8"); assert.ok(/history\.press\(/.test(s) && !/history\.(undoLast|redoLast|previous)\(|history\[/.test(s), `${f} wires Previous, Undo or Redo for itself, not through VGActions.history.press`); }
-  assert.ok(/data-hprev|"hprev"/.test(fs.readFileSync(path.join(SRC, "parts.js"), "utf8")), "the shared buttons have no Previous");
-  for (const f of ["view/70-shell.js", "plugin/10-views.js", "hq/70-frame.js"]) assert.ok(/VGActions\.history\.subscribe\(/.test(fs.readFileSync(path.join(SRC, f), "utf8")), `${f} doesn't follow the shared history`);
+  for (const f of ["hq/70-frame.js", "graph/view/70-shell.js", "plugin/10-views.js"]) { const s = fs.readFileSync(path.join(SRC, f), "utf8"); assert.ok(/history\.press\(/.test(s) && !/history\.(undoLast|redoLast|previous)\(|history\[/.test(s), `${f} wires Previous, Undo or Redo for itself, not through VGActions.history.press`); }
+  assert.ok(/data-hprev|"hprev"/.test(fs.readFileSync(path.join(SRC, "core", "parts.js"), "utf8")), "the shared buttons have no Previous");
+  for (const f of ["graph/view/70-shell.js", "plugin/10-views.js", "hq/70-frame.js"]) assert.ok(/VGActions\.history\.subscribe\(/.test(fs.readFileSync(path.join(SRC, f), "utf8")), `${f} doesn't follow the shared history`);
   console.log("ok - shared helpers");
 })().catch(e => { console.log(`FAIL - ${e.message}`); process.exit(1); });

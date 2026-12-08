@@ -2,14 +2,14 @@
 // The rules for a release made after a merge: what releases, what doesn't, which step, and that the workflows are wired to it.
 const assert = require("assert"), fs = require("fs"), path = require("path");
 const { plan } = require("../scripts/ci_release"), { nextVersion, shipsInPlugin, stepFromMessages } = require("../scripts/lib");
-const base = { last: "0.6.84", tagHasRelease: true, files: ["src/engine.js"], messages: "Fix a thing", headMessage: "Fix a thing", current: "0.6.84", behind: false };
+const base = { last: "0.6.84", tagHasRelease: true, files: ["src/core/engine.js"], messages: "Fix a thing", headMessage: "Fix a thing", current: "0.6.84", behind: false };
 const p = over => plan({ ...base, ...over });
 
 // a change to what ships releases the next patch
 assert.deepStrictEqual([p({}).action, p({}).version], ["release", "0.6.85"]);
 // docs, tests, scripts and workflows release nothing (a docs merge must not reach every device)
 for (const f of ["README.md", "docs/a.md", "tests/x.js", "scripts/ship.js", ".github/workflows/test.yml", "fixtures/s.json"]) assert.strictEqual(p({ files: [f] }).action, "skip", f);
-for (const f of ["src/view/a.js", "config/rules.json", "build.js", "package.json", "package-lock.json"]) assert.strictEqual(p({ files: [f] }).action, "release", f);
+for (const f of ["src/graph/view/a.js", "config/rules.json", "build.js", "package.json", "package-lock.json"]) assert.strictEqual(p({ files: [f] }).action, "release", f);
 assert.strictEqual(shipsInPlugin("src\\view\\a.js"), true);
 // the step comes from the merge messages; the highest wins
 assert.strictEqual(p({ messages: "Merge pull request #1\nAdded a view [minor]" }).version, "0.7.0");

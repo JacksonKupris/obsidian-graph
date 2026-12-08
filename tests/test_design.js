@@ -7,7 +7,7 @@
 const fs = require("fs"), path = require("path"), env = require("./env"), stub = require("./plugin_stub");
 const SRC = path.join(__dirname, "..", "src"), read = f => fs.readFileSync(path.join(SRC, f), "utf8");
 const fails = [], strip = t => t.replace(/\/\*[\s\S]*?\*\//g, m => m.replace(/[^\n]/g, " "));   // comments go, line numbers stay
-const files = { "hq.css": strip(read("hq.css")), "view.css": strip(read("view.css")), "parts.css": strip(read("parts.css")) }, tokens = strip(read("tokens.css"));
+const files = { "hq.css": strip(read("hq/hq.css")), "view.css": strip(read("graph/view.css")), "parts.css": strip(read("core/parts.css")) }, tokens = strip(read("core/tokens.css"));
 const eachDecl = (text, prop, fn) => text.split("\n").forEach((line, i) => { for (const m of line.matchAll(new RegExp(`(?:^|[\\s;{])${prop}:\\s*([^;}]+)`, "g"))) fn(m[1].trim(), i + 1, line); });
 
 for (const [file, text] of Object.entries(files)) {
@@ -51,7 +51,7 @@ for (const [file, text] of Object.entries(files)) {
   const real = new Set(Object.keys(Object.assign(Object.create(Plugin.prototype), { app, settings: {} }).viewActions(null)));
   // what HQ's own view adds to them
   [...require("../build").pluginSource().matchAll(/\bapi\.([a-zA-Z]\w+) = /g)].forEach(m => real.add(m[1]));
-  const hqDir = path.join(SRC, "hq"), sources = [...fs.readdirSync(hqDir).map(f => path.join(hqDir, f)), path.join(SRC, "actions.js")];
+  const hqDir = path.join(SRC, "hq"), sources = [...fs.readdirSync(hqDir).map(f => path.join(hqDir, f)), path.join(SRC, "core", "actions.js")];
   const asked = new Set(sources.flatMap(f => [...fs.readFileSync(f, "utf8").matchAll(/\bapi\.([a-zA-Z]\w+)/g)].map(m => m[1])));
   const notActions = new Set(["call", "apply"]);
   const missing = [...asked].filter(k => !real.has(k) && !notActions.has(k));

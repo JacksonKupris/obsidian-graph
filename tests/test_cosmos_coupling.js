@@ -1,10 +1,10 @@
 // Bodies change each other's orbits only on close passes (hyperbolic deflection), and the sky stays bound without a constant coupling.
-// Runs the real stepBodies / passBys from src/view/50-cosmos.js headless, with constants swapped in the extracted text.
+// Runs the real stepBodies / passBys from src/graph/view/50-cosmos.js headless, with constants swapped in the extracted text.
 // node tests/test_cosmos_coupling.js        exit 0 = pass
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
-const source = fs.readFileSync(require("node:path").join(__dirname, "../src/view/50-cosmos.js"), "utf8");
+const source = fs.readFileSync(require("node:path").join(__dirname, "../src/graph/view/50-cosmos.js"), "utf8");
 const a = source.indexOf("  const GM_UNIT"), b = source.indexOf("  // let go of a dragged body");
 assert(a > 0 && b > a, "the physics block is missing from 50-cosmos.js");
 const block = source.slice(a, b);

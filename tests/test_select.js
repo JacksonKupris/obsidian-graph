@@ -15,12 +15,12 @@ check("only: three spellings name one test", S.pickOnly(["lens_load", "test_lens
 check("only: a name that matches nothing is reported", S.pickOnly(["rules", "lens_lod"], all), { names: ["test_rules.js"], unknown: ["lens_lod"] });
 
 // --changed
-check("a shared file runs everything", changed(["src/rules.js"]).length, all.length);
+check("a shared file runs everything", changed(["src/core/rules.js"]).length, all.length);
 check("the build runs everything", changed(["build.js"]).length, all.length);
 check("the test kit runs everything", changed(["tests/kit.js"]).length, all.length);
 check("a file nobody has classified runs everything", changed(["src/something_new.js"]).length, all.length);
 check("docs alone run only the quick checks", changed(["README.md", "docs/x.md"]), S.ALWAYS.filter(s => all.includes(s)));
-const hq = changed(["src/hq/10-screens.js"]), graph = changed(["src/scenes/dungeon.js"]), eng = changed(["src/engine.js"]);
+const hq = changed(["src/hq/10-screens.js"]), graph = changed(["src/graph/scenes/dungeon.js"]), eng = changed(["src/core/engine.js"]);
 ok(hq.includes("test_hq.js") && hq.includes("test_hq_layout.js") && !hq.includes("test_dungeon.js") && !hq.includes("test_cosmos_views.js"), "an HQ change should run the HQ tests and not the graph's: " + hq);
 ok(graph.includes("test_dungeon.js") && graph.includes("test_lens_load.js") && !graph.includes("test_hq.js") && !graph.includes("test_engine.js"), "a scene change should run the graph tests and not HQ's: " + graph);
 ok(eng.includes("test_engine.js") && eng.includes("test_science.js") && !eng.includes("test_dungeon.js"), "an analysis change should run the engine tests: " + eng);

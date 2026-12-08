@@ -13,7 +13,7 @@ const { fails, ok: check } = checks();
     check(opt !== null, "the Display panel must still offer the influence size, or this test reads nothing");
     check(opt === null || !/betweenness/i.test(opt), `the size choice must not use the word betweenness: "${opt}"`);
   } finally { await tab.close(); }
-  const written = fs.readFileSync(path.join(__dirname, "..", "src", "engine.js"), "utf8").split("\n").filter(l => /L\.push\(/.test(l) && /betweenness/i.test(l));
+  const written = fs.readFileSync(path.join(__dirname, "..", "src", "core", "engine.js"), "utf8").split("\n").filter(l => /L\.push\(/.test(l) && /betweenness/i.test(l));
   check(!written.length, `the report must not say betweenness: ${written.map(l => l.trim().slice(0, 90)).join(" | ")}`);
   finish(fails, "influence is described in plain words", "plain influence");
 })();

@@ -103,3 +103,14 @@ git push -u origin HEAD              # push this branch (the first time, -u link
 
 One change per commit, message in plain words saying what changed ("Dungeon labels stay on screen"). Pair a fix with
 the test that would have caught it (`tests/`, run by `npm test`).
+
+## Where code goes
+
+| Folder | Holds |
+|---|---|
+| `src/core/` | What both sides use: rules, shared parts, note actions, the analysis engine, the tour, shared styles |
+| `src/graph/` | The graph: views, scenes, its styles |
+| `src/hq/` | Vault HQ and its styles |
+| `src/plugin/` | The Obsidian glue that mounts both |
+
+HQ and the graph never use each other (`tests/test_boundaries.js`), so each can become its own plugin. Something both need goes in `core/`.

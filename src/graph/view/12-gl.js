@@ -195,7 +195,7 @@ void main() { vec3 N = normalize(v_n); N = normalize(vec3(N.xy, -abs(N.z))); /* 
     GL.begin([0.043, 0.07, 0.125], glScale());
     GL.field(Wd, () => { const { E, gw: w, gh: h, CELL, x0, y0 } = Wd, top = Math.max(0.3, ...E.map(Math.abs)), data = new Float32Array(w * h * 8); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = j * w + i, o = k * 8, dx = -(E[j * w + Math.min(w - 1, i + 1)] - E[j * w + Math.max(0, i - 1)]) * WEATHER_RELIEF, dy = -(E[Math.min(h - 1, j + 1) * w + i] - E[Math.max(0, j - 1) * w + i]) * WEATHER_RELIEF, nz = 2 * CELL, L = Math.hypot(dx, dy, nz); data[o] = x0 + i * CELL; data[o + 1] = y0 + j * CELL; data[o + 2] = -E[k] * WEATHER_RELIEF;   /* z runs away from the camera: low pressure sinks */ data[o + 3] = dx / L; data[o + 4] = dy / L; data[o + 5] = -nz / L; data[o + 6] = E[k] / top; data[o + 7] = 0; } return { data, w, h }; }, { rot: R, light: worldLight(R) });
   }
-  // ---- the brain: real anatomy and a real neuron model. See src/science.js for both and tests/test_science.js for what holds them.
+  // ---- the brain: real anatomy and a real neuron model. See src/core/science.js for both and tests/test_science.js for what holds them.
   // The network: each note a neuron, each link a synapse. Spikes take the time the axon takes: 300 units is the brain's 84 mm half
   // length, and conduction is 3 m/s short range, up to 12 m/s for the long myelinated tracts. Slowed 25 times so you can follow one.
   const NEURO_SLOW = 25, NEURO_STEP = 0.25, NEURO_BASE = 0.26, MM_PER_UNIT = 84 / (BRAIN_SIZE), NEURO_MAX_SHOWN = MOBILE ? 150 : 500;

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The plugin's self-update: when a release is newer, what is written, and that a bad or partial download changes nothing.
-// Runs the real src/release.js and src/plugin/85-update.js against stand-ins for Obsidian's requestUrl, vault adapter and plugin manager.
+// Runs the real src/core/release.js and src/plugin/85-update.js against stand-ins for Obsidian's requestUrl, vault adapter and plugin manager.
 const assert = require("assert"), vm = require("vm"), fs = require("fs"), path = require("path");
 const build = require("../build"), rules = build.loadRules();
 const src = build.releaseSource() + "\n" + fs.readFileSync(path.join(__dirname, "../src/plugin/85-update.js"), "utf8") + "\nthis.VGRelease = VGRelease; this.VaultGraphUpdater = VaultGraphUpdater;";

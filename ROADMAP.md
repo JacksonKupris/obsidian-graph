@@ -21,12 +21,12 @@ It never damages a note or says it did something it didn't. The scenes (city, pa
 - **Settings, not a compiled-in rules file.** Folder names, thresholds and systems come from a settings tab with sensible detection (Daily Notes' folder, the inbox, people by tag); the vault's rules file becomes an optional override.
 - **Smaller pieces.** `src/view.js` is split into modules (state and rendering, panels, lenses, map views, scenes) with the same one-bundle build, so each part can be read, tested and reviewed on its own.
 
-**2026-11-01:** the picture views went from 25 to 11 built-in (2D, 3D, Neural, Cosmos, Subway, Weather, Food web, Heat clock, Radar, Cyberpunk, Dungeon) so the rest can go deep, at Jackson's request. Git holds the rest (`git log -- src/scenes/sand.js`). Written-in-note scenes stay.
+**2026-11-01:** the picture views went from 25 to 11 built-in (2D, 3D, Neural, Cosmos, Subway, Weather, Food web, Heat clock, Radar, Cyberpunk, Dungeon) so the rest can go deep, at Jackson's request. Git holds the rest (`git log -- src/graph/scenes/sand.js`). Written-in-note scenes stay.
 
 ## Order
 
 1. **Trust** (done 2026-10-25: all 30 findings and the reviews' smaller notes fixed, each with a test that fails without the fix): fix the self-review's data-integrity and crash findings, then its shared-rule findings (one stale rule, one "reviewed" path, one add-to-map path), then the test harness (no hangs, a killed test is a failure).
 2. **Focus** (done 2026-10-25: `VGRules.todayList` + `VGActions.TODAY` in the graph, its panel and the sidebar; the picker's Map and Scenes tabs): the Today list (merging review, quests and missions), the Scenes gallery, plain empty states with a next step everywhere.
-3. **Structure** (done 2026-10-25: `src/view/` in nine parts the build joins; `loadRules` + the settings tab): split the renderer; settings tab replacing compiled-in rules.
-4. **Engine** (done 2026-11: `src/engine.js`; plan in the vault's `Vault Graph One System Plan 2026-11-03`): the analysis is in the plugin, and Python is gone.
+3. **Structure** (done 2026-10-25: `src/graph/view/` in nine parts the build joins; `loadRules` + the settings tab): split the renderer; settings tab replacing compiled-in rules.
+4. **Engine** (done 2026-11: `src/core/engine.js`; plan in the vault's `Vault Graph One System Plan 2026-11-03`): the analysis is in the plugin, and Python is gone.
 5. **Share** (GitHub and releases done 2026-10-25: github.com/JacksonKupris/obsidian-graph, a version tag runs the tests and publishes a release BRAT installs; release 0.5.0): one vault's system words (stack names, platform tags) moved to the rules file's `stack` block 2026-10-25, with a test that fails on them in code. Still to do: a README for someone who isn't Jackson and a public plugin id. (`Start Here/` handling retired 2026-10-25.)

@@ -56,7 +56,7 @@ for (const { rel, text } of files) text.split("\n").forEach((raw, i) => { if (/^
   for (const m of raw.matchAll(/(["'`])((?:(?!\1)[^\\\n]|\\.){8,200})\1/g)) if (SAYS.test(m[2]) && /[A-Za-z]{3,} [A-Za-z]{2,}/.test(m[2]) && !/[=;]|=>/.test(m[2])) reassurance.push({ at: `${rel}:${i + 1}`, text: m[2].slice(0, 90) }); });
 
 // ---- views: every registered view carries what the picker, the legend and the hint need
-const views = [], reg = files.find(x => x.rel.endsWith("view/20-maps.js"));
+const views = [], reg = files.find(x => x.rel.endsWith("graph/view/20-maps.js"));
 const REQUIRED = ["kind", "name", "icon", "menu", "hint"];
 for (const { rel, text } of files) for (const m of text.matchAll(/^\s*view\("([\w-]+)",\s*\{([^\n]*)\}\s*\);?/gm)) {
   const missing = REQUIRED.filter(k => !new RegExp(`\\b${k}:`).test(m[2]));
@@ -67,7 +67,7 @@ const registered = files.reduce((n, { text }) => n + (text.match(/^\s*view\("/gm
 
 // ---- what to do about each kind
 const HOW = {
-  blocks: "Pull the run into one function in the shared layer (src/parts.js, src/shared.js, or the part's own helper) and call it from each place. A test on that function guards all of them.",
+  blocks: "Pull the run into one function in the shared layer (src/core/parts.js, src/core/shared.js, or the part's own helper) and call it from each place. A test on that function guards all of them.",
   lines: "One statement written out several times: make it a named constant or helper where the shared rules live, so a change reaches every view.",
   texts: "The same words in several places: keep the string once (a label table next to the shared frame) and read it everywhere, so wording changes in one place and stays consistent.",
   reassurance: "Say what it is or what happened, and stop (global-rules: Interface text). Move the mechanism into a code comment or the docs.",

@@ -5,7 +5,7 @@
 const fs = require("fs"), path = require("path");
 const { checks, finish } = require("./kit");
 const { fails, ok: check } = checks();
-const src = fs.readFileSync(path.join(__dirname, "..", "src", "view", "30-interact.js"), "utf8");
+const src = fs.readFileSync(path.join(__dirname, "..", "src", "graph", "view", "30-interact.js"), "utf8");
 check(/class="vg-lg-line is-gap"/.test(src), "the legend still has the gap line (the test can't fail without it)");
 check(!/is-gap"><\/i>co-mentioned/.test(src), "legend says co-mentioned");
 check(!/is-sim"><\/i>similar</.test(src), "legend says just similar");

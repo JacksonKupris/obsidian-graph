@@ -1,5 +1,5 @@
   // ---------------------------------------------------------------- lenses from other sciences
-  // Each is a real method (src/science.js, held to known answers in tests/test_science.js); this part only draws what it returns,
+  // Each is a real method (src/core/science.js, held to known answers in tests/test_science.js); this part only draws what it returns,
   // and says what the method can't tell you. Blast radius: epidemiology. Task survival: clinical trials. Single points of failure:
   // reliability engineering and network science.
   const sciNotes = () => nodes.filter(n => !special(n) && !n.ghost);

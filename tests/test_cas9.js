@@ -12,8 +12,8 @@ const shotsAt = process.argv.indexOf("--shots"), SHOTS = shotsAt > 0 ? process.a
 // ---- the model and the arms, without a browser
 function modelChecks(check) {
   const S = new Function(`${build.scienceSource()}; return VGScience;`)();
-  const file = path.join(__dirname, "..", "src", "view", "14-cas9-model.js");
-  check(fs.existsSync(file), "src/view/14-cas9-model.js is missing: run node scripts/cas9_model.js"); if (!fs.existsSync(file)) return;
+  const file = path.join(__dirname, "..", "src", "graph", "view", "14-cas9-model.js");
+  check(fs.existsSync(file), "src/graph/view/14-cas9-model.js is missing: run node scripts/cas9_model.js"); if (!fs.existsSync(file)) return;
   const M = new Function(fs.readFileSync(file, "utf8") + "; return CAS9_MODEL;")();
   const raw = Buffer.from(M.atoms, "base64"), n = raw.length / 3, sum = t => t.reduce((s, r) => s + r[1], 0);
   check(raw.length % 3 === 0 && n > 5000, `the model holds ${n} atoms`);

@@ -3,7 +3,7 @@
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
-const source = fs.readFileSync(require("node:path").join(__dirname, "../src/view/50-cosmos.js"), "utf8");
+const source = fs.readFileSync(require("node:path").join(__dirname, "../src/graph/view/50-cosmos.js"), "utf8");
 const a = source.indexOf("  // ---- binary physics"), b = source.indexOf("  // ---- end binary physics");
 assert(a > 0 && b > a, "the binary physics block is missing from 50-cosmos.js");
 const ctx = { SOFT2: 36, Math, out: null };

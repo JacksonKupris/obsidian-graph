@@ -14,7 +14,7 @@ const D = "window.vaultGraph._debug";
       check(t.length > 40, `${v} opened`);
       check(!bad.test(t), why + " (" + (t.match(bad) || [""])[0] + ")");
     }
-    check(!/nothing is lost/.test(require("fs").readFileSync(require("path").join(__dirname, "..", "src", "view", "60-lenses.js"), "utf8")), "Duplicates text must not claim a merge loses nothing");
+    check(!/nothing is lost/.test(require("fs").readFileSync(require("path").join(__dirname, "..", "src", "graph", "view", "60-lenses.js"), "utf8")), "Duplicates text must not claim a merge loses nothing");
   } catch (e) { fails.push("crashed: " + e.message); }
   await tab.close(); finish(fails, "Counts and promises in Blind spots and Duplicates");
 })();

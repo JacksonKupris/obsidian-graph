@@ -8,8 +8,8 @@ const { fails, ok: check } = checks();
 const read = f => fs.readFileSync(path.join(build.ROOT, f), "utf8");
 try {
   const { Plugin } = stub.load(env.rules);
-  const S = new Function(`${read("src/shared.js")}; return VGShared;`)();
-  const css = read("src/tokens.css");
+  const S = new Function(`${read("src/core/shared.js")}; return VGShared;`)();
+  const css = read("src/core/tokens.css");
   for (const [key] of S.PALETTES.slice(1).filter(p => p[0] !== "custom")) check(new RegExp(`body\\[data-vg-palette="${key}"\\]`).test(css), `the ${key} theme has no CSS for <body>`);
   const P = Plugin.prototype;
   check(typeof P.syncAppTheme === "function" && typeof P.setPalette === "function", "the plugin has syncAppTheme and setPalette");

@@ -8,7 +8,7 @@ const { fails, ok: check } = checks();
 (async () => {
   let tab;
   try {
-    const S = new Function(`${fs.readFileSync(path.join(build.ROOT, "src/shared.js"), "utf8")}; return VGShared;`)();
+    const S = new Function(`${fs.readFileSync(path.join(build.ROOT, "src/core/shared.js"), "utf8")}; return VGShared;`)();
     check(typeof S.suggestPalette === "function", "VGShared.suggestPalette exists (the check can't pass without it)");
     if (typeof S.suggestPalette === "function") {
       let bad = 0, firstBad = "", accents = new Set(), same = true;
