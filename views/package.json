@@ -1,44 +1,5 @@
 {
   "name": "vault-graph-views",
-  "version": "0.36.10",
   "private": true,
-  "description": "The graphs for Vault Graph: one renderer and every graph, loaded by the Obsidian plugin or run on a standalone page.",
-  "type": "module",
-  "main": "src/index.js",
-  "exports": {
-    ".": "./src/index.js",
-    "./contract": "./src/contract.js",
-    "./bundle": "./dist/vault-graph-views.js",
-    "./fixtures/*": "./fixtures/*",
-    "./mutate": "./scripts/mutate.cjs",
-    "./package.json": "./package.json"
-  },
-  "files": [
-    "src",
-    "fixtures",
-    "scripts/mutate.cjs",
-    "scripts/mutation-lib.cjs",
-    "dist/vault-graph-views.js"
-  ],
-  "scripts": {
-    "build": "node build.js",
-    "prepare": "node build.js",
-    "dev": "node build.js serve",
-    "look3d": "node scripts/look3d.js",
-    "bench": "node build.js serve",
-    "test": "node tests/run.js",
-    "can-fail": "node tests/can_fail.js",
-    "mutate": "node scripts/mutate.cjs",
-    "release": "node scripts/release.js"
-  },
-  "engines": {
-    "node": ">=22"
-  },
-  "dependencies": {
-    "acorn": "^8.19.0",
-    "three": "0.187.0"
-  },
-  "devDependencies": {
-    "esbuild": "0.28.2"
-  }
+  "type": "module"
 }

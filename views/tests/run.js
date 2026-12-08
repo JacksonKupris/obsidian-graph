@@ -56,7 +56,7 @@ for (const f of [...every].sort((a, b) => weight(b) - weight(a) || (a < b ? -1 :
 const files = parts[shard[0] - 1].files.sort();
 if (list) { console.log(files.join("\n")); process.exit(0); }
 if (Number(process.versions.node.split(".")[0]) < 22) stop(`Node 22 or newer is needed (this is ${process.versions.node}).`);
-if (!dir && !fs.existsSync(path.join(here, "..", "node_modules", "three"))) stop("Dependencies are missing: run `npm install` first.");
+if (!dir && !fs.existsSync(path.join(here, "..", "..", "node_modules", "three"))) stop("Dependencies are missing: run `npm install` at the top of the repository first.");
 if (!files.length) stop(`No tests found in ${from}.`);
 
 let failed = 0;

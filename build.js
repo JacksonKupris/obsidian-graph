@@ -35,10 +35,10 @@ const viewParts = () => fs.readdirSync(path.join(SRC, "graph", "view")).filter(f
   .map(f => [`graph/view/${f}`, fs.readFileSync(path.join(SRC, "graph", "view", f), "utf8")]);
 const pluginSource = () => fs.readdirSync(path.join(SRC, "plugin")).filter(f => f.endsWith(".js")).sort().map(f => fs.readFileSync(path.join(SRC, "plugin", f), "utf8")).join("");   // one file's worth of plugin, joined
 const viewSource = () => viewParts().map(([, t]) => t).join("");   // the renderer as one file, scenes not spliced in
-// The graphs library (vault-graph-views, pinned in package.json), built into the renderer: one bundle that defines VaultGraphViews.
-const LIB_FILE = path.join(ROOT, "node_modules", "vault-graph-views", "dist", "vault-graph-views.js");
+// The graphs (views/, README there), built into the renderer: one bundle that defines VaultGraphViews. The bundle is committed.
+const LIB_FILE = path.join(ROOT, "views", "dist", "vault-graph-views.js");
 function libraryJs() {
-  if (!fs.existsSync(LIB_FILE)) throw new Error("the graphs library isn't installed (node_modules/vault-graph-views). Next: npm install (needs the internet once; see CONTRIBUTING.md)");
+  if (!fs.existsSync(LIB_FILE)) throw new Error("views/dist/vault-graph-views.js is missing. Next: npm install, then npm run build:views");
   return fs.readFileSync(LIB_FILE, "utf8");
 }
 function viewJs() {

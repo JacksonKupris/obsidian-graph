@@ -52,7 +52,8 @@ function copyRepo(to) {
     if (SKIP.has(e.name)) continue;
     fs.cpSync(path.join(ROOT, e.name), path.join(to, e.name), { recursive: true });
   }
-  const nm = path.join(ROOT, "node_modules");
+  // the packages are at the top of the repository when the root is its views/ folder
+  const nm = [ROOT, path.dirname(ROOT)].map(d => path.join(d, "node_modules")).find(d => fs.existsSync(d)) || path.join(ROOT, "node_modules");
   if (fs.existsSync(nm)) fs.symlinkSync(nm, path.join(to, "node_modules"), "junction");
 }
 

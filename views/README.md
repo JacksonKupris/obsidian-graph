@@ -3,7 +3,7 @@
 The graphs for [Vault Graph](https://github.com/JacksonKupris/obsidian-graph): one three.js renderer and every graph, as a library. It takes graph data and draws it; it knows nothing about Obsidian.
 
 Two hosts load the same build:
-- **The Obsidian plugin**, with a real vault's data. It pins a released version (see Release). Until it loads a view from here, the plugin keeps its own copy of that view.
+- **The Obsidian plugin**, with a real vault's data: this folder is built into it.
 - **The dev page** (`dist/dev.html`), with the sample vault's data. For building, tests and screenshots, on any computer, with no Obsidian.
 
 ## The views
@@ -71,7 +71,7 @@ The plugin owns the data shape. `fixtures/sample-graph.json` is a copy of the pl
 | `src/bench.js`, `bench/bench.js` | The phone benchmark and its page. |
 | `dev/dev.js` | The dev page's host code. |
 | `build.js` | The build. |
-| `scripts/` | `release.js` (tag a release), `mutate.cjs` (mutation testing, also run by the plugin: [docs/mutation-testing.md](docs/mutation-testing.md)), `cas9_model.cjs` (rebuild the Cas9 model from the crystal structures), `sample_fold.cjs` (rebuild the sample fold). |
+| `scripts/` | `mutate.cjs` (mutation testing, also run by the plugin: [docs/mutation-testing.md](docs/mutation-testing.md)), `cas9_model.cjs` (rebuild the Cas9 model from the crystal structures), `sample_fold.cjs` (rebuild the sample fold). |
 | `tests/` | `run.js` runs every `test_*.js`, several side by side (`--jobs=1` for one at a time; a test that writes `dist/` goes in its `ALONE` list). `kit.js` is what they share (the checks, the dev page in headless Chrome). `can_fail.js` proves the tests can fail. `cdp.cjs` drives Chrome; it is a copy of the plugin repository's `tests/cdp.js`. |
 
 ## Runbook
@@ -153,40 +153,7 @@ Prints an address for a phone on the same network. Open it on the phone, wait 8 
 The phone can't reach the address (a firewall, a guest network): plug it in with USB debugging on and run `adb reverse tcp:8080 tcp:8080`, then open `http://localhost:8080/bench.html` on the phone.
 
 ### Release
-The plugin takes this library as a dependency pinned to a tag, so a plugin release always names the exact views it was tested with:
-
-```json
-"dependencies": { "vault-graph-views": "github:JacksonKupris/vault-graph-views#v0.2.0" }
-```
-
-The built bundle `dist/vault-graph-views.js` is committed, because an install from a git tag does not run `prepare` under every npm version (the plugin's CI on npm 10 got no bundle). Whoever changes `src/` runs `npm run build` and commits the bundle with it; `tests/test_bundle_committed.js` fails when the committed file differs from a fresh build. `dev.html` and `bench.html` stay uncommitted.
-
-`npm install` in the plugin fetches that tag. npm 11 and newer refuse git dependencies unless allowed, so the plugin's `.npmrc` holds `allow-git=root`, which allows only the dependencies the plugin lists itself. Without that line the install stops with `EALLOWGIT`; remote tarballs are refused too (`EALLOWREMOTE`), so they are no way round it. The plugin then has the bundle (`vault-graph-views/bundle`), the contract (`vault-graph-views/contract`) and the sample data (`vault-graph-views/fixtures/sample-graph.json`).
-
-To release:
-1. In a pull request, raise `version` in `package.json` and run `npm install` so `package-lock.json` follows. Merge it.
-2. On `main`:
-   ```
-   git checkout main
-   git pull
-   npm run release
-   ```
-   It checks, runs the tests, makes the tag `v<version>` and pushes it. `npm run release -- --check` checks and tags nothing.
-3. In the plugin, change the tag in `package.json`, `npm install`, run its tests, and release the plugin its usual way.
-
-By hand, after the same checks: `git tag -a v0.2.0 -m v0.2.0`, then `git push origin v0.2.0`.
-
-| It says | It means | Do |
-|---|---|---|
-| `this is the branch "..."; releases are made from main` | The change isn't merged, or `main` isn't checked out | Merge the pull request, `git checkout main`, `git pull` |
-| `there are uncommitted changes` | Files here differ from `main` | Commit them on a branch, or `git stash` |
-| `couldn't reach GitHub` | No connection, or not signed in to git | Fix that and run it again; nothing was tagged |
-| `main is N commits behind GitHub` | This computer is out of date | `git pull` |
-| `the tag v... already exists` | That version is released | Raise the version in a pull request first |
-| `the tests failed` | Nothing was tagged | Fix them in a pull request |
-| `the tag ... is made here and didn't reach GitHub` | The push failed after tagging | `git push origin v...` |
-
-A released tag is never moved. A mistake is fixed by the next version.
+The graphs ship inside the plugin: one pull request holds a change and its built bundle (`npm run build:views` at the top of the repository), and the plugin's release carries it (`RELEASING.md`).
 
 ### Rebuild the Cas9 model or the sample fold
 Both outputs are committed, so this is only for changing them.
