@@ -28,8 +28,7 @@ async function start(offAt) {
 }
 
 (async () => {
-  global.window = global.window || { setInterval: () => 0, setTimeout: () => 0, clearTimeout() {}, addEventListener() {} };
-  global.document = global.document || { body: { classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, style: { setProperty() {}, removeProperty() {} }, removeAttribute() {}, setAttribute() {}, dataset: {} }, addEventListener() {} };
+  stub.fakeDom();
   const normal = await start(0);
   check("a normal start registers the graph's views", [normal.error, normal.all.includes("registerView"), normal.reads > 1], [null, true, true]);
   for (let i = 1; i <= normal.reads; i++) {
