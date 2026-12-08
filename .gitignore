@@ -1,5 +1,8 @@
 node_modules/
 dist/
+!views/dist/
+views/dist/*
+!views/dist/vault-graph-views.js
 .out/
 local.json
 fixtures/sample-vault/

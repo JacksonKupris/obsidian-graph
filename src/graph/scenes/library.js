@@ -1,4 +1,4 @@
-  // Views from the graphs library (vault-graph-views, built into this file by build.js): a scene here is one library view
+  // Views from the graphs in views/ (built into this file by build.js): a scene here is one library view
   // under its own key. The host they all use (libDraw, libToday, libApi) is src/graph/view/18-library.js.
   // A hidden one (hidden: true, so no picker lists it) sits beside the plugin's own copy of that view until the library's
   // has been looked at in Obsidian and on a phone; then the library's becomes that view's 3D (deep, in its scene) or the

@@ -54,7 +54,7 @@ async function start(which, hqEnabled, data, running) {
     check(hqMain.length < graphMain.length / 2 && !/function mountVaultGraph\b/.test(hqMain) && /function mountVaultGraph\b/.test(graphMain), `Vault HQ leaves the graph code out: ${hqMain.length} of ${graphMain.length} characters`);
     const acorn = require("acorn"), fs = require("fs"), path = require("path");
     const topNames = src => acorn.parse(src, { ecmaVersion: "latest" }).body.flatMap(n => (n.type === "VariableDeclaration" ? n.declarations.map(d => d.id.name) : n.id ? [n.id.name] : [])).filter(Boolean);
-    const graphOnly = [...topNames(fs.readFileSync(path.join(__dirname, "..", "node_modules", "vault-graph-views", "dist", "vault-graph-views.js"), "utf8")), ...topNames(build.viewSource())];
+    const graphOnly = [...topNames(fs.readFileSync(path.join(__dirname, "..", "views", "dist", "vault-graph-views.js"), "utf8")), ...topNames(build.viewSource())];
     check(graphOnly.includes("mountVaultGraph"), `the renderer's names were read: ${graphOnly.slice(0, 8)}`);
     const asked = new Set(), known = new Set(topNames(hqMain));
     (function walk(n) {

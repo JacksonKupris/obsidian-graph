@@ -1,5 +1,5 @@
   // ---------------------------------------------------------------- the graphs library's views, hosted
-  // A view from the graphs library (vault-graph-views, built into this file by build.js) draws on its own canvas laid over the
+  // A view from the graphs in views/ (built into this file by build.js) draws on its own canvas laid over the
   // plugin's. This is the one host side of it: the data, the selection and the theme go in, and what it asks for comes back (a
   // note opened, the stat line, the Today strip, the actions it names). It is used two ways: a scene that is only the
   // library's (src/graph/scenes/library.js, lib: true), and the 3D of a view whose 2D the plugin draws (deep: { view, inputs() }).

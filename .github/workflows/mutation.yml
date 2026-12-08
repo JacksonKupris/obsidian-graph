@@ -14,9 +14,12 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - name: Install the graphs library
+      - name: Install
         run: npm install
       - run: npm run mutate -- --all --limit 120
+      - name: The graphs' own core files
+        working-directory: views
+        run: node scripts/mutate.cjs --all --limit 120
       - uses: actions/upload-artifact@v4
         if: always()
         with:

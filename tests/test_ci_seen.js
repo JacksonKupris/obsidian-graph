@@ -19,7 +19,13 @@ const job = name => { const m = new RegExp(`\\n  ${name}:\\n((?:    .*\\n|\\n|  
 assert.match(job("seen"), /node scripts\/ci_seen\.js/);
 assert.match(job("test"), /needs: seen\n/);
 assert.match(job("test"), /if: .*!cancelled\(\).*needs\.seen\.outputs\.same != 'true'/, "a broken check still runs the tests");
-assert.match(job("tests"), /needs: \[seen, test\]/);
+assert.match(job("tests"), /needs: \[seen, test, views\]/);
+assert.match(job("views"), /needs: seen\n/);
+assert.match(job("views"), /if: .*!cancelled\(\).*needs\.seen\.outputs\.same != 'true'/, "a broken check still runs the graphs' tests");
+assert.match(job("tests"), /success-success/, "both sets of tests must pass");
+// every part of the graphs' tests is run
+const parts = /views:\n(?:.*\n)*?\s+shard: \[([\d, ]+)\](?:.*\n)*?.*views\/tests\/run\.js .*--shard=\$\{\{ matrix\.shard \}\}\/(\d+)/.exec(yml);
+assert.deepStrictEqual(parts && parts[1].split(",").map(Number), Array.from({ length: Number(parts && parts[2]) }, (_, i) => i + 1), "the graphs' shards are 1..n");
 assert.match(job("tests"), /skipped-true/, "skipped tests count as passed only when the files were seen");
 assert.match(job("release"), /!cancelled\(\).*needs\.tests\.result == 'success'/, "a skipped job upstream must not skip the release");
 const shards = /shard: \[([\d, ]+)\]/.exec(yml)[1].split(",").map(Number), of = /--shard=\$\{\{ matrix\.shard \}\}\/(\d+)/.exec(yml)[1];

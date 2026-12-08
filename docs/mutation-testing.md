@@ -2,7 +2,7 @@
 
 Checks that the tests can fail. It breaks a source file one small way at a time (a `+` becomes `-`, an `if` never fires, a number moves by one) and runs the file's behaviour tests. A break no test notices is a **survivor**: a spot a test doesn't guard.
 
-The runner comes with the graphs library (`node_modules/vault-graph-views/scripts/mutate.cjs`; change it there). This repository names its files and tests in `config/mutation.json`.
+The runner is `views/scripts/mutate.cjs`. `config/mutation.json` names the plugin's files and tests; `views/config/mutation.json` names the graphs'.
 
 ## Run it
     npm install                                 once

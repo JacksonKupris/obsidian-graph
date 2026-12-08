@@ -19,7 +19,7 @@ const nextVersion = (current, step) => {
   return /^\d+\.\d+\.\d+$/.test(step) ? step : { major: `${ma + 1}.0.0`, minor: `${ma}.${mi + 1}.0`, patch: `${ma}.${mi}.${pa + 1}` }[step];
 };
 // whether a changed file ends up in the plugin's three files (what build.js reads); a docs, test or script change releases nothing
-const shipsInPlugin = file => /^(src\/|config\/|build\.js$|package(-lock)?\.json$|manifest\.json$)/.test(String(file).replace(/\\/g, "/"));
+const shipsInPlugin = file => /^(src\/|views\/(src\/|dist\/)|config\/|build\.js$|package(-lock)?\.json$|manifest\.json$)/.test(String(file).replace(/\\/g, "/"));
 // the step a merge asks for in its message (a pull request's title is in its merge commit): "[major]" or "[minor]", else patch
 const stepFromMessages = messages => /\[major\]/i.test(messages) ? "major" : /\[minor\]/i.test(messages) ? "minor" : "patch";
 module.exports = { nextVersion, shipsInPlugin, stepFromMessages, ROOT, fail, gitIn, gitOrFail, githubSlug, localConfig, python };

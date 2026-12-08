@@ -1,0 +1,23 @@
+{
+  "timeoutMs": 60000,
+  "files": {
+    "src/modes.js": [
+      "test_modes"
+    ],
+    "src/truss.js": [
+      "test_truss"
+    ],
+    "src/physarum.js": [
+      "test_physarum"
+    ],
+    "src/contract.js": [
+      "test_contract"
+    ],
+    "src/models/cas9.js": [
+      "test_models"
+    ],
+    "src/simulate.js": [
+      "test_simulate"
+    ]
+  }
+}
