@@ -3,7 +3,7 @@
 const { openPage, sleep } = require("./kit");
 const assert = require("assert"), env = require("./env");
 const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open", p]), planLine: async () => {}, hqFocus: async () => {}, setTaskStatus: async () => {}, hqMark: async () => {}, capture: async t => { window.__log.push(["capture", t]); },
-  setTaskStatus: async () => {}, setTasksStatus: async rows => rows.length, hqMark: async (k, v) => { window.__log.push(["mark", k, v]); }, hqFocus: async () => {},
+  setTaskStatus: async () => {}, setTasksStatus: async (rows, mark) => { window.__log.push(["batch", mark, rows.length]); window.__undo = (window.__undo || 0) + 1; return rows.length; }, lastUndo: () => window.__undo || 0, undo: async () => {}, hqMark: async (k, v) => { window.__log.push(["mark", k, v]); }, hqFocus: async () => {},
   setProjectStatus: async () => {}, setProjectNext: async () => {} }),`;
 const fails = [];
 const check = (ok, what) => { if (!ok) fails.push(what); };
@@ -129,6 +129,21 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     check(Math.abs(await ev(`document.querySelector(".vg-hq-title").getBoundingClientRect().left`) - x1) <= 1, "opening a row moves the list sideways");
     // a row is read out by its title, not by its tick
     check(await ev(`[...document.querySelectorAll(".vg-hq-item")].every(r => r.getAttribute("aria-label") && !r.getAttribute("aria-label").startsWith("Done:"))`), "rows have no name of their own");
+    // cancel a task from its row: out of the way until the row is pointed at or tabbed to, one press, with Undo
+    {
+      await ev(`window.vaultHQ.setScreen("today")`); await sleep(200);
+      const x = `document.querySelector(".vg-hq-main .vg-hq-item .vg-hq-cancel")`;
+      check(await ev(`!!${x}`), "no task row offers Cancel");
+      await ev(`document.activeElement.blur()`);
+      check(await ev(`getComputedStyle(${x}).opacity`) === "0", "the cancel button shows on every row all the time");
+      await ev(`${x}.focus()`);
+      check(await ev(`getComputedStyle(${x}).opacity`) === "1", "tabbing to the cancel button doesn't show it");
+      check(await ev(`/^Cancel: ./.test(${x}.getAttribute("aria-label"))`), "the button doesn't say which task it cancels");
+      await ev(`window.__log.length = 0; window.__undo = 0; ${x}.click()`); await sleep(300);
+      check(await ev(`window.__log.some(l => l[0] === "batch" && l[1] === "-" && l[2] === 1)`), "pressing it did not cancel the task");
+      check(await ev(`[...document.querySelectorAll(".vg-hq button")].some(b => b.textContent === "Undo")`), "no Undo after cancelling");
+    }
+
   } catch (e) { fails.push("crashed: " + e.message); }
   await tab.close();
   if (fails.length) { console.log("FAIL - persona round:\n  " + fails.join("\n  ")); process.exit(1); }

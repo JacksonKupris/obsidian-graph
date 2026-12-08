@@ -48,6 +48,10 @@
 .vg-hq-item em { font-style: normal; font-size: var(--ds-fs-sm); color: var(--hq-dim); white-space: nowrap; }
 .vg-hq .vg-hq-tick { flex: none; width: 20px; height: 20px; min-width: 0; padding: 0; border-radius: 50%; background: none; border: 1.5px solid var(--hq-dim); }
 .vg-hq .vg-hq-tick:hover { border-color: var(--hq-accent); background: var(--hq-accent); }
+/* cancel: there when the row is pointed at or holds the keyboard; on a phone it is in the row's panel */
+.vg-hq .vg-hq-item .vg-hq-cancel { flex: none; order: 9; opacity: 0; background: none; border-color: transparent; color: var(--hq-dim); padding: var(--ds-space-1) var(--ds-space-3); }
+.vg-hq .vg-hq-item:hover .vg-hq-cancel, .vg-hq .vg-hq-item:focus-within .vg-hq-cancel { opacity: 1; }
+.vg-hq.is-mobile .vg-hq-item .vg-hq-cancel { display: none; }
 .vg-hq-pill { font-size: var(--ds-fs-sm); font-weight: 600; padding: 1px var(--ds-space-4); border-radius: var(--ds-r-pill); background: var(--hq-hover); color: var(--hq-accent); white-space: nowrap; }
 .vg-hq-pill.is-testing { color: var(--hq-ok); }
 .vg-hq-pill.is-proposed, .vg-hq-pill.is-pending { color: var(--hq-warn); }

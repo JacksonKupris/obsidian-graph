@@ -33,6 +33,8 @@
     toast(words, async () => { await api.hqMark(it.key, null); goneAt.delete(it.key); relist(); render(); });
   }
   const WORK = new Set(["task", "plan", "carried"]);
+  // cancelling a task: the same one action from its row, its panel and the c key
+  const cancelFor = it => (WORK.has(it.kind) && it.line !== undefined && api.setTasksStatus ? () => settle(it.key, VGActions.runBatch([it], "-", ctx())) : null);
   // [label, key, run] for any item
   function actionsFor(it) {
     const out = [], c = ctx(), open = it.path && api.openNote ? ["Open note", "o", () => api.openNote(it.path)] : null;
@@ -42,7 +44,7 @@
     if (WORK.has(it.kind) && it.kind !== "task" && api.hqFocus) out.push(isChosen(it) ? ["Not today", "t", () => choose(it, false)] : ["Do today", "t", () => choose(it, true)]);
     if (WORK.has(it.kind) && api.planLine) out.push(["Add to tomorrow's plan", "", async () => { const ok = await api.planLine(VGRules.plainTask(it.text || it.title)); toast(ok ? "In tomorrow's plan" : "Couldn't find that heading in the standup", null, !ok); }]);
     if (WORK.has(it.kind) && api.hqMark) out.push(["Someday", "s", () => mark(it, SOMEDAY, "Moved to Someday")]);
-    if (WORK.has(it.kind) && it.line !== undefined && api.setTasksStatus) out.push(["Cancel task", "c", () => settle(it.key, VGActions.runBatch([it], "-", c))]);
+    if (cancelFor(it)) out.push(["Cancel task", "c", cancelFor(it)]);
     VGActions.todayMore(it, c).filter(m => ["later", "nextweek", "snooze", "delegate", "reject", "file", "reviewed", "rows"].includes(m.key))
       .forEach(m => out.push([m.label, "", () => run(it, m.key)]));
     if (open && !VGActions.todayOpens(it)) out.push(open);

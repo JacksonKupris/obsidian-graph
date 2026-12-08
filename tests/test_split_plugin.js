@@ -67,6 +67,10 @@ async function start(which, hqEnabled, data, running) {
     })(acorn.parse(hqMain, { ecmaVersion: "latest" }));
     const missing = graphOnly.filter(name => name !== "mountVaultGraph" && name.length > 2 && asked.has(name) && !known.has(name));
     check(!missing.length, `Vault HQ uses names it no longer has: ${missing}`);
+    check(hq.commands.includes("cancel-task") && !both.commands.includes("cancel-task"), "Cancel task comes with whichever plugin serves HQ");
+    const Rules = stub.load(env.rules, {}, "hq").VGRules;
+    check(Rules.cancelLine("- [ ] call the bank") === "- [-] call the bank" && Rules.cancelLine("\t- [/] half done") === "\t- [-] half done", "an open task line becomes cancelled");
+    check(Rules.cancelLine("- [x] done ✅ 2026-01-01") === null && Rules.cancelLine("- [-] already") === null && Rules.cancelLine("just words") === null, "anything else is left alone");
     let themed = 0;
     const apply = both.plugin.settings; apply.themeObsidian = true;
     document.body.style.setProperty = () => { themed++; };
