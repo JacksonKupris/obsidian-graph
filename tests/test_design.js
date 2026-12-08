@@ -32,6 +32,13 @@ for (const [file, text] of Object.entries(files)) {
   const important = (text.match(/!important/g) || []).length, cap = file === "hq.css" ? 10 : 32;
   if (important > cap) fails.push(`${file}: ${important} !important, more than ${cap}`);
 }
+// spacing: the scale (--ds-space-1..7) in HQ and the shared parts. Hairlines (1px), 0, em, % and auto are fine, and so is
+// a one-off clearance of 40px or more. The graph's own sheet moves over later (briefs/design-system.md).
+for (const file of ["hq.css", "parts.css"]) {
+  for (const prop of ["padding", "padding-top", "padding-bottom", "padding-left", "padding-right", "margin", "margin-top", "margin-bottom", "margin-left", "margin-right", "gap", "row-gap", "column-gap"]) {
+    eachDecl(files[file], prop, (v, i) => { const off = (v.replace(/var\([^)]*\)/g, "").match(/-?\d+(\.\d+)?px/g) || []).filter(x => Math.abs(parseFloat(x)) > 1 && Math.abs(parseFloat(x)) < 40); if (off.length) fails.push(`${file}:${i} ${prop} ${v} isn't on the spacing scale`); });
+  }
+}
 // every own variable used is defined somewhere (a typo here fails silently in the browser)
 { const all = tokens + Object.values(files).join("\n"), defined = new Set([...all.matchAll(/(--(?:ds|hq|vg)-[\w-]+)\s*:/g)].map(m => m[1]));
   const setByCode = new Set(["--ds-accent-soft", "--hq-panel-top", "--hq-heat", "--vg-bottom", "--vg-under-today", "--hq-row", "--hq-feed-h"]);

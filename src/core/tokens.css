@@ -14,6 +14,8 @@
   /* type: an even scale */
   --ds-fs-2xs: 10px; --ds-fs-xs: 11px; --ds-fs-sm: 12px; --ds-fs-md: 13px; --ds-fs-base: 14px; --ds-fs-lg: 16px; --ds-fs-xl: 20px; --ds-fs-2xl: 26px; --ds-fs-3xl: 32px; --ds-fs-display: 64px;
   --ds-w-medium: 500; --ds-w-semi: 600; --ds-w-bold: 700;
+  /* space: padding, margins and gaps */
+  --ds-space-1: 2px; --ds-space-2: 4px; --ds-space-3: 6px; --ds-space-4: 8px; --ds-space-5: 12px; --ds-space-6: 16px; --ds-space-7: 24px;
   /* shape */
   --ds-r-2xs: 2px; --ds-r-xs: 4px; --ds-r-sm: 6px; --ds-r-md: 8px; --ds-r-lg: 12px; --ds-r-xl: 16px; --ds-r-pill: 999px;
   /* depth: three levels, for things resting on the page, floating over it, and in front of everything */
