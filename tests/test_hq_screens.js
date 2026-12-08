@@ -41,7 +41,7 @@ const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open
         const rows = await ev(`document.querySelectorAll(".vg-hq-main .vg-hq-item").length`);
         await shot(`hq-${screen}-${where}`);
         if (!rows) continue;
-        await ev(`document.querySelector(".vg-hq-main .vg-hq-item").click()`);
+        await ev(`[...document.querySelectorAll(".vg-hq-main .vg-hq-item")].find(r => !r.closest("details:not([open])")).click()`);   // a row you can see
         assert(await ev(`document.querySelectorAll(".vg-hq-panel.is-open .vg-hq-acts button").length`) > 0, `${where}: ${screen}: a row opened no actions`);
         await key("Escape");
         assert.strictEqual(await ev(`!!document.querySelector(".vg-hq-panel.is-open")`), false, `${where}: ${screen}: Escape did not close the panel`);

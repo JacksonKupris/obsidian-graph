@@ -2,12 +2,7 @@
   const SIGNALS = [[/fail|\bbug\b(?! report)|broken|not working|wrong|issue|error|stopp/i, 4, "mentions a fault"], [/bill|cancel|cost|payment|charge|licen[cs]e/i, 2, "mentions money"], [/security|ssl|certificate|password|mfa|backup/i, 2, "mentions security"]];
   const urgent = it => it.urgent || SIGNALS.some(s => s[0].test(it.title));
   const carried = () => LIST.filter(it => it.kind === "carried" && inSystem(it) && !isChosen(it));
-  function suggestions() {
-    return [...LIST.filter(it => it.kind === "plan" && inSystem(it) && !isChosen(it)), ...carried().filter(it => it.age <= 45 && workNews(it))]
-      .map(it => { const hit = SIGNALS.find(s => s[0].test(it.title));
-        return { it, score: (hit ? hit[1] : 0) + (it.urgent ? 20 : 0) + (it.kind === "plan" ? 3 : Math.max(0, 14 - it.age) / 14), why: it.kind === "plan" ? "planned in your last standup" : `${hit ? `mentions "${it.title.match(hit[0])[0].toLowerCase()}"` : "recent"} · ${agoWords(it.age)}` }; })
-      .sort((a, b) => b.score - a.score).slice(0, 3);
-  }
+  const suggestions = () => VGRules.todayPicks(LIST.filter(it => (it.kind === "plan" || it.kind === "carried" && workNews(it)) && inSystem(it) && !isChosen(it)), { day: day() });
   const todays = () => { const picked = chosen(); return [...picked, ...LIST.filter(it => it.kind === "task" && !picked.some(c => c.key === it.key))]; };
   const tickFor = it => (VGActions.todayWhen(it, ctx()) ? () => run(it, "main") : null);
   const taskRow = (it, o) => movable(row(it, { tick: tickFor(it), ...o }), it);
@@ -30,15 +25,19 @@
   const mineRows = p => (p.mine.length ? p.mine.map(it => taskRow(it, { chip: true })) : [empty("Nothing chosen yet. ", ["Add a task", openAdd])]);
   const pickRows = p => p.picks.map(({ it, why }, n) => taskRow(it, { sub: why, first: !n, action: api.hqFocus ? ["+ Today", () => choose(it, true)] : undefined }));
   const doneFold = p => (p.done.length ? [fold("done", `Done today (${p.done.length})`, p.done.map(doneRow))] : []);
-  // the carried-over pile: what to do with it in one go, then the lists
+  // the backlog is one line: clear a few now. Everything else about it waits behind "More".
+  const CLEAR = 10;
+  const clearSome = pile => review(reviewOrder(pile).slice(0, CLEAR), "Older tasks");
   function pileParts(pile) {
     if (!pile.length) return [];
-    const recent = pile.filter(it => it.age <= 30), old = pile.filter(it => it.age > 30), oldUrgent = old.filter(urgent), oldOther = old.filter(it => !urgent(it));
-    const card = node(`<div class="vg-hq-plan"><p><b>${pile.length} carried over</b></p></div>`);
-    if (recent.length) card.append(button(`Review the last 30 days (${recent.length})`, () => review(recent, "Last 30 days"), { key: "review" }));
-    if (oldUrgent.length) card.append(button(`Check ${plural(oldUrgent.length, "old urgent one")}`, () => review(oldUrgent, "Old and urgent"), { link: true, key: "oldurgent" }));
-    if (oldOther.length && api.hqMark) card.append(button(`Set aside ${plural(oldOther.length, "other old one")}`, () => setAside(oldOther), { link: true, key: "setaside" }));
-    return [card, ...group(pile).map(([area, items]) => fold("pile" + area, `${area || "Other"} (${items.length})`, items.map(it => taskRow(it, { right: agoWords(it.age) }))))];
+    const old = pile.filter(it => it.age > 30), oldUrgent = old.filter(urgent), oldOther = old.filter(it => !urgent(it));
+    const card = node(`<div class="vg-hq-plan"><p><b>${plural(pile.length, "older task")}</b></p></div>`), more = [];
+    card.append(button(`Clear ${Math.min(CLEAR, pile.length)}`, () => clearSome(pile), { key: "review" }));
+    if (oldUrgent.length) more.push(button(`Check ${plural(oldUrgent.length, "old urgent one")}`, () => review(oldUrgent, "Old and urgent"), { link: true, key: "oldurgent" }));
+    if (oldOther.length && api.hqMark) more.push(button(`Set aside ${plural(oldOther.length, "other old one")}`, () => setAside(oldOther), { link: true, key: "setaside" }));
+    more.push(...group(pile).map(([area, items]) => fold("pile" + area, `${area || "Other"} (${items.length})`, items.map(it => taskRow(it, { right: agoWords(it.age) })))));
+    card.append(fold("pilemore", "More", more));
+    return [card];
   }
   const planned = p => [...(p.picks.length ? [heading("Plan today"), ...pickRows(p)] : []), ...pileParts(p.pile)];
   const DRAW = {
@@ -47,7 +46,7 @@
       const waiting = projects().filter(x => waitingOn(x) && inSystem(x)).map(asItem);   // listed here, so not beside it too
       return [heading("1. Waiting on approval", waiting.length), ...(waiting.length ? [...waiting.slice(0, 3).map(it => row(it, { sub: "" })), ...(waiting.length > 3 ? [button(`All ${waiting.length}`, () => { workOnly = "approval"; setScreen("work"); }, { link: true, key: "allapprovals" })] : [])] : [empty("Nothing waits for approval. ", ["Go to Work", () => setScreen("work")])]),
         place("today", [heading("2. Plan", p.mine.length), ...mineRows(p)]), ...planned(p),
-        heading("3. Wrap up", p.done.length), ...(p.done.length ? p.done.map(doneRow) : [empty("Nothing finished yet. ", ["Review what is carried over", () => review(p.pile, "Carried over")])])];
+        heading("3. Wrap up", p.done.length), ...(p.done.length ? p.done.map(doneRow) : [empty("Nothing finished yet. ", ["Clear a few older tasks", () => clearSome(p.pile)])])];
     },
     one: p => {
       const queue = [...p.mine, ...p.picks.map(x => x.it), ...p.pile].filter((it, i, all) => all.findIndex(o => o.key === it.key) === i), it = queue[0];
@@ -97,10 +96,8 @@
       const seen = new Map(), newest = [], older = [];
       [...needs].sort((a, b) => b.title.localeCompare(a.title)).forEach(it => { const name = it.title.replace(/\s*\d{4}-\d{2}-\d{2}$/, ""); if (seen.has(name)) { seen.get(name).n++; older.push(it); } else { const one = { it, n: 0 }; seen.set(name, one); newest.push(one); } });
       newest.sort((a, b) => needs.indexOf(a.it) - needs.indexOf(b.it));
-      const line = it => row(it, { sub: it.why });
-      out.push(heading("Needs you", needs.length), ...newest.slice(0, 5).map(({ it, n }) => row(it, { sub: n ? `${it.why || ""} · ${n} older` : it.why })));
-      const rest = [...newest.slice(5).map(x => x.it), ...older];
-      if (rest.length) out.push(fold("needs", `${rest.length} more`, rest.map(line)));
+      const rows = [...newest.map(({ it, n }) => row(it, { sub: n ? `${it.why || ""} · ${n} older` : it.why })), ...older.map(it => row(it, { sub: it.why }))];
+      out.push(fold("needs", `Needs you (${needs.length})`, rows));   // housekeeping: a count until you open it
     }
     return out;
   }
