@@ -178,7 +178,7 @@ class VaultHQView extends ItemView {
       onScreen: s => { this.plugin.settings.hqScreen = s; this.plugin.saveSettings(); },
       palette: this.plugin.settings.hqPalette, onPalette: p => this.plugin.setPalette(p), layout: this.plugin.settings.hqLayout, onLayout: l => { this.plugin.settings.hqLayout = l; this.plugin.saveSettings(); },
       ask: (title, text, ok) => confirmModal(this.app, title, text, ok),
-      input: (title, text, placeholder) => inputModal(this.app, title, text, placeholder),
+      input: (title, text, placeholder, ok, check) => inputModal(this.app, title, text, placeholder, ok, check),
       onDone: msg => this.plugin.recordAction(msg),
     });
   }
@@ -231,7 +231,7 @@ class VaultGraphSuggestView extends ItemView {
     return {
       api, data,
       ask: (title, text, ok) => this.confirm(title, text, ok),
-      input: (title, text, placeholder) => inputModal(this.app, title, text, placeholder),
+      input: (title, text, placeholder, ok, check) => inputModal(this.app, title, text, placeholder, ok, check),
       showRows: async path => { const leaf = await this.plugin.openHQ();   // a report's rows, ticked in Vault HQ
         for (let t = 0; t < 40 && !leaf.view.handle; t++) await sleep(100); if (leaf.view.handle) leaf.view.handle.showRows(path); },
       pick: (placeholder, filter) => this.pickNote(placeholder, f => !filter || filter(f.path)).then(f => (f ? f.path : null)),

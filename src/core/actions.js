@@ -221,10 +221,11 @@ const VGActions = (() => {
       undo: (it, c) => c.api.hqMark(it.key, null) },
     { key: "snooze", label: "Pick a day", title: "Bring it back on a day you name", quiet: true, when: (it, c) => !!VGRules.TODAY_GROUP[it.kind] && it.group === "today" && !!c.api.hqMark && !!c.input,
       run: async (it, c) => {
-        const said = await c.input("Bring it back on…", `When should “${it.title}” come back?`, "friday, dec 3, 2 weeks", "Snooze");
+        const wrong = v => (VGRules.parseDay(v) ? "" : `“${v.trim()}” isn't a day after today`);
+        const said = await c.input("Bring it back on…", `When should “${it.title}” come back?`, "friday, dec 3, 2 weeks", "Snooze", wrong);
         if (!said || !said.trim()) return null;
         const to = VGRules.parseDay(said);
-        if (!to) throw new Error(`“${said.trim()}” isn't a day after today`);
+        if (!to) throw new Error(wrong(said));   // a box that doesn't check
         await c.api.hqMark(it.key, `until:${to}`);
         return `Back ${VGShared.noon(to).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}: ${short(it.title)}`; },
       undo: (it, c) => c.api.hqMark(it.key, null) },

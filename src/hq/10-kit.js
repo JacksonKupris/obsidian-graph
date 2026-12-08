@@ -103,12 +103,14 @@
   const footer = (...buttons) => { const f = node('<div class="vg-hq-end"></div>'); f.append(...buttons); return f; };
   const field = (placeholder, value) => { const i = node(`<input class="vg-hq-input" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}">`); i.value = value || ""; return i; };
   // a yes/no, or a line of text (resolves the text, or null)
-  function dialog(label, text, ok, placeholder, value, skip) {
+  function dialog(label, text, ok, placeholder, value, skip, check) {
     return new Promise(resolve => {
       let answer = placeholder ? null : false;
       const input = placeholder ? field(placeholder, value) : null;
-      const yes = button(ok || "OK", () => { answer = input ? input.value.trim() : true; d.close(); }, { primary: true });
-      const d = openDialog(label, [node(`<p>${esc(text)}</p>`), ...(input ? [input] : []), footer(button(skip ? "Stop" : "Cancel", () => d.close()), ...(skip ? [button("Skip", () => { answer = undefined; d.close(); })] : []), yes)], input || yes);
+      const wrong = node('<p role="alert"></p>');
+      const yes = button(ok || "OK", () => { const said = input ? input.value.trim() : true, why = input && said && check ? check(said) : "";
+        if (why) { wrong.textContent = why; input.focus(); return; } answer = said; d.close(); }, { primary: true });
+      const d = openDialog(label, [node(`<p>${esc(text)}</p>`), ...(input ? [input] : []), ...(check ? [wrong] : []), footer(button(skip ? "Stop" : "Cancel", () => d.close()), ...(skip ? [button("Skip", () => { answer = undefined; d.close(); })] : []), yes)], input || yes);
       if (input) input.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); yes.click(); } };
       d.box.onclosed = () => resolve(answer);
     });
