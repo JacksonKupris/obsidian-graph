@@ -13,6 +13,7 @@
     main.append(title("Past", `${plural(all.length, routine ? "thing" : "work item")} done in the last ${period} days${hidden ? ` · ${hidden} personal and routine not shown` : ""}`));
     const bar = filters([[7, "7 days"], [14, "14 days"], [31, "Month"]].map(([n, label]) => [label, period === n, () => { period = n; render(); }]));
     bar.append(button(period > 7 ? "Copy as rollup" : "Copy as weekly update", () => copyText(weekly(shown.filter(workNews))), { key: "copy" }));
+    if (api.openStandup) bar.append(button("Today's standup", () => api.openStandup(day()), { key: "standup" }));
     bar.append(button("Show personal and routine", () => { routine = !routine; render(); }, { on: routine, key: "routine" }));
     main.append(bar);
     const most = Math.max(1, ...days.map(d => all.filter(x => x.day === d).length)), chart = node('<div class="vg-hq-chart"></div>');

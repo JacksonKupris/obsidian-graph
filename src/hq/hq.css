@@ -1,4 +1,7 @@
 /* Vault HQ. Colours and sizes are set once here, from the theme's own variables; every rule below uses them. */
+/* Obsidian's tab: HQ takes its whole height and scrolls inside it */
+.vg-hq-host { padding: 0 !important; overflow: hidden; }
+.vg-hq-root { height: 100%; }
 .vg-hq {
   --hq-bg: var(--background-primary, #fff); --hq-side: var(--background-secondary, #f7f7f5); --hq-hover: var(--background-modifier-hover, #f1f1ef);
   --hq-line: var(--background-modifier-border, #e6e6e3); --hq-text: var(--text-normal, #1f2328); --hq-dim: var(--text-muted, #62666e);

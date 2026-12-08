@@ -31,4 +31,8 @@ const colours = rules.match(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/g) || [];
 assert.deepStrictEqual(colours.filter(c => c !== "#0008"), [], "a colour outside the named ones: add it to the .vg-hq block and use its name");
 const fonts = rules.match(/font-size:\s*[\d.]+(px|em|rem)/g) || [];
 assert.deepStrictEqual(fonts, [], "a font size outside the design system's scale (--ds-fs-*)");
+// The status bar's "Next:" names only screens that exist, and nothing that was removed.
+const core = fs.readFileSync(path.join(dir, "..", "core", "rules.js"), "utf8"), next = core.split("\n").filter(l => /return \{ key: "[a-z]+", label: .*screen: "/.test(l));
+assert(next.length >= 5, "the next-step rules moved: point this at them");
+for (const l of next) { assert(SCREENS.includes(l.match(/screen: "(\w+)"/)[1]), `next step names a screen that is gone: ${l.trim()}`); assert(!/Wrap up|Focus on|Back to:/.test(l), `next step names a removed feature: ${l.trim()}`); }
 console.log("ok - HQ keeps one design: three screens, one kit, one set of colours");

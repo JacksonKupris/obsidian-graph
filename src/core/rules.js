@@ -1436,13 +1436,12 @@ const VGRules = (() => {
   const STANDUP_HOUR = 16;
   function hqNextStep(o) {
     const { list = [], review, day, hour = 12, done = 0, standup = false, session = null } = o, focus = hqFocusItems(list, review, day), today = list.filter(i => i.group === "today"), needs = list.filter(i => i.group === "needs");
-    if (session) return { key: "session", label: `Back to: ${session.title}`, screen: "today", target: ".vg-hq-session-acts [data-act='main']" };
-    const job = needs.find(i => i.kind === "job"); if (job) return { key: "job", label: `Check ${job.title}`, screen: "needs", target: `.vg-hq-item[data-key^='job|']` };
+    const job = needs.find(i => i.kind === "job"); if (job) return { key: "job", label: `Check ${job.title}`, screen: "today", target: `.vg-hq-item[data-key^='job|']` };
     if (hour >= STANDUP_HOUR && done > 0 && !standup && H.standups !== "if_any") return { key: "standup", label: "Start today's standup", screen: "today", target: "[data-makestandup]" };
-    if (focus.length) return { key: "do", label: `Focus on: ${focus[0].title}`, screen: "today", target: ".vg-hq-next [data-session]" };
-    if (hour >= STANDUP_HOUR && done > 0) return { key: "wrap", label: "Wrap up today", screen: "today", target: "[data-makestandup]" };
+    if (focus.length) return { key: "do", label: focus[0].title, screen: "today", target: ".vg-hq-next [data-session]" };
+    if (hour >= STANDUP_HOUR && done > 0) return { key: "wrap", label: "See today's work", screen: "past", target: ".vg-hq-chart" };
     if (today.length) return { key: "plan", label: "Pick today's focus", screen: "today", target: ".vg-hq-next .vg-hq-star" };
-    if (needs.length) return { key: "needs", label: `Clear Needs you (${needs.length})`, screen: "needs", target: ".vg-hq-sec .vg-hq-item[data-key]" };
+    if (needs.length) return { key: "needs", label: `Clear Needs you (${needs.length})`, screen: "today", target: ".vg-hq-sec .vg-hq-item[data-key]" };
     return { key: "capture", label: "Capture what's next", screen: "today", target: ".vg-hq-captureinput" };
   }
   // The note a step points at, or null when the step is a task of its own (standup, wrap up, capture). The Do next card shows this, so it never names a different job from the header.
