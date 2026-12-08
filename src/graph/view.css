@@ -693,7 +693,7 @@
 @container vg (max-width: 900px) { .vg-root .vg-nextbtn b { display: none; } }
 .is-playing .vg-nextbtn, .is-playing .vg-toolhist { display: none; }
 .vg-toolhist .vg-historybtns { display: inline-flex; gap: 0; } .vg-toolhist .vg-historybtn:disabled { opacity: 0.4; }
-@container vg (max-width: 759px) { .vg-toolhist { display: none; } } .is-mobile .vg-toolhist { display: none; }
+@container vg (max-width: 760px) { .vg-toolhist { display: none; } } .is-mobile .vg-toolhist { display: none; }
 .vg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* for screen readers: Obsidian shows any aria-label as a hover tooltip */
 .vg-rv .vg-ins-actions { margin: var(--ds-space-4) 0 var(--ds-space-1); }
 .vg-savedrow { display: flex; align-items: flex-start; gap: var(--ds-space-1); }

@@ -34,6 +34,14 @@ for (const [file, text] of Object.entries(files)) {
 }
 // spacing: the scale (--ds-space-1..7) in HQ and the shared parts. Hairlines (1px), 0, em, % and auto are fine, and so is
 // a one-off clearance of 40px or more.
+// widths a layout may change at: 520 (phone), 760 (narrow pane) and 761 as its "from here up", 1600 (room for everything),
+// and the few where the graph's toolbar or panels really run out of room. A new one needs a reason, added here.
+const WIDTHS = { max: [340, 400, 460, 520, 560, 700, 760, 900, 1319, 1599], min: [761, 1000, 1100] };
+for (const [file, css] of Object.entries(files)) for (const [, side, px] of css.matchAll(/\((max|min)-width:\s*(\d+)px\)/g))
+  if (!WIDTHS[side].includes(Number(px))) fails.push(`${file}: ${side}-width ${px}px is not one of the layout widths`);
+// a token nothing reads is removed, not kept for later
+const used = Object.values(files).join(" ") + tokens;
+for (const t of ["--ds-info", "--ds-fs-3xl", "--ds-fs-display"]) if (new RegExp(t + "(?![\\w-])\\s*:").test(tokens) && !used.includes(`var(${t}`)) fails.push(`tokens.css: ${t} is not used`);
 for (const file of ["hq.css", "parts.css", "view.css"]) {
   for (const prop of ["padding", "padding-top", "padding-bottom", "padding-left", "padding-right", "margin", "margin-top", "margin-bottom", "margin-left", "margin-right", "gap", "row-gap", "column-gap"]) {
     eachDecl(files[file], prop, (v, i) => { const off = (v.replace(/var\([^)]*\)/g, "").match(/-?\d+(\.\d+)?px/g) || []).filter(x => Math.abs(parseFloat(x)) > 1 && Math.abs(parseFloat(x)) < 40); if (off.length) fails.push(`${file}:${i} ${prop} ${v} isn't on the spacing scale`); });

@@ -9,10 +9,10 @@
    --ds-faint: var(--text-faint, #878580);
   --ds-accent: var(--interactive-accent, #bc5215); --ds-accent-ink: var(--text-on-accent, #fffcf0); --ds-accent-text: color-mix(in srgb, var(--text-accent, #bc5215) 84%, var(--ds-text));
   --ds-accent-soft: color-mix(in srgb, var(--ds-accent) 13%, transparent);
-  --ds-ok: var(--color-green, #66800b); --ds-warn: var(--color-yellow, #ad8301); --ds-danger: var(--color-red, #af3029); --ds-info: var(--color-blue, #205ea6); --ds-special: var(--color-purple, #5e409d); --ds-cyan: var(--color-cyan, #24837b); --ds-orange: var(--color-orange, #bc5215);
+  --ds-ok: var(--color-green, #66800b); --ds-warn: var(--color-yellow, #ad8301); --ds-danger: var(--color-red, #af3029); --ds-special: var(--color-purple, #5e409d); --ds-cyan: var(--color-cyan, #24837b); --ds-orange: var(--color-orange, #bc5215);
   --ds-status-ink: #fffcf0;   /* text on a solid status colour */
   /* type: an even scale */
-  --ds-fs-2xs: 10px; --ds-fs-xs: 11px; --ds-fs-sm: 12px; --ds-fs-md: 13px; --ds-fs-base: 14px; --ds-fs-lg: 16px; --ds-fs-xl: 20px; --ds-fs-2xl: 26px; --ds-fs-3xl: 32px; --ds-fs-display: 64px;
+  --ds-fs-2xs: 10px; --ds-fs-xs: 11px; --ds-fs-sm: 12px; --ds-fs-md: 13px; --ds-fs-base: 14px; --ds-fs-lg: 16px; --ds-fs-xl: 20px; --ds-fs-2xl: 26px;
   --ds-w-medium: 500; --ds-w-semi: 600; --ds-w-bold: 700;
   /* space: padding, margins and gaps */
   --ds-space-1: 2px; --ds-space-2: 4px; --ds-space-3: 6px; --ds-space-4: 8px; --ds-space-5: 12px; --ds-space-6: 16px; --ds-space-7: 24px;
@@ -33,7 +33,7 @@
   --ds-text: var(--text-normal, #cecdc3); --ds-muted: color-mix(in srgb, var(--text-muted, #878580) 84%, var(--ds-text));
    --ds-faint: var(--text-faint, #6f6e69);
   --ds-accent: var(--interactive-accent, #da702c); --ds-accent-ink: var(--text-on-accent, #100f0f); --ds-accent-text: color-mix(in srgb, var(--text-accent, #f9ae77) 84%, var(--ds-text));
-  --ds-ok: var(--color-green, #879a39); --ds-warn: var(--color-yellow, #d0a215); --ds-danger: var(--color-red, #d14d41); --ds-info: var(--color-blue, #4385be); --ds-special: var(--color-purple, #8b7ec8); --ds-cyan: var(--color-cyan, #3aa99f); --ds-orange: var(--color-orange, #da702c);
+  --ds-ok: var(--color-green, #879a39); --ds-warn: var(--color-yellow, #d0a215); --ds-danger: var(--color-red, #d14d41); --ds-special: var(--color-purple, #8b7ec8); --ds-cyan: var(--color-cyan, #3aa99f); --ds-orange: var(--color-orange, #da702c);
   --ds-status-ink: #100f0f;
 }
 /* Colour themes (VGShared.PALETTES). Each sets the theme variables the --ds tokens read, on the HQ or graph root, or on <body> when the
