@@ -51,9 +51,10 @@ const env = require("./env");
     assert.ok(badged > 0, "the sample's crowded views must draw at least one count badge");
     // tapping a badge selects the notes behind it
     await tab.ev(`window.vaultGraph._debug.openView("neural")`); await sleep(1500);
-    // the layout drifts while it settles (slower on a busy runner): wait for a badge that stays put
-    let bd2 = await tab.ev(`window.vaultGraph._debug.ringBadges()`);
-    for (let i = 0; i < 20; i++) { await sleep(250); const next = await tab.ev(`window.vaultGraph._debug.ringBadges()`); const still = next.length && bd2.length && Math.hypot(next[0].x - bd2[0].x, next[0].y - bd2[0].y) < 0.5; bd2 = next; if (still) break; }
+    // tap only once the layout and camera are at rest: on a busy runner two reads can match just because no frame was drawn
+    assert.ok(await tab.waitFor("window.vaultGraph._debug.moving() ? 0 : 1", 30000), "the neural layout must come to rest");
+    await tab.ev(`window.vaultGraph._debug.drawNow && window.vaultGraph._debug.drawNow()`);
+    const bd2 = await tab.ev(`window.vaultGraph._debug.ringBadges()`);
     assert.ok(bd2.length, "the neural view must show a badge to tap");
     {
       const rect = await tab.ev(`(() => { const r = document.querySelector(".vg-root canvas").getBoundingClientRect(); return [r.left, r.top]; })()`);
@@ -63,7 +64,7 @@ const env = require("./env");
       for (const type of ["mousePressed", "mouseReleased"]) await tab.send("Input.dispatchMouseEvent", { type, x: rect[0] + open.x, y: rect[1] + open.y, button: "left", clickCount: 1 });
       let sel = 0;   // up to 3 s: a busy runner takes longer than a fixed pause to open the panel
       for (let i = 0; i < 30 && !sel; i++) { await sleep(100); sel = await tab.ev(`document.querySelector(".vg-inspector") && !document.querySelector(".vg-inspector").hidden ? 1 : 0`); }
-      assert.ok(sel, "tapping a badge must open the notes behind it");
+      assert.ok(sel, "tapping a badge must open the notes behind it " + (sel ? "" : JSON.stringify({ tapped: open, now: await tab.ev(`window.vaultGraph._debug.ringBadges().slice(0, 4)`) })));
     }
     // the switch turns it off
     await tab.ev(`window.vaultGraph._debug.openView("2d")`); await sleep(600);

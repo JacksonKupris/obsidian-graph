@@ -175,3 +175,14 @@ It ships everything committed since the last release.
 | `Obsidian has 0.6.14, not 0.6.15` | Turn Vault Graph off and on in Settings > Community plugins. |
 
 Browser tests need Chrome. Each picks a free port, so two suites can run at once.
+
+## Vault HQ (its own plugin)
+Built from this repository; released by [obsidian-vault-hq](https://github.com/JacksonKupris/obsidian-vault-hq), which
+builds the newest release of this one and publishes it under the same version. `npm run ship` asks it to; it also checks
+every 3 hours.
+- **Publish now:** `gh workflow run publish.yml -R JacksonKupris/obsidian-vault-hq`
+- **Install on this computer:** `npm run install-release -- --hq`
+- **If it fails:** open that repository's Actions tab; Vault HQ devices keep the version they have.
+- **Create the repository again:** `gh repo create JacksonKupris/obsidian-vault-hq --public`, then copy in
+  `release-repos/vault-hq/` (including `.github/`), commit and push.
+- **Turning Vault HQ off:** restart Obsidian, and Vault Graph serves the home screen again.

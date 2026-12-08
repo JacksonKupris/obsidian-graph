@@ -1,0 +1,46 @@
+# Vault HQ's releases. This repository holds no source: it builds JacksonKupris/obsidian-graph at its newest release
+# and publishes the three Vault HQ files under the same version. Its own GITHUB_TOKEN is all it needs.
+# Runs when scripts/ship.js asks for it after a release, and every 3 hours in case that didn't happen.
+name: publish
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */3 * * *"
+permissions:
+  contents: write
+concurrency:
+  group: publish
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find the newest source release
+        id: tag
+        run: |
+          tag=$(gh api repos/JacksonKupris/obsidian-graph/releases/latest -q .tag_name)
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" >/dev/null 2>&1; then echo "new=no" >> "$GITHUB_OUTPUT"; else echo "new=yes" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.tag.outputs.new == 'yes'
+        with:
+          repository: JacksonKupris/obsidian-graph
+          ref: ${{ steps.tag.outputs.tag }}
+          path: source
+      - uses: actions/setup-node@v4
+        if: steps.tag.outputs.new == 'yes'
+        with:
+          node-version: 22
+      - name: Build and release
+        if: steps.tag.outputs.new == 'yes'
+        run: |
+          tag="${{ steps.tag.outputs.tag }}"
+          node source/build.js --out "$PWD/dist"
+          cp dist/vault-hq/manifest.json manifest.json
+          grep -q "\"version\": \"$tag\"" manifest.json
+          git add manifest.json
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "Release $tag" || true
+          git push -q
+          gh release create "$tag" dist/vault-hq/main.js dist/vault-hq/manifest.json dist/vault-hq/styles.css --title "$tag" --notes "Built from https://github.com/JacksonKupris/obsidian-graph/releases/tag/$tag"
