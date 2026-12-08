@@ -37,6 +37,7 @@ jobs:
         if: steps.tag.outputs.new == 'yes'
         run: |
           tag="${{ steps.tag.outputs.tag }}"
+          (cd source && npm install --ignore-scripts --no-audit --no-fund)   # the build reads the graphs library
           node source/build.js --out "$PWD/dist"
           cp dist/vault-hq/manifest.json manifest.json
           grep -q "\"version\": \"$tag\"" manifest.json
