@@ -35,6 +35,7 @@
   function wrapUp() {
     const p = parts(), update = once(p.done.filter(workNews)), hidden = p.done.length - update.length;
     const body = node(`<div><p><b>${plural(update.length, "work item")} done today</b></p>${hidden ? `<p class="vg-hq-rest">${hidden} personal, routine or repeated not shown</p>` : ""}<ul class="vg-hq-wraplist" tabindex="0" aria-label="Done today">${update.map(x => `<li>${esc(split(x.title)[0])}</li>`).join("")}</ul><p class="vg-hq-rest">${p.mine.length ? `${plural(p.mine.length, "task")} still open` : "Nothing left open"}</p></div>`);
+    if (!update.length) body.querySelector(".vg-hq-wraplist").remove();   // an empty list is an invisible tab stop
     const d = openDialog("Wrap up", [body, footer(...[
       p.mine.length && button("Go through what's left", () => { d.close(); review(p.mine, "What's left"); }),
       api.openStandup && button("Today's standup", () => { d.close(); api.openStandup(day()); }),

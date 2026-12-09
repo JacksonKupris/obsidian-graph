@@ -40,6 +40,20 @@ const WIDTHS = { max: [340, 400, 460, 520, 560, 700, 760, 900, 1179, 1319, 1599]
 for (const [file, css] of Object.entries(files)) for (const [, side, px] of css.matchAll(/\((max|min)-width:\s*(\d+)px\)/g))
   if (!WIDTHS[side].includes(Number(px))) fails.push(`${file}: ${side}-width ${px}px is not one of the layout widths`);
 // a token nothing reads is removed, not kept for later
+// HQ's styling is edited where it is, not overridden further down: outside @ blocks, one selector says each property once
+{
+  const said = new Map(); let depth = 0;
+  files["hq.css"].split("\n").forEach((line, i) => {
+    const m = depth === 0 && line.match(/^([^@{}][^{}]*?)\s*\{([^{}]*)\}\s*$/);
+    if (m) for (const d of m[2].split(";")) {
+      const prop = d.split(":")[0].trim(), key = `${m[1].trim()} { ${prop}`;
+      if (!prop) continue;
+      if (said.has(key) && said.get(key) !== i + 1) fails.push(`hq.css:${i + 1} sets ${prop} again for "${m[1].trim()}" (first at line ${said.get(key)}): change that line instead`);
+      else said.set(key, i + 1);
+    }
+    depth += (line.match(/\{/g) || []).length - (line.match(/\}/g) || []).length;
+  });
+}
 const used = Object.values(files).join(" ") + tokens;
 for (const t of ["--ds-info", "--ds-fs-3xl", "--ds-fs-display"]) if (new RegExp(t + "(?![\\w-])\\s*:").test(tokens) && !used.includes(`var(${t}`)) fails.push(`tokens.css: ${t} is not used`);
 for (const file of ["hq.css", "parts.css", "view.css"]) {
