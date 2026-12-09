@@ -72,7 +72,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     // the backlog is one line with one button; the rest waits behind "More"
     const card = await ev(`(() => { const c = document.querySelector(".vg-hq-plan"); if (!c) return null; return { words: c.querySelector("b").textContent, shown: [...c.querySelectorAll("button")].filter(b => !b.closest("details:not([open])") && b.offsetWidth).map(b => b.textContent), rows: [...c.querySelectorAll(".vg-hq-item")].filter(r => !r.closest("details:not([open])")).length }; })()`);
     check(card && /older task/.test(card.words), `the backlog card: ${card && card.words}`);
-    check(card && card.shown.length === 1 && /^Review \d+$/.test(card.shown[0]) && card.rows === 0, `one button and no rows until asked: ${card && card.shown}`);
+    check(card && card.shown.length === 1 && /^Review (the oldest|all) \d+$/.test(card.shown[0]) && card.rows === 0, `one button and no rows until asked: ${card && card.shown}`);
     check(!(await ev(`[...document.querySelectorAll(".vg-hq-item .vg-hq-sub")].some(x => /mentions/.test(x.textContent))`)), "a suggestion is explained by a word in its title");
     check(await ev(`(() => { const d = [...document.querySelectorAll(".vg-hq-panel details")].find(x => /^Needs you/.test(x.querySelector("summary").textContent.trim())); return !!d && !d.open; })()`), "housekeeping is open beside Today");
     // a review starts on Skip, so a stray Enter finishes nothing

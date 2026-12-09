@@ -33,7 +33,7 @@
     if (!pile.length) return [];
     const old = pile.filter(it => it.age > 30), oldUrgent = old.filter(urgent), oldOther = old.filter(it => !urgent(it));
     const card = node(`<div class="vg-hq-plan"><p><b>${plural(pile.length, "older task")}</b></p>${pile.length > pile.filter(it => it.age > 30).length && pile.some(it => it.age > 30) ? `<p class="vg-hq-rest">${pile.filter(it => it.age <= 30).length} from the last 30 days, ${pile.filter(it => it.age > 30).length} older</p>` : ""}</div>`), more = [];
-    card.append(button(`Review ${Math.min(CLEAR, pile.length)}`, () => clearSome(pile), { key: "review" }));
+    card.append(button(pile.length > CLEAR ? `Review the oldest ${CLEAR}` : `Review all ${pile.length}`, () => clearSome(pile), { key: "review" }));
     if (oldUrgent.length) more.push(button(`Review ${plural(oldUrgent.length, "old urgent one")}`, () => review(oldUrgent, "Old and urgent"), { link: true, key: "oldurgent" }));
     if (oldOther.length && api.hqMark) more.push(button(`Move ${plural(oldOther.length, "other old one")} to Someday`, () => setAside(oldOther), { link: true, key: "setaside" }));
     more.push(...group(pile).map(([area, items]) => fold("pile" + area, `${area || "Other"} (${items.length})`, [...items].sort((a, b) => a.age - b.age).map(it => taskRow(it, { right: agoWords(it.age) })))));
@@ -82,7 +82,7 @@
   const DRAW = {
     front: p => {
       const lead = firstOf(p.mine) || (p.picks[0] || {}).it, rest = p.mine.filter(x => x !== lead), picks = p.picks.filter(x => x.it !== lead);
-      const also = [cardHead("→", "plain", "Also today", rest.length), ...(rest.length ? rest.map(it => orderable(taskRow(it, { chip: true }), it)) : [node('<p class="vg-hq-rest">Nothing else.</p>')]), button("+ Add a task", openAdd, { link: true, key: "frontadd" })];
+      const add = button("+ Add a task", openAdd, { link: true, key: "frontadd" }), also = rest.length ? [cardHead("→", "plain", "Also today", rest.length), ...rest.map(it => orderable(taskRow(it, { chip: true }), it)), add] : [node('<p class="vg-hq-rest">Nothing else today.</p>'), add];
       const side = sideLists(), grid = node('<div class="vg-hq-front"></div>'), cards = node('<div class="vg-hq-cards"></div>');
       const column = (...kids) => { const c = node('<div class="vg-hq-column"></div>'); c.append(...kids.filter(Boolean)); return c; };
       grid.append(column(leadSheet(lead, p), place("today", [sheet(also, "vg-hq-also")]), weekSheet()), column(newsSheet()));
