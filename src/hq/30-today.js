@@ -85,7 +85,7 @@
       const also = [cardHead("→", "plain", "Also today", rest.length), ...(rest.length ? rest.map(it => orderable(taskRow(it, { chip: true }), it)) : [node('<p class="vg-hq-rest">Nothing else.</p>')]), button("+ Add a task", openAdd, { link: true, key: "frontadd" })];
       const side = sideLists(), grid = node('<div class="vg-hq-front"></div>'), cards = node('<div class="vg-hq-cards"></div>');
       const column = (...kids) => { const c = node('<div class="vg-hq-column"></div>'); c.append(...kids.filter(Boolean)); return c; };
-      grid.append(column(leadSheet(lead, p), place("today", [sheet(also, "vg-hq-also")])), column(newsSheet()));
+      grid.append(column(leadSheet(lead, p), place("today", [sheet(also, "vg-hq-also")]), weekSheet()), column(newsSheet()));
       cards.append(...[
         (picks.length || p.pile.length) && sheet([...(picks.length ? [cardHead("+", "plain", "Pick for today", picks.length, reviewAll(picks.map(x => x.it), "Pick for today")), ...(oneWhy(picks) ? [node(`<p class="vg-hq-rest">${esc(oneWhy(picks))}</p>`)] : []), ...pickRows({ picks: oneWhy(picks) ? picks.map(x => ({ ...x, why: "" })) : picks, quiet: true })] : [kick("Backlog")]), ...pileParts(p.pile)], "vg-hq-planbox"),
         side.needs && sheet([side.needs], "vg-hq-needsbox"), side.length && sheet(side, "vg-hq-waitbox")].filter(Boolean));

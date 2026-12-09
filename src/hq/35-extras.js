@@ -45,6 +45,15 @@
   }
   const dayTools = () => { const both = [button("Plan my day", planDay, { key: "planday" }), button("Wrap up", wrapUp, { key: "wrapup" })]; return tools(...(now().getHours() >= 17 ? both.reverse() : both)); };
 
+  // the last seven days, one bar each; pressing a bar lists that day on Finished. "Usual" is the average weekday of the four weeks before.
+  function weekSheet() {
+    const rows = doneRows().filter(x => workNews(x) && inSystem(x)), days = lastDays(7);
+    if (!rows.some(x => days.includes(x.day))) return null;
+    const back = Array.from({ length: 28 }, (_, i) => { const d = new Date(now()); d.setHours(12); d.setDate(d.getDate() - i - 1); return d; }).filter(d => d.getDay() % 6);
+    const usual = Math.round(back.reduce((n, d) => n + rows.filter(x => x.day === VGRules.localDay(d)).length, 0) / back.length), today = rows.filter(x => x.day === day()).length;
+    const chart = dayChart(days, rows, d => { routine = false; period = Math.max(period, daysAgo(d) + 1); dayOnly = d; setScreen("past"); });
+    return sheet([cardHead("✓", "plain", "Done this week", today ? `${today} today` : undefined), node(`<p class="vg-hq-rest">A taller bar is more done. A usual weekday is ${usual}.</p>`), chart], "vg-hq-week");
+  }
   // what you finished a week and a month ago, when the journals loaded go back that far
   function onThisDay() {
     const back = n => { const d = new Date(now()); d.setHours(12); d.setDate(d.getDate() - n); return VGRules.localDay(d); };
