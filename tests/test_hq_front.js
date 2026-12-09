@@ -17,7 +17,7 @@ const OPTS = `api: (window.__log = [], { openNote: () => {}, hqFocus: async () =
     check(await ev(`document.querySelectorAll(".vg-hq-front > .vg-hq-column").length === 2`), "with no news there is still an empty third column");
     check(await ev(`!!document.querySelector(".vg-hq-lead .vg-hq-leadrow") && !!document.querySelector(".vg-hq-lead .vg-hq-btn.is-primary")`), "no first task with its main action");
     check(!(await ev(`!!document.querySelector(".vg-hq-total, .vg-hq-chart, .vg-hq-lastday, .vg-hq-then")`)), "Today still shows what was done on other days");
-    check(await ev(`document.querySelector(".vg-hq").dataset.paper === "warm"`), "the page has no colour of its own");
+    check(await ev(`document.querySelector(".vg-hq").dataset.paper === "night"`), "a fresh page does not start dark");
     check(await ev(`!document.querySelector(".vg-hq-panel.is-open") && getComputedStyle(document.querySelector(".vg-hq-panel")).display === "none"`), "an empty panel takes room");
     const first = await ev(`document.querySelector(".vg-hq-leadrow").dataset.key`);
     await ev(`document.querySelector(".vg-hq-lead .vg-hq-btn.is-primary").click()`); await sleep(900);
