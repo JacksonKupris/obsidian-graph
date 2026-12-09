@@ -65,6 +65,7 @@ const steps = [
   ["test_hq_views.js", [path.join(__dirname, "test_hq_views.js"), ...env.args]],
   ["test_hq_keys.js", [path.join(__dirname, "test_hq_keys.js"), ...env.args]],
   ["test_hq_counts.js", [path.join(__dirname, "test_hq_counts.js"), ...env.args]],
+  ["test_hq_safety.js", [path.join(__dirname, "test_hq_safety.js"), ...env.args]],
   ["test_hq_shots.js", [path.join(__dirname, "test_hq_shots.js")]],
   ["test_hq_kit.js", [path.join(__dirname, "test_hq_kit.js"), ...env.args]],
   ["test_hq_screens.js", [path.join(__dirname, "test_hq_screens.js"), ...env.args]],

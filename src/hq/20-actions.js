@@ -79,7 +79,7 @@
       const choices = node('<div class="vg-hq-steps"></div>');
       STEPS.forEach(s => choices.append(button(s, () => save(s), { on: p.next === s })));
       const stopped = api.setProjectStatus ? tools(button("It's finished", () => stage("done", "Finished")), button("Put on hold", () => stage("on-hold", "On hold")), button("Drop it", () => stage("cancelled", "Dropped"))) : null;
-      const own = field("Or write your own", STEPS.includes(p.next) ? "" : p.next);
+      const own = field("Or write your own (Done, Dropped or Parked changes the project's stage)", STEPS.includes(p.next) ? "" : p.next);
       own.onkeydown = e => { if (e.key === "Enter" && own.value.trim()) { e.preventDefault(); typed(own.value.trim()); } };
       const keepIt = button("Save", () => typed(own.value.trim()), { primary: true });
       keepIt.disabled = !own.value.trim(); own.oninput = () => { keepIt.disabled = !own.value.trim(); };
@@ -91,7 +91,7 @@
     });
   }
   async function nextSteps(list) { for (let i = 0; i < list.length; i++) if (!await nextStep(list[i], { at: i + 1, of: list.length })) return; }
-  function copyText(text, words) { if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => toast("Couldn't copy", null, true)); toast(words || "Copied"); }
+  function copyText(text, words) { (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error("no clipboard"))).then(() => toast(words || "Copied"), () => toast("Couldn't copy", null, true)); }
   const newsActions = it => [["Read it on the site", "", () => readIt(it)], ...(api.capture ? [["Add as task", "", () => readLater(it)]] : [])];
   function projectActions(p) {
     const can = !!api.setProjectStatus;
@@ -121,7 +121,8 @@
       const it = items[i];
       if (!it) { body.replaceChildren(empty("All looked at.", ["Go to Work", () => { d.close(); setScreen("work"); }]), footer(button("Close", d.close, { primary: true }))); body.querySelector("button").focus(); return; }
       const [head, rest] = split(it.title), acts = actionsFor(it).filter(a => a[1] !== "o").filter((a, n) => n < 4 || a[0] === "Cancel task");
-      const next = go => async () => { if (go) await go(); else skipped.add(it.key); i++; step(); };
+      // an action that failed or was dismissed leaves this task in front of the person; only a finished one (or Skip) moves on
+      const next = go => async () => { if (go) { if (await go() === false) return; } else skipped.add(it.key); i++; step(); };
       const skip = button("Skip for now", next(null));
       const bar = footer(...acts.map(([name, , go], n) => { const b = button(`${n + 1}  ${name}`, next(go)); b.dataset.n = n + 1; return b; }), skip, button("Stop", d.close, { link: true }));
       body.replaceChildren(node(`<div><small>${i + 1} of ${items.length}${it.why ? " · " + esc(it.why) : ""}</small><h3>${esc(head)}</h3><p>${esc(rest)}</p><p class="vg-hq-rest">What should happen to this task?</p></div>`), bar);
