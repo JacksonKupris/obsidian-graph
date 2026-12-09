@@ -49,6 +49,7 @@
     VGActions.todayMore(it, c).filter(m => ["later", "nextweek", "snooze", "delegate", "reject", "file", "reviewed", "rows"].includes(m.key))
       .forEach(m => out.push([m.label, "", () => run(it, m.key)]));
     if (open && !VGActions.todayOpens(it)) out.push(open);
+    out.push(...orderAction(it));
     return out;
   }
   const waitingOn = p => p.group === "waiting";
@@ -70,7 +71,7 @@
   }
   async function nextSteps(list) { for (let i = 0; i < list.length; i++) if (!await nextStep(list[i], { at: i + 1, of: list.length })) return; }
   function copyText(text, words) { if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => toast("Couldn't copy", null, true)); toast(words || "Copied"); }
-  const newsActions = it => [["Read it on the site", "", () => readIt(it)], ...(api.capture ? [["Add to today as reading", "", () => readLater(it)]] : [])];
+  const newsActions = it => [["Read it on the site", "", () => readIt(it)], ...(api.capture ? [["Read later", "", () => readLater(it)]] : [])];
   function projectActions(p) {
     const can = !!api.setProjectStatus;
     if (waitingOn(p)) return [

@@ -213,8 +213,6 @@
 .vg-hq.is-mobile summary { min-height: 40px; }
 .vg-hq .vg-hq-nav .is-on small { color: inherit; }
 .vg-hq .vg-hq-lead .vg-hq-kick small { font-weight: 400; }
-/* one filled button on the page: the first task's */
-.vg-hq.is-front .vg-hq-front .vg-hq-sheet:not(.vg-hq-lead) .vg-hq-btn.is-primary { background: transparent; color: var(--hq-accent); }
 .vg-hq.is-front .vg-hq-lastday .vg-hq-a { -webkit-line-clamp: 1; }
 .vg-hq.is-front .vg-hq-lastday .vg-hq-b { display: none; }
 .vg-hq.is-front:not(.is-narrow) .vg-hq-also .vg-hq-chip { order: 10; flex-basis: 100%; padding-left: var(--ds-space-7); }
@@ -246,3 +244,17 @@
 .vg-hq.is-narrow .vg-hq-title .vg-hq-weather { grid-column: 1; grid-row: auto; justify-self: stretch; margin-bottom: var(--ds-space-5); }
 .vg-hq.is-narrow .vg-hq-column > .vg-hq-news { order: 5; }
 .vg-hq .vg-hq-news .vg-hq-filters .vg-hq-btn { font-size: var(--ds-fs-sm); padding: var(--ds-space-2) var(--ds-space-4); }
+/* ---- focus mode, wrap up, on this day */
+.vg-hq .vg-hq-focusmode { background: var(--hq-bg); }
+.vg-hq .vg-hq-focusmode .vg-hq-card { background: none; border: 0; box-shadow: none; text-align: center; align-items: center; }
+.vg-hq .vg-hq-session h2 { font-family: var(--ds-serif); font-size: var(--ds-fs-display); line-height: 1.2; }
+.vg-hq-clock { font-family: var(--ds-serif); font-size: var(--ds-fs-total); font-variant-numeric: tabular-nums; margin-top: var(--ds-space-7); }
+.vg-hq-wraplist { max-height: 40vh; overflow: auto; margin: var(--ds-space-4) 0; padding-left: var(--ds-space-7); }
+.vg-hq .vg-hq-zone.vg-hq-item.is-over { outline: 2px dashed var(--hq-accent); outline-offset: -2px; }
+.vg-hq.is-narrow .vg-hq-column > .vg-hq-then { order: 6; }
+.vg-hq-wraplist li { max-height: 3em; line-height: 1.5; overflow: hidden; margin-bottom: var(--ds-space-3); }
+.vg-hq .vg-hq-news .vg-hq-item { position: relative; }
+.vg-hq .vg-hq-news .vg-hq-item .vg-hq-btn { position: absolute; right: var(--ds-space-3); bottom: var(--ds-space-2); }
+.vg-hq .vg-hq-news .vg-hq-b { padding-right: 88px; }
+.vg-hq .vg-hq-session .vg-hq-rest { margin-top: var(--ds-space-5); font-size: var(--ds-fs-lg); }
+.vg-hq.is-front .vg-hq-page > .vg-hq-tools { margin: 0 0 var(--ds-space-6); }

@@ -31,6 +31,16 @@ const OPTS = `api: (window.__log = [], { openNote: () => {}, hqFocus: async () =
     check(await ev(`document.querySelectorAll(".vg-hq-cal .vg-hq-link").length === 31 && !document.querySelector(".vg-hq-chart")`), "the past is not a month calendar");
     await ev(`(() => { const s = [...document.querySelectorAll(".vg-hq-picker")].find(x => [...x.options || []].some(o => o.value === "night")); s.value = "night"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`); await sleep(200);
     check(await ev(`document.querySelector(".vg-hq").dataset.paper === "night" && window.__log.some(l => l[0] === "paper")`), "choosing a page colour did nothing");
+    // Obsidian shows a tooltip from a listener on the document for any aria-label: a row must not reach it
+    await ev(`window.vaultHQ.setScreen("today")`); await sleep(200);
+    check(await ev(`(() => { let n = 0; const seen = () => n++; document.addEventListener("mouseover", seen); const r = document.querySelector(".vg-hq-item"); r.querySelector(".vg-hq-a").dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); document.removeEventListener("mouseover", seen); return !!r && n === 0; })()`), "hovering a task pops its text over the rows below");
+    // a light page is easy on the eyes: nothing the size of a card is near white (white is 1 on this scale)
+    for (const paper of ["warm", "white", "stone"]) {
+      const bright = await ev(`(() => { window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: {}, layout: "front", paper: ${JSON.stringify(paper)} }); window.vaultHQ.setScreen("today");
+        const lum = x => { const c = getComputedStyle(x).backgroundColor.match(/[0-9.]+/g).slice(0, 3).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+        return Math.max(lum(document.querySelector(".vg-hq")), lum(document.querySelector(".vg-hq-sheet"))); })()`);
+      check(bright <= 0.78, `the ${paper} page is too bright (${bright.toFixed(2)})`);
+    }
     // ---- the 2026-12-08 persona round on this layout
     const fresh = (w, mobile) => tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: 900, deviceScaleFactor: 1, mobile })
       .then(() => ev(`(() => { window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { openNote: () => {}, openDaily: async () => {}, planLine: async () => {}, hqFocus: async () => {}, hqMark: async () => {}, capture: async () => {}, setTaskStatus: async () => {}, finishTask: async () => false }, layout: "front", mobile: ${mobile} }); window.vaultHQ.setScreen("today"); })()`)).then(() => sleep(200));

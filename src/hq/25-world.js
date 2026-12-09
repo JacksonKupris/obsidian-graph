@@ -17,7 +17,7 @@
   ];
   const KINDS = ["All", "Security", "Your stack", "Reading"];
   const FRESH_MS = 30 * 60000, WAIT_MS = 10000, HEADLINES = 6;
-  const world = Object.assign({ feeds: {}, custom: [], town: null, news: true, weather: true }, opts.world);
+  const world = Object.assign({ feeds: {}, custom: [], saved: [], town: null, news: true, weather: true }, opts.world);
   const saveWorld = () => { if (opts.onWorld) opts.onWorld(world); };
   const fetched = new Map();   // url -> { at, items | data, failed, busy }
   const allFeeds = () => [...FEEDS, ...world.custom.map(f => [f.name, "Reading", f.url, true])];
@@ -59,7 +59,8 @@
   const newsItem = x => ({ key: `news|${x.url}`, kind: "news", title: x.title, url: x.url, summary: x.summary, state: x.source, area: "" });
   const readIt = it => window.open(it.url, "_blank", "noopener");
   async function readLater(it) {
-    try { await api.capture(`Read: ${it.title} (${it.state})`, "task"); toast("Added to today"); }
+    if (world.saved.includes(it.url)) return toast("Already added");
+    try { await api.capture(`Read: ${it.title} (${it.state})`, "task"); world.saved = [...world.saved, it.url].slice(-100); saveWorld(); toast("Added to today"); render(); }
     catch (e) { toast(`Couldn't add it: ${(e && e.message) || e}`, null, true); }
   }
   function newsSheet() {
@@ -67,17 +68,23 @@
     const on = allFeeds().filter(feedOn), shownFeeds = on.filter(f => newsKind === "All" || f[1] === newsKind);
     on.forEach(f => load(f[2], readFeed));
     const list = headlines(shownFeeds), busy = on.some(f => (fetched.get(f[2]) || {}).busy);
-    const lines = list.map(x => row(newsItem(x), { sub: [x.source, ageWords(x.when)].filter(Boolean).join(" · "), action: api.capture ? ["Read later", () => readLater(newsItem(x))] : undefined }));
+    const lines = list.map(x => {
+      const saved = world.saved.includes(x.url), r = row(newsItem(x), { sub: [x.source, ageWords(x.when)].filter(Boolean).join(" · "), action: api.capture ? [saved ? "Saved" : "Read later", () => readLater(newsItem(x))] : undefined });
+      const b = r.querySelector(".vg-hq-btn"); if (b) b.setAttribute("aria-label", `${saved ? "Saved" : "Read later"}: ${x.title}`);
+      return r;
+    });
     const none = busy ? node('<p class="vg-hq-rest">Loading headlines…</p>') : empty(shownFeeds.length ? "Couldn't load these headlines. " : "No feeds chosen here. ", shownFeeds.length ? ["Try again", () => { shownFeeds.forEach(f => fetched.delete(f[2])); render(); }] : ["Choose feeds", chooseFeeds]);
     const box = sheet([kick("News", button("Choose feeds", chooseFeeds, { link: true, key: "choosefeeds" })), filters(KINDS.map(k => [k, newsKind === k, () => { newsKind = k; render(); }])), ...(lines.length ? lines : [none])], "vg-hq-news");
     return box;
   }
   function chooseFeeds() {
     const list = node('<div class="vg-hq-choices"></div>');
-    const draw = () => list.replaceChildren(...allFeeds().map(f => {
+    const draw = () => list.replaceChildren(...allFeeds().flatMap(f => {
       const state = fetched.get(f[2]), b = button(`${feedOn(f) ? "✓" : "○"} ${f[0]} · ${f[1]}${feedOn(f) && state && state.failed ? " · didn't answer" : ""}`, () => { world.feeds[f[2]] = !feedOn(f); saveWorld(); draw(); list.querySelector(`[data-key="feed|${CSS.escape(f[2])}"]`).focus(); }, { link: true, key: `feed|${f[2]}` });
       b.setAttribute("aria-pressed", String(feedOn(f)));
-      return b;
+      if (!world.custom.some(c => c.url === f[2])) return [b];
+      // one you added can go again
+      return [b, button(`Remove ${f[0]}`, () => { world.custom = world.custom.filter(c => c.url !== f[2]); saveWorld(); draw(); address.focus(); }, { link: true })];
     }));
     draw();
     const address = field("Add a feed: https://…"), add = button("Add", () => {
@@ -86,6 +93,7 @@
       if (!allFeeds().some(f => f[2] === url)) world.custom.push({ name: new URL(url).hostname.replace(/^www\./, ""), url });
       address.value = ""; saveWorld(); draw();
     });
+    address.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); add.click(); } };
     const d = openDialog("Choose feeds", [list, address, footer(add, button("Close", () => d.close(), { primary: true }))], list.querySelector("button"));
     d.box.onclosed = () => render();
   }
