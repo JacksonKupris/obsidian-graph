@@ -53,7 +53,7 @@ const FILES = [
     await press("Review "); await sleep(200);
     check(await ev(`document.activeElement.textContent === "Skip for now" && !document.activeElement.classList.contains("is-primary")`), "Skip is painted as the recommended answer");
     await press("Stop");
-    await press("Choose feeds"); await sleep(200);
+    await press("Choose topics"); await sleep(200);
     check(!/[✓○]/.test(await ev(`(document.querySelector(".vg-hq-choices") || {}).textContent || "✓"`)), "feeds are ticked with text characters");
     await tab.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await mount(true, "today");

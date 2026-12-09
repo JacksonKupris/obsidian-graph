@@ -43,8 +43,18 @@ const OPTS = `api: (window.__asked = [], window.__tasks = [], window.__world = n
     await ev(`[...document.querySelectorAll(".vg-hq-panel button")].find(b => b.textContent === "Add as task").click()`); await sleep(100);
     check(await ev(`window.__tasks.length === 1 && window.__tasks[0].startsWith("Read: Quiet one") && !window.__tasks[0].includes("http")`), "reading was not added as a task without a raw address");
     await ev(`window.vaultHQ.setScreen("work"); window.vaultHQ.setScreen("today")`);
-    await ev(`[...document.querySelectorAll(".vg-hq-news .vg-hq-filters button")].find(b => b.textContent === "Security").click()`); await sleep(200);
+    await ev(`[...document.querySelectorAll(".vg-hq-news .vg-hq-filters button")].find(b => b.textContent === "Ubuntu").click()`); await sleep(200);
     check(await ev(`!!document.querySelector(".vg-hq-news .vg-hq-empty button")`), "feeds that failed leave a dead end");
+    // topics are technologies: the card names them, and one switch turns a whole topic on or off
+    check(await ev(`/^Headlines about /.test((document.querySelector(".vg-hq-news .vg-hq-rest") || {}).textContent || "")`), "the News card does not say what its headlines are about");
+    check(await ev(`(() => { const chips = [...document.querySelectorAll(".vg-hq-news .vg-hq-filters button")].map(b => b.textContent); return chips[0] === "All" && chips.includes("Ubuntu") && chips.includes("AWS") && !chips.some(c => /Your stack|Security$|^Reading$/.test(c)); })()`), "the filters are not named after technologies");
+    await ev(`document.querySelector('[data-key="choosefeeds"]').click()`); await sleep(150);
+    check(await ev(`[...document.querySelectorAll(".vg-hq-dialog h2")].some(h => h.textContent.startsWith("Ubuntu")) && !!document.querySelector('.vg-hq-dialog [data-key="topic|Ubuntu"]')`), "Choose topics has no Ubuntu topic with its own switch");
+    await ev(`document.querySelector('.vg-hq-dialog [data-key="topic|AWS"]').click()`); await sleep(150);
+    check(await ev(`Object.entries(window.__world.feeds).filter(([u, on]) => /aws[.]amazon[.]com/.test(u)).every(([, on]) => on === false) && Object.keys(window.__world.feeds).filter(u => /aws[.]amazon[.]com/.test(u)).length === 2`), "turning the AWS topic off did not turn off both of its sources");
+    await ev(`document.querySelector('.vg-hq-dialog [data-key="topic|AWS"]').click()`); await sleep(150);
+    check(await ev(`Object.entries(window.__world.feeds).filter(([u]) => /aws[.]amazon[.]com/.test(u)).every(([, on]) => on === true)`), "turning the AWS topic back on did not turn its sources on");
+    await ev(`[...document.querySelectorAll(".vg-hq-dialog button")].find(b => b.textContent === "Close").click()`); await sleep(150);
     await ev(`document.querySelector('[data-key="choosefeeds"]').click()`);
     await ev(`(() => { const i = document.querySelector(".vg-hq-dialog input"); i.value = "https://mistyped.example/feed"; i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); })()`); await sleep(150);
     check(await ev(`window.__world.custom.length === 1`), "Enter did not add a feed");
