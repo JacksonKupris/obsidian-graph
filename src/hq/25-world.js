@@ -3,24 +3,27 @@
   // a feed is a plain GET, and the weather service gets only the town that was typed here.
   // What you chose is `world`, saved by the host; what was fetched is kept for half an hour and never saved.
   const FEEDS = [
-    ["Ubuntu security", "Security", "https://ubuntu.com/security/notices/rss.xml", true],
-    ["AWS security", "Security", "https://aws.amazon.com/security/security-bulletins/rss/feed/", true],
-    ["Krebs on Security", "Security", "https://krebsonsecurity.com/feed/", false],
-    ["AWS databases", "Your stack", "https://aws.amazon.com/blogs/database/feed/", true],
-    ["Planet MySQL", "Your stack", "https://planet.mysql.com/rss20.xml", true],
-    ["Cloudflare changes", "Your stack", "https://developers.cloudflare.com/changelog/rss/index.xml", true],
-    ["Percona", "Your stack", "https://www.percona.com/blog/feed/", false],
-    ["Obsidian", "Your stack", "https://obsidian.md/changelog.xml", false],
-    ["Hacker News", "Reading", "https://hnrss.org/frontpage?points=150", true],
-    ["Simon Willison", "Reading", "https://simonwillison.net/atom/everything/", true],
-    ["Claude Code", "Reading", "https://github.com/anthropics/claude-code/releases.atom", false],
+    ["Ubuntu security", "Ubuntu", "https://ubuntu.com/security/notices/rss.xml", true],
+    ["AWS security", "AWS", "https://aws.amazon.com/security/security-bulletins/rss/feed/", true],
+    ["Krebs on Security", "Security news", "https://krebsonsecurity.com/feed/", false],
+    ["AWS databases", "AWS", "https://aws.amazon.com/blogs/database/feed/", true],
+    ["Planet MySQL", "MySQL", "https://planet.mysql.com/rss20.xml", true],
+    ["Cloudflare changes", "Cloudflare", "https://developers.cloudflare.com/changelog/rss/index.xml", true],
+    ["Percona", "MySQL", "https://www.percona.com/blog/feed/", false],
+    ["Obsidian", "Obsidian", "https://obsidian.md/changelog.xml", false],
+    ["Hacker News", "General tech", "https://hnrss.org/frontpage?points=150", true],
+    ["Simon Willison", "AI and tools", "https://simonwillison.net/atom/everything/", true],
+    ["Claude Code", "AI and tools", "https://github.com/anthropics/claude-code/releases.atom", false],
   ];
-  const KINDS = ["All", "Security", "Your stack", "Reading"];
+  // a topic is a technology: what the headlines are about. The words say how many open tasks mention it.
+  const MENTION = { Ubuntu: /ubuntu|usn-/i, AWS: /\baws\b|amazon/i, MySQL: /mysql|percona/i, Cloudflare: /cloudflare/i, Obsidian: /obsidian/i, "Security news": /security|vulnerab/i, "AI and tools": /\bclaude\b|\bAI\b|\bllm\b/i };
+  const topicsOf = list => [...new Set(list.map(f => f[1]))];
+  const mentions = topic => (MENTION[topic] ? LIST.filter(it => MENTION[topic].test(it.title)).length : 0);
   const FRESH_MS = 30 * 60000, WAIT_MS = 10000, HEADLINES = 6;
   const world = Object.assign({ feeds: {}, custom: [], saved: [], town: null, news: true, weather: true }, opts.world);
   const saveWorld = () => { if (opts.onWorld) opts.onWorld(world); };
   const fetched = new Map();   // url -> { at, items | data, failed, busy }
-  const allFeeds = () => [...FEEDS, ...world.custom.map(f => [f.name, "Reading", f.url, true])];
+  const allFeeds = () => [...FEEDS, ...world.custom.map(f => [f.name, "Your feeds", f.url, true])];
   const feedOn = f => (f[2] in world.feeds ? world.feeds[f[2]] : f[3]);
   const secure = url => /^https:\/\//i.test(String(url || ""));
   let newsKind = "All", closed = false;
@@ -73,19 +76,25 @@
       const b = r.querySelector(".vg-hq-btn"); if (b) b.setAttribute("aria-label", `${saved ? "Saved" : "Add as task"}: ${x.title}`);
       return r;
     });
-    const none = busy ? node('<p class="vg-hq-rest">Loading headlines…</p>') : empty(shownFeeds.length ? "Couldn't load these headlines. " : "No feeds chosen here. ", shownFeeds.length ? ["Try again", () => { shownFeeds.forEach(f => fetched.delete(f[2])); render(); }] : ["Choose feeds", chooseFeeds]);
-    const box = sheet([kick("News", button("Choose feeds", chooseFeeds, { link: true, key: "choosefeeds" })), filters(KINDS.map(k => [k, newsKind === k, () => { newsKind = k; render(); }])), ...(lines.length ? lines : [none])], "vg-hq-news");
+    const none = busy ? node('<p class="vg-hq-rest">Loading headlines…</p>') : empty(shownFeeds.length ? "Couldn't load these headlines. " : "No topics chosen. ", shownFeeds.length ? ["Try again", () => { shownFeeds.forEach(f => fetched.delete(f[2])); render(); }] : ["Choose topics", chooseFeeds]);
+    const names = topicsOf(on), about = names.length ? `Headlines about ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}` : "";
+    const box = sheet([kick("News", button("Choose topics", chooseFeeds, { link: true, key: "choosefeeds" })), ...(about ? [node(`<p class="vg-hq-rest">${esc(about)}</p>`)] : []), filters(["All", ...names].map(k => [k, newsKind === k, () => { newsKind = k; render(); }])), ...(lines.length ? lines : [none])], "vg-hq-news");
     return box;
   }
   function chooseFeeds() {
     const list = node('<div class="vg-hq-choices"></div>');
-    const draw = () => list.replaceChildren(...allFeeds().flatMap(f => {
-      const state = fetched.get(f[2]), b = button(`${f[0]} · ${f[1]}${feedOn(f) && state && state.failed ? " · didn't answer" : ""}`, () => { world.feeds[f[2]] = !feedOn(f); saveWorld(); draw(); list.querySelector(`[data-key="feed|${CSS.escape(f[2])}"]`).focus(); }, { link: true, key: `feed|${f[2]}` });
+    const draw = () => list.replaceChildren(...topicsOf(allFeeds()).flatMap(topic => {
+      const mine = allFeeds().filter(f => f[1] === topic), anyOn = mine.some(feedOn), n = mentions(topic);
+      const all = button(anyOn ? "Turn this topic off" : "Turn this topic on", () => { mine.forEach(f => { world.feeds[f[2]] = !anyOn; }); saveWorld(); draw(); list.querySelector(`[data-key="topic|${CSS.escape(topic)}"]`).focus(); }, { key: `topic|${topic}` });
+      return [heading(topic, n ? plural(n, "open task") + " mention it" : undefined), all, ...mine.flatMap(feedButton)];
+    }));
+    const feedButton = f => {
+      const state = fetched.get(f[2]), b = button(`${f[0]}${feedOn(f) && state && state.failed ? " · didn't answer" : ""}`, () => { world.feeds[f[2]] = !feedOn(f); saveWorld(); draw(); list.querySelector(`[data-key="feed|${CSS.escape(f[2])}"]`).focus(); }, { link: true, key: `feed|${f[2]}` });
       b.setAttribute("aria-pressed", String(feedOn(f)));
       if (!world.custom.some(c => c.url === f[2])) return [b];
       // one you added can go again
       return [b, button(`Remove ${f[0]}`, () => { world.custom = world.custom.filter(c => c.url !== f[2]); saveWorld(); draw(); address.focus(); }, { link: true })];
-    }));
+    };
     draw();
     const address = field("Add a feed: https://…"), add = button("Add", () => {
       const url = address.value.trim();
@@ -94,7 +103,7 @@
       address.value = ""; saveWorld(); draw();
     });
     address.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); add.click(); } };
-    const d = openDialog("Choose feeds", [list, address, footer(add, button("Close", () => d.close(), { primary: true }))], list.querySelector("button"));
+    const d = openDialog("Choose topics", [list, address, footer(add, button("Close", () => d.close(), { primary: true }))], list.querySelector("button"));
     d.box.onclosed = () => render();
   }
   // ---- weather (Open-Meteo, no key)
