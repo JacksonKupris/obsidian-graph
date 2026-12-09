@@ -17,6 +17,20 @@
   const heading = (text, count) => node(`<h2 class="vg-hq-h2">${esc(text)}${count === undefined ? "" : ` <small>${count}</small>`}</h2>`);
   const title = (name, sub) => node(`<div class="vg-hq-title"><h1>${esc(name)}</h1><p>${esc(sub)}</p></div>`);
   const empty = (text, next) => { const d = node(`<div class="vg-hq-empty">${esc(text)}</div>`); if (next) d.append(button(next[0], next[1], { link: true, key: "next" })); return d; };
+  // a thin bar filled to a share of one, with what it measures beside it
+  const meter = (share, label) => node(`<div class="vg-hq-dayline"><i style="--w:${Math.round(Math.min(1, Math.max(0, share)) * 100)}%"></i><span>${esc(label)}</span></div>`);
+  const stillMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // a finished headline travels to the day's total, so you see where it went
+  function fly(title, then) {
+    const total = el.querySelector(".vg-hq-total");
+    if (!title || !total || !title.animate || stillMotion()) return then();
+    const from = title.getBoundingClientRect(), to = total.getBoundingClientRect(), base = el.getBoundingClientRect();
+    const copy = node(`<div class="vg-hq-flyer" aria-hidden="true">${esc(title.textContent)}</div>`);
+    Object.assign(copy.style, { left: `${from.left - base.left}px`, top: `${from.top - base.top}px`, width: `${from.width}px` });
+    el.append(copy); title.style.visibility = "hidden";
+    copy.animate([{ transform: "none", opacity: 1 }, { transform: `translate(${to.left - from.left}px,${to.top - from.top}px) scale(.08)`, opacity: .15 }], { duration: 480, easing: "cubic-bezier(.55,-.15,.3,1)", fill: "forwards" });
+    setTimeout(() => { copy.remove(); then(); }, 460);
+  }
   const chip = area => (area ? `<span class="vg-hq-chip">${esc(area)}</span>` : "");
   // a long task line: the part before the first stop is the title, the rest is detail
   const split = text => { const words = String(text).replace(/^(Security advisory|Dependabot weekly):\s*/, ""), m = words.match(/^(.{12,72}?)(?:[.;:] | - | — )(.+)$/); return m ? [m[1], m[2]] : [words, ""]; };

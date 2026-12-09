@@ -10,10 +10,19 @@
     main.append(bar);
     if (missing.length && api.setProjectNext) main.append(tools(button(`Set next steps (${missing.length})`, () => nextSteps(missing), { key: "nextsteps" })));
     const shown = all.filter(kinds.find(k => k[0] === workOnly)[2]);
-    const line = p => row(p, { pill: p.state, sub: p.next ? `Next: ${p.next}` : p.summary || "", right: waitingOn(p) ? (p.created ? `created ${agoWords(daysAgo(p.created))}` : "") : age(p) === null ? "" : `edited ${agoWords(age(p))}` });
+    const line = p => row(p, { pill: p.state, sub: p.next ? `Next: ${p.next}` : p.summary || "", right: waitingOn(p) ? waitedWords(p) : age(p) === null ? "" : `edited ${agoWords(age(p))}` });
     if (!shown.length) main.append(empty("Nothing here. ", workOnly || systemOnly ? ["Show all", () => { workOnly = ""; systemOnly = ""; render(); }] : ["Go to Today", () => setScreen("today")]));
     const waiting = shown.filter(waitingOn), rest = shown.filter(p => !waitingOn(p)), quiet = workOnly ? [] : rest.filter(p => age(p) > 90);
-    if (waiting.length) main.append(heading("Needs approval", waiting.length), ...waiting.map(line));
-    group(rest.filter(p => !quiet.includes(p))).forEach(([area, items]) => main.append(heading(area || "Other", items.length), ...items.sort((a, b) => (age(a) ?? 999) - (age(b) ?? 999)).map(line)));
+    if (waiting.length && !(layout === "front" && !workOnly)) main.append(heading("Needs approval", waiting.length), ...waiting.map(line));
+    const going = rest.filter(p => !quiet.includes(p));
+    if (layout === "front" && !workOnly) {
+      // by stage instead of by system: what waits, what is being built, what is being checked
+      const testing = p => /test/.test(p.status), recent = list => list.sort((a, b) => (age(b) ?? -1) - (age(a) ?? -1));
+      const lanes = [["Waiting on approval", waiting], ["In progress", going.filter(p => !testing(p))], ["Testing", going.filter(testing)]];
+      const board = columns(lanes.map(([name, list], n) => [name, list.length ? (n ? recent(list) : longestFirst(list)).map(line) : [node('<p class="vg-hq-rest">Nothing here.</p>')]]));
+      [...board.children].forEach(c => c.classList.add("vg-hq-sheet"));
+      main.append(board);
+    }
+    else group(going).forEach(([area, items]) => main.append(heading(area || "Other", items.length), ...items.sort((a, b) => (age(a) ?? 999) - (age(b) ?? 999)).map(line)));
     if (quiet.length) main.append(fold("quiet", `Quiet for 3 months (${quiet.length})`, quiet.map(line)));
   };

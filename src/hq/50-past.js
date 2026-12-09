@@ -2,8 +2,24 @@
   // "Ninja Arena: trained" and "Ninja Arena: fixed" are one line of work
   const topicOf = text => (String(text).match(/^([^:.]{3,40}?)(?: \(personal\))?:\s/) || [])[1] || "";
   const weekly = items => group(items).map(([area, list]) => `${area || "Other"}\n${list.map(x => `- ${x.title}`).join("\n")}`).join("\n\n");
+  const lastDays = n => Array.from({ length: n }, (_, i) => { const d = new Date(now()); d.setHours(12); d.setDate(d.getDate() - (n - 1 - i)); return VGRules.localDay(d); });
+  // one bar a day (Past and the front page); with calendar, the same buttons sit under their weekdays with the count large
+  function dayChart(days, rows, pick, calendar) {
+    const most = Math.max(1, ...days.map(d => rows.filter(x => x.day === d).length)), chart = node(`<div class="${calendar ? "vg-hq-cal" : "vg-hq-chart"}"></div>`);
+    if (calendar) chart.innerHTML = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(d => `<span class="vg-hq-weekday">${d}</span>`).join("") + "<span></span>".repeat(new Date(`${days[0]}T12:00`).getDay());
+    days.forEach(d => {
+      const n = rows.filter(x => x.day === d).length, date = new Date(`${d}T12:00`);
+      const b = button("", () => pick(d), { link: true, on: dayOnly === d, key: `day|${d}` });
+      b.setAttribute("aria-label", `${date.toDateString()}: ${n}`);
+      if (calendar) b.dataset.size = Math.max(1, Math.ceil((n / most) * 4));
+      b.innerHTML = calendar ? `<span>${date.getDate()}</span><b>${n || ""}</b>`
+        : `<small>${n}</small><i style="--h:${Math.round((n / most) * 70)}"></i><span>${days.length > 14 ? date.getDate() : date.toLocaleDateString("en-US", { weekday: "short" })}</span>`;
+      chart.append(b);
+    });
+    return chart;
+  }
   SCREEN.past = main => {
-    const days = []; for (let i = period - 1; i >= 0; i--) { const d = new Date(now()); d.setHours(12); d.setDate(d.getDate() - i); days.push(VGRules.localDay(d)); }
+    const days = lastDays(period);
     const every = doneRows().filter(x => x.day >= days[0] && inSystem(x)), all = routine ? every : every.filter(workNews), hidden = every.length - all.length;
     if (!days.includes(dayOnly)) dayOnly = "";
     const shown = all.filter(x => !dayOnly || x.day === dayOnly);
@@ -14,15 +30,7 @@
       button(period > 7 ? "Copy as rollup" : "Copy as weekly update", () => copyText(weekly(update), `Copied ${plural(update.length, "line")}`), { primary: true, key: "copy" }),
       api.openStandup && button("Today's standup", () => api.openStandup(day()), { key: "standup" }),
       button("Show personal and routine", () => { routine = !routine; render(); }, { on: routine, link: true, key: "routine" })));
-    const most = Math.max(1, ...days.map(d => all.filter(x => x.day === d).length)), chart = node('<div class="vg-hq-chart"></div>');
-    days.forEach(d => {
-      const n = all.filter(x => x.day === d).length, date = new Date(`${d}T12:00`);
-      const b = button("", () => { dayOnly = dayOnly === d ? "" : d; render(); }, { link: true, on: dayOnly === d, key: `day|${d}` });
-      b.setAttribute("aria-label", `${date.toDateString()}: ${n}`);
-      b.innerHTML = `<small>${n}</small><i style="--h:${Math.round((n / most) * 70)}"></i><span>${period > 14 ? date.getDate() : date.toLocaleDateString("en-US", { weekday: "short" })}</span>`;
-      chart.append(b);
-    });
-    main.append(chart);
+    main.append(dayChart(days, all, d => { dayOnly = dayOnly === d ? "" : d; render(); }, layout === "front"));
     [...new Set(shown.map(x => x.day))].forEach(d => {
       const items = shown.filter(x => x.day === d), topics = new Map();
       main.append(heading(new Date(`${d}T12:00`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }), items.length));
