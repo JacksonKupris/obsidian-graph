@@ -14,7 +14,7 @@
     const line = p => row(p, { pill: lanePill(p), sub: layout === "front" ? [areaOf(p), p.next && `Next: ${p.next}`].filter(Boolean).join(" · ") : p.next ? `Next: ${p.next}` : p.summary || "", right: waitingOn(p) ? waitedWords(p) : age(p) === null ? "" : `edited ${agoWords(age(p))}` });
     if (!shown.length) main.append(empty("Nothing here. ", workOnly || systemOnly ? ["Show all", () => { workOnly = ""; systemOnly = ""; render(); }] : ["Go to Today", () => setScreen("today")]));
     const waiting = shown.filter(waitingOn), rest = shown.filter(p => !waitingOn(p)), quiet = workOnly ? [] : rest.filter(p => age(p) > 90);
-    if (waiting.length && !(layout === "front" && !workOnly)) main.append(heading("Needs approval", waiting.length), ...waiting.map(line));
+    if (waiting.length && !(layout === "front" && !workOnly)) main.append(heading("Waiting on approval", waiting.length), ...waiting.map(line));
     const going = rest.filter(p => !quiet.includes(p));
     if (layout === "front" && !workOnly) {
       // by stage instead of by system: what waits, what is being built, what is being checked
