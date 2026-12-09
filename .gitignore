@@ -9,3 +9,4 @@ fixtures/sample-vault/
 __pycache__/
 *.pyc
 fixtures/sample-graph.json
+tests/shots/actual/

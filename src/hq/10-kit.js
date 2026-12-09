@@ -20,9 +20,9 @@
   // a thin bar filled to a share of one, with what it measures beside it
   const meter = (share, label) => node(`<div class="vg-hq-dayline"><i style="--w:${Math.round(Math.min(1, Math.max(0, share)) * 100)}%"></i><span>${esc(label)}</span></div>`);
   const stillMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // a finished headline travels to the day's total, so you see where it went
+  // a finished headline travels to the link to what is done, so you see where it went
   function fly(title, then) {
-    const total = el.querySelector(".vg-hq-total");
+    const total = el.querySelector('[data-key="donetoday"]');
     if (!title || !total || !title.animate || stillMotion()) return then();
     const from = title.getBoundingClientRect(), to = total.getBoundingClientRect(), base = el.getBoundingClientRect();
     const copy = node(`<div class="vg-hq-flyer" aria-hidden="true">${esc(title.textContent)}</div>`);

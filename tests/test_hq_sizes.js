@@ -4,7 +4,7 @@ const { openPage, sleep, checks, finish } = require("./kit");
 const env = require("./env");
 const LONG = "Cloudflare-Kiosk-and-Server-Connection-Commands-with-a-very-long-note-name-that-cannot-wrap-anywhere 2026-12-08";
 const MOUNT = `(() => { if (window.vaultHQ) window.vaultHQ.destroy(); DATA.hq.recent = [{ title: ${JSON.stringify(LONG)}, path: "a.md" }];
-  window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { openNote: () => {}, hqFocus: async () => {}, hqMark: async () => {}, setTaskStatus: async () => {}, planLine: async () => {} }, layout: "front" }); window.vaultHQ.setScreen("today"); })()`;
+  window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { fetchText: async () => "<rss><channel></channel></rss>", openNote: () => {}, hqFocus: async () => {}, hqMark: async () => {}, setTaskStatus: async () => {}, planLine: async () => {} }, layout: "front" }); window.vaultHQ.setScreen("today"); })()`;
 (async () => {
   const tab = await openPage({ html: env.hqPage("") });
   const { fails, ok: check } = checks();
@@ -49,9 +49,10 @@ const MOUNT = `(() => { if (window.vaultHQ) window.vaultHQ.destroy(); DATA.hq.re
     await tab.send("Emulation.setDeviceMetricsOverride", { width: 1500, height: 900, deviceScaleFactor: 1, mobile: false });
     await ev(MOUNT);
     // two days of finished work: the sample vault's journals are older than a month
-    await ev(`(() => { DATA.hq.journals.push({ path: "Daily/a.md", tasks: [{ mark: "x", line: 1, text: "Fixed the label printer ✅ 2026-12-07" }, { mark: "x", line: 2, text: "Wrote the install guide ✅ 2026-12-05" }] });
+    await ev(`(() => { DATA.hq.journals.push({ path: "Daily/a.md", tasks: [{ mark: "x", line: 1, text: "Fixed the label printer ✅ 2026-12-07" }, { mark: "x", line: 2, text: "Wrote the install guide ✅ 2026-12-05" }, { mark: "x", line: 3, text: "Replaced the dead scanner ✅ 2026-12-01" }] });
       window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: {}, layout: "front", now: new Date("2026-12-08T12:00") }); window.vaultHQ.setScreen("past"); })()`); await sleep(200);
-    check(await ev(`document.querySelectorAll(".vg-hq-main .vg-hq-h2").length === 1`), "Past lists every day under the calendar");
+    check(await ev(`!!document.querySelector(".vg-hq-pasttop .vg-hq-lastday") && !!document.querySelector(".vg-hq-pasttop .vg-hq-then")`), "Past has no Yesterday or Earlier card");
+    check(await ev(`document.querySelectorAll(".vg-hq-page > .vg-hq-h2").length === 1`), "Past lists every day under the calendar");
     check(await ev(`!!document.querySelector(".vg-hq-cal .is-shown")`), "the calendar does not mark the day being listed");
     // the next-step box says what it wants, offers the usual answers, and a stage change changes the stage
     await ev(`(() => { window.vaultHQ.destroy(); window.__log = []; window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { setProjectNext: async (p, t) => window.__log.push(["next", t]), setProjectStatus: async (p, s) => window.__log.push(["status", s]) }, layout: "front" }); window.vaultHQ.setScreen("work"); })()`); await sleep(200);

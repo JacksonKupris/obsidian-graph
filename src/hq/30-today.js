@@ -25,7 +25,7 @@
   const parts = () => ({ mine: todays().filter(inSystem), done: doneRows().filter(x => x.day === day()), pile: carried(), picks: suggestions() });
   const mineRows = p => (p.mine.length ? p.mine.map(it => taskRow(it, { chip: true })) : [empty("Nothing chosen yet. ", ["Add a task", openAdd])]);
   const pickRows = p => p.picks.map(({ it, why }, n) => taskRow(it, { sub: why, first: !n && !p.quiet, action: api.hqFocus ? ["+ Today", () => choose(it, true)] : undefined }));
-  const doneFold = p => (p.done.length ? [fold("done", layout === "front" ? `List all ${p.done.length}` : `Done today (${p.done.length})`, p.done.map(doneRow))] : []);
+  const doneFold = p => (p.done.length ? [fold("done", `Done today (${p.done.length})`, p.done.map(doneRow))] : []);
   // the backlog is one line: clear a few now. Everything else about it waits behind "More".
   const CLEAR = 10;
   const clearSome = pile => review(reviewOrder(pile).slice(0, CLEAR), "Older tasks");
@@ -76,10 +76,6 @@
     const label = daysAgo(d) === 1 ? "Yesterday" : new Date(`${d}T12:00`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
     return sheet([kick(label, button(`All ${items.length}`, () => { routine = false; dayOnly = d; setScreen("past"); }, { link: true, key: "lastday" })), ...items.slice(0, 5).map(x => row(x, { chip: true }))], "vg-hq-lastday");
   }
-  function totalSheet(p) {
-    const days = lastDays(7), rows = doneRows().filter(inSystem);
-    return sheet([kick("Done today"), node(`<div class="vg-hq-total">${p.done.length}</div>`), dayChart(days, rows, d => { routine = true; dayOnly = d; setScreen("past"); }), ...doneFold(p)]);
-  }
   const DRAW = {
     front: p => {
       const lead = firstOf(p.mine) || (p.picks[0] || {}).it, rest = p.mine.filter(x => x !== lead), picks = p.picks.filter(x => x.it !== lead);
@@ -87,9 +83,10 @@
       const side = sideLists(), grid = node('<div class="vg-hq-front"></div>');
       const column = (...kids) => { const c = node('<div class="vg-hq-column"></div>'); c.append(...kids.filter(Boolean)); return c; };
       grid.append(
-        column(leadSheet(lead, p), side.length && sheet(side, "vg-hq-waitbox"), lastDaySheet()),
+        column(leadSheet(lead, p), side.length && sheet(side, "vg-hq-waitbox")),
         column(place("today", [sheet(also, "vg-hq-also")]), (picks.length || p.pile.length) && sheet([...(picks.length ? [kick("Plan today", oneWhy(picks) && node(`<small>${esc(oneWhy(picks))}</small>`)), ...pickRows({ picks: oneWhy(picks) ? picks.map(x => ({ ...x, why: "" })) : picks, quiet: true })] : [kick("Backlog")]), ...pileParts(p.pile)], "vg-hq-planbox")),
-        column(place("done", [totalSheet(p)]), newsSheet(), onThisDay()));
+        column(newsSheet()));
+      if (!grid.lastElementChild.childElementCount) { grid.lastElementChild.remove(); grid.classList.add("is-two"); }
       return [grid];
     },
     list: p => [place("today", [heading("Today", p.mine.length), ...mineRows(p)]), place("done", doneFold(p)), ...planned(p)],
@@ -125,7 +122,11 @@
     const front = layout === "front", date = now().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
     main.append(title(hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening", front ? `${date} · ${p.done.length} done${p.done.filter(workNews).length < p.done.length ? ` (${p.done.filter(workNews).length} work)` : ""}, ${p.mine.length} to go` : `${date} · ${plural(p.done.length, "thing")} done so far`));
     if (front) main.lastElementChild.append(...[workday(), weatherCard()].filter(Boolean));
-    if (front) main.append(dayTools());
+    if (front) {
+      const bar = dayTools();
+      if (p.done.length) bar.append(button(`See ${p.done.length} done`, () => { routine = true; dayOnly = day(); setScreen("past"); }, { link: true, key: "donetoday" }));
+      main.append(bar);
+    }
     main.append(...DRAW[layout](p));
     const someday = VGRules.hqPutOff(DATA, { review: STATE.review, today: day() }).filter(it => String(marks()[it.key]) === SOMEDAY);
     if (someday.length) main.append(fold("someday", `Someday (${someday.length})`, someday.map(it => row(it, { action: ["Bring back", async () => { await api.hqMark(it.key, null); relist(); render(); toast("Brought back"); }] }))));
