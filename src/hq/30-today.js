@@ -34,8 +34,8 @@
     const old = pile.filter(it => it.age > 30), oldUrgent = old.filter(urgent), oldOther = old.filter(it => !urgent(it));
     const card = node(`<div class="vg-hq-plan"><p><b>${plural(pile.length, "older task")}</b></p></div>`), more = [];
     card.append(button(`Review ${Math.min(CLEAR, pile.length)}`, () => clearSome(pile), { key: "review" }));
-    if (oldUrgent.length) more.push(button(`Check ${plural(oldUrgent.length, "old urgent one")}`, () => review(oldUrgent, "Old and urgent"), { link: true, key: "oldurgent" }));
-    if (oldOther.length && api.hqMark) more.push(button(`Set aside ${plural(oldOther.length, "other old one")}`, () => setAside(oldOther), { link: true, key: "setaside" }));
+    if (oldUrgent.length) more.push(button(`Review ${plural(oldUrgent.length, "old urgent one")}`, () => review(oldUrgent, "Old and urgent"), { link: true, key: "oldurgent" }));
+    if (oldOther.length && api.hqMark) more.push(button(`Move ${plural(oldOther.length, "other old one")} to Someday`, () => setAside(oldOther), { link: true, key: "setaside" }));
     more.push(...group(pile).map(([area, items]) => fold("pile" + area, `${area || "Other"} (${items.length})`, [...items].sort((a, b) => a.age - b.age).map(it => taskRow(it, { right: agoWords(it.age) })))));
     card.append(fold("pilemore", "More", more));
     return [card];
@@ -47,7 +47,7 @@
     return row(it, { sub: p.approver ? `Waiting on ${p.approver}` : "", right: waitedWords(p), action: ask ? ["Copy request", ask[2]] : undefined });
   };
   const allApprovals = n => (n > 3 ? [button(`All ${n}`, () => { workOnly = "approval"; setScreen("work"); }, { link: true, key: "allapprovals" })] : []);
-  const planned = p => [...(p.picks.length ? [heading("Plan today"), ...pickRows(p)] : []), ...pileParts(p.pile)];
+  const planned = p => [...(p.picks.length ? [heading("Pick for today"), ...pickRows(p)] : []), ...pileParts(p.pile)];
   // ---- Front page: what to do first, what else is on today, and how the day is going, side by side
   const sheet = (kids, cls) => { const s = node(`<div class="vg-hq-sheet${cls ? " " + cls : ""}"></div>`); s.append(...kids); return s; };
   const kick = (text, extra) => { const k = heading(text); k.classList.add("vg-hq-kick"); if (extra) k.append(extra); return k; };
@@ -84,7 +84,7 @@
       const column = (...kids) => { const c = node('<div class="vg-hq-column"></div>'); c.append(...kids.filter(Boolean)); return c; };
       grid.append(
         column(leadSheet(lead, p), side.length && sheet(side, "vg-hq-waitbox")),
-        column(place("today", [sheet(also, "vg-hq-also")]), (picks.length || p.pile.length) && sheet([...(picks.length ? [kick("Plan today", oneWhy(picks) && node(`<small>${esc(oneWhy(picks))}</small>`)), ...pickRows({ picks: oneWhy(picks) ? picks.map(x => ({ ...x, why: "" })) : picks, quiet: true })] : [kick("Backlog")]), ...pileParts(p.pile)], "vg-hq-planbox")),
+        column(place("today", [sheet(also, "vg-hq-also")]), (picks.length || p.pile.length) && sheet([...(picks.length ? [kick("Pick for today", oneWhy(picks) && node(`<small>${esc(oneWhy(picks))}</small>`)), ...pickRows({ picks: oneWhy(picks) ? picks.map(x => ({ ...x, why: "" })) : picks, quiet: true })] : [kick("Backlog")]), ...pileParts(p.pile)], "vg-hq-planbox")),
         column(newsSheet()));
       if (!grid.lastElementChild.childElementCount) { grid.lastElementChild.remove(); grid.classList.add("is-two"); }
       return [grid];
@@ -94,7 +94,7 @@
       const waiting = longestFirst(projects().filter(x => waitingOn(x) && inSystem(x)));   // listed here, so not beside it too
       return [heading("1. Waiting on approval", waiting.length), ...(waiting.length ? [...waiting.slice(0, 3).map(approvalRow), ...allApprovals(waiting.length)] : [empty("Nothing waits for approval. ", ["Go to Work", () => setScreen("work")])]),
         place("today", [heading("2. Plan", p.mine.length), ...mineRows(p)]), ...planned(p),
-        heading("3. Wrap up", p.done.length), ...(p.done.length ? p.done.map(doneRow) : [empty("Nothing finished yet. ", ["Clear a few older tasks", () => clearSome(p.pile)])])];
+        heading("3. Wrap up", p.done.length), ...(p.done.length ? p.done.map(doneRow) : [empty("Nothing finished yet. ", ["Review a few older tasks", () => clearSome(p.pile)])])];
     },
     one: p => {
       const queue = [...p.mine, ...p.picks.map(x => x.it), ...p.pile].filter((it, i, all) => all.findIndex(o => o.key === it.key) === i), it = queue[0];
@@ -133,7 +133,7 @@
   };
   // set aside in one go, and one Undo takes the lot back: from the message or from the Undo button later
   async function setAside(items) {
-    if (!await ctx().ask("Set aside", `Move ${plural(items.length, "task")} older than 30 days to Someday? They stay in their journals.`, "Move them")) return;
+    if (!await ctx().ask("Move to Someday", `Move ${plural(items.length, "task")} older than 30 days to Someday? They stay in their journals.`, "Move them")) return;
     const apply = async on => { for (const it of items) { await api.hqMark(it.key, on ? SOMEDAY : null); if (on) takeOff(it.key); else goneAt.delete(it.key); } relist(); render(); return true; };
     await apply(true);
     const entry = { msg: `Moved ${items.length} to Someday`, at: {}, undo: () => apply(false), redo: () => apply(true) };
@@ -151,12 +151,15 @@
       out.push(heading("Waiting on approval", wait.length), ...wait.slice(0, 3).map(approvalRow), ...allApprovals(wait.length));
     }
     if (needs.length) {
-      // a dated series ("Backlog Reconciliation 2026-12-04") shows its newest; the older ones wait under "more"
-      const seen = new Map(), newest = [], older = [];
-      [...needs].sort((a, b) => b.title.localeCompare(a.title)).forEach(it => { const name = it.title.replace(/\s*\d{4}-\d{2}-\d{2}$/, ""); if (seen.has(name)) { seen.get(name).n++; older.push(it); } else { const one = { it, n: 0 }; seen.set(name, one); newest.push(one); } });
-      newest.sort((a, b) => needs.indexOf(a.it) - needs.indexOf(b.it));
-      const rows = [...newest.map(({ it, n }) => row(it, { sub: n ? `${it.why || ""} · ${n} older` : it.why })), ...older.map(it => row(it, { sub: it.why }))];
-      out.push(fold("needs", `Needs you (${needs.length})`, rows));   // housekeeping: a count until you open it
+      // grouped by what you do with them. A dated series ("Backlog Reconciliation 2026-12-04") shows its newest first
+      const DO = [["Drafts to accept", it => it.kind === "review"], ["Notes to file", it => it.kind === "inbox"], ["To decide or check", it => it.kind !== "review" && it.kind !== "inbox"]];
+      const rows = list => {
+        const seen = new Map(), newest = [], older = [];
+        [...list].sort((a, b) => b.title.localeCompare(a.title)).forEach(it => { const name = it.title.replace(/\s*\d{4}-\d{2}-\d{2}$/, ""); if (seen.has(name)) { seen.get(name).n++; older.push(it); } else { const one = { it, n: 0 }; seen.set(name, one); newest.push(one); } });
+        newest.sort((a, b) => list.indexOf(a.it) - list.indexOf(b.it));
+        return [...newest.map(({ it, n }) => row(it, { sub: n ? `${it.why || ""} · ${n} older` : it.why })), ...older.map(it => row(it, { sub: it.why }))];
+      };
+      out.push(fold("needs", `Needs you (${needs.length})`, DO.map(([label, is]) => [label, needs.filter(is)]).filter(([, list]) => list.length).map(([label, list]) => fold("needs|" + label, `${label} (${list.length})`, rows(list)))));
     }
     const recent = api.openNote ? DATA.hq.recent || [] : [];
     if (recent.length) out.push(heading("Jump back in"), ...recent.map(n => button(n.title, () => api.openNote(n.path), { link: true, key: `recent|${n.path}` })));

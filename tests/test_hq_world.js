@@ -33,14 +33,14 @@ const OPTS = `api: (window.__asked = [], window.__tasks = [], window.__world = n
     check(!titles.includes("Not secure"), "a link that is not https was offered");
     check(await ev(`!window.__pwned && !document.querySelector(".vg-hq-news img")`), "markup from a feed reached the page");
     check(titles.some(t => /^Busy week number \d: part two$/.test(t)), "a headline was cut at its colon");
-    check(await ev(`[...document.querySelectorAll(".vg-hq-news .vg-hq-item button")].every(b => b.getAttribute("aria-label")?.startsWith("Read later: "))`), "every Read later has the same name");
+    check(await ev(`[...document.querySelectorAll(".vg-hq-news .vg-hq-item button")].every(b => b.getAttribute("aria-label")?.startsWith("Add as task: "))`), "every Add as task has the same name");
     await ev(`document.querySelector(".vg-hq-news .vg-hq-item button").click()`); await sleep(200);
-    check(await ev(`(() => { const b = document.querySelector(".vg-hq-news .vg-hq-item button"); const label = b.textContent; b.click(); return label === "Saved" && window.__tasks.length === 1; })()`), "Read later could add the same task twice");
+    check(await ev(`(() => { const b = document.querySelector(".vg-hq-news .vg-hq-item button"); const label = b.textContent; b.click(); return label === "Saved" && window.__tasks.length === 1; })()`), "Add as task could add the same task twice");
     await ev(`window.__tasks.length = 0; window.vaultHQ.update(null)`); await sleep(100);
     check(await ev(`window.__asked.filter(u => u.includes("hnrss")).length === 1`), "a redraw fetched the feed again");
     await ev(`[...document.querySelectorAll(".vg-hq-news .vg-hq-item")].find(x => x.textContent.includes("Quiet one")).click()`); await sleep(200);
-    check(await ev(`(() => { const t = document.querySelector(".vg-hq-panel").textContent; return t.includes("The summary") && t.includes("Read it on the site") && t.includes("Read later"); })()`), "pressing a headline did not open its summary and actions");
-    await ev(`[...document.querySelectorAll(".vg-hq-panel button")].find(b => b.textContent === "Read later").click()`); await sleep(100);
+    check(await ev(`(() => { const t = document.querySelector(".vg-hq-panel").textContent; return t.includes("The summary") && t.includes("Read it on the site") && t.includes("Add as task"); })()`), "pressing a headline did not open its summary and actions");
+    await ev(`[...document.querySelectorAll(".vg-hq-panel button")].find(b => b.textContent === "Add as task").click()`); await sleep(100);
     check(await ev(`window.__tasks.length === 1 && window.__tasks[0].startsWith("Read: Quiet one") && !window.__tasks[0].includes("http")`), "reading was not added as a task without a raw address");
     await ev(`window.vaultHQ.setScreen("work"); window.vaultHQ.setScreen("today")`);
     await ev(`[...document.querySelectorAll(".vg-hq-news .vg-hq-filters button")].find(b => b.textContent === "Security").click()`); await sleep(200);

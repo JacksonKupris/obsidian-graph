@@ -11,7 +11,7 @@
     if (missing.length && api.setProjectNext) main.append(tools(button(`Add ${plural(missing.length, "missing next step")}`, () => nextSteps(missing), { key: "nextsteps" })));
     const shown = all.filter(kinds.find(k => k[0] === workOnly)[2]);
     const lanePill = p => (layout === "front" && !workOnly && /^(in progress|testing)$/.test(p.state) ? "" : p.state);
-    const line = p => row(p, { pill: lanePill(p), sub: p.next ? `Next: ${p.next}` : p.summary || "", right: waitingOn(p) ? waitedWords(p) : age(p) === null ? "" : `edited ${agoWords(age(p))}` });
+    const line = p => row(p, { pill: lanePill(p), sub: layout === "front" ? [areaOf(p), p.next && `Next: ${p.next}`].filter(Boolean).join(" · ") : p.next ? `Next: ${p.next}` : p.summary || "", right: waitingOn(p) ? waitedWords(p) : age(p) === null ? "" : `edited ${agoWords(age(p))}` });
     if (!shown.length) main.append(empty("Nothing here. ", workOnly || systemOnly ? ["Show all", () => { workOnly = ""; systemOnly = ""; render(); }] : ["Go to Today", () => setScreen("today")]));
     const waiting = shown.filter(waitingOn), rest = shown.filter(p => !waitingOn(p)), quiet = workOnly ? [] : rest.filter(p => age(p) > 90);
     if (waiting.length && !(layout === "front" && !workOnly)) main.append(heading("Needs approval", waiting.length), ...waiting.map(line));

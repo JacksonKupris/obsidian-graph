@@ -33,7 +33,7 @@
   }
   const chip = area => (area ? `<span class="vg-hq-chip">${esc(area)}</span>` : "");
   // a long task line: the part before the first stop is the title, the rest is detail
-  const split = text => { const words = String(text).replace(/^(Security advisory|Dependabot weekly):\s*/, ""), m = words.match(/^(.{12,72}?)(?:[.;:] | - | — )(.+)$/); return m ? [m[1], m[2]] : [words, ""]; };
+  const split = text => { const words = String(text).replace(/^(Security advisory|Dependabot weekly):\s*/, "").replace(/(^|\s)[~.]?\/(?:[^\/\n]+\/)+([^\/\n]+?)\.md\b/g, "$1$2"), m = words.match(/^(.{12,72}?)(?:[.;:] | - | — )(.+)$/); return m ? [m[1], m[2]] : [words, ""]; };
   // someone else's headline is shown whole; our own long lines are a title and the rest
   const nameOf = item => (item.kind === "news" || item.kind === "project" ? [item.title, ""] : split(item.title));
   function filters(list) { const bar = node('<div class="vg-hq-filters"></div>'); list.forEach(([label, on, run]) => bar.append(button(label, run, { on, key: `filter|${label.replace(/ \d+$/, "")}` }))); return bar; }

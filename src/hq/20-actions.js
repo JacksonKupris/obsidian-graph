@@ -77,7 +77,7 @@
       const typed = said => { const s = api.setProjectStatus && STAGE_WORDS.find(x => x[0].test(said)); return s ? stage(s[1], s[2]) : save(said); };
       const choices = node('<div class="vg-hq-steps"></div>');
       STEPS.forEach(s => choices.append(button(s, () => save(s), { on: p.next === s })));
-      const stopped = api.setProjectStatus ? tools(button("It's finished", () => stage("done", "Finished")), button("Park it", () => stage("on-hold", "Parked")), button("Drop it", () => stage("cancelled", "Dropped"))) : null;
+      const stopped = api.setProjectStatus ? tools(button("It's finished", () => stage("done", "Finished")), button("Put on hold", () => stage("on-hold", "On hold")), button("Drop it", () => stage("cancelled", "Dropped"))) : null;
       const own = field("Or write your own", STEPS.includes(p.next) ? "" : p.next);
       own.onkeydown = e => { if (e.key === "Enter" && own.value.trim()) { e.preventDefault(); typed(own.value.trim()); } };
       const keepIt = button("Save", () => typed(own.value.trim()), { primary: true });
@@ -91,7 +91,7 @@
   }
   async function nextSteps(list) { for (let i = 0; i < list.length; i++) if (!await nextStep(list[i], { at: i + 1, of: list.length })) return; }
   function copyText(text, words) { if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => toast("Couldn't copy", null, true)); toast(words || "Copied"); }
-  const newsActions = it => [["Read it on the site", "", () => readIt(it)], ...(api.capture ? [["Read later", "", () => readLater(it)]] : [])];
+  const newsActions = it => [["Read it on the site", "", () => readIt(it)], ...(api.capture ? [["Add as task", "", () => readLater(it)]] : [])];
   function projectActions(p) {
     const can = !!api.setProjectStatus;
     if (waitingOn(p)) return [
@@ -100,7 +100,7 @@
     ];
     return [
       ...(api.setProjectNext ? [[p.next ? "Change next step" : "Add next step", "n", () => nextStep(p)]] : []),
-      ...(can ? [["Park", "s", () => projectStatus(p, "on-hold", "Parked")], ["Finished", "d", () => projectStatus(p, "done", "Finished")]] : []),
+      ...(can ? [["Put on hold", "s", () => projectStatus(p, "on-hold", "On hold")], ["Finished", "d", () => projectStatus(p, "done", "Finished")]] : []),
     ];
   }
   // a pile in the order worth looking at: urgent and faults first, a machine's repeats last and only the newest of each
