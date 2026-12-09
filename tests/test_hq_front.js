@@ -67,6 +67,21 @@ const OPTS = `api: (window.__log = [], { openNote: () => {}, hqFocus: async () =
     check(await ev(`!document.querySelector(".vg-hq").classList.contains("is-front") && !document.querySelector(".vg-hq").dataset.paper && !document.querySelector(".vg-hq-front")`), "the other layouts changed");
     await ev(`(() => { window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { fetchText: async () => "<rss><channel></channel></rss>", openNote: () => {} }, layout: "front" }); window.vaultHQ.setScreen("today"); })()`); await sleep(200);
     check(await ev(`document.querySelectorAll(".vg-hq-front > .vg-hq-column").length === 2 && document.querySelectorAll(".vg-hq-cards > .vg-hq-sheet").length >= 2`), "the first task and the news are not side by side with the cards below");
+    // a mount whose writes are logged, so "opening Review all changed nothing" can fail
+    await ev(`(() => { window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { ${OPTS.replace(/`/g, "")} }); window.vaultHQ.setScreen("today"); })()`); await sleep(200);
+    // each card's heading is a round marker with its character centred, the name, the count, and one "Review all"
+    const badges = await ev(`[...document.querySelectorAll(".vg-hq-badge")].map(b => { const s = getComputedStyle(b), r = b.getBoundingClientRect(); return [s.display, s.placeItems, Math.abs(r.width - r.height) < 1.5, b.textContent.length]; })`);
+    check(badges.length >= 2 && badges.every(x => /grid/.test(x[0]) && x[1].startsWith("center") && x[2] && x[3] === 1), `card markers are not centred circles: ${JSON.stringify(badges)}`);
+    const all = await ev(`[...document.querySelectorAll('[data-key^="reviewall|"]')].map(b => [b.dataset.key.slice(10), +b.textContent.replace(/[^0-9]/g, "")])`);
+    check(all.length >= 1, "no card offers Review all");
+    await ev(`window.__log.length = 0`);
+    for (const [name, n] of all) {
+      await ev(`document.querySelector('[data-key="reviewall|${name}"]').click()`); await sleep(200);
+      check(await ev(`(document.querySelector(".vg-hq-dialog small") || {}).textContent.startsWith("1 of")`), `Review all in ${name} did not open the first of the list`);
+      check(await ev(`!window.__log.some(x => x[0] === "status" || x[0] === "batch")`), `opening Review all in ${name} changed something`);
+      await ev(`document.querySelector(".vg-hq-dialog").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`); await sleep(150);
+      check(await ev(`!document.querySelector(".vg-hq-dialog")`), `Escape did not close Review all in ${name}`);
+    }
   } catch (e) { fails.push("crashed: " + e.message); }
   await tab.close();
   finish(fails, "Front page: first task, cards, stages, calendar, page colour; other layouts untouched", "front page");
