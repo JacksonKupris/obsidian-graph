@@ -3,7 +3,7 @@
 const { openPage, sleep, checks, finish } = require("./kit");
 const env = require("./env");
 const MOUNT = (extra = "") => `(() => { window.vaultHQ.destroy(); window.__log = [];
-  window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { openNote: () => {}, hqFocus: async () => {}, hqMark: async () => {}, setTaskStatus: async () => {}, setTasksStatus: async r => r.length, planLine: async () => {},
+  window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { fetchText: async () => "<rss><channel></channel></rss>", openNote: () => {}, hqFocus: async () => {}, hqMark: async () => {}, setTaskStatus: async () => {}, setTasksStatus: async r => r.length, planLine: async () => {},
     capture: async t => window.__log.push(["add", t]), setProjectNext: async (p, t) => window.__log.push(["next", t]), setProjectStatus: async (p, s) => window.__log.push(["status", s]) }, layout: "front", now: new Date("2026-12-08T18:00") ${extra} }); })()`;
 (async () => {
   const tab = await openPage({ html: env.hqPage("") });

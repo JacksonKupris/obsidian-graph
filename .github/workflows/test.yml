@@ -44,6 +44,13 @@ jobs:
         run: |
           set -o pipefail
           npm test -- --shard=${{ matrix.shard }}/12 2>&1 | tee test.log || { grep -E "FAIL|Error" test.log | head -20 | sed 's/^/::error::/'; exit 1; }
+      # the pictures test_hq_shots saw, to look at (or to approve for Linux: copy them into tests/shots/linux/)
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shots-${{ matrix.shard }}
+          path: tests/shots/actual/
+          if-no-files-found: ignore
   views:
     needs: seen
     if: ${{ !cancelled() && needs.seen.outputs.same != 'true' }}

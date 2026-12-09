@@ -14,9 +14,9 @@ const OPTS = `api: (window.__log = [], { openNote: () => {}, hqFocus: async () =
     if (!await tab.waitFor("window.vaultHQ ? 1 : 0", 30000)) throw new Error("HQ didn't mount");
     await tab.send("Emulation.setDeviceMetricsOverride", { width: 1500, height: 950, deviceScaleFactor: 1, mobile: false });
     await ev(`window.vaultHQ.setScreen("today")`); await sleep(200);
-    check(await ev(`document.querySelectorAll(".vg-hq-front > .vg-hq-column").length === 3`), "not three columns");
+    check(await ev(`document.querySelectorAll(".vg-hq-front > .vg-hq-column").length === 2`), "with no news there is still an empty third column");
     check(await ev(`!!document.querySelector(".vg-hq-lead .vg-hq-leadrow") && !!document.querySelector(".vg-hq-lead .vg-hq-btn.is-primary")`), "no first task with its main action");
-    check(await ev(`!!document.querySelector(".vg-hq-total")`), "no total for the day");
+    check(!(await ev(`!!document.querySelector(".vg-hq-total, .vg-hq-chart, .vg-hq-lastday, .vg-hq-then")`)), "Today still shows what was done on other days");
     check(await ev(`document.querySelector(".vg-hq").dataset.paper === "warm"`), "the page has no colour of its own");
     check(await ev(`!document.querySelector(".vg-hq-panel.is-open") && getComputedStyle(document.querySelector(".vg-hq-panel")).display === "none"`), "an empty panel takes room");
     const first = await ev(`document.querySelector(".vg-hq-leadrow").dataset.key`);
@@ -65,6 +65,8 @@ const OPTS = `api: (window.__log = [], { openNote: () => {}, hqFocus: async () =
     check(await ev(`document.querySelector(".vg-hq-col").inert === true`), "the keyboard can reach the page behind the panel");
     await ev(`(() => { window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: {}, layout: "list" }); })()`); await sleep(150);
     check(await ev(`!document.querySelector(".vg-hq").classList.contains("is-front") && !document.querySelector(".vg-hq").dataset.paper && !document.querySelector(".vg-hq-front")`), "the other layouts changed");
+    await ev(`(() => { window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { fetchText: async () => "<rss><channel></channel></rss>", openNote: () => {} }, layout: "front" }); window.vaultHQ.setScreen("today"); })()`); await sleep(200);
+    check(await ev(`document.querySelectorAll(".vg-hq-front > .vg-hq-column").length === 3`), "not three columns");
   } catch (e) { fails.push("crashed: " + e.message); }
   await tab.close();
   finish(fails, "Front page: first task, cards, stages, calendar, page colour; other layouts untouched", "front page");

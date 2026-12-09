@@ -30,7 +30,13 @@
       button(`Copy ${dayOnly ? "this day" : `all ${period} days`} (${update.length})`, () => copyText(weekly(update), `Copied ${plural(update.length, "line")}`), { primary: true, key: "copy" }),
       api.openStandup && button("Today's standup", () => api.openStandup(day()), { key: "standup" }),
       button("Show personal and routine", () => { routine = !routine; render(); }, { on: routine, link: true, key: "routine" })));
-    main.append(dayChart(days, all, d => { dayOnly = dayOnly === d ? "" : d; render(); }, layout === "front"));
+    const chart = dayChart(days, all, d => { dayOnly = dayOnly === d ? "" : d; render(); }, layout === "front");
+    // the front page keeps the last day and "a week ago" beside the calendar
+    const side = layout === "front" ? [lastDaySheet(), onThisDay()].filter(Boolean) : [];
+    if (side.length) {
+      const top = node('<div class="vg-hq-pasttop"><div></div><div class="vg-hq-pastside"></div></div>');
+      top.firstElementChild.append(chart); top.lastElementChild.append(...side); main.append(top);
+    } else main.append(chart);
     // on the front page the calendar is the way through the month: one day is listed, the pressed one or the latest
     const front = layout === "front", listed = [...new Set(shown.map(x => x.day))].slice(0, front ? 1 : undefined);
     if (front && listed.length) { const on = main.querySelector(`.vg-hq-cal [data-key="day|${listed[0]}"]`); if (on) on.classList.add("is-shown"); }
