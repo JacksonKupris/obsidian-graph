@@ -26,6 +26,10 @@
     show(); timer = setInterval(() => { if (!d.box.isConnected) return clearInterval(timer); show(); }, 1000);
   }
 
+  // how many open things each side holds, so the switch says what is behind the other one
+  const scopeCounts = () => { const open = LIST.filter(it => ["task", "plan", "carried"].includes(it.kind)); return { work: open.filter(it => !VGRules.isPersonal(it.title)).length, personal: open.filter(it => VGRules.isPersonal(it.title)).length, all: open.length }; };
+  function setScope(k) { world.scope = k; saveWorld(); sel = null; render(); }
+  function scopeBar() { const n = scopeCounts(); return filters(SCOPES.map(([k, label]) => [`${label} ${n[k]}`, scopeNow() === k, () => setScope(k)])); }
   const once = list => [...new Map(list.map(x => [x.title.toLowerCase(), x])).values()];
   function planDay() {
     const seen = new Set(), pool = [...suggestions().map(x => x.it), ...carried()].filter(it => !seen.has(it.key) && seen.add(it.key)).slice(0, CLEAR);
@@ -47,7 +51,7 @@
 
   // the last seven days, one bar each; pressing a bar lists that day on Finished. "Usual" is the average weekday of the four weeks before.
   function weekSheet() {
-    const rows = doneRows().filter(x => workNews(x) && inSystem(x)), days = lastDays(7);
+    const rows = doneRows().filter(x => tidy(x) && inSystem(x)), days = lastDays(7);
     if (!rows.some(x => days.includes(x.day))) return null;
     const back = Array.from({ length: 28 }, (_, i) => { const d = new Date(now()); d.setHours(12); d.setDate(d.getDate() - i - 1); return d; }).filter(d => d.getDay() % 6);
     const usual = Math.round(back.reduce((n, d) => n + rows.filter(x => x.day === VGRules.localDay(d)).length, 0) / back.length), today = rows.filter(x => x.day === day()).length;
@@ -57,7 +61,7 @@
   // what you finished a week and a month ago, when the journals loaded go back that far
   function onThisDay() {
     const back = n => { const d = new Date(now()); d.setHours(12); d.setDate(d.getDate() - n); return VGRules.localDay(d); };
-    const all = doneRows().filter(x => workNews(x) && inSystem(x));
+    const all = doneRows().filter(x => tidy(x) && inSystem(x));
     const found = [[7, "A week ago"], [28, "Four weeks ago"], [364, "A year ago"]].map(([n, label]) => [label, back(n), all.filter(x => x.day === back(n))]).filter(([, , list]) => list.length);
     if (!found.length) return null;
     return sheet([kick("Earlier"), ...found.flatMap(([label, d, list]) => [heading(label, list.length), row(list[0], { sub: "" }),

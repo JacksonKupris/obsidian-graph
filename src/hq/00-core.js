@@ -46,7 +46,11 @@ function mountVaultHQ(root, data, opts) {
   // a task line has no folder of its own: it belongs to a system it names
   const systemOfText = text => systemNames().find(s => String(text).toLowerCase().includes(s.split(/[ &]/)[0].toLowerCase())) || "";
   const areaOf = it => (it.area !== undefined ? it.area : (it.area = systemOfPath(it.path) || systemOfText(it.title)));
-  const inSystem = it => !systemOnly || areaOf(it) === systemOnly;
+  // Work, Personal or All, kept with the other things you chose. Work is the default, so personal lines stay out of the way and are one press off.
+  const SCOPES = [["work", "Work"], ["personal", "Personal"], ["all", "All"]];
+  const scopeNow = () => (SCOPES.some(s => s[0] === world.scope) ? world.scope : "work");
+  const inScope = it => scopeNow() === "all" || VGRules.isPersonal(it.title) === (scopeNow() === "personal");
+  const inSystem = it => inScope(it) && (!systemOnly || areaOf(it) === systemOnly);
   // finished tasks: the journals' ticked lines, newest first
   function doneRows() {
     const out = [], seen = new Set();
@@ -60,6 +64,7 @@ function mountVaultHQ(root, data, opts) {
     return out.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
   }
   const workNews = x => VGRules.workNews(x.title);
+  const tidy = x => !VGRules.isRoutine(x.title);   // not a machine's alert
 
   // ---- the frame's element and the message with Undo
   const el = document.createElement("div");

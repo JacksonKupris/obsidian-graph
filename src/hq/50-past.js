@@ -20,7 +20,7 @@
   }
   SCREEN.past = main => {
     const days = lastDays(period);
-    const every = doneRows().filter(x => x.day >= days[0] && inSystem(x)), all = routine ? every : every.filter(workNews), hidden = every.length - all.length;
+    const every = doneRows().filter(x => x.day >= days[0] && inSystem(x)), all = routine ? every : every.filter(tidy), hidden = every.length - all.length;
     if (!days.includes(dayOnly)) dayOnly = "";
     const shown = all.filter(x => !dayOnly || x.day === dayOnly);
     main.append(title(NAME.past, `${plural(all.length, routine ? "thing" : "work item")} done in the last ${period} days${hidden ? ` · ${hidden} personal and routine not shown` : ""}`));

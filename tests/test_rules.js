@@ -142,6 +142,10 @@ check("adopt done once linked", [VGRules.questDone({ kind: "adopt", id: "c.md" }
   check("today: three picks, each an item", VGRules.todayPick(L).map(p => L.some(i => i.key === p.key) && p.done === false), [true, true, true]);
   const A = new Function("VGRules", `${require("../build").actionsSource()}; return VGActions;`)(VGRules);
   check("today: every kind has an action", VGRules.TODAY_KINDS.filter(k => !A.TODAY[k]), []);
+  // personal and routine are two separate rules, and a copied update leaves out both, so Work, Personal and a standup never disagree
+  const lines = ["Book the dentist (personal)", "Order the printer parts", "Security updates waiting on this PC", "Dependabot weekly: 3 alerts", "Fix the sync (personal) and the label", "", "USN-1234-1: a bug"];
+  check("scope: isPersonal and isRoutine are separate", lines.map(x => [VGRules.isPersonal(x), VGRules.isRoutine(x)]), [[true, false], [false, false], [false, true], [false, true], [true, false], [false, false], [false, true]]);
+  check("scope: a copied update is what is neither personal nor routine", lines.every(x => VGRules.workNews(x) === (!VGRules.isPersonal(x) && !VGRules.isRoutine(x))), true);
 }
 
 // Vault HQ: the notes it reads (hqKind), what it reads from them (hqGather), the items it makes in the one Today list,

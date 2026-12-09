@@ -2,7 +2,7 @@
   const SIGNALS = [[/fail|\bbug\b(?! report)|broken|not working|wrong|issue|error|stopp|does(n't| not)|won't|can't|cannot|unable/i, 4, "mentions a fault"], [/bill|cancel|cost|payment|charge|licen[cs]e/i, 2, "mentions money"], [/security|ssl|certificate|password|mfa|backup|vulnerab|\bssh\b|firewall/i, 2, "mentions security"]];
   const urgent = it => it.urgent || SIGNALS.some(s => s[0].test(it.title));
   const carried = () => LIST.filter(it => it.kind === "carried" && inSystem(it) && !isChosen(it));
-  const suggestions = () => VGRules.todayPicks(LIST.filter(it => (it.kind === "plan" || it.kind === "carried" && workNews(it)) && inSystem(it) && !isChosen(it)), { day: day() });
+  const suggestions = () => VGRules.todayPicks(LIST.filter(it => (it.kind === "plan" || it.kind === "carried" && tidy(it)) && inSystem(it) && !isChosen(it)), { day: day() });
   const todays = () => { const picked = chosen(); return [...picked, ...LIST.filter(it => it.kind === "task" && !picked.some(c => c.key === it.key))]; };
   const tickFor = it => (VGActions.todayWhen(it, ctx()) ? () => run(it, "main") : null);
   const taskRow = (it, o) => movable(row(it, { tick: tickFor(it), ...o }), it);
@@ -73,7 +73,7 @@
     return sheet([kick("Do this first", node(`<small>${esc(reasonFor(it))}</small>`)), lead, bar], "vg-hq-lead");
   }
   function lastDaySheet() {
-    const before = doneRows().filter(x => x.day < day() && inSystem(x) && workNews(x));
+    const before = doneRows().filter(x => x.day < day() && inSystem(x) && tidy(x));
     if (!before.length) return null;
     const d = before[0].day, items = before.filter(x => x.day === d);
     const label = daysAgo(d) === 1 ? "Yesterday" : new Date(`${d}T12:00`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
