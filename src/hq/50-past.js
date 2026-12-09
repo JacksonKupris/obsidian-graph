@@ -23,7 +23,7 @@
     const every = doneRows().filter(x => x.day >= days[0] && inSystem(x)), all = routine ? every : every.filter(workNews), hidden = every.length - all.length;
     if (!days.includes(dayOnly)) dayOnly = "";
     const shown = all.filter(x => !dayOnly || x.day === dayOnly);
-    main.append(title("Past", `${plural(all.length, routine ? "thing" : "work item")} done in the last ${period} days${hidden ? ` · ${hidden} personal and routine not shown` : ""}`));
+    main.append(title(NAME.past, `${plural(all.length, routine ? "thing" : "work item")} done in the last ${period} days${hidden ? ` · ${hidden} personal and routine not shown` : ""}`));
     const bar = filters([[7, "7 days"], [14, "14 days"], [31, "Month"]].map(([n, label]) => [label, period === n, () => { period = n; render(); }]));
     const update = shown.filter(workNews);
     main.append(bar, tools(

@@ -56,7 +56,7 @@
   const reasonFor = it => (isChosen(it) ? "you chose it" : it.urgent ? "marked urgent" : (SIGNALS.find(s => s[0].test(it.title)) || [])[2] || (it.kind === "task" ? "top of today's list" : "suggested"));
   const oneWhy = picks => (picks.every(x => x.why === picks[0].why) ? picks[0].why : "");
   function leadSheet(it, p) {
-    if (!it) return sheet([kick("Today"), empty("Nothing left on today's list. ", ["Add a task", openAdd])], "vg-hq-lead");
+    if (!it) return sheet([kick(NAME.today), empty("Nothing left on today's list. ", ["Add a task", openAdd])], "vg-hq-lead");
     const all = actionsFor(it).filter(a => a[0] !== "Do this first"), lead = row(it, { chip: true }), bar = node('<div class="vg-hq-acts"></div>');
     lead.classList.add("vg-hq-leadrow");
     const pick = label => all.find(a => a[0] === label);
@@ -92,7 +92,7 @@
     list: p => [place("today", [heading("Today", p.mine.length), ...mineRows(p)]), place("done", doneFold(p)), ...planned(p)],
     day: p => {
       const waiting = longestFirst(projects().filter(x => waitingOn(x) && inSystem(x)));   // listed here, so not beside it too
-      return [heading("1. Waiting on approval", waiting.length), ...(waiting.length ? [...waiting.slice(0, 3).map(approvalRow), ...allApprovals(waiting.length)] : [empty("Nothing waits for approval. ", ["Go to Work", () => setScreen("work")])]),
+      return [heading("1. Waiting on approval", waiting.length), ...(waiting.length ? [...waiting.slice(0, 3).map(approvalRow), ...allApprovals(waiting.length)] : [empty("Nothing waits for approval. ", [`Go to ${NAME.work}`, () => setScreen("work")])]),
         place("today", [heading("2. Plan", p.mine.length), ...mineRows(p)]), ...planned(p),
         heading("3. Wrap up", p.done.length), ...(p.done.length ? p.done.map(doneRow) : [empty("Nothing finished yet. ", ["Review a few older tasks", () => clearSome(p.pile)])])];
     },
