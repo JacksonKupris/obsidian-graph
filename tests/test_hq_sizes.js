@@ -27,18 +27,20 @@ const MOUNT = `(() => { if (window.vaultHQ) window.vaultHQ.destroy(); DATA.hq.re
       const used = await ev(`(() => { const m = document.querySelector(".vg-hq-main"), f = document.querySelector(".vg-hq-front"); return f.getBoundingClientRect().width / m.clientWidth; })()`);
       check(used >= 0.66 || w > 2000, `${w}: the cards use only ${Math.round(used * 100)}% of the width`);
       const cols = await ev(`new Set([...document.querySelectorAll(".vg-hq-sheet")].map(s => Math.round(s.getBoundingClientRect().left))).size`);
-      check(w < 700 ? cols === 1 : cols >= 2, `${w}: ${cols} columns`);
+      const narrowest = await ev(`Math.min(...[...document.querySelectorAll(".vg-hq-cards > .vg-hq-sheet")].map(s => Math.round(s.getBoundingClientRect().width)))`);
+      check(w > 640 || cols === 1, `${w}: ${cols} columns on a phone`);
+      check(narrowest >= 280 || w <= 640, `${w}: a card is only ${narrowest}px wide, so the columns do not follow the room`);
       // a desktop pane narrowed by Obsidian's sidebars keeps its tabs on top; only a phone-sized one moves them down
       const tabsLow = await ev(`document.querySelector(".vg-hq-nav").getBoundingClientRect().top > innerHeight / 2`);
       check(tabsLow === w <= 640, `${w}: tabs ${tabsLow ? "at the bottom" : "on top"}`);
-      const rowTop = () => ev(`document.querySelector(".vg-hq-column:nth-child(2) .vg-hq-item").getBoundingClientRect().top`);
+      const rowTop = () => ev(`document.querySelector(".vg-hq-cards .vg-hq-item").getBoundingClientRect().top`);
       if (w > 640) {
-        const widths = await ev(`(() => { const g = document.querySelector(".vg-hq-front"); return getComputedStyle(g).gridTemplateColumns.split(" ").length > 1 ? [] : [...g.querySelectorAll(".vg-hq-sheet")].map(s => Math.round(s.getBoundingClientRect().width)); })()`);
+        const widths = await ev(`(() => { const g = document.querySelector(".vg-hq-cards"); return getComputedStyle(g).gridTemplateColumns.split(" ").length > 1 ? [] : [...g.querySelectorAll(".vg-hq-sheet")].map(s => Math.round(s.getBoundingClientRect().width)); })()`);
         check(!widths.length || Math.max(...widths) - Math.min(...widths) <= 2, `${w}: one column, uneven cards ${widths}`);
       }
-      check(w <= 640 || await ev(`!!document.querySelector(".vg-hq-column:nth-child(2) .vg-hq-item")`), `${w}: no row in the second column to press`);
+      check(w <= 640 || await ev(`!!document.querySelector(".vg-hq-cards .vg-hq-item")`), `${w}: no row in the cards to press`);
       const before = await rowTop();
-      await ev(`document.querySelector(".vg-hq-column:nth-child(2) .vg-hq-item").click()`); await sleep(150);
+      await ev(`document.querySelector(".vg-hq-cards .vg-hq-item").click()`); await sleep(150);
       const moved = Math.abs(await rowTop() - before);
       check(w <= 640 || moved < 200, `${w}: opening the panel moves the pressed row ${Math.round(moved)}px`);
       const room = await ev(`(() => { const p = document.querySelector(".vg-hq-panel"), c = document.querySelector(".vg-hq-col"); return { over: p.getBoundingClientRect().left < c.getBoundingClientRect().right - 1, inert: c.inert === true }; })()`);

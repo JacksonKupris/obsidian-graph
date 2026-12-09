@@ -80,14 +80,14 @@
     front: p => {
       const lead = firstOf(p.mine) || (p.picks[0] || {}).it, rest = p.mine.filter(x => x !== lead), picks = p.picks.filter(x => x.it !== lead);
       const also = [kick("Also today"), ...(rest.length ? rest.map(it => orderable(taskRow(it, { chip: true }), it)) : [node('<p class="vg-hq-rest">Nothing else.</p>')]), button("+ Add a task", openAdd, { link: true, key: "frontadd" })];
-      const side = sideLists(), grid = node('<div class="vg-hq-front"></div>');
+      const side = sideLists(), grid = node('<div class="vg-hq-front"></div>'), cards = node('<div class="vg-hq-cards"></div>');
       const column = (...kids) => { const c = node('<div class="vg-hq-column"></div>'); c.append(...kids.filter(Boolean)); return c; };
-      grid.append(
-        column(leadSheet(lead, p), side.needs && sheet([side.needs], "vg-hq-needsbox"), side.length && sheet(side, "vg-hq-waitbox")),
-        column(place("today", [sheet(also, "vg-hq-also")]), (picks.length || p.pile.length) && sheet([...(picks.length ? [kick("Pick for today", oneWhy(picks) && node(`<small>${esc(oneWhy(picks))}</small>`)), ...pickRows({ picks: oneWhy(picks) ? picks.map(x => ({ ...x, why: "" })) : picks, quiet: true })] : [kick("Backlog")]), ...pileParts(p.pile)], "vg-hq-planbox")),
-        column(newsSheet()));
-      if (!grid.lastElementChild.childElementCount) { grid.lastElementChild.remove(); grid.classList.add("is-two"); }
-      return [grid];
+      grid.append(column(leadSheet(lead, p), place("today", [sheet(also, "vg-hq-also")])), column(newsSheet()));
+      cards.append(...[
+        (picks.length || p.pile.length) && sheet([...(picks.length ? [kick("Pick for today", oneWhy(picks) && node(`<small>${esc(oneWhy(picks))}</small>`)), ...pickRows({ picks: oneWhy(picks) ? picks.map(x => ({ ...x, why: "" })) : picks, quiet: true })] : [kick("Backlog")]), ...pileParts(p.pile)], "vg-hq-planbox"),
+        side.needs && sheet([side.needs], "vg-hq-needsbox"), side.length && sheet(side, "vg-hq-waitbox")].filter(Boolean));
+      if (!grid.lastElementChild.childElementCount) grid.lastElementChild.remove();
+      return [grid, cards];
     },
     list: p => [place("today", [heading("Today", p.mine.length), ...mineRows(p)]), place("done", doneFold(p)), ...planned(p)],
     day: p => {
@@ -121,7 +121,11 @@
     const p = parts(), hour = now().getHours();
     const front = layout === "front", date = now().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
     main.append(title(hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening", front ? `${date} · ${p.done.length} done${p.done.filter(workNews).length < p.done.length ? ` (${p.done.filter(workNews).length} work)` : ""}, ${p.mine.length} to go` : `${date} · ${plural(p.done.length, "thing")} done so far`));
-    if (front) main.lastElementChild.append(...[workday(), weatherCard()].filter(Boolean));
+    if (front) {
+      const w = weatherCard(), sub = main.lastElementChild.querySelector("p");
+      if (w) sub.append(" · ", w);
+      const meter = workday(); if (meter) main.lastElementChild.append(meter);
+    }
     if (front) {
       const bar = dayTools();
       if (p.done.length) bar.append(button("See what's done", () => { routine = true; dayOnly = day(); setScreen("past"); }, { link: true, key: "donetoday" }));
