@@ -93,7 +93,7 @@
   // ---- the command box: add a task, find a task or project, or jump to a screen. When what is typed matches
   // something, Enter goes there; when nothing does, Enter adds it as a task.
   let choices = [], at = 0, adding = false;
-  const KEYS = [["/ or Ctrl K", "this box"], ["j / k", "next or previous row"], ["Enter", "open a row"], ["1 2 3", "Today, Work, Past"], ["4", "today's journal"], ["z", "undo"], ["Esc", "close, or clear a filter"]];
+  const KEYS = [["/ or Ctrl K", "this box"], ["j / k", "next or previous row"], ["Enter", "open a row"], ["1 2 3", `${NAME.today}, ${NAME.work}, ${NAME.past}`], ["4", "today's journal"], ["z", "undo"], ["Esc", "close, or clear a filter"]];
   const closeMenu = () => { menu.hidden = true; adding = false; search.setAttribute("aria-expanded", "false"); search.removeAttribute("aria-activedescendant"); };
   const markChoice = () => choices.forEach(([b], i) => { b.classList.toggle("is-sel", i === at); b.setAttribute("aria-selected", String(i === at)); if (i === at) search.setAttribute("aria-activedescendant", b.id); });
   const leave = () => { search.value = ""; closeMenu(); main.focus({ preventScroll: true }); };

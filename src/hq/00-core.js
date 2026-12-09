@@ -9,7 +9,9 @@
 // The screens are this list and no other. test_hq_kit.js holds the same list: a screen is added to both, on purpose.
 function mountVaultHQ(root, data, opts) {
   opts = opts || {};
-  const SCREENS = [["today", "Today", "tasks"], ["work", "Work", "folder"], ["past", "Past", "past"]];
+  // the screens are named by what you do there: do tasks, look at projects, see what is finished
+  const NAME = { today: "To do", work: "Projects", past: "Finished" };
+  const SCREENS = [["today", NAME.today, "tasks"], ["work", NAME.work, "folder"], ["past", NAME.past, "past"]];
   // names saved by earlier versions
   const OLD = { home: "today", needs: "today", calendar: "past", people: "work", projects: "work" };
   const known = s => SCREENS.some(x => x[0] === s);

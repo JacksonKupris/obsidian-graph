@@ -27,8 +27,8 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     check(await inside(), "opening HQ leaves the keyboard on the page: / and j do nothing");
 
     // searching for a screen goes there, and writes nothing
-    await search("past");
-    check(await ev("window.vaultHQ.screen()") === "past", "Enter on 'past' did not go to Past");
+    await search("finish");
+    check(await ev("window.vaultHQ.screen()") === "past", "Enter on the screen name did not go to it");
     check(!(await ev(`window.__log.some(x => x[0] === "capture")`)), "searching added a task");
     check(await inside(), "after a search the keyboard fell to the page");
 

@@ -4,7 +4,7 @@
   SCREEN.work = main => {
     const all = live(), age = p => daysAgo(p.updated), quietDays = p => !waitingOn(p) && age(p) > 21;
     const moved = all.filter(p => age(p) !== null && age(p) <= 7).length, missing = all.filter(p => !waitingOn(p) && !p.next).sort((a, b) => (age(a) ?? 999) - (age(b) ?? 999));
-    main.append(title("Work", `${plural(all.length, "live project")} · ${moved ? plural(moved, "project note") : "no project note"} edited in the last 7 days`));
+    main.append(title(NAME.work, `${plural(all.length, "live project")} · ${moved ? plural(moved, "project note") : "no project note"} edited in the last 7 days`));
     const kinds = [["", "All", () => true], ["approval", "Waiting on approval", waitingOn], ["stale", "Not edited in 3 weeks", quietDays]];
     const bar = filters(kinds.map(([k, label, test]) => [`${label} ${all.filter(test).length}`, workOnly === k, () => { workOnly = k; render(); }]));
     main.append(bar);
