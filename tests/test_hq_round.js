@@ -55,9 +55,9 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
 
     // the open project's panel follows what was just done to it
     await ev(`(() => { const p = document.querySelector(".vg-hq-main .vg-hq-pill.is-proposed, .vg-hq-main .vg-hq-pill.is-pending"); if (p) p.closest(".vg-hq-item").click(); })()`);
-    check(await press("Approve"), "no Approve action");
+    check(await press("Mark approved"), "no Approve action");
     await sleep(150);
-    check(await ev(`![...document.querySelectorAll(".vg-hq-panel button")].some(b => b.textContent === "Approve")`), "the panel still offers Approve after approving");
+    check(await ev(`![...document.querySelectorAll(".vg-hq-panel button")].some(b => b.textContent === "Mark approved")`), "the panel still offers Approve after approving");
 
     // the system filter says it is on, and the side lists follow it
     await ev(`window.vaultHQ.setScreen("today")`); await key("Escape");

@@ -165,7 +165,7 @@
 .vg-hq.is-front .vg-hq-leadrow .vg-hq-a { font-size: var(--ds-fs-hero); font-weight: 700; line-height: 1.15; letter-spacing: -.015em; -webkit-line-clamp: 6; }
 .vg-hq.is-front .vg-hq-leadrow .vg-hq-b { white-space: normal; font-size: var(--ds-fs-lg); margin-top: var(--ds-space-4); }
 .vg-hq .vg-hq-leadrow .vg-hq-cancel { display: none; }
-.vg-hq .vg-hq-lead .vg-hq-btn.is-primary { border-radius: var(--ds-r-pill); padding: var(--ds-space-4) var(--ds-space-7); }
+.vg-hq .vg-hq-lead .vg-hq-btn.is-primary { padding: var(--ds-space-4) var(--ds-space-7); }
 .vg-hq-flyer { position: absolute; z-index: 9; pointer-events: none; font-size: var(--ds-fs-hero); font-weight: 700; line-height: 1.15; transform-origin: left top; }
 .vg-hq.is-front .vg-hq-columns { align-items: start; }
 .vg-hq.is-front .vg-hq-columns .vg-hq-a { font-weight: 700; }
@@ -213,7 +213,7 @@
 .vg-hq.is-front .vg-hq-lastday .vg-hq-a { -webkit-line-clamp: 1; }
 .vg-hq.is-front .vg-hq-lastday .vg-hq-b { display: none; }
 .vg-hq.is-front:not(.is-narrow) .vg-hq-also .vg-hq-chip { order: 10; flex-basis: 100%; padding-left: var(--ds-space-7); }
-.vg-hq.is-front .vg-hq-page > .vg-hq-item { border-bottom: 1px solid var(--hq-line); border-radius: 0; }
+.vg-hq.is-front .vg-hq-daylist > .vg-hq-item { border-bottom: 1px solid var(--hq-line); border-radius: 0; }
 /* the top bar, the search box and the page share their left edge */
 .vg-hq.is-front:not(.is-narrow) .vg-hq-nav, .vg-hq.is-front:not(.is-narrow) .vg-hq-top { padding-left: max(var(--ds-space-7), calc((100% - 1280px) / 2 + var(--ds-space-7))); }
 .vg-hq.is-front:not(.is-narrow) .vg-hq-top { justify-content: flex-start; }
@@ -273,7 +273,7 @@
 .vg-hq .vg-hq-sheet .vg-hq-a, .vg-hq .vg-hq-sheet .vg-hq-b { overflow-wrap: anywhere; }
 /* Plan today: quiet rows, a small button, and the backlog as a footer instead of a box in a box */
 .vg-hq .vg-hq-planbox .vg-hq-kick small { font-weight: 400; text-align: right; }
-.vg-hq .vg-hq-planbox .vg-hq-item .vg-hq-btn { flex: none; font-size: var(--ds-fs-sm); padding: var(--ds-space-2) var(--ds-space-4); border-radius: var(--ds-r-pill); background: transparent; }
+.vg-hq .vg-hq-planbox .vg-hq-item .vg-hq-btn { flex: none; font-size: var(--ds-fs-sm); padding: var(--ds-space-2) var(--ds-space-4); background: transparent; }
 .vg-hq .vg-hq-planbox .vg-hq-plan { background: none; border: 0; border-radius: 0; border-top: 1px solid var(--hq-line); padding: var(--ds-space-4) 0 0; margin: var(--ds-space-3) 0 0; justify-content: space-between; }
 .vg-hq .vg-hq-planbox .vg-hq-plan p { flex-basis: auto; }
 .vg-hq .vg-hq-planbox .vg-hq-plan > .vg-hq-fold { flex-basis: 100%; }
@@ -303,12 +303,12 @@
 .vg-hq .vg-hq-waitbox .vg-hq-item > .vg-hq-btn:not(.vg-hq-cancel) { margin-left: auto; }
 .vg-hq .vg-hq-planbox .vg-hq-item:has(+ .vg-hq-plan) { border-bottom: 0; }
 .vg-hq .vg-hq-leadrow.is-sel { background: none; box-shadow: none; }
-.vg-hq .vg-hq-sheet .vg-hq-item > .vg-hq-btn:not(.vg-hq-cancel) { font-size: var(--ds-fs-sm); padding: var(--ds-space-2) var(--ds-space-4); border-radius: var(--ds-r-pill); }
+.vg-hq .vg-hq-sheet .vg-hq-item > .vg-hq-btn:not(.vg-hq-cancel) { font-size: var(--ds-fs-sm); padding: var(--ds-space-2) var(--ds-space-4); }
 .vg-hq.is-front .vg-hq-item.is-done .vg-hq-a::before { content: "✓ "; color: var(--hq-dim); }
 .vg-hq-then .vg-hq-h2:not(.vg-hq-kick) { border-bottom: 0; }
 .vg-hq-pill { background: color-mix(in srgb, currentColor 14%, transparent); }
-.vg-hq.is-front .vg-hq-page > .vg-hq-item { margin-left: 0; margin-right: 0; }
-.vg-hq.is-front .vg-hq-page > .vg-hq-item .vg-hq-a { max-width: 110ch; white-space: normal; }
+.vg-hq.is-front .vg-hq-daylist > .vg-hq-item { margin-left: 0; margin-right: 0; }
+.vg-hq.is-front .vg-hq-daylist > .vg-hq-item .vg-hq-a { max-width: 110ch; white-space: normal; }
 /* dialogs, panel, menus */
 .vg-hq .vg-hq-card > b { font-family: var(--ds-serif); font-size: var(--ds-fs-xl); }
 .vg-hq .vg-hq-wraplist { padding-left: 0; list-style: none; }
@@ -338,7 +338,7 @@
 .vg-hq.is-narrow .vg-hq-wide { display: none; }
 .vg-hq.is-narrow .vg-hq-nav [data-key="journal"] span { text-transform: capitalize; }
 .vg-hq.is-narrow .vg-hq-toast { bottom: 88px; }
-.vg-hq.is-narrow .vg-hq-page > .vg-hq-item .vg-hq-a { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.vg-hq.is-narrow .vg-hq-daylist > .vg-hq-item .vg-hq-a { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .vg-hq.is-front.is-snug:not(.is-narrow) .vg-hq-panel { grid-column: auto; grid-row: auto; }
 @container (max-width: 700px) { .vg-hq-front > .vg-hq-column:nth-child(3) { align-items: stretch; } }
 .vg-hq .vg-hq-news .vg-hq-b { min-height: 28px; }
@@ -348,3 +348,16 @@
 @container (max-width: 900px) { .vg-hq-pasttop { grid-template-columns: minmax(0, 1fr); } }
 @container (min-width: 761px) { .vg-hq-front.is-two { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); } }
 .vg-hq .vg-hq-pastside > .vg-hq-sheet { order: 0; }
+/* ---- loop round 1 */
+.vg-hq-daylist { max-width: 1040px; margin-top: var(--ds-space-6); }
+.vg-hq.is-front .vg-hq-item.is-done .vg-hq-a { padding-left: 1.2em; text-indent: -1.2em; }
+.vg-hq .vg-hq-choices button[aria-pressed]::before { content: ""; display: inline-block; width: 13px; height: 13px; margin-right: var(--ds-space-4); border: 1px solid var(--hq-dim); border-radius: var(--ds-r-sm); vertical-align: -2px; }
+.vg-hq .vg-hq-choices button[aria-pressed="true"]::before { background: var(--hq-accent); border-color: var(--hq-accent); }
+.vg-hq .vg-hq-card .vg-hq-end button { white-space: normal; min-width: 0; }
+.vg-hq.is-narrow .vg-hq-news .vg-hq-item .vg-hq-btn { display: none; }
+.vg-hq.is-narrow .vg-hq-news .vg-hq-text { padding-right: 0; }
+.vg-hq.is-narrow .vg-hq-waitbox .vg-hq-text { flex-basis: 100%; }
+.vg-hq.is-narrow .vg-hq-filters .vg-hq-btn { border-radius: var(--ds-r-md); }
+.vg-hq .vg-hq-needsbox > .vg-hq-fold > summary { font-weight: 700; }
+.vg-hq.is-narrow .vg-hq-column > .vg-hq-needsbox { order: 3; }
+.vg-hq.is-narrow .vg-hq-daylist + .vg-hq-pastside { margin-top: var(--ds-space-6); }

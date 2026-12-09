@@ -80,7 +80,7 @@
   function chooseFeeds() {
     const list = node('<div class="vg-hq-choices"></div>');
     const draw = () => list.replaceChildren(...allFeeds().flatMap(f => {
-      const state = fetched.get(f[2]), b = button(`${feedOn(f) ? "✓" : "○"} ${f[0]} · ${f[1]}${feedOn(f) && state && state.failed ? " · didn't answer" : ""}`, () => { world.feeds[f[2]] = !feedOn(f); saveWorld(); draw(); list.querySelector(`[data-key="feed|${CSS.escape(f[2])}"]`).focus(); }, { link: true, key: `feed|${f[2]}` });
+      const state = fetched.get(f[2]), b = button(`${f[0]} · ${f[1]}${feedOn(f) && state && state.failed ? " · didn't answer" : ""}`, () => { world.feeds[f[2]] = !feedOn(f); saveWorld(); draw(); list.querySelector(`[data-key="feed|${CSS.escape(f[2])}"]`).focus(); }, { link: true, key: `feed|${f[2]}` });
       b.setAttribute("aria-pressed", String(feedOn(f)));
       if (!world.custom.some(c => c.url === f[2])) return [b];
       // one you added can go again

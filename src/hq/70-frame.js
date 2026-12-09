@@ -76,7 +76,6 @@
     acts.append(...all.slice(0, few).map(make)); panel.append(acts);
     if (all.length > few) { const rest = node('<div class="vg-hq-acts"></div>'); rest.append(...all.slice(few).map((a, i) => make(a, i + 1))); panel.append(fold("moreacts", "More", [rest])); }
     if (it.path) panel.append(node(`<small class="vg-hq-src">${esc(it.path)}</small>`));
-    if (narrow()) panel.append(button("Close", () => select(null), { key: "close2" }));
   }
   function select(item) {
     const from = sel && sel.key;

@@ -8,7 +8,7 @@
     const kinds = [["", "All", () => true], ["approval", "Needs approval", waitingOn], ["stale", "Not edited in 3 weeks", quietDays]];
     const bar = filters(kinds.map(([k, label, test]) => [`${label} ${all.filter(test).length}`, workOnly === k, () => { workOnly = k; render(); }]));
     main.append(bar);
-    if (missing.length && api.setProjectNext) main.append(tools(button(`Add ${plural(missing.length, "missing next step")}`, () => nextSteps(missing), { key: "nextsteps" })));
+    if (missing.length && api.setProjectNext) main.append(tools(button(`Write next steps for ${plural(missing.length, "project")}`, () => nextSteps(missing), { key: "nextsteps" })));
     const shown = all.filter(kinds.find(k => k[0] === workOnly)[2]);
     const lanePill = p => (layout === "front" && !workOnly && /^(in progress|testing)$/.test(p.state) ? "" : p.state);
     const line = p => row(p, { pill: lanePill(p), sub: layout === "front" ? [areaOf(p), p.next && `Next: ${p.next}`].filter(Boolean).join(" · ") : p.next ? `Next: ${p.next}` : p.summary || "", right: waitingOn(p) ? waitedWords(p) : age(p) === null ? "" : `edited ${agoWords(age(p))}` });

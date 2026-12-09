@@ -1524,7 +1524,7 @@ const VGRules = (() => {
   // what stays out of a standup and a copied update (the rules file's hq.standup_skip): work on the notes themselves, say
   const forStandup = text => !(H.standup_skip && new RegExp(H.standup_skip, "i").test(String(text)));
   // a copied update also leaves out personal lines and a machine's own alerts
-  const workNews = text => forStandup(text) && !/\(personal\)|dependabot|usn-\d|security (advisory|updates? waiting)/i.test(String(text));
+  const workNews = text => forStandup(text) && !/\(personal\)|dependabot|usn-\d|security (advisory|updates? waiting)|\bfeed failing\b/i.test(String(text));
   // What's new, newest first: since is the first version with it; to is where it lives (a screen, a view, or a report). A release that adds
   // something a person should know adds a line. Compared by number, so 0.6.100 comes after 0.6.99.
   const NEWS = [
