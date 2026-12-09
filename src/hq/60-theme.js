@@ -2,11 +2,19 @@
   // on every screen, with Today's layout.
   let hqPalette = opts.palette || "obsidian";
   const paletteNow = () => VGShared.paletteOf(hqPalette);
-  const applyPalette = () => VGShared.applyPalette(el, hqPalette);
+  // The front page has its own page colour, for HQ only; "theme" follows the shared colour theme like the other layouts
+  const PAPERS = [["warm", "Warm"], ["white", "White"], ["stone", "Stone"], ["night", "Night"], ["theme", "My colour theme"]];
+  let paper = PAPERS.some(p => p[0] === opts.paper) ? opts.paper : "warm";
+  function setPaper(p) { paper = p; if (opts.onPaper) opts.onPaper(p); render(); }
+  const applyPalette = () => {
+    const own = layout === "front" && paper !== "theme";
+    if (own) el.dataset.paper = paper; else delete el.dataset.paper;
+    VGShared.applyPalette(el, own ? "obsidian" : hqPalette);
+  };
   function customise() {
     const theme = picker("Theme", VGShared.PALETTES, VGShared.PALETTES.find(p => VGShared.paletteIs(paletteNow(), p[0]))[0], setPalette); theme.dataset.palette = ""; theme.title = "Colour theme";
     const edit = button("Edit colours", openColourEditor, { link: true, key: "editcolors" }); edit.dataset.editcolors = "";
-    const box = fold("custom", "Customise", [...(cur === "today" ? [picker("Layout", LAYOUTS, layout, setLayout)] : []), theme, edit]);
+    const box = fold("custom", "Customise", [...(cur === "today" ? [picker("Layout", LAYOUTS, layout, setLayout)] : []), ...(layout === "front" ? [picker("Page", PAPERS, paper, setPaper)] : []), theme, edit]);
     box.classList.add("vg-hq-custom");
     return box;
   }

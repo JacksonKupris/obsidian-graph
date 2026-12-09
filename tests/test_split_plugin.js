@@ -7,7 +7,7 @@ const { checks, finish } = require("./kit");
 const env = require("./env"), stub = require("./plugin_stub"), build = require("../build");
 const { fails, ok: check } = checks();
 
-async function start(which, hqEnabled, data, running) {
+async function start(which, hqEnabled, data, running, own) {
   const { Plugin } = stub.load(env.rules, {}, which);
   const views = [], commands = [], other = [];
   const p = Object.create(Plugin.prototype), nothing = () => ({});
@@ -15,7 +15,7 @@ async function start(which, hqEnabled, data, running) {
     metadataCache: { on: nothing }, workspace: { on: nothing, onLayoutReady() {}, getLeavesOfType: () => [] }, loadLocalStorage: () => null, saveLocalStorage() {},
     plugins: { enabledPlugins: new Set(hqEnabled ? ["jk-vault-hq"] : []), plugins: {}, getPlugin: () => null }, internalPlugins: { getPluginById: () => null, plugins: {} } };
   if (data) app.vault.adapter.read = async p => { if (p.endsWith("jk-vault-graph/data.json")) return JSON.stringify(data); throw new Error("no file"); };
-  Object.assign(p, { app, manifest: { id: which === "hq" ? "jk-vault-hq" : "jk-vault-graph", version: "0.0.0", dir: ".obsidian/plugins/x" }, loadData: async () => null, saveData: async () => {} });
+  Object.assign(p, { app, manifest: { id: which === "hq" ? "jk-vault-hq" : "jk-vault-graph", version: "0.0.0", dir: ".obsidian/plugins/x" }, loadData: async () => own || null, saveData: async () => {} });
   const el = { addClass() {}, setText() {}, onClickEvent() {}, createSpan: nothing, createEl: nothing, setAttribute() {}, setAttr() {}, addEventListener() {}, classList: { add() {} } };
   for (const m of ["register", "registerEvent", "registerDomEvent", "registerInterval", "registerHoverLinkSource", "registerMarkdownCodeBlockProcessor", "addSettingTab", "registerObsidianProtocolHandler", "registerEditorSuggest", "registerMarkdownPostProcessor"]) p[m] = () => { other.push(m); };
   p.registerView = t => views.push(t); p.addCommand = c => commands.push(c.id); p.addRibbonIcon = () => el; p.addStatusBarItem = () => el;
@@ -78,6 +78,11 @@ async function start(which, hqEnabled, data, running) {
     check(themed === 0, "with Vault HQ enabled, Vault Graph leaves Obsidian's colours to it");
     const first = await start("hq", true, { hqPalette: "midnight", hqLayout: "board" });
     check(first.plugin.settings.hqPalette === "midnight" && first.plugin.settings.hqLayout === "board", "Vault HQ's first start copies the theme and layout from Vault Graph");
+    check((await start("hq", true)).plugin.settings.hqLayout === "front", "a new Vault HQ opens as the front page");
+    const upgraded = await start("hq", true, null, null, { hqLayout: "day" });
+    check(upgraded.plugin.settings.hqLayout === "front" && upgraded.plugin.settings.hqFrontShown === true, "upgrading shows the front page once");
+    const chose = await start("hq", true, null, null, { hqLayout: "day", hqFrontShown: true });
+    check(chose.plugin.settings.hqLayout === "day", "a layout picked after that is kept");
   } catch (e) { fails.push("crashed: " + String(e.stack).slice(0, 700)); }
   finish(fails, "Vault HQ and Vault Graph never do the same job at once", "split plugin");
 })();

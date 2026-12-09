@@ -177,6 +177,7 @@ class VaultHQView extends ItemView {
       api, state, mobile: Platform.isMobile, screen: this.plugin.settings.hqScreen, onNext: () => this.plugin.nextStepSoon(),
       onScreen: s => { this.plugin.settings.hqScreen = s; this.plugin.saveSettings(); },
       palette: this.plugin.settings.hqPalette, onPalette: p => this.plugin.setPalette(p), layout: this.plugin.settings.hqLayout, onLayout: l => { this.plugin.settings.hqLayout = l; this.plugin.saveSettings(); },
+      paper: this.plugin.settings.hqPaper, onPaper: p => { this.plugin.settings.hqPaper = p; this.plugin.saveSettings(); },
       ask: (title, text, ok) => confirmModal(this.app, title, text, ok),
       input: (title, text, placeholder, ok, check) => inputModal(this.app, title, text, placeholder, ok, check),
       onDone: msg => this.plugin.recordAction(msg),

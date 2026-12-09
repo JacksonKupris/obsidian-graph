@@ -42,11 +42,15 @@ module.exports = class VaultGraphPlugin extends Plugin {
       plugins.enabledPlugins.add("jk-vault-hq");   // Obsidian records this only after onload; Vault Graph reads it now
       await plugins.disablePlugin("jk-vault-graph"); await plugins.enablePlugin("jk-vault-graph");
     }
-    let saved = await this.loadData();
+    const own = await this.loadData();
+    let saved = own;
     if (!saved && !this.servesGraph) {   // Vault HQ's first start: copy (never move) Vault Graph's settings
       saved = await this.readJson(`${this.app.vault.configDir}/plugins/jk-vault-graph/data.json`);
     }
     this.settings = Object.assign({}, DEFAULTS, saved);
+    // HQ now opens as the front page. Someone upgrading sees it once and can switch back; a copied or new setup keeps its own
+    if (own && own.hqFrontShown !== true) this.settings.hqLayout = "front";
+    this.settings.hqFrontShown = true;
     await this.loadRules();   // before anything reads a folder name or threshold
     if (this.turnedOff) return;
     this.syncAppTheme();

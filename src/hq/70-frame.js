@@ -16,7 +16,12 @@
   const byKey = key => (key ? [...el.querySelectorAll("[data-key]")].find(x => x.dataset.key === key) : null);
   // the screen is redrawn whole: whatever had the keyboard keeps it, or the row that took its place does
   function refocus(key, index = -1) {
-    const same = byKey(key); if (same) return same.focus({ preventScroll: true });
+    const same = byKey(key), shut = same && same.closest("details:not([open])");
+    if (shut && !same.matches("summary")) shut.open = true;
+    // after the first task is finished the keyboard goes to the next one, not onto its Done button
+    const lead = String(key).startsWith("lead|") && main.querySelector(".vg-hq-leadrow"); if (lead) return lead.focus({ preventScroll: true });
+    if (same) return same.focus({ preventScroll: true });
+    if (sel) return panel.querySelector("h3").focus({ preventScroll: true });
     const rows = main.querySelectorAll(".vg-hq-item");
     if (index >= 0 && rows.length) rows[Math.min(index, rows.length - 1)].focus({ preventScroll: true }); else main.focus({ preventScroll: true });
   }
@@ -24,7 +29,7 @@
     compute(); drawHistory();
     const had = document.activeElement, inside = !!had && el.contains(had) && had !== search && !had.closest(".vg-hq-dialog");
     const key = inside && had.dataset ? had.dataset.key : "", index = inside ? [...main.querySelectorAll(".vg-hq-item")].indexOf(had.closest(".vg-hq-item")) : -1, scroll = main.scrollTop;
-    el.classList.toggle("is-narrow", narrow()); el.dataset.screen = cur; el.dataset.layout = cur === "today" ? layout : "";
+    el.classList.toggle("is-narrow", narrow()); el.dataset.screen = cur; el.dataset.layout = cur === "today" ? layout : ""; el.classList.toggle("is-front", layout === "front");
     nav.replaceChildren(node('<div class="vg-hq-brand">Vault HQ</div>'));
     SCREENS.forEach(([id, label, glyph]) => {
       const count = id === "today" ? todays().length : id === "work" ? live().length : 0;
@@ -33,15 +38,18 @@
     });
     if (api.openDaily) { const b = button("", openJournal, { link: true, key: "journal" }); b.innerHTML = `${icon("journal")}<span>Today's journal</span>`; nav.append(b); }
     const systems = node('<div class="vg-hq-systems"><h5>Systems</h5></div>');
-    systemNames().sort().forEach(s => systems.append(button(s, () => { systemOnly = systemOnly === s ? "" : s; sel = null; render(); }, { link: true, on: systemOnly === s, key: `system|${s}` })));
-    if (systems.children.length > 1) nav.append(systems);
+    systemNames().sort().forEach(s => systems.append(button(s, () => { systemOnly = systemOnly === s ? "" : s; sel = null; folds.delete("systems"); render(); }, { link: true, on: systemOnly === s, key: `system|${s}` })));
+    // across the top there is no room for a list: the systems fold away behind one word
+    if (systems.children.length > 1) nav.append(layout === "front" && !narrow() ? fold("systems", systemOnly || "Systems", [systems]) : systems);
     applyPalette();
     const page = node('<div class="vg-hq-page"></div>'); main.replaceChildren(page); SCREEN[cur](page);
     const head = page.querySelector(".vg-hq-title");
     if (head && systemOnly) { const only = node('<div class="vg-hq-only"></div>'); only.append(button(`Only ${systemOnly}  ×`, () => { systemOnly = ""; render(); }, { key: "only" })); head.after(only); }
-    const settings = customise(); if (narrow()) { if (head) head.after(settings); } else nav.append(settings);
+    const settings = customise(); if (!narrow()) nav.append(settings); else if (layout === "front") page.append(settings); else if (head) head.after(settings);
     drawPanel(page);
     main.scrollTop = scroll;
+    // a panel over the whole page takes the page out of the keyboard's reach
+    const covers = !!sel && narrow(); nav.inert = covers; el.querySelector(".vg-hq-col").inert = covers;
     if (inside && (!had.isConnected || document.activeElement === document.body)) refocus(key, index);
   }
   function drawPanel(page) {
@@ -49,7 +57,7 @@
     // an open project is drawn from what it is now, not what it was when opened
     if (sel && sel.kind === "project") { const fresh = projects().find(p => p.path === sel.path); if (fresh) sel = asItem(fresh); }
     if (!sel) {
-      if (cur === "today") (narrow() ? page : panel).append(...sideLists());
+      if (cur === "today" && layout !== "front") (narrow() ? page : panel).append(...sideLists());
       return;
     }
     const it = sel, [head, rest] = split(it.title);
@@ -139,6 +147,8 @@
   el.addEventListener("keydown", e => {
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === "k") { e.preventDefault(); e.stopPropagation(); return openPalette(); }
+    const menuOpen = k === "escape" && e.target.closest(".vg-hq-nav details[open]");
+    if (menuOpen) { e.preventDefault(); e.stopPropagation(); menuOpen.open = false; folds.delete(menuOpen.querySelector("summary").dataset.key); return menuOpen.querySelector("summary").focus(); }
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches("input, textarea, select")) return;
     if (k === "/") { e.preventDefault(); return openPalette(); }
     if (k === "?") { e.preventDefault(); openPalette(); search.value = "?"; return drawMenu(); }

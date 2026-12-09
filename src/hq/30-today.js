@@ -17,9 +17,10 @@
   const place = (name, nodes) => { const box = zone(node("<section></section>"), it => drop(it, name)); box.dataset.zone = name; box.append(...nodes); return box; };
   const SCREEN = {};
   // ---- layouts: one list of work, arranged differently. Every row, button and rule is the same in each.
-  const LAYOUTS = [["list", "List"], ["day", "Day"], ["one", "One at a time"], ["board", "Board"], ["compact", "Compact"], ["systems", "By system"]];
+  const LAYOUTS = [["front", "Front page"], ["list", "List"], ["day", "Day"], ["one", "One at a time"], ["board", "Board"], ["compact", "Compact"], ["systems", "By system"]];
   const OLD_LAYOUT = { queue: "list", bench: "list", triage: "one", table: "compact", threads: "systems", week: "day" };
   let layout = LAYOUTS.some(l => l[0] === opts.layout) ? opts.layout : OLD_LAYOUT[opts.layout] || "list";
+  if (layout === "front") period = 31;   // a month reads as a calendar
   function setLayout(k) { layout = k; sel = null; if (opts.onLayout) opts.onLayout(k); render(); }
   const parts = () => ({ mine: todays().filter(inSystem), done: doneRows().filter(x => x.day === day()), pile: carried(), picks: suggestions() });
   const mineRows = p => (p.mine.length ? p.mine.map(it => taskRow(it, { chip: true })) : [empty("Nothing chosen yet. ", ["Add a task", openAdd])]);
@@ -39,16 +40,59 @@
     card.append(fold("pilemore", "More", more));
     return [card];
   }
+  const waitedWords = p => (p.created ? `created ${agoWords(daysAgo(p.created))}` : p.updated ? `edited ${agoWords(daysAgo(p.updated))}` : "");
+  const longestFirst = list => [...list].sort((a, b) => String(a.created || a.updated || "9").localeCompare(String(b.created || b.updated || "9")));
   const approvalRow = p => {
-    const it = asItem(p), since = String(p.updated || p.created || "").slice(0, 10), ask = actionsFor(it).find(a => a[0] === "Copy approval request");
-    return row(it, { sub: p.approver ? `Waiting on ${p.approver}` : "", right: since ? `updated ${agoWords(daysAgo(since))}` : "", action: ask ? ["Copy request", ask[2]] : undefined });
+    const it = asItem(p), ask = actionsFor(it).find(a => a[0] === "Copy approval request");
+    return row(it, { sub: p.approver ? `Waiting on ${p.approver}` : "", right: waitedWords(p), action: ask ? ["Copy request", ask[2]] : undefined });
   };
   const allApprovals = n => (n > 3 ? [button(`All ${n}`, () => { workOnly = "approval"; setScreen("work"); }, { link: true, key: "allapprovals" })] : []);
   const planned = p => [...(p.picks.length ? [heading("Plan today"), ...pickRows(p)] : []), ...pileParts(p.pile)];
+  // ---- Front page: what to do first, what else is on today, and how the day is going, side by side
+  const sheet = (kids, cls) => { const s = node(`<div class="vg-hq-sheet${cls ? " " + cls : ""}"></div>`); s.append(...kids); return s; };
+  const kick = (text, extra) => { const k = heading(text); k.classList.add("vg-hq-kick"); if (extra) k.append(extra); return k; };
+  const weight = it => (it.urgent ? 8 : 0) + SIGNALS.reduce((n, s) => n + (s[0].test(it.title) ? s[1] : 0), 0);
+  const firstOf = mine => mine.find(isChosen) || [...mine].sort((a, b) => weight(b) - weight(a))[0];
+  const reasonFor = it => (isChosen(it) ? "you chose it" : it.urgent ? "marked urgent" : (SIGNALS.find(s => s[0].test(it.title)) || [])[2] || (it.kind === "task" ? "top of today's list" : "suggested"));
+  function leadSheet(it, p) {
+    if (!it) return sheet([kick("Today"), empty("Nothing left on today's list. ", ["Add a task", openAdd])], "vg-hq-lead");
+    const all = actionsFor(it), lead = row(it, { chip: true }), bar = node('<div class="vg-hq-acts"></div>');
+    lead.classList.add("vg-hq-leadrow");
+    const pick = label => all.find(a => a[0] === label);
+    const main = tickFor(it) ? all[0] : pick("Do today") || all[0];
+    if (main) {
+      const b = button(main[0], () => (tickFor(it) ? fly(lead.querySelector(".vg-hq-a"), main[2]) : main[2]()), { primary: true, key: "lead|main" });
+      b.setAttribute("aria-label", `${main[0]}: ${split(it.title)[0]}`); bar.append(b);
+    }
+    ["Not today", "Add to tomorrow's plan", "Someday", "Cancel task"].map(pick).filter(a => a && a !== main).slice(0, 3).forEach(([label, , go]) => bar.append(button(label, go, { link: true, key: `lead|${label}` })));
+    return sheet([kick("Do this first", node(`<small>${esc(reasonFor(it))}</small>`)), lead, bar], "vg-hq-lead");
+  }
+  function lastDaySheet() {
+    const before = doneRows().filter(x => x.day < day() && inSystem(x) && workNews(x));
+    if (!before.length) return null;
+    const d = before[0].day, items = before.filter(x => x.day === d);
+    const label = daysAgo(d) === 1 ? "Yesterday" : new Date(`${d}T12:00`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
+    return sheet([kick(label, button(`All ${items.length}`, () => { routine = false; dayOnly = d; setScreen("past"); }, { link: true, key: "lastday" })), ...items.slice(0, 5).map(x => row(x, { chip: true }))], "vg-hq-lastday");
+  }
+  function totalSheet(p) {
+    const days = lastDays(7), rows = doneRows().filter(inSystem);
+    return sheet([kick("Done today"), node(`<div class="vg-hq-total">${p.done.length}</div>`), dayChart(days, rows, d => { routine = true; dayOnly = d; setScreen("past"); }), ...doneFold(p)]);
+  }
   const DRAW = {
+    front: p => {
+      const lead = firstOf(p.mine) || (p.picks[0] || {}).it, rest = p.mine.filter(x => x !== lead), picks = p.picks.filter(x => x.it !== lead);
+      const also = [kick("Also today"), ...(rest.length ? rest.map(it => taskRow(it, { chip: true })) : [node('<p class="vg-hq-rest">Nothing else.</p>')]), button("+ Add a task", openAdd, { link: true, key: "frontadd" })];
+      const side = sideLists(), grid = node('<div class="vg-hq-front"></div>');
+      const column = (...kids) => { const c = node('<div class="vg-hq-column"></div>'); c.append(...kids.filter(Boolean)); return c; };
+      grid.append(
+        column(leadSheet(lead, p), lastDaySheet()),
+        column(place("today", [sheet(also, "vg-hq-also")]), (picks.length || p.pile.length) && sheet([...(picks.length ? [kick("Plan today"), ...pickRows({ picks })] : []), ...pileParts(p.pile)])),
+        column(place("done", [totalSheet(p)]), side.length && sheet(side)));
+      return [grid];
+    },
     list: p => [place("today", [heading("Today", p.mine.length), ...mineRows(p)]), place("done", doneFold(p)), ...planned(p)],
     day: p => {
-      const waiting = projects().filter(x => waitingOn(x) && inSystem(x));   // listed here, so not beside it too
+      const waiting = longestFirst(projects().filter(x => waitingOn(x) && inSystem(x)));   // listed here, so not beside it too
       return [heading("1. Waiting on approval", waiting.length), ...(waiting.length ? [...waiting.slice(0, 3).map(approvalRow), ...allApprovals(waiting.length)] : [empty("Nothing waits for approval. ", ["Go to Work", () => setScreen("work")])]),
         place("today", [heading("2. Plan", p.mine.length), ...mineRows(p)]), ...planned(p),
         heading("3. Wrap up", p.done.length), ...(p.done.length ? p.done.map(doneRow) : [empty("Nothing finished yet. ", ["Clear a few older tasks", () => clearSome(p.pile)])])];
@@ -69,9 +113,16 @@
     compact: p => [place("today", [heading("Today", p.mine.length), ...p.mine.map(it => taskRow(it, { sub: "", chip: true }))]), heading("Carried over", p.pile.length), ...p.pile.slice(0, 100).map(it => taskRow(it, { sub: "", chip: true, right: agoWords(it.age) })), ...doneFold(p)],
     systems: p => [...group([...p.mine, ...p.pile]).flatMap(([area, items]) => [heading(area || "Other", items.length), ...items.slice(0, 6).map(it => taskRow(it, { right: it.age ? agoWords(it.age) : "today" })), ...(items.length > 6 ? [fold("sys" + area, `${items.length - 6} more`, items.slice(6).map(it => taskRow(it, { right: agoWords(it.age) })))] : [])]), ...doneFold(p)],
   };
+  // how much of a 9 to 5 is left
+  function workday() {
+    const t = now(), h = t.getHours() + t.getMinutes() / 60, left = Math.round((17 - Math.max(9, h)) * 60);
+    return meter((h - 9) / 8, left > 0 ? `${Math.floor(left / 60)}h ${left % 60}m of the workday left` : "The workday is over");
+  }
   SCREEN.today = main => {
     const p = parts(), hour = now().getHours();
-    main.append(title(hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening", `${now().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })} · ${plural(p.done.length, "thing")} done so far`));
+    const front = layout === "front", date = now().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+    main.append(title(hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening", front ? `${date} · ${p.done.length} done, ${p.mine.length} to go` : `${date} · ${plural(p.done.length, "thing")} done so far`));
+    if (front) main.lastElementChild.append(workday());
     main.append(...DRAW[layout](p));
     const someday = VGRules.hqPutOff(DATA, { review: STATE.review, today: day() }).filter(it => String(marks()[it.key]) === SOMEDAY);
     if (someday.length) main.append(fold("someday", `Someday (${someday.length})`, someday.map(it => row(it, { action: ["Bring back", async () => { await api.hqMark(it.key, null); relist(); render(); toast("Brought back"); }] }))));
@@ -91,7 +142,7 @@
   }
   // beside Today (under it on a narrow pane): approvals and everything else only you can decide
   function sideLists() {
-    const out = [], wait = layout === "day" ? [] : projects().filter(x => waitingOn(x) && inSystem(x)), needs = LIST.filter(it => it.group === "needs" && it.kind !== "approval" && inSystem(it));
+    const out = [], wait = layout === "day" ? [] : longestFirst(projects().filter(x => waitingOn(x) && inSystem(x))), needs = LIST.filter(it => it.group === "needs" && it.kind !== "approval" && inSystem(it));
     if (wait.length) {
       out.push(heading("Waiting on approval", wait.length), ...wait.slice(0, 3).map(approvalRow), ...allApprovals(wait.length));
     }
