@@ -14,6 +14,8 @@ An Obsidian plugin that maps your vault: it finds the topics your notes form, th
 
 It never changes a note without asking, and every change it makes can be undone.
 
+Vault HQ's front page reads public news feeds and, once you type a town, that town's forecast from [Open-Meteo](https://open-meteo.com/). Nothing from your notes is sent. Choose the feeds on the News card; switch News or Weather off under **Customise**. Offline, the rest of HQ works as before.
+
 ## Install
 The repository is `obsidian-graph`; the plugin is **Vault Graph** (folder `jk-vault-graph`).
 

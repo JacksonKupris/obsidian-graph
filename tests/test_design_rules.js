@@ -10,7 +10,7 @@ const env = require("./env"), RULES = require("./design_rules");
   try {
     if (!await tab.waitFor("window.vaultHQ ? 1 : 0", 20000)) throw new Error("HQ didn't mount");
     check(RULES.length >= 7, "the rulebook shrank to " + RULES.length + " rules");
-    const LOOKS = [["", ""], ["front", "warm"], ["front", "night"]];
+    const LOOKS = [["", ""], ["front", "warm"], ["front", "white"], ["front", "stone"], ["front", "night"]];
     for (const [layout, paper] of LOOKS) for (const screen of ["today", "work", "past"]) for (const [w, mobile] of [[390, true], [820, false], [1500, false]]) {
       await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: 900, deviceScaleFactor: 1, mobile });
       await tab.ev(`(() => { window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { hqFocus: async () => {} }, mobile: ${mobile}, layout: ${JSON.stringify(layout)}, paper: ${JSON.stringify(paper)} }); window.vaultHQ.setScreen(${JSON.stringify(screen)}); })()`);

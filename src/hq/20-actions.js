@@ -37,6 +37,7 @@
   const cancelFor = it => (WORK.has(it.kind) && it.line !== undefined && api.setTasksStatus ? () => settle(it.key, VGActions.runBatch([it], "-", ctx())) : null);
   // [label, key, run] for any item
   function actionsFor(it) {
+    if (it.kind === "news") return newsActions(it);
     const out = [], c = ctx(), open = it.path && api.openNote ? ["Open note", "o", () => api.openNote(it.path)] : null;
     if (it.kind === "project") return [...projectActions(it), ...(open ? [open] : [])];
     if (it.kind === "done") return [...(api.setTaskStatus ? [["Reopen", "r", () => settle(it.key, VGActions.runRow({ path: it.path, line: it.line, text: it.text }, " ", c))]] : []), ...(open ? [open] : [])];
@@ -48,6 +49,7 @@
     VGActions.todayMore(it, c).filter(m => ["later", "nextweek", "snooze", "delegate", "reject", "file", "reviewed", "rows"].includes(m.key))
       .forEach(m => out.push([m.label, "", () => run(it, m.key)]));
     if (open && !VGActions.todayOpens(it)) out.push(open);
+    out.push(...orderAction(it));
     return out;
   }
   const waitingOn = p => p.group === "waiting";
@@ -69,6 +71,7 @@
   }
   async function nextSteps(list) { for (let i = 0; i < list.length; i++) if (!await nextStep(list[i], { at: i + 1, of: list.length })) return; }
   function copyText(text, words) { if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => toast("Couldn't copy", null, true)); toast(words || "Copied"); }
+  const newsActions = it => [["Read it on the site", "", () => readIt(it)], ...(api.capture ? [["Read later", "", () => readLater(it)]] : [])];
   function projectActions(p) {
     const can = !!api.setProjectStatus;
     if (waitingOn(p)) return [

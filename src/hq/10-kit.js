@@ -34,6 +34,8 @@
   const chip = area => (area ? `<span class="vg-hq-chip">${esc(area)}</span>` : "");
   // a long task line: the part before the first stop is the title, the rest is detail
   const split = text => { const words = String(text).replace(/^(Security advisory|Dependabot weekly):\s*/, ""), m = words.match(/^(.{12,72}?)(?:[.;:] | - | — )(.+)$/); return m ? [m[1], m[2]] : [words, ""]; };
+  // someone else's headline is shown whole; our own long lines are a title and the rest
+  const nameOf = item => (item.kind === "news" ? [item.title, ""] : split(item.title));
   function filters(list) { const bar = node('<div class="vg-hq-filters"></div>'); list.forEach(([label, on, run]) => bar.append(button(label, run, { on, key: `filter|${label.replace(/ \d+$/, "")}` }))); return bar; }
   // things to do about a list, apart from the filters that narrow it
   const tools = (...buttons) => { const bar = node('<div class="vg-hq-tools"></div>'); bar.append(...buttons.filter(Boolean)); return bar; };
@@ -85,11 +87,14 @@
   }
   // one row for everything. o: sub, right, pill, tick (a task's circle), action [label, run], chip
   function row(item, o = {}) {
-    const [head, rest] = split(item.title), sub = o.sub === undefined ? rest : o.sub;
+    const [head, rest] = nameOf(item), sub = o.sub === undefined ? rest : o.sub;
     const r = node(`<div class="vg-hq-item${sel && sel.key === item.key ? " is-sel" : ""}" role="button" tabindex="0" aria-expanded="${!!(sel && sel.key === item.key)}" data-key="${esc(item.key)}" aria-label="${esc([head, sub, o.pill, o.right].filter(Boolean).join(", "))}">
       ${o.tick ? `<button type="button" class="vg-hq-tick" aria-label="Done: ${esc(head)}"></button>` : ""}
       <span class="vg-hq-text"><span class="vg-hq-a">${esc(head)}</span>${sub ? `<span class="vg-hq-b">${esc(sub)}</span>` : ""}</span>
       ${o.pill ? `<span class="vg-hq-pill is-${esc(o.pill.split(/[ -]/)[0])}">${esc(o.pill)}</span>` : ""}${o.chip ? chip(areaOf(item)) : ""}${o.right ? `<em>${esc(o.right)}</em>` : ""}</div>`);
+    // the row says what it is to a screen reader; without this Obsidian also pops that text up over the next rows.
+    // The buttons inside it keep their tooltips
+    r.addEventListener("mouseover", e => { if (e.target.closest("[aria-label]") === r) e.stopPropagation(); });
     if (o.tick) r.querySelector(".vg-hq-tick").onclick = e => { e.stopPropagation(); o.tick(); };
     if (o.action) r.append(button(o.action[0], o.action[1], { primary: o.first, key: `${item.key}|${o.action[0]}` }));
     const cancel = cancelFor(item);
@@ -110,7 +115,7 @@
       if (e.key === "Escape") { e.preventDefault(); close(); }
       if (e.key === "z" && !e.target.matches("input, textarea")) { const u = toastEl.querySelector("[data-undo]"); if (u && !toastEl.hidden) { e.preventDefault(); u.click(); } }
       if (e.key !== "Tab") return;
-      const f = [...box.querySelectorAll("button:not([disabled]), input")]; if (!f.length) return;
+      const f = [...box.querySelectorAll('button:not([disabled]), input, [tabindex="0"]')]; if (!f.length) return;
       const a = f[0], z = f[f.length - 1], at = document.activeElement;
       if (e.shiftKey && at === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && at === z) { e.preventDefault(); a.focus(); }
     });

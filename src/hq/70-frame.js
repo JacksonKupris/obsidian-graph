@@ -19,7 +19,7 @@
     const same = byKey(key), shut = same && same.closest("details:not([open])");
     if (shut && !same.matches("summary")) shut.open = true;
     // after the first task is finished the keyboard goes to the next one, not onto its Done button
-    const lead = String(key).startsWith("lead|") && main.querySelector(".vg-hq-leadrow"); if (lead) return lead.focus({ preventScroll: true });
+    const lead = String(key).startsWith("lead|") && (key === "lead|main" || !same) && main.querySelector(".vg-hq-leadrow"); if (lead) return lead.focus({ preventScroll: true });
     if (same) return same.focus({ preventScroll: true });
     if (sel) return panel.querySelector("h3").focus({ preventScroll: true });
     const rows = main.querySelectorAll(".vg-hq-item");
@@ -60,7 +60,7 @@
       if (cur === "today" && layout !== "front") (narrow() ? page : panel).append(...sideLists());
       return;
     }
-    const it = sel, [head, rest] = split(it.title);
+    const it = sel, [head, rest] = nameOf(it);
     panel.classList.add("is-open");
     panel.append(button("Close", () => select(null), { link: true, key: "close" }), node(`<h3 tabindex="-1">${esc(head)}</h3>`));
     if (rest) panel.append(node(`<p class="vg-hq-rest">${esc(rest)}</p>`));
@@ -172,6 +172,6 @@
     showRows: path => ctx().showRows(path),
     pickNote: (placeholder, filter) => ctx().pick(placeholder, filter),
     items() { compute(); return LIST.slice(); },
-    destroy() { unhistory(); clearTimeout(toastTimer); if (watch) watch.disconnect(); el.remove(); },
+    destroy() { closed = true; unhistory(); clearTimeout(toastTimer); if (watch) watch.disconnect(); el.remove(); },
   };
 }

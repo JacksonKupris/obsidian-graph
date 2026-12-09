@@ -24,7 +24,7 @@
   function setLayout(k) { layout = k; sel = null; if (opts.onLayout) opts.onLayout(k); render(); }
   const parts = () => ({ mine: todays().filter(inSystem), done: doneRows().filter(x => x.day === day()), pile: carried(), picks: suggestions() });
   const mineRows = p => (p.mine.length ? p.mine.map(it => taskRow(it, { chip: true })) : [empty("Nothing chosen yet. ", ["Add a task", openAdd])]);
-  const pickRows = p => p.picks.map(({ it, why }, n) => taskRow(it, { sub: why, first: !n, action: api.hqFocus ? ["+ Today", () => choose(it, true)] : undefined }));
+  const pickRows = p => p.picks.map(({ it, why }, n) => taskRow(it, { sub: why, first: !n && !p.quiet, action: api.hqFocus ? ["+ Today", () => choose(it, true)] : undefined }));
   const doneFold = p => (p.done.length ? [fold("done", `Done today (${p.done.length})`, p.done.map(doneRow))] : []);
   // the backlog is one line: clear a few now. Everything else about it waits behind "More".
   const CLEAR = 10;
@@ -56,7 +56,7 @@
   const reasonFor = it => (isChosen(it) ? "you chose it" : it.urgent ? "marked urgent" : (SIGNALS.find(s => s[0].test(it.title)) || [])[2] || (it.kind === "task" ? "top of today's list" : "suggested"));
   function leadSheet(it, p) {
     if (!it) return sheet([kick("Today"), empty("Nothing left on today's list. ", ["Add a task", openAdd])], "vg-hq-lead");
-    const all = actionsFor(it), lead = row(it, { chip: true }), bar = node('<div class="vg-hq-acts"></div>');
+    const all = actionsFor(it).filter(a => a[0] !== "Do this first"), lead = row(it, { chip: true }), bar = node('<div class="vg-hq-acts"></div>');
     lead.classList.add("vg-hq-leadrow");
     const pick = label => all.find(a => a[0] === label);
     const main = tickFor(it) ? all[0] : pick("Do today") || all[0];
@@ -64,6 +64,7 @@
       const b = button(main[0], () => (tickFor(it) ? fly(lead.querySelector(".vg-hq-a"), main[2]) : main[2]()), { primary: true, key: "lead|main" });
       b.setAttribute("aria-label", `${main[0]}: ${split(it.title)[0]}`); bar.append(b);
     }
+    if (WORK.has(it.kind)) bar.append(button("Focus", () => focusOn(it), { key: "lead|focus" }));
     ["Not today", "Add to tomorrow's plan", "Someday", "Cancel task"].map(pick).filter(a => a && a !== main).slice(0, 3).forEach(([label, , go]) => bar.append(button(label, go, { link: true, key: `lead|${label}` })));
     return sheet([kick("Do this first", node(`<small>${esc(reasonFor(it))}</small>`)), lead, bar], "vg-hq-lead");
   }
@@ -81,13 +82,13 @@
   const DRAW = {
     front: p => {
       const lead = firstOf(p.mine) || (p.picks[0] || {}).it, rest = p.mine.filter(x => x !== lead), picks = p.picks.filter(x => x.it !== lead);
-      const also = [kick("Also today"), ...(rest.length ? rest.map(it => taskRow(it, { chip: true })) : [node('<p class="vg-hq-rest">Nothing else.</p>')]), button("+ Add a task", openAdd, { link: true, key: "frontadd" })];
+      const also = [kick("Also today"), ...(rest.length ? rest.map(it => orderable(taskRow(it, { chip: true }), it)) : [node('<p class="vg-hq-rest">Nothing else.</p>')]), button("+ Add a task", openAdd, { link: true, key: "frontadd" })];
       const side = sideLists(), grid = node('<div class="vg-hq-front"></div>');
       const column = (...kids) => { const c = node('<div class="vg-hq-column"></div>'); c.append(...kids.filter(Boolean)); return c; };
       grid.append(
         column(leadSheet(lead, p), lastDaySheet()),
-        column(place("today", [sheet(also, "vg-hq-also")]), (picks.length || p.pile.length) && sheet([...(picks.length ? [kick("Plan today"), ...pickRows({ picks })] : []), ...pileParts(p.pile)])),
-        column(place("done", [totalSheet(p)]), side.length && sheet(side)));
+        column(place("today", [sheet(also, "vg-hq-also")]), (picks.length || p.pile.length) && sheet([...(picks.length ? [kick("Plan today"), ...pickRows({ picks, quiet: true })] : []), ...pileParts(p.pile)])),
+        column(place("done", [totalSheet(p)]), newsSheet(), side.length && sheet(side), onThisDay()));
       return [grid];
     },
     list: p => [place("today", [heading("Today", p.mine.length), ...mineRows(p)]), place("done", doneFold(p)), ...planned(p)],
@@ -122,7 +123,8 @@
     const p = parts(), hour = now().getHours();
     const front = layout === "front", date = now().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
     main.append(title(hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening", front ? `${date} · ${p.done.length} done, ${p.mine.length} to go` : `${date} · ${plural(p.done.length, "thing")} done so far`));
-    if (front) main.lastElementChild.append(workday());
+    if (front) main.lastElementChild.append(...[workday(), weatherCard()].filter(Boolean));
+    if (front) main.append(dayTools());
     main.append(...DRAW[layout](p));
     const someday = VGRules.hqPutOff(DATA, { review: STATE.review, today: day() }).filter(it => String(marks()[it.key]) === SOMEDAY);
     if (someday.length) main.append(fold("someday", `Someday (${someday.length})`, someday.map(it => row(it, { action: ["Bring back", async () => { await api.hqMark(it.key, null); relist(); render(); toast("Brought back"); }] }))));

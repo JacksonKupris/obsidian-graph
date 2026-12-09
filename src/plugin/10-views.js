@@ -173,11 +173,13 @@ class VaultHQView extends ItemView {
     const api = this.plugin.viewActions(this), open = api.openNote;
     api.openNote = notePath => open(notePath, true);   // a note opens in its own tab: HQ stays where it is
     api.searchNotes = (query, count) => this.plugin.recall(query, count);
+    api.fetchText = url => requestUrl({ url }).then(r => r.text);   // news and weather: a page may not read other sites itself
     this.handle = mountVaultHQ(el.createDiv({ cls: "vg-hq-root" }), d, {
       api, state, mobile: Platform.isMobile, screen: this.plugin.settings.hqScreen, onNext: () => this.plugin.nextStepSoon(),
       onScreen: s => { this.plugin.settings.hqScreen = s; this.plugin.saveSettings(); },
       palette: this.plugin.settings.hqPalette, onPalette: p => this.plugin.setPalette(p), layout: this.plugin.settings.hqLayout, onLayout: l => { this.plugin.settings.hqLayout = l; this.plugin.saveSettings(); },
       paper: this.plugin.settings.hqPaper, onPaper: p => { this.plugin.settings.hqPaper = p; this.plugin.saveSettings(); },
+      world: this.plugin.settings.hqWorld, onWorld: w => { this.plugin.settings.hqWorld = w; this.plugin.saveSettings(); },
       ask: (title, text, ok) => confirmModal(this.app, title, text, ok),
       input: (title, text, placeholder, ok, check) => inputModal(this.app, title, text, placeholder, ok, check),
       onDone: msg => this.plugin.recordAction(msg),
