@@ -83,7 +83,7 @@
       const side = sideLists(), grid = node('<div class="vg-hq-front"></div>');
       const column = (...kids) => { const c = node('<div class="vg-hq-column"></div>'); c.append(...kids.filter(Boolean)); return c; };
       grid.append(
-        column(leadSheet(lead, p), side.length && sheet(side, "vg-hq-waitbox")),
+        column(leadSheet(lead, p), side.needs && sheet([side.needs], "vg-hq-needsbox"), side.length && sheet(side, "vg-hq-waitbox")),
         column(place("today", [sheet(also, "vg-hq-also")]), (picks.length || p.pile.length) && sheet([...(picks.length ? [kick("Pick for today", oneWhy(picks) && node(`<small>${esc(oneWhy(picks))}</small>`)), ...pickRows({ picks: oneWhy(picks) ? picks.map(x => ({ ...x, why: "" })) : picks, quiet: true })] : [kick("Backlog")]), ...pileParts(p.pile)], "vg-hq-planbox")),
         column(newsSheet()));
       if (!grid.lastElementChild.childElementCount) { grid.lastElementChild.remove(); grid.classList.add("is-two"); }
@@ -159,7 +159,8 @@
         newest.sort((a, b) => list.indexOf(a.it) - list.indexOf(b.it));
         return [...newest.map(({ it, n }) => row(it, { sub: n ? `${it.why || ""} · ${n} older` : it.why })), ...older.map(it => row(it, { sub: it.why }))];
       };
-      out.push(fold("needs", `Needs you (${needs.length})`, DO.map(([label, is]) => [label, needs.filter(is)]).filter(([, list]) => list.length).map(([label, list]) => fold("needs|" + label, `${label} (${list.length})`, rows(list)))));
+      out.needs = fold("needs", `Needs you (${needs.length})`, DO.map(([label, is]) => [label, needs.filter(is)]).filter(([, list]) => list.length).map(([label, list]) => fold("needs|" + label, `${label} (${list.length})`, rows(list))));
+      if (layout !== "front") out.push(out.needs);
     }
     const recent = api.openNote ? DATA.hq.recent || [] : [];
     if (recent.length) out.push(heading("Jump back in"), ...recent.map(n => button(n.title, () => api.openNote(n.path), { link: true, key: `recent|${n.path}` })));

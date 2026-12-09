@@ -95,7 +95,7 @@
   function projectActions(p) {
     const can = !!api.setProjectStatus;
     if (waitingOn(p)) return [
-      ...(can ? [["Approve", "a", () => projectStatus(p, "in-progress", "Approved")]] : []),
+      ...(can ? [["Mark approved", "a", () => projectStatus(p, "in-progress", "Approved")]] : []),
       ["Copy approval request", "y", () => copyText(`Can you approve "${p.title}"?`)],
     ];
     return [
@@ -121,7 +121,7 @@
       if (!it) { body.replaceChildren(empty("All looked at.", ["Go to Work", () => { d.close(); setScreen("work"); }]), footer(button("Close", d.close, { primary: true }))); body.querySelector("button").focus(); return; }
       const [head, rest] = split(it.title), acts = actionsFor(it).filter(a => a[1] !== "o").filter((a, n) => n < 4 || a[0] === "Cancel task");
       const next = go => async () => { if (go) await go(); else skipped.add(it.key); i++; step(); };
-      const skip = button("Skip for now", next(null), { primary: true });
+      const skip = button("Skip for now", next(null));
       const bar = footer(...acts.map(([name, , go], n) => { const b = button(`${n + 1}  ${name}`, next(go)); b.dataset.n = n + 1; return b; }), skip, button("Stop", d.close, { link: true }));
       body.replaceChildren(node(`<div><small>${i + 1} of ${items.length}${it.why ? " · " + esc(it.why) : ""}</small><h3>${esc(head)}</h3><p>${esc(rest)}</p><p class="vg-hq-rest">What should happen to this task?</p></div>`), bar);
       skip.focus();

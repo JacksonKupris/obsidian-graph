@@ -32,7 +32,7 @@ const MOUNT = (extra = "") => `(() => { window.vaultHQ.destroy(); window.__log =
     await sleep(150);
     check(await ev(`[...document.querySelectorAll(".vg-hq-sheet .ds-more-body")].every(b => b.scrollWidth <= b.clientWidth + 1)`), "an opened list scrolls sideways");
     await ev(`window.vaultHQ.setScreen("work")`); await sleep(200);
-    await press("Add "); await sleep(150);
+    await press("Write next steps"); await sleep(150);
     check(await ev(`(() => { const s = [...document.querySelectorAll(".vg-hq-dialog button")].find(b => b.textContent === "Save"); return !!s && s.disabled; })()`), "Save with nothing typed looks like it does something");
     check(/Drop it/.test(await text(".vg-hq-dialog")), "a project cannot be dropped from here");
     await ev(`(() => { const i = document.querySelector(".vg-hq-dialog input"); i.value = "done"; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); })()`); await sleep(200);
