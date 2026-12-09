@@ -50,6 +50,6 @@
     const all = doneRows().filter(x => workNews(x) && inSystem(x));
     const found = [[7, "A week ago"], [28, "Four weeks ago"], [364, "A year ago"]].map(([n, label]) => [label, back(n), all.filter(x => x.day === back(n))]).filter(([, , list]) => list.length);
     if (!found.length) return null;
-    return sheet([kick("On this day"), ...found.flatMap(([label, d, list]) => [heading(label, list.length), row(list[0], { sub: "" }),
+    return sheet([kick("Earlier"), ...found.flatMap(([label, d, list]) => [heading(label, list.length), row(list[0], { sub: "" }),
       ...(list.length > 1 ? [button(`All ${list.length}`, () => { routine = false; period = Math.max(period, daysAgo(d) + 1); dayOnly = d; setScreen("past"); }, { link: true, key: `then|${d}` })] : [])])], "vg-hq-then");
   }

@@ -18,7 +18,7 @@ const VGSharedMake = () => {
   const GAP_RANK = "Ranked by how unusually often the topics are named together, less when they already link; the daily-note count alone doesn't set the order.";
   const gapWhy = g => g.comentions ? `named together in ${plural(g.comentions, "daily note")}, ${g.links === 0 ? "no links between them yet" : (g.links < g.comentions ? "only " : "") + plural(g.links, "link")}` : `related by shared tags, ${plural(g.links, "link")}`;
   // note text with each [[link|alias]] as its alias and each [[link]] as its name, and without its frontmatter
-  const plainLinks = s => String(s).replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1");
+  const plainLinks = s => String(s).replace(/\[\[([^\]|]*\|)?([^\]]*)\]\]/g, (all, alias, shown) => (alias ? shown : shown.split("#")[0] || shown.slice(1)));
   const stripFrontmatter = s => String(s).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
 
   // Days are "YYYY-MM-DD" text. Noon, so a clock change or time zone can't move a date to the day next to it. noon is

@@ -12,7 +12,7 @@
       const b = button("", () => pick(d), { link: true, on: dayOnly === d, key: `day|${d}` });
       b.setAttribute("aria-label", `${date.toDateString()}: ${n}`);
       if (calendar) b.dataset.size = Math.max(1, Math.ceil((n / most) * 4));
-      b.innerHTML = calendar ? `<span>${date.getDate()}</span><b>${n || ""}</b>`
+      b.innerHTML = calendar ? `<span>${date.getDate() === 1 || d === days[0] ? date.toLocaleDateString("en-US", { month: "short" }) + " " : ""}${date.getDate()}</span><b>${n || ""}</b>`
         : `<small>${n}</small><i style="--h:${Math.round((n / most) * 70)}"></i><span>${days.length > 14 ? date.getDate() : date.toLocaleDateString("en-US", { weekday: "short" })}</span>`;
       chart.append(b);
     });
@@ -27,11 +27,14 @@
     const bar = filters([[7, "7 days"], [14, "14 days"], [31, "Month"]].map(([n, label]) => [label, period === n, () => { period = n; render(); }]));
     const update = shown.filter(workNews);
     main.append(bar, tools(
-      button(period > 7 ? "Copy as rollup" : "Copy as weekly update", () => copyText(weekly(update), `Copied ${plural(update.length, "line")}`), { primary: true, key: "copy" }),
+      button(`Copy ${dayOnly ? "this day" : `all ${period} days`} (${update.length})`, () => copyText(weekly(update), `Copied ${plural(update.length, "line")}`), { primary: true, key: "copy" }),
       api.openStandup && button("Today's standup", () => api.openStandup(day()), { key: "standup" }),
       button("Show personal and routine", () => { routine = !routine; render(); }, { on: routine, link: true, key: "routine" })));
     main.append(dayChart(days, all, d => { dayOnly = dayOnly === d ? "" : d; render(); }, layout === "front"));
-    [...new Set(shown.map(x => x.day))].forEach(d => {
+    // on the front page the calendar is the way through the month: one day is listed, the pressed one or the latest
+    const front = layout === "front", listed = [...new Set(shown.map(x => x.day))].slice(0, front ? 1 : undefined);
+    if (front && listed.length) { const on = main.querySelector(`.vg-hq-cal [data-key="day|${listed[0]}"]`); if (on) on.classList.add("is-shown"); }
+    listed.forEach(d => {
       const items = shown.filter(x => x.day === d), topics = new Map();
       main.append(heading(new Date(`${d}T12:00`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }), items.length));
       items.forEach(x => { const k = topicOf(x.title) || x.key; if (!topics.has(k)) topics.set(k, []); topics.get(k).push(x); });
