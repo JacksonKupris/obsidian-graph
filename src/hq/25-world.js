@@ -108,11 +108,12 @@
   function weatherCard() {
     if (!world.weather || !api.fetchText) return null;
     const town = world.town, got = town && load(forecastUrl(town), readForecast), w = got && got.value;
-    const b = button("", weatherDialog, { key: "weather" });
+    const b = button("", weatherDialog, { link: true, key: "weather" });
     b.classList.add("vg-hq-weather");
-    b.innerHTML = !town ? "<span><b>Add weather</b><small>Type your town once</small></span>"
-      : !w ? `<span><b>${esc(town.name)}</b><small>${got.busy ? "Loading…" : "Weather didn't load"}</small></span>`
-        : `<span class="vg-hq-temp">${deg(w.current.temperature_2m)}</span><span><b>${sky(w.current.weather_code)}</b><small>${esc(town.name)} · ${deg(w.daily.temperature_2m_max[0])} / ${deg(w.daily.temperature_2m_min[0])}</small><small>${wetWords(w.daily.precipitation_probability_max[0])}</small></span>`;
+    b.innerHTML = !town ? "Add weather"
+      : !w ? `${esc(town.name)}: ${got.busy ? "loading" : "weather didn't load"}`
+        : `${sky(w.current.weather_code)} ${deg(w.current.temperature_2m)} · ${esc(town.name)} · ${wetWords(w.daily.precipitation_probability_max[0])}`;
+    b.title = town && w ? `${town.name}: ${deg(w.daily.temperature_2m_max[0])} high, ${deg(w.daily.temperature_2m_min[0])} low` : "";
     return b;
   }
   function weatherDialog() {

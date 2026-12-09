@@ -14,7 +14,7 @@ const OPTS = `api: (window.__log = [], { openNote: () => {}, hqFocus: async () =
     if (!await tab.waitFor("window.vaultHQ ? 1 : 0", 30000)) throw new Error("HQ didn't mount");
     await tab.send("Emulation.setDeviceMetricsOverride", { width: 1500, height: 950, deviceScaleFactor: 1, mobile: false });
     await ev(`window.vaultHQ.setScreen("today")`); await sleep(200);
-    check(await ev(`document.querySelectorAll(".vg-hq-front > .vg-hq-column").length === 2`), "with no news there is still an empty third column");
+    check(await ev(`document.querySelectorAll(".vg-hq-front > .vg-hq-column").length === 1 && !!document.querySelector(".vg-hq-front .vg-hq-also")`), "with no news the first task and today's list have the top row to themselves and the cards sit below");
     check(await ev(`!!document.querySelector(".vg-hq-lead .vg-hq-leadrow") && !!document.querySelector(".vg-hq-lead .vg-hq-btn.is-primary")`), "no first task with its main action");
     check(!(await ev(`!!document.querySelector(".vg-hq-total, .vg-hq-chart, .vg-hq-lastday, .vg-hq-then")`)), "Today still shows what was done on other days");
     check(await ev(`document.querySelector(".vg-hq").dataset.paper === "night"`), "a fresh page does not start dark");
@@ -48,7 +48,7 @@ const OPTS = `api: (window.__log = [], { openNote: () => {}, hqFocus: async () =
     check(await ev(`!!document.querySelector(".vg-hq-lead .vg-hq-kick small")?.textContent`), "the first task gives no reason for being first");
     check(await ev(`(document.querySelector(".vg-hq-lead .vg-hq-btn.is-primary").getAttribute("aria-label") || "").includes(": ")`), "the first task's button does not say which task");
     check(await ev(`document.querySelectorAll(".vg-hq-lead .vg-hq-acts button").length >= 3`), "no way past the first task but finishing or cancelling it");
-    check(await ev(`!document.querySelector(".vg-hq-front > .vg-hq-column:nth-child(2) [data-zone=done]")`), "the day's finished list is apart from the day's total");
+    check(await ev(`!document.querySelector(".vg-hq-cards [data-zone=done]")`), "the day's finished list is apart from the day's total");
     await ev(`document.querySelector(".vg-hq-also .vg-hq-item, .vg-hq-leadrow").click()`); await sleep(200);
     check(await ev(`document.querySelector(".vg-hq-col").getBoundingClientRect().right <= document.querySelector(".vg-hq-panel").getBoundingClientRect().left + 1`), "the open panel hides part of the page");
     await ev(`window.vaultHQ.setScreen("work"); window.vaultHQ.setScreen("today")`); await sleep(100);
@@ -66,7 +66,7 @@ const OPTS = `api: (window.__log = [], { openNote: () => {}, hqFocus: async () =
     await ev(`(() => { window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: {}, layout: "list" }); })()`); await sleep(150);
     check(await ev(`!document.querySelector(".vg-hq").classList.contains("is-front") && !document.querySelector(".vg-hq").dataset.paper && !document.querySelector(".vg-hq-front")`), "the other layouts changed");
     await ev(`(() => { window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { fetchText: async () => "<rss><channel></channel></rss>", openNote: () => {} }, layout: "front" }); window.vaultHQ.setScreen("today"); })()`); await sleep(200);
-    check(await ev(`document.querySelectorAll(".vg-hq-front > .vg-hq-column").length === 3`), "not three columns");
+    check(await ev(`document.querySelectorAll(".vg-hq-front > .vg-hq-column").length === 2 && document.querySelectorAll(".vg-hq-cards > .vg-hq-sheet").length >= 2`), "the first task and the news are not side by side with the cards below");
   } catch (e) { fails.push("crashed: " + e.message); }
   await tab.close();
   finish(fails, "Front page: first task, cards, stages, calendar, page colour; other layouts untouched", "front page");
