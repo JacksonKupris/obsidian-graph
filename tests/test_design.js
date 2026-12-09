@@ -36,7 +36,7 @@ for (const [file, text] of Object.entries(files)) {
 // a one-off clearance of 40px or more.
 // widths a layout may change at: 520 (phone), 760 (narrow pane) and 761 as its "from here up", 1600 (room for everything),
 // and the few where the graph's toolbar or panels really run out of room. A new one needs a reason, added here.
-const WIDTHS = { max: [340, 400, 460, 520, 560, 700, 760, 900, 1319, 1599], min: [761, 1000, 1100] };
+const WIDTHS = { max: [340, 400, 460, 520, 560, 700, 760, 900, 1179, 1319, 1599], min: [761, 1000, 1100] };
 for (const [file, css] of Object.entries(files)) for (const [, side, px] of css.matchAll(/\((max|min)-width:\s*(\d+)px\)/g))
   if (!WIDTHS[side].includes(Number(px))) fails.push(`${file}: ${side}-width ${px}px is not one of the layout widths`);
 // a token nothing reads is removed, not kept for later

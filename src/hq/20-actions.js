@@ -61,13 +61,33 @@
     await api.setProjectStatus(p.path, status); setState(p, status); relist(); render();
     toast(`${words}: ${p.title}`, async () => { await api.setProjectStatus(p.path, before); setState(p, before); relist(); render(); });
   }
-  async function nextStep(p, then) {
-    const edited = p.updated ? ` · note edited ${agoWords(daysAgo(p.updated))}` : "";
-    const said = await dialog(then ? `Next step ${then.at} of ${then.of}` : "Next step", p.title + edited, "Save", "What happens next?", p.next, !!then);
-    if (said === null) return false;
-    if (said === undefined) return true;
-    if (said !== (p.next || "")) { await api.setProjectNext(p.path, said); keep(p, { next: said }); render(); toast("Next step saved"); }
-    return true;
+  // the usual next steps, one press each; a project that has stopped changes its stage instead of getting a "step"
+  const STEPS = ["Write it up", "Get approval", "Build it", "Test it", "Release it", "Waiting on someone"];
+  function nextStep(p, then) {
+    return new Promise(resolve => {
+      let goOn = false;
+      const edited = p.updated ? ` · note edited ${agoWords(daysAgo(p.updated))}` : "";
+      const save = async said => {
+        if (said && said !== (p.next || "")) { await api.setProjectNext(p.path, said); keep(p, { next: said }); render(); toast("Next step saved"); }
+        goOn = true; d.close();
+      };
+      const stage = async (status, words) => { goOn = true; d.close(); await projectStatus(p, status, words); };
+      // a stage typed as a step means the stage
+      const STAGE_WORDS = [[/^(done|finished|complete[d]?)\.?$/i, "done", "Finished"], [/^(cancel+ed|dropped|drop it)\.?$/i, "cancelled", "Dropped"], [/^(parked|on hold)\.?$/i, "on-hold", "Parked"]];
+      const typed = said => { const s = api.setProjectStatus && STAGE_WORDS.find(x => x[0].test(said)); return s ? stage(s[1], s[2]) : save(said); };
+      const choices = node('<div class="vg-hq-steps"></div>');
+      STEPS.forEach(s => choices.append(button(s, () => save(s), { on: p.next === s })));
+      const stopped = api.setProjectStatus ? tools(button("It's finished", () => stage("done", "Finished")), button("Park it", () => stage("on-hold", "Parked")), button("Drop it", () => stage("cancelled", "Dropped"))) : null;
+      const own = field("Or write your own", STEPS.includes(p.next) ? "" : p.next);
+      own.onkeydown = e => { if (e.key === "Enter" && own.value.trim()) { e.preventDefault(); typed(own.value.trim()); } };
+      const keepIt = button("Save", () => typed(own.value.trim()), { primary: true });
+      keepIt.disabled = !own.value.trim(); own.oninput = () => { keepIt.disabled = !own.value.trim(); };
+      const body = [node(`<p><b>${esc(p.title)}</b><small>${esc(edited)}</small></p>`), node('<p class="vg-hq-rest">What has to happen next? It shows on the project\'s card.</p>'), choices, own,
+        ...(stopped ? [node('<p class="vg-hq-rest">Not moving any more?</p>'), stopped] : []),
+        footer(...[keepIt, then && button("Skip", () => { goOn = true; d.close(); }), button("Cancel", () => d.close())].filter(Boolean))];
+      const d = openDialog(then ? `Next step ${then.at} of ${then.of}` : "Next step", body, own);
+      d.box.onclosed = () => resolve(goOn);
+    });
   }
   async function nextSteps(list) { for (let i = 0; i < list.length; i++) if (!await nextStep(list[i], { at: i + 1, of: list.length })) return; }
   function copyText(text, words) { if (navigator.clipboard) navigator.clipboard.writeText(text).catch(() => toast("Couldn't copy", null, true)); toast(words || "Copied"); }
@@ -99,11 +119,11 @@
     const step = () => {
       const it = items[i];
       if (!it) { body.replaceChildren(empty("All looked at.", ["Go to Work", () => { d.close(); setScreen("work"); }]), footer(button("Close", d.close, { primary: true }))); body.querySelector("button").focus(); return; }
-      const [head, rest] = split(it.title), acts = actionsFor(it).filter(a => a[1] !== "o").slice(0, 4);
+      const [head, rest] = split(it.title), acts = actionsFor(it).filter(a => a[1] !== "o").filter((a, n) => n < 4 || a[0] === "Cancel task");
       const next = go => async () => { if (go) await go(); else skipped.add(it.key); i++; step(); };
-      const skip = button("Skip", next(null), { primary: true });
+      const skip = button("Skip for now", next(null), { primary: true });
       const bar = footer(...acts.map(([name, , go], n) => { const b = button(`${n + 1}  ${name}`, next(go)); b.dataset.n = n + 1; return b; }), skip, button("Stop", d.close, { link: true }));
-      body.replaceChildren(node(`<div><small>${i + 1} of ${items.length}${it.why ? " · " + esc(it.why) : ""}</small><h3>${esc(head)}</h3><p>${esc(rest)}</p></div>`), bar);
+      body.replaceChildren(node(`<div><small>${i + 1} of ${items.length}${it.why ? " · " + esc(it.why) : ""}</small><h3>${esc(head)}</h3><p>${esc(rest)}</p><p class="vg-hq-rest">What should happen to this task?</p></div>`), bar);
       skip.focus();
     };
     d.box.addEventListener("keydown", e => { const b = body.querySelector(`[data-n="${e.key}"]`); if (b) { e.preventDefault(); b.click(); } });

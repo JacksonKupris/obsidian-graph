@@ -58,7 +58,7 @@ assert.strictEqual(S.shiftDay("2026-03-01", -1), "2026-02-28"); assert.strictEqu
 
   // ---- no copy comes back. Each pattern must find shared.js's own, or this guard couldn't fail.
   const walk = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith(".js") ? [path.join(d, e.name)] : []);
-  const COPIES = [["HTML escaping", /["']&amp;["']/], ["regex escaping", /\.replace\(\/\[\.\*\+\?\^/], ["starting a worker", /new Worker\(/], ["taking a path apart", /\.split\("\/"\)\.pop\(\)/], ["the length of a day", /\b864e5\b/], ["padding to two digits", /padStart\(2, "0"\)/], ["a local noon", /new Date\([^)]*"T12:00(:00)?"\)/], ["a link's alias", /\/\\\[\\\[\(\?:\[\^\\\]\|\]\*\\\|\)\?/], ["plural", /\$\{n === 1 \? /]];
+  const COPIES = [["HTML escaping", /["']&amp;["']/], ["regex escaping", /\.replace\(\/\[\.\*\+\?\^/], ["starting a worker", /new Worker\(/], ["taking a path apart", /\.split\("\/"\)\.pop\(\)/], ["the length of a day", /\b864e5\b/], ["padding to two digits", /padStart\(2, "0"\)/], ["a local noon", /new Date\([^)]*"T12:00(:00)?"\)/], ["a link's alias", /\/\\\[\\\[\((\?:)?\[\^\\\]\|\]\*\\\|\)\?/], ["plural", /\$\{n === 1 \? /]];
   const shared = path.join(SRC, "core", "shared.js");
   for (const [what, rx] of COPIES) {
     assert.ok(rx.test(fs.readFileSync(shared, "utf8")), `the guard for ${what} doesn't match the shared copy, so it can't catch another`);

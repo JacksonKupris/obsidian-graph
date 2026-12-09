@@ -8,21 +8,26 @@
     const kinds = [["", "All", () => true], ["approval", "Needs approval", waitingOn], ["stale", "Not edited in 3 weeks", quietDays]];
     const bar = filters(kinds.map(([k, label, test]) => [`${label} ${all.filter(test).length}`, workOnly === k, () => { workOnly = k; render(); }]));
     main.append(bar);
-    if (missing.length && api.setProjectNext) main.append(tools(button(`Set next steps (${missing.length})`, () => nextSteps(missing), { key: "nextsteps" })));
+    if (missing.length && api.setProjectNext) main.append(tools(button(`Add ${plural(missing.length, "missing next step")}`, () => nextSteps(missing), { key: "nextsteps" })));
     const shown = all.filter(kinds.find(k => k[0] === workOnly)[2]);
-    const line = p => row(p, { pill: p.state, sub: p.next ? `Next: ${p.next}` : p.summary || "", right: waitingOn(p) ? waitedWords(p) : age(p) === null ? "" : `edited ${agoWords(age(p))}` });
+    const lanePill = p => (layout === "front" && !workOnly && /^(in progress|testing)$/.test(p.state) ? "" : p.state);
+    const line = p => row(p, { pill: lanePill(p), sub: p.next ? `Next: ${p.next}` : p.summary || "", right: waitingOn(p) ? waitedWords(p) : age(p) === null ? "" : `edited ${agoWords(age(p))}` });
     if (!shown.length) main.append(empty("Nothing here. ", workOnly || systemOnly ? ["Show all", () => { workOnly = ""; systemOnly = ""; render(); }] : ["Go to Today", () => setScreen("today")]));
     const waiting = shown.filter(waitingOn), rest = shown.filter(p => !waitingOn(p)), quiet = workOnly ? [] : rest.filter(p => age(p) > 90);
     if (waiting.length && !(layout === "front" && !workOnly)) main.append(heading("Needs approval", waiting.length), ...waiting.map(line));
     const going = rest.filter(p => !quiet.includes(p));
     if (layout === "front" && !workOnly) {
       // by stage instead of by system: what waits, what is being built, what is being checked
-      const testing = p => /test/.test(p.status), recent = list => list.sort((a, b) => (age(b) ?? -1) - (age(a) ?? -1));
+      const testing = p => /test/.test(p.status), recent = list => list.sort((a, b) => (age(a) ?? 999) - (age(b) ?? 999));
       const lanes = [["Waiting on approval", waiting], ["In progress", going.filter(p => !testing(p))], ["Testing", going.filter(testing)]];
       const board = columns(lanes.map(([name, list], n) => [name, list.length ? (n ? recent(list) : longestFirst(list)).map(line) : [node('<p class="vg-hq-rest">Nothing here.</p>')]]));
       [...board.children].forEach(c => c.classList.add("vg-hq-sheet"));
       main.append(board);
     }
     else group(going).forEach(([area, items]) => main.append(heading(area || "Other", items.length), ...items.sort((a, b) => (age(a) ?? 999) - (age(b) ?? 999)).map(line)));
-    if (quiet.length) main.append(fold("quiet", `Quiet for 3 months (${quiet.length})`, quiet.map(line)));
+    if (quiet.length) {
+      const box = fold("quiet", `Not edited for 3 months (${quiet.length})`, quiet.map(line));
+      if (layout === "front") box.classList.add("vg-hq-sheet");
+      main.append(box);
+    }
   };

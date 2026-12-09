@@ -25,7 +25,7 @@
   const parts = () => ({ mine: todays().filter(inSystem), done: doneRows().filter(x => x.day === day()), pile: carried(), picks: suggestions() });
   const mineRows = p => (p.mine.length ? p.mine.map(it => taskRow(it, { chip: true })) : [empty("Nothing chosen yet. ", ["Add a task", openAdd])]);
   const pickRows = p => p.picks.map(({ it, why }, n) => taskRow(it, { sub: why, first: !n && !p.quiet, action: api.hqFocus ? ["+ Today", () => choose(it, true)] : undefined }));
-  const doneFold = p => (p.done.length ? [fold("done", `Done today (${p.done.length})`, p.done.map(doneRow))] : []);
+  const doneFold = p => (p.done.length ? [fold("done", layout === "front" ? `List all ${p.done.length}` : `Done today (${p.done.length})`, p.done.map(doneRow))] : []);
   // the backlog is one line: clear a few now. Everything else about it waits behind "More".
   const CLEAR = 10;
   const clearSome = pile => review(reviewOrder(pile).slice(0, CLEAR), "Older tasks");
@@ -33,10 +33,10 @@
     if (!pile.length) return [];
     const old = pile.filter(it => it.age > 30), oldUrgent = old.filter(urgent), oldOther = old.filter(it => !urgent(it));
     const card = node(`<div class="vg-hq-plan"><p><b>${plural(pile.length, "older task")}</b></p></div>`), more = [];
-    card.append(button(`Clear ${Math.min(CLEAR, pile.length)}`, () => clearSome(pile), { key: "review" }));
+    card.append(button(`Review ${Math.min(CLEAR, pile.length)}`, () => clearSome(pile), { key: "review" }));
     if (oldUrgent.length) more.push(button(`Check ${plural(oldUrgent.length, "old urgent one")}`, () => review(oldUrgent, "Old and urgent"), { link: true, key: "oldurgent" }));
     if (oldOther.length && api.hqMark) more.push(button(`Set aside ${plural(oldOther.length, "other old one")}`, () => setAside(oldOther), { link: true, key: "setaside" }));
-    more.push(...group(pile).map(([area, items]) => fold("pile" + area, `${area || "Other"} (${items.length})`, items.map(it => taskRow(it, { right: agoWords(it.age) })))));
+    more.push(...group(pile).map(([area, items]) => fold("pile" + area, `${area || "Other"} (${items.length})`, [...items].sort((a, b) => a.age - b.age).map(it => taskRow(it, { right: agoWords(it.age) })))));
     card.append(fold("pilemore", "More", more));
     return [card];
   }
@@ -51,9 +51,10 @@
   // ---- Front page: what to do first, what else is on today, and how the day is going, side by side
   const sheet = (kids, cls) => { const s = node(`<div class="vg-hq-sheet${cls ? " " + cls : ""}"></div>`); s.append(...kids); return s; };
   const kick = (text, extra) => { const k = heading(text); k.classList.add("vg-hq-kick"); if (extra) k.append(extra); return k; };
-  const weight = it => (it.urgent ? 8 : 0) + SIGNALS.reduce((n, s) => n + (s[0].test(it.title) ? s[1] : 0), 0);
+  const weight = it => (it.urgent ? 8 : 0) - (MACHINE.test(it.title) ? 10 : 0) + SIGNALS.reduce((n, s) => n + (s[0].test(it.title) ? s[1] : 0), 0);
   const firstOf = mine => mine.find(isChosen) || [...mine].sort((a, b) => weight(b) - weight(a))[0];
   const reasonFor = it => (isChosen(it) ? "you chose it" : it.urgent ? "marked urgent" : (SIGNALS.find(s => s[0].test(it.title)) || [])[2] || (it.kind === "task" ? "top of today's list" : "suggested"));
+  const oneWhy = picks => (picks.every(x => x.why === picks[0].why) ? picks[0].why : "");
   function leadSheet(it, p) {
     if (!it) return sheet([kick("Today"), empty("Nothing left on today's list. ", ["Add a task", openAdd])], "vg-hq-lead");
     const all = actionsFor(it).filter(a => a[0] !== "Do this first"), lead = row(it, { chip: true }), bar = node('<div class="vg-hq-acts"></div>');
@@ -86,9 +87,9 @@
       const side = sideLists(), grid = node('<div class="vg-hq-front"></div>');
       const column = (...kids) => { const c = node('<div class="vg-hq-column"></div>'); c.append(...kids.filter(Boolean)); return c; };
       grid.append(
-        column(leadSheet(lead, p), lastDaySheet()),
-        column(place("today", [sheet(also, "vg-hq-also")]), (picks.length || p.pile.length) && sheet([...(picks.length ? [kick("Plan today"), ...pickRows({ picks, quiet: true })] : []), ...pileParts(p.pile)])),
-        column(place("done", [totalSheet(p)]), newsSheet(), side.length && sheet(side), onThisDay()));
+        column(leadSheet(lead, p), side.length && sheet(side, "vg-hq-waitbox"), lastDaySheet()),
+        column(place("today", [sheet(also, "vg-hq-also")]), (picks.length || p.pile.length) && sheet([...(picks.length ? [kick("Plan today", oneWhy(picks) && node(`<small>${esc(oneWhy(picks))}</small>`)), ...pickRows({ picks: oneWhy(picks) ? picks.map(x => ({ ...x, why: "" })) : picks, quiet: true })] : [kick("Backlog")]), ...pileParts(p.pile)], "vg-hq-planbox")),
+        column(place("done", [totalSheet(p)]), newsSheet(), onThisDay()));
       return [grid];
     },
     list: p => [place("today", [heading("Today", p.mine.length), ...mineRows(p)]), place("done", doneFold(p)), ...planned(p)],
@@ -117,12 +118,12 @@
   // how much of a 9 to 5 is left
   function workday() {
     const t = now(), h = t.getHours() + t.getMinutes() / 60, left = Math.round((17 - Math.max(9, h)) * 60);
-    return meter((h - 9) / 8, left > 0 ? `${Math.floor(left / 60)}h ${left % 60}m of the workday left` : "The workday is over");
+    return left > 0 ? meter((h - 9) / 8, `${Math.floor(left / 60)}h ${left % 60}m of the workday left`) : null;
   }
   SCREEN.today = main => {
     const p = parts(), hour = now().getHours();
     const front = layout === "front", date = now().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-    main.append(title(hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening", front ? `${date} · ${p.done.length} done, ${p.mine.length} to go` : `${date} · ${plural(p.done.length, "thing")} done so far`));
+    main.append(title(hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening", front ? `${date} · ${p.done.length} done${p.done.filter(workNews).length < p.done.length ? ` (${p.done.filter(workNews).length} work)` : ""}, ${p.mine.length} to go` : `${date} · ${plural(p.done.length, "thing")} done so far`));
     if (front) main.lastElementChild.append(...[workday(), weatherCard()].filter(Boolean));
     if (front) main.append(dayTools());
     main.append(...DRAW[layout](p));

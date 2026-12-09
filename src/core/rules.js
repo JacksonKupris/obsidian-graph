@@ -690,7 +690,7 @@ const VGRules = (() => {
         hq.projects.push({ path: f.path, name, kind: PROJECT_TYPES[projectType(fm)], title: codeNameWords(titleOf(f.text, f.path).replace(/^(Scope of Work|User Story)\s*[—–:-]\s*/i, "")),
         status: String(fm.status || "").toLowerCase(), group: statusGroup(fm.status), summary: scopeSummary(f.text), estimate: scopeEstimate(f.text), created: String(fm.created || ""), approver: plainTask(fm.approver || fm.waiting_on || ""),
         tags, systems, tasks, chunks: recallChunks(f.text), parents: references(fm.parent || fm["Parent task"]), related: references(fm.related),
-        updated: String(fm.updated || fm.modified || fm.created || ""), next: plainTask(fm.next || "") });
+        updated: String(fm.updated || fm.modified || fm.created || ""), next: stepOf(fm.next) });
       }
       else if (kind === "inbox") hq.inbox.push({ path: f.path, name, title: titleOf(f.text, f.path), status: String(fm.status || "").toLowerCase() });
       else if (kind === "backlog") tasksIn(f.text).filter(t => t.mark === " ").forEach(t => hq.backlog.push({ path: f.path, ...t }));
@@ -756,6 +756,8 @@ const VGRules = (() => {
   }
   // The projects (scopes of work, project notes, user stories): kind, status group, summary, estimate, the days the
   // dailies named it, active decisions
+  // a project's next step: the note's `next`, unless that only names a stage ("Done", "To do") and says nothing to do
+  function stepOf(text) { const step = plainTask(text || ""); return /^(done|to ?-?do|testing|in progress|backlog)\.?$/i.test(step.trim()) ? "" : step; }
   function hqProjects(data) {
     const hq = (data && data.hq) || {}, decisions = (hq.decisions || []).filter(d => d.status === "active");
     return (hq.projects || []).map(s => ({ ...s, decisions: decisions.filter(d => d.project && (d.project.includes(s.name) || d.project.toLowerCase().includes(s.title.toLowerCase()))) }));

@@ -35,7 +35,7 @@
   // a long task line: the part before the first stop is the title, the rest is detail
   const split = text => { const words = String(text).replace(/^(Security advisory|Dependabot weekly):\s*/, ""), m = words.match(/^(.{12,72}?)(?:[.;:] | - | — )(.+)$/); return m ? [m[1], m[2]] : [words, ""]; };
   // someone else's headline is shown whole; our own long lines are a title and the rest
-  const nameOf = item => (item.kind === "news" ? [item.title, ""] : split(item.title));
+  const nameOf = item => (item.kind === "news" || item.kind === "project" ? [item.title, ""] : split(item.title));
   function filters(list) { const bar = node('<div class="vg-hq-filters"></div>'); list.forEach(([label, on, run]) => bar.append(button(label, run, { on, key: `filter|${label.replace(/ \d+$/, "")}` }))); return bar; }
   // things to do about a list, apart from the filters that narrow it
   const tools = (...buttons) => { const bar = node('<div class="vg-hq-tools"></div>'); bar.append(...buttons.filter(Boolean)); return bar; };
@@ -57,6 +57,7 @@
     s.onchange = () => pick(s.value);
     return s;
   }
+  const labelled = s => { const l = node(`<label class="vg-hq-labelled"><small>${esc(s.dataset.key)}</small></label>`); l.append(s); return l; };
   // ---- drag a row onto a place, with a mouse. Pointer events, not the browser's drag and drop. Nothing shows until a
   // drag starts; a finger scrolls as usual and uses the row's actions instead.
   const zone = (box, drop) => { box.classList.add("vg-hq-zone"); box.vgDrop = drop; return box; };
@@ -88,7 +89,7 @@
   // one row for everything. o: sub, right, pill, tick (a task's circle), action [label, run], chip
   function row(item, o = {}) {
     const [head, rest] = nameOf(item), sub = o.sub === undefined ? rest : o.sub;
-    const r = node(`<div class="vg-hq-item${sel && sel.key === item.key ? " is-sel" : ""}" role="button" tabindex="0" aria-expanded="${!!(sel && sel.key === item.key)}" data-key="${esc(item.key)}" aria-label="${esc([head, sub, o.pill, o.right].filter(Boolean).join(", "))}">
+    const r = node(`<div class="vg-hq-item${sel && sel.key === item.key ? " is-sel" : ""}${item.kind === "done" ? " is-done" : ""}" role="button" tabindex="0" aria-expanded="${!!(sel && sel.key === item.key)}" data-key="${esc(item.key)}" aria-label="${esc([head, sub, o.pill, o.right].filter(Boolean).join(", "))}">
       ${o.tick ? `<button type="button" class="vg-hq-tick" aria-label="Done: ${esc(head)}"></button>` : ""}
       <span class="vg-hq-text"><span class="vg-hq-a">${esc(head)}</span>${sub ? `<span class="vg-hq-b">${esc(sub)}</span>` : ""}</span>
       ${o.pill ? `<span class="vg-hq-pill is-${esc(o.pill.split(/[ -]/)[0])}">${esc(o.pill)}</span>` : ""}${o.chip ? chip(areaOf(item)) : ""}${o.right ? `<em>${esc(o.right)}</em>` : ""}</div>`);

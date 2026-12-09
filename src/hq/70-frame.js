@@ -12,7 +12,10 @@
   drawHistory();
   const nav = el.querySelector(".vg-hq-nav"), main = el.querySelector(".vg-hq-main"), panel = el.querySelector(".vg-hq-panel"), search = el.querySelector(".vg-hq-search"), menu = el.querySelector(".vg-hq-menu");
   const openJournal = () => api.openDaily(day());
-  const narrow = () => el.clientWidth > 0 && el.clientWidth <= 900;
+  // HQ measures its own pane, which Obsidian's sidebars narrow. The front page stays a desktop page down to 640 (a
+  // phone is always narrower); between that and 900 the panel lies over it
+  const narrow = () => el.clientWidth > 0 && el.clientWidth <= (layout === "front" && !opts.mobile ? 640 : 900);
+  const snug = () => !narrow() && el.clientWidth > 0 && el.clientWidth <= (layout === "front" ? 1130 : 900);
   const byKey = key => (key ? [...el.querySelectorAll("[data-key]")].find(x => x.dataset.key === key) : null);
   // the screen is redrawn whole: whatever had the keyboard keeps it, or the row that took its place does
   function refocus(key, index = -1) {
@@ -29,14 +32,14 @@
     compute(); drawHistory();
     const had = document.activeElement, inside = !!had && el.contains(had) && had !== search && !had.closest(".vg-hq-dialog");
     const key = inside && had.dataset ? had.dataset.key : "", index = inside ? [...main.querySelectorAll(".vg-hq-item")].indexOf(had.closest(".vg-hq-item")) : -1, scroll = main.scrollTop;
-    el.classList.toggle("is-narrow", narrow()); el.dataset.screen = cur; el.dataset.layout = cur === "today" ? layout : ""; el.classList.toggle("is-front", layout === "front");
+    el.classList.toggle("is-narrow", narrow()); el.classList.toggle("is-snug", snug()); el.dataset.screen = cur; el.dataset.layout = cur === "today" ? layout : ""; el.classList.toggle("is-front", layout === "front");
     nav.replaceChildren(node('<div class="vg-hq-brand">Vault HQ</div>'));
     SCREENS.forEach(([id, label, glyph]) => {
       const count = id === "today" ? todays().length : id === "work" ? live().length : 0;
       const b = button("", () => setScreen(id), { link: true, on: cur === id, key: `screen|${id}` });
       b.dataset.screen = id; b.innerHTML = `${icon(glyph)}<span>${esc(label)}</span>${count ? `<small>${count}</small>` : ""}`; nav.append(b);
     });
-    if (api.openDaily) { const b = button("", openJournal, { link: true, key: "journal" }); b.innerHTML = `${icon("journal")}<span>Today's journal</span>`; nav.append(b); }
+    if (api.openDaily) { const b = button("", openJournal, { link: true, key: "journal" }); b.innerHTML = `${icon("journal")}<span><i class="vg-hq-wide">Today's </i>journal</span>`; nav.append(b); }
     const systems = node('<div class="vg-hq-systems"><h5>Systems</h5></div>');
     systemNames().sort().forEach(s => systems.append(button(s, () => { systemOnly = systemOnly === s ? "" : s; sel = null; folds.delete("systems"); render(); }, { link: true, on: systemOnly === s, key: `system|${s}` })));
     // across the top there is no room for a list: the systems fold away behind one word
@@ -49,7 +52,7 @@
     drawPanel(page);
     main.scrollTop = scroll;
     // a panel over the whole page takes the page out of the keyboard's reach
-    const covers = !!sel && narrow(); nav.inert = covers; el.querySelector(".vg-hq-col").inert = covers;
+    const covers = !!sel && (narrow() || snug()); nav.inert = covers; el.querySelector(".vg-hq-col").inert = covers;
     if (inside && (!had.isConnected || document.activeElement === document.body)) refocus(key, index);
   }
   function drawPanel(page) {
@@ -119,7 +122,7 @@
       list.forEach(([name, act]) => {
         const pick = () => { leave(); act(); };
         const b = button(name, pick, { link: true }); b.id = `vg-hq-opt${choices.length}`; b.tabIndex = -1; b.setAttribute("role", "option"); b.onmousedown = e => e.preventDefault(); menu.append(b);
-        if (match < 0 && label !== "Add") match = choices.length;
+        if (match < 0 && label !== "Add" && !adding) match = choices.length;
         choices.push([b, pick]);
       });
     });
@@ -160,7 +163,7 @@
     if (/^[123]$/.test(k) && !sel) { e.preventDefault(); return setScreen(SCREENS[+k - 1][0]); }
     const a = sel && actionsFor(sel).find(x => x[1] === k); if (a) { e.preventDefault(); a[2](); }
   });
-  const watch = typeof ResizeObserver === "function" ? new ResizeObserver(() => { if (el.classList.contains("is-narrow") !== narrow()) render(); }) : null;
+  const watch = typeof ResizeObserver === "function" ? new ResizeObserver(() => { if (el.classList.contains("is-narrow") !== narrow() || el.classList.contains("is-snug") !== snug()) render(); }) : null;
   if (watch) watch.observe(el);
   render();
   // the keys work as soon as HQ is open, unless something else already has the keyboard
