@@ -50,6 +50,9 @@
   const planned = p => [...(p.picks.length ? [heading("Pick for today"), ...pickRows(p)] : []), ...pileParts(p.pile)];
   // ---- Front page: what to do first, what else is on today, and how the day is going, side by side
   const sheet = (kids, cls) => { const s = node(`<div class="vg-hq-sheet${cls ? " " + cls : ""}"></div>`); s.append(...kids); return s; };
+  // a card's heading: round marker, name, count, and one action ("Review all") at the right
+  const cardHead = (glyph, tone, text, count, action) => { const k = heading(text, count); k.classList.add("vg-hq-kick"); k.insertAdjacentHTML("afterbegin", badge(glyph, tone)); if (action) k.append(action); return k; };
+  const reviewAll = (items, label) => (items.length > 1 ? button(`Review all ${items.length}`, () => review(items, label), { key: `reviewall|${label}` }) : null);
   const kick = (text, extra) => { const k = heading(text); k.classList.add("vg-hq-kick"); if (extra) k.append(extra); return k; };
   const weight = it => (it.urgent ? 8 : 0) - (MACHINE.test(it.title) ? 10 : 0) + SIGNALS.reduce((n, s) => n + (s[0].test(it.title) ? s[1] : 0), 0);
   const firstOf = mine => mine.find(isChosen) || [...mine].sort((a, b) => weight(b) - weight(a))[0];
@@ -79,12 +82,12 @@
   const DRAW = {
     front: p => {
       const lead = firstOf(p.mine) || (p.picks[0] || {}).it, rest = p.mine.filter(x => x !== lead), picks = p.picks.filter(x => x.it !== lead);
-      const also = [kick("Also today"), ...(rest.length ? rest.map(it => orderable(taskRow(it, { chip: true }), it)) : [node('<p class="vg-hq-rest">Nothing else.</p>')]), button("+ Add a task", openAdd, { link: true, key: "frontadd" })];
+      const also = [cardHead("→", "plain", "Also today", rest.length), ...(rest.length ? rest.map(it => orderable(taskRow(it, { chip: true }), it)) : [node('<p class="vg-hq-rest">Nothing else.</p>')]), button("+ Add a task", openAdd, { link: true, key: "frontadd" })];
       const side = sideLists(), grid = node('<div class="vg-hq-front"></div>'), cards = node('<div class="vg-hq-cards"></div>');
       const column = (...kids) => { const c = node('<div class="vg-hq-column"></div>'); c.append(...kids.filter(Boolean)); return c; };
       grid.append(column(leadSheet(lead, p), place("today", [sheet(also, "vg-hq-also")])), column(newsSheet()));
       cards.append(...[
-        (picks.length || p.pile.length) && sheet([...(picks.length ? [kick("Pick for today", oneWhy(picks) && node(`<small>${esc(oneWhy(picks))}</small>`)), ...pickRows({ picks: oneWhy(picks) ? picks.map(x => ({ ...x, why: "" })) : picks, quiet: true })] : [kick("Backlog")]), ...pileParts(p.pile)], "vg-hq-planbox"),
+        (picks.length || p.pile.length) && sheet([...(picks.length ? [cardHead("+", "plain", "Pick for today", picks.length, reviewAll(picks.map(x => x.it), "Pick for today")), ...(oneWhy(picks) ? [node(`<p class="vg-hq-rest">${esc(oneWhy(picks))}</p>`)] : []), ...pickRows({ picks: oneWhy(picks) ? picks.map(x => ({ ...x, why: "" })) : picks, quiet: true })] : [kick("Backlog")]), ...pileParts(p.pile)], "vg-hq-planbox"),
         side.needs && sheet([side.needs], "vg-hq-needsbox"), side.length && sheet(side, "vg-hq-waitbox")].filter(Boolean));
       if (!grid.lastElementChild.childElementCount) grid.lastElementChild.remove();
       return [grid, cards];
@@ -152,7 +155,7 @@
   function sideLists() {
     const out = [], wait = layout === "day" ? [] : longestFirst(projects().filter(x => waitingOn(x) && inSystem(x))), needs = LIST.filter(it => it.group === "needs" && it.kind !== "approval" && inSystem(it));
     if (wait.length) {
-      out.push(heading("Waiting on approval", wait.length), ...wait.slice(0, 3).map(approvalRow), ...allApprovals(wait.length));
+      out.push(cardHead("?", "warn", "Waiting on approval", wait.length, reviewAll(wait.map(asItem), "Waiting on approval")), ...wait.slice(0, 3).map(approvalRow), ...allApprovals(wait.length));
     }
     if (needs.length) {
       // grouped by what you do with them. A dated series ("Backlog Reconciliation 2026-12-04") shows its newest first

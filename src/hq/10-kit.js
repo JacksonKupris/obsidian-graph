@@ -15,6 +15,8 @@
     return b;
   }
   const heading = (text, count) => node(`<h2 class="vg-hq-h2">${esc(text)}${count === undefined ? "" : ` <small>${count}</small>`}</h2>`);
+  // a small coloured circle with one character centred in it. tone: plain, warn, danger
+  const badge = (glyph, tone) => `<i class="vg-hq-badge is-${tone}" aria-hidden="true">${esc(glyph)}</i>`;
   const title = (name, sub) => node(`<div class="vg-hq-title"><h1>${esc(name)}</h1><p>${esc(sub)}</p></div>`);
   const empty = (text, next) => { const d = node(`<div class="vg-hq-empty">${esc(text)}</div>`); if (next) d.append(button(next[0], next[1], { link: true, key: "next" })); return d; };
   // a thin bar filled to a share of one, with what it measures beside it
