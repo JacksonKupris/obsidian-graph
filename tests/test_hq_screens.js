@@ -88,14 +88,14 @@ const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open
       }
       // a project change stays on screen: approve one, and write a next step on another
       await ev(`window.vaultHQ.setScreen("work")`);
-      const counts = () => ev(`[...document.querySelectorAll(".vg-hq-main .vg-hq-filters button")].map(b => b.textContent).find(x => x.startsWith("Needs approval"))`);
+      const counts = () => ev(`[...document.querySelectorAll(".vg-hq-main .vg-hq-filters button")].map(b => b.textContent).find(x => x.startsWith("Waiting on approval"))`);
       const act = label => ev(`(() => { const b = [...document.querySelectorAll(".vg-hq-panel .vg-hq-acts button")].find(x => x.textContent === ${JSON.stringify(label)}); if (!b) return 0; b.click(); return 1; })()`);
       const before = await counts(), n = +before.split(" ").pop();
       assert(n > 0, "the page has no project waiting for approval to try");
       await ev(`document.querySelector(".vg-hq-main .vg-hq-pill.is-proposed, .vg-hq-main .vg-hq-pill.is-pending").closest(".vg-hq-item").click()`);
       assert(await act("Mark approved"), `${where}: no Approve action`);
       await sleep(150);
-      assert.strictEqual(await counts(), `Needs approval ${n - 1}`, `${where}: the approved project went back to waiting`);
+      assert.strictEqual(await counts(), `Waiting on approval ${n - 1}`, `${where}: the approved project went back to waiting`);
       await ev(`document.querySelector(".vg-hq-toast [data-undo]").click()`); await sleep(150);
       assert.strictEqual(await counts(), before, `${where}: Undo did not put it back`);
       await ev(`[...document.querySelectorAll(".vg-hq-main .vg-hq-pill.is-in")][0].closest(".vg-hq-item").click()`);

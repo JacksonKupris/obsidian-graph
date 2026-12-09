@@ -42,6 +42,7 @@
     if (it.kind === "project") return [...projectActions(it), ...(open ? [open] : [])];
     if (it.kind === "done") return [...(api.setTaskStatus ? [["Reopen", "r", () => settle(it.key, VGActions.runRow({ path: it.path, line: it.line, text: it.text }, " ", c))]] : []), ...(open ? [open] : [])];
     if (VGActions.todayWhen(it, c)) out.push([VGActions.todayLabel(it), "d", () => run(it, "main")]);
+    if (WORK.has(it.kind) && layout === "front") out.push(["Focus", "f", () => focusOn(it)]);
     if (WORK.has(it.kind) && it.kind !== "task" && api.hqFocus) out.push(isChosen(it) ? ["Not today", "t", () => choose(it, false)] : ["Do today", "t", () => choose(it, true)]);
     if (WORK.has(it.kind) && api.planLine) out.push(["Add to tomorrow's plan", "", async () => { const ok = await api.planLine(VGRules.plainTask(it.text || it.title)); toast(ok ? "In tomorrow's plan" : "Couldn't find that heading in the standup", null, !ok); }]);
     if (WORK.has(it.kind) && api.hqMark) out.push(["Someday", "s", () => mark(it, SOMEDAY, "Moved to Someday")]);

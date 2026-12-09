@@ -1,7 +1,7 @@
   // ---- the frame: nav, the one command box, the panel, keys, and the handle the plugin holds
   el.className = "vg-hq" + (opts.mobile ? " is-mobile" : "");
   el.innerHTML = `<nav class="vg-hq-nav" aria-label="Vault HQ"></nav>
-    <div class="vg-hq-col"><header class="vg-hq-top"><span class="vg-hq-hist"></span><div class="vg-hq-box"><input class="vg-hq-search" type="search" placeholder="Add a task, search, or jump…" aria-label="Add a task, or search" role="combobox" aria-expanded="false"><div class="vg-hq-menu" role="listbox" hidden></div></div></header>
+    <div class="vg-hq-col"><header class="vg-hq-top"><span class="vg-hq-hist"></span><div class="vg-hq-box"><input class="vg-hq-search" type="search" aria-controls="vg-hq-menu" placeholder="Add a task, search, or jump…" aria-label="Add a task, or search" role="combobox" aria-expanded="false"><div class="vg-hq-menu" id="vg-hq-menu" role="listbox" hidden></div></div></header>
     <div class="vg-hq-main" tabindex="-1"></div></div><aside class="vg-hq-panel"></aside>`;
   root.appendChild(el); el.appendChild(toastEl);
   const hist = el.querySelector(".vg-hq-hist");
@@ -26,7 +26,7 @@
     if (same) return same.focus({ preventScroll: true });
     if (sel) return panel.querySelector("h3").focus({ preventScroll: true });
     const rows = main.querySelectorAll(".vg-hq-item");
-    if (index >= 0 && rows.length) rows[Math.min(index, rows.length - 1)].focus({ preventScroll: true }); else main.focus({ preventScroll: true });
+    if (index >= 0 && rows.length) rows[Math.min(index, rows.length - 1)].focus({ preventScroll: true }); else (main.querySelector(".vg-hq-leadrow") || main).focus({ preventScroll: true });
   }
   function render() {
     compute(); drawHistory();
@@ -64,6 +64,7 @@
       return;
     }
     const it = sel, [head, rest] = nameOf(it);
+    panel.setAttribute("aria-label", head);
     panel.classList.add("is-open");
     panel.append(button("Close", () => select(null), { link: true, key: "close" }), node(`<h3 tabindex="-1">${esc(head)}</h3>`));
     if (rest) panel.append(node(`<p class="vg-hq-rest">${esc(rest)}</p>`));
@@ -154,7 +155,7 @@
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches("input, textarea, select")) return;
     if (k === "/") { e.preventDefault(); return openPalette(); }
     if (k === "?") { e.preventDefault(); openPalette(); search.value = "?"; return drawMenu(); }
-    if (["arrowdown", "arrowup", "j", "k"].includes(k)) { e.preventDefault(); return walk(k === "arrowdown" || k === "j" ? 1 : -1); }
+    if (["arrowdown", "arrowup", "j", "k"].includes(k)) { if (k.length === 1 || el.querySelector(".vg-hq-main .vg-hq-item")) { e.preventDefault(); return walk(k === "arrowdown" || k === "j" ? 1 : -1); } return; }
     if (k === "z") { e.preventDefault(); const undo = toastEl.querySelector("[data-undo]"); if (undo && !toastEl.hidden) undo.click(); else VGActions.history.press(hist.querySelector("[data-hundo]")); return; }
     if (k === "escape" && sel) { e.preventDefault(); e.stopPropagation(); return select(null); }
     if (k === "escape" && (systemOnly || dayOnly || workOnly)) { e.preventDefault(); e.stopPropagation(); systemOnly = dayOnly = workOnly = ""; return render(); }

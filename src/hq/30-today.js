@@ -65,7 +65,7 @@
       const b = button(main[0], () => (tickFor(it) ? fly(lead.querySelector(".vg-hq-a"), main[2]) : main[2]()), { primary: true, key: "lead|main" });
       b.setAttribute("aria-label", `${main[0]}: ${split(it.title)[0]}`); bar.append(b);
     }
-    if (WORK.has(it.kind)) bar.append(button("Focus", () => focusOn(it), { key: "lead|focus" }));
+    if (pick("Focus")) bar.append(button("Focus", pick("Focus")[2], { key: "lead|focus" }));
     ["Not today", "Add to tomorrow's plan", "Someday", "Cancel task"].map(pick).filter(a => a && a !== main).slice(0, 3).forEach(([label, , go]) => bar.append(button(label, go, { link: true, key: `lead|${label}` })));
     return sheet([kick("Do this first", node(`<small>${esc(reasonFor(it))}</small>`)), lead, bar], "vg-hq-lead");
   }

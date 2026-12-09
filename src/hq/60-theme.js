@@ -16,6 +16,8 @@
     const edit = button("Edit colours", openColourEditor, { link: true, key: "editcolors" }); edit.dataset.editcolors = "";
     const box = fold("custom", "Customise", [...(cur === "today" ? [labelled(picker("Layout", LAYOUTS, layout, setLayout))] : []), ...(layout === "front" ? [labelled(picker("Page", PAPERS, paper, setPaper))] : []), ...(layout !== "front" || paper === "theme" ? [theme, edit] : []), ...(layout === "front" ? worldSwitches() : [])]);
     box.classList.add("vg-hq-custom");
+    // a menu you have tabbed or clicked away from closes
+    box.addEventListener("focusout", e => { if (e.relatedTarget && !box.contains(e.relatedTarget)) { box.open = false; folds.delete("custom"); } });
     return box;
   }
   function setPalette(p) {
