@@ -172,6 +172,6 @@
     showRows: path => ctx().showRows(path),
     pickNote: (placeholder, filter) => ctx().pick(placeholder, filter),
     items() { compute(); return LIST.slice(); },
-    destroy() { unhistory(); clearTimeout(toastTimer); if (watch) watch.disconnect(); el.remove(); },
+    destroy() { closed = true; unhistory(); clearTimeout(toastTimer); if (watch) watch.disconnect(); el.remove(); },
   };
 }

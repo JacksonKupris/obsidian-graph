@@ -14,7 +14,7 @@
   function customise() {
     const theme = picker("Theme", VGShared.PALETTES, VGShared.PALETTES.find(p => VGShared.paletteIs(paletteNow(), p[0]))[0], setPalette); theme.dataset.palette = ""; theme.title = "Colour theme";
     const edit = button("Edit colours", openColourEditor, { link: true, key: "editcolors" }); edit.dataset.editcolors = "";
-    const box = fold("custom", "Customise", [...(cur === "today" ? [picker("Layout", LAYOUTS, layout, setLayout)] : []), ...(layout === "front" ? [picker("Page", PAPERS, paper, setPaper)] : []), theme, edit]);
+    const box = fold("custom", "Customise", [...(cur === "today" ? [picker("Layout", LAYOUTS, layout, setLayout)] : []), ...(layout === "front" ? [picker("Page", PAPERS, paper, setPaper)] : []), theme, edit, ...(layout === "front" ? worldSwitches() : [])]);
     box.classList.add("vg-hq-custom");
     return box;
   }

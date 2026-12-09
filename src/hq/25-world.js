@@ -1,0 +1,130 @@
+  // ---- the world outside the vault, on the front page: headlines and the weather. Both are fetched by the host
+  // (api.fetchText), because a page may not read other sites itself. Nothing about the vault or the person is sent:
+  // a feed is a plain GET, and the weather service gets only the town that was typed here.
+  // What you chose is `world`, saved by the host; what was fetched is kept for half an hour and never saved.
+  const FEEDS = [
+    ["Ubuntu security", "Security", "https://ubuntu.com/security/notices/rss.xml", true],
+    ["AWS security", "Security", "https://aws.amazon.com/security/security-bulletins/rss/feed/", true],
+    ["Krebs on Security", "Security", "https://krebsonsecurity.com/feed/", false],
+    ["AWS databases", "Your stack", "https://aws.amazon.com/blogs/database/feed/", true],
+    ["Planet MySQL", "Your stack", "https://planet.mysql.com/rss20.xml", true],
+    ["Cloudflare changes", "Your stack", "https://developers.cloudflare.com/changelog/rss/index.xml", true],
+    ["Percona", "Your stack", "https://www.percona.com/blog/feed/", false],
+    ["Obsidian", "Your stack", "https://obsidian.md/changelog.xml", false],
+    ["Hacker News", "Reading", "https://hnrss.org/frontpage?points=150", true],
+    ["Simon Willison", "Reading", "https://simonwillison.net/atom/everything/", true],
+    ["Claude Code", "Reading", "https://github.com/anthropics/claude-code/releases.atom", false],
+  ];
+  const KINDS = ["All", "Security", "Your stack", "Reading"];
+  const FRESH_MS = 30 * 60000, WAIT_MS = 10000, HEADLINES = 6;
+  const world = Object.assign({ feeds: {}, custom: [], town: null, news: true, weather: true }, opts.world);
+  const saveWorld = () => { if (opts.onWorld) opts.onWorld(world); };
+  const fetched = new Map();   // url -> { at, items | data, failed, busy }
+  const allFeeds = () => [...FEEDS, ...world.custom.map(f => [f.name, "Reading", f.url, true])];
+  const feedOn = f => (f[2] in world.feeds ? world.feeds[f[2]] : f[3]);
+  const secure = url => /^https:\/\//i.test(String(url || ""));
+  let newsKind = "All", closed = false;
+  // one fetch per address at a time, at most every half hour, and a slow site counts as failed
+  function load(url, read) {
+    const had = fetched.get(url);
+    if (had && (had.busy || clock() - had.at < FRESH_MS)) return had;
+    const entry = Object.assign({}, had, { busy: true, at: clock() });
+    fetched.set(url, entry);
+    let timer;
+    const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error("no answer")), WAIT_MS); });
+    Promise.race([api.fetchText(url), late]).then(read).then(value => { Object.assign(entry, { value, failed: false }); }, () => { entry.failed = true; })
+      .then(() => { clearTimeout(timer); entry.busy = false; if (!closed && !el.querySelector(".vg-hq-dialog")) render(); });
+    return entry;
+  }
+  // RSS and Atom alike. Everything is read as text: a feed's markup never reaches the page
+  function readFeed(text) {
+    const doc = new DOMParser().parseFromString(text, "text/xml");
+    if (doc.querySelector("parsererror")) throw new Error("not a feed");
+    const of = (item, ...names) => { for (const n of names) { const x = item.getElementsByTagName(n)[0]; if (x && x.textContent.trim()) return x.textContent.trim(); } return ""; };
+    const plain = html => new DOMParser().parseFromString(html, "text/html").body.textContent.replace(/\s+/g, " ").trim();
+    // newest first by their own dates (not every feed lists them that way); only those kept are read in full
+    const dated = [...doc.querySelectorAll("item, entry")].map(item => ({ item, when: Date.parse(of(item, "pubDate", "updated", "published", "dc:date")) || 0 }));
+    return dated.sort((a, b) => b.when - a.when).slice(0, 15).map(({ item, when }) => {
+      const links = [...item.getElementsByTagName("link")], atom = links.find(l => l.getAttribute("href") && (l.getAttribute("rel") || "alternate") === "alternate");
+      return { title: plain(of(item, "title")), url: atom ? atom.getAttribute("href") : of(item, "link"), when, summary: plain(of(item, "description", "summary", "content")).slice(0, 400) };
+    }).filter(x => x.title && secure(x.url));
+  }
+  // the newest of each feed, then the second newest of each, so a busy feed cannot push the others out
+  function headlines(feeds) {
+    const lists = feeds.map(f => ((fetched.get(f[2]) || {}).value || []).map(x => ({ ...x, source: f[0] }))), out = [];
+    for (let i = 0; out.length < HEADLINES && lists.some(l => l[i]); i++) out.push(...lists.map(l => l[i]).filter(Boolean).sort((a, b) => b.when - a.when));
+    return out.slice(0, HEADLINES);
+  }
+  const ageWords = when => { if (!when) return ""; const h = Math.floor((now().getTime() - when) / 3600000); return h < 1 ? "just now" : h < 24 ? `${h}h ago` : agoWords(Math.floor(h / 24)); };
+  const newsItem = x => ({ key: `news|${x.url}`, kind: "news", title: x.title, url: x.url, summary: x.summary, state: x.source, area: "" });
+  const readIt = it => window.open(it.url, "_blank", "noopener");
+  async function readLater(it) {
+    try { await api.capture(`Read: ${it.title} (${it.state})`, "task"); toast("Added to today"); }
+    catch (e) { toast(`Couldn't add it: ${(e && e.message) || e}`, null, true); }
+  }
+  function newsSheet() {
+    if (!world.news || !api.fetchText) return null;
+    const on = allFeeds().filter(feedOn), shownFeeds = on.filter(f => newsKind === "All" || f[1] === newsKind);
+    on.forEach(f => load(f[2], readFeed));
+    const list = headlines(shownFeeds), busy = on.some(f => (fetched.get(f[2]) || {}).busy);
+    const lines = list.map(x => row(newsItem(x), { sub: [x.source, ageWords(x.when)].filter(Boolean).join(" · "), action: api.capture ? ["Read later", () => readLater(newsItem(x))] : undefined }));
+    const none = busy ? node('<p class="vg-hq-rest">Loading headlines…</p>') : empty(shownFeeds.length ? "Couldn't load these headlines. " : "No feeds chosen here. ", shownFeeds.length ? ["Try again", () => { shownFeeds.forEach(f => fetched.delete(f[2])); render(); }] : ["Choose feeds", chooseFeeds]);
+    const box = sheet([kick("News", button("Choose feeds", chooseFeeds, { link: true, key: "choosefeeds" })), filters(KINDS.map(k => [k, newsKind === k, () => { newsKind = k; render(); }])), ...(lines.length ? lines : [none])], "vg-hq-news");
+    return box;
+  }
+  function chooseFeeds() {
+    const list = node('<div class="vg-hq-choices"></div>');
+    const draw = () => list.replaceChildren(...allFeeds().map(f => {
+      const state = fetched.get(f[2]), b = button(`${feedOn(f) ? "✓" : "○"} ${f[0]} · ${f[1]}${feedOn(f) && state && state.failed ? " · didn't answer" : ""}`, () => { world.feeds[f[2]] = !feedOn(f); saveWorld(); draw(); list.querySelector(`[data-key="feed|${CSS.escape(f[2])}"]`).focus(); }, { link: true, key: `feed|${f[2]}` });
+      b.setAttribute("aria-pressed", String(feedOn(f)));
+      return b;
+    }));
+    draw();
+    const address = field("Add a feed: https://…"), add = button("Add", () => {
+      const url = address.value.trim();
+      if (!secure(url)) return toast("A feed address starts with https://", null, true);
+      if (!allFeeds().some(f => f[2] === url)) world.custom.push({ name: new URL(url).hostname.replace(/^www\./, ""), url });
+      address.value = ""; saveWorld(); draw();
+    });
+    const d = openDialog("Choose feeds", [list, address, footer(add, button("Close", () => d.close(), { primary: true }))], list.querySelector("button"));
+    d.box.onclosed = () => render();
+  }
+  // ---- weather (Open-Meteo, no key)
+  const SKY = [[0, "Clear"], [1, "Mostly clear"], [2, "Partly cloudy"], [3, "Cloudy"], [45, "Fog"], [51, "Drizzle"], [61, "Rain"], [71, "Snow"], [80, "Showers"], [95, "Storms"]];
+  const sky = code => [...SKY].reverse().find(s => code >= s[0])[1];
+  const fahrenheit = () => /^en-US/i.test(navigator.language || "");
+  const forecastUrl = t => `https://api.open-meteo.com/v1/forecast?latitude=${t.lat}&longitude=${t.lon}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=5&timezone=auto${fahrenheit() ? "&temperature_unit=fahrenheit" : ""}`;
+  const readForecast = text => { const d = JSON.parse(text); if (!d.current || !d.daily) throw new Error("no forecast"); return d; };
+  const deg = n => `${Math.round(n)}°`;
+  const wetWords = p => (p >= 50 ? `Rain likely (${p}%)` : p >= 20 ? `Rain possible (${p}%)` : "No rain expected");
+  function weatherCard() {
+    if (!world.weather || !api.fetchText) return null;
+    const town = world.town, got = town && load(forecastUrl(town), readForecast), w = got && got.value;
+    const b = button("", weatherDialog, { key: "weather" });
+    b.classList.add("vg-hq-weather");
+    b.innerHTML = !town ? "<span><b>Add weather</b><small>Type your town once</small></span>"
+      : !w ? `<span><b>${esc(town.name)}</b><small>${got.busy ? "Loading…" : "Weather didn't load"}</small></span>`
+        : `<span class="vg-hq-temp">${deg(w.current.temperature_2m)}</span><span><b>${sky(w.current.weather_code)}</b><small>${esc(town.name)} · ${deg(w.daily.temperature_2m_max[0])} / ${deg(w.daily.temperature_2m_min[0])}</small><small>${wetWords(w.daily.precipitation_probability_max[0])}</small></span>`;
+    return b;
+  }
+  function weatherDialog() {
+    const town = world.town, w = town && (fetched.get(forecastUrl(town)) || {}).value;
+    const days = w ? w.daily.time.map((d, i) => `<p><b>${new Date(`${d}T12:00`).toLocaleDateString("en-US", { weekday: "short" })}</b> ${sky(w.daily.weather_code[i])} · ${deg(w.daily.temperature_2m_max[i])} / ${deg(w.daily.temperature_2m_min[i])} · ${wetWords(w.daily.precipitation_probability_max[i])}</p>`).join("") : "";
+    const info = node(`<div>${days}<p class="vg-hq-rest">The town you type is sent to Open-Meteo to find its forecast.</p></div>`);
+    const name = field("Town", town ? town.name : ""), found = node('<div class="vg-hq-choices" aria-live="polite"></div>');
+    const pick = r => { world.town = { name: r.name, lat: r.latitude, lon: r.longitude }; saveWorld(); d.close(); render(); };
+    async function find() {
+      const q = name.value.trim(); if (!q) return;
+      found.replaceChildren(node('<p class="vg-hq-rest">Looking…</p>'));
+      try {
+        const got = JSON.parse(await api.fetchText(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=en&format=json`)).results || [];
+        found.replaceChildren(...(got.length ? got.map(r => button([r.name, r.admin1, r.country_code].filter(Boolean).join(", "), () => pick(r), { link: true })) : [node('<p class="vg-hq-rest">No town by that name.</p>')]));
+        const first = found.querySelector("button"); if (first) first.focus();
+      } catch (e) { found.replaceChildren(node('<p class="vg-hq-rest">Couldn\'t reach the weather service.</p>')); }
+    }
+    name.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); find(); } };
+    const remove = town && button("Remove the town", () => { world.town = null; saveWorld(); d.close(); render(); });
+    const d = openDialog("Weather", [info, name, found, footer(...[remove, button("Find", find, { primary: true }), button("Close", () => d.close())].filter(Boolean))], name);
+  }
+  // under Customise: either can be switched off, and then nothing is fetched for it
+  const worldSwitches = () => (api.fetchText ? [["news", "News"], ["weather", "Weather"]].map(([k, label]) => button(label, () => { world[k] = !world[k]; saveWorld(); render(); }, { on: world[k], key: `world|${k}` })) : []);

@@ -87,7 +87,7 @@
       grid.append(
         column(leadSheet(lead, p), lastDaySheet()),
         column(place("today", [sheet(also, "vg-hq-also")]), (picks.length || p.pile.length) && sheet([...(picks.length ? [kick("Plan today"), ...pickRows({ picks })] : []), ...pileParts(p.pile)])),
-        column(place("done", [totalSheet(p)]), side.length && sheet(side)));
+        column(place("done", [totalSheet(p)]), newsSheet(), side.length && sheet(side)));
       return [grid];
     },
     list: p => [place("today", [heading("Today", p.mine.length), ...mineRows(p)]), place("done", doneFold(p)), ...planned(p)],
@@ -122,7 +122,7 @@
     const p = parts(), hour = now().getHours();
     const front = layout === "front", date = now().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
     main.append(title(hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening", front ? `${date} · ${p.done.length} done, ${p.mine.length} to go` : `${date} · ${plural(p.done.length, "thing")} done so far`));
-    if (front) main.lastElementChild.append(workday());
+    if (front) main.lastElementChild.append(...[workday(), weatherCard()].filter(Boolean));
     main.append(...DRAW[layout](p));
     const someday = VGRules.hqPutOff(DATA, { review: STATE.review, today: day() }).filter(it => String(marks()[it.key]) === SOMEDAY);
     if (someday.length) main.append(fold("someday", `Someday (${someday.length})`, someday.map(it => row(it, { action: ["Bring back", async () => { await api.hqMark(it.key, null); relist(); render(); toast("Brought back"); }] }))));

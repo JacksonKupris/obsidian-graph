@@ -67,7 +67,7 @@ for (const file of ["hq.css", "parts.css", "view.css"]) {
   // what HQ's own view adds to them
   [...require("../build").pluginSource().matchAll(/\bapi\.([a-zA-Z]\w+) = /g)].forEach(m => real.add(m[1]));
   const hqDir = path.join(SRC, "hq"), sources = [...fs.readdirSync(hqDir).map(f => path.join(hqDir, f)), path.join(SRC, "core", "actions.js")];
-  const asked = new Set(sources.flatMap(f => [...fs.readFileSync(f, "utf8").matchAll(/\bapi\.([a-zA-Z]\w+)/g)].map(m => m[1])));
+  const asked = new Set(sources.flatMap(f => [...fs.readFileSync(f, "utf8").matchAll(/(?<![\/-])\bapi\.([a-zA-Z]\w+)/g)].map(m => m[1])));   // not the "api." of a web address
   const notActions = new Set(["call", "apply"]);
   const missing = [...asked].filter(k => !real.has(k) && !notActions.has(k));
   if (missing.length) fails.push(`HQ calls api.${missing.join(", api.")}, which the plugin doesn't provide`); }
