@@ -27,7 +27,7 @@
     const bar = filters([[7, "7 days"], [14, "14 days"], [31, "Month"]].map(([n, label]) => [label, period === n, () => { period = n; render(); }]));
     const update = shown.filter(workNews);
     main.append(bar, tools(
-      button(`Copy ${dayOnly ? "this day" : `all ${period} days`} (${update.length})`, () => copyText(weekly(update), `Copied ${plural(update.length, "line")}`), { primary: true, key: "copy" }),
+      button(`Copy ${dayOnly ? "this day" : `all ${period} days`} (${update.length})`, () => copyText(weekly(update), `Copied ${plural(update.length, "line")}`), { key: "copy" }),
       api.openStandup && button("Today's standup", () => api.openStandup(day()), { key: "standup" }),
       button("Show personal and routine", () => { routine = !routine; render(); }, { on: routine, link: true, key: "routine" })));
     const chart = dayChart(days, all, d => { dayOnly = dayOnly === d ? "" : d; render(); }, layout === "front");
