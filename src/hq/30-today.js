@@ -1,5 +1,5 @@
   // ---- Today: what you chose, what to choose from, and what is waiting on you
-  const SIGNALS = [[/fail|\bbug\b(?! report)|broken|not working|wrong|issue|error|stopp/i, 4, "mentions a fault"], [/bill|cancel|cost|payment|charge|licen[cs]e/i, 2, "mentions money"], [/security|ssl|certificate|password|mfa|backup/i, 2, "mentions security"]];
+  const SIGNALS = [[/fail|\bbug\b(?! report)|broken|not working|wrong|issue|error|stopp|does(n't| not)|won't|can't|cannot|unable/i, 4, "mentions a fault"], [/bill|cancel|cost|payment|charge|licen[cs]e/i, 2, "mentions money"], [/security|ssl|certificate|password|mfa|backup|vulnerab|\bssh\b|firewall/i, 2, "mentions security"]];
   const urgent = it => it.urgent || SIGNALS.some(s => s[0].test(it.title));
   const carried = () => LIST.filter(it => it.kind === "carried" && inSystem(it) && !isChosen(it));
   const suggestions = () => VGRules.todayPicks(LIST.filter(it => (it.kind === "plan" || it.kind === "carried" && workNews(it)) && inSystem(it) && !isChosen(it)), { day: day() });
@@ -32,7 +32,7 @@
   function pileParts(pile) {
     if (!pile.length) return [];
     const old = pile.filter(it => it.age > 30), oldUrgent = old.filter(urgent), oldOther = old.filter(it => !urgent(it));
-    const card = node(`<div class="vg-hq-plan"><p><b>${plural(pile.length, "older task")}</b></p></div>`), more = [];
+    const card = node(`<div class="vg-hq-plan"><p><b>${plural(pile.length, "older task")}</b></p>${pile.length > pile.filter(it => it.age > 30).length && pile.some(it => it.age > 30) ? `<p class="vg-hq-rest">${pile.filter(it => it.age <= 30).length} from the last 30 days, ${pile.filter(it => it.age > 30).length} older</p>` : ""}</div>`), more = [];
     card.append(button(`Review ${Math.min(CLEAR, pile.length)}`, () => clearSome(pile), { key: "review" }));
     if (oldUrgent.length) more.push(button(`Review ${plural(oldUrgent.length, "old urgent one")}`, () => review(oldUrgent, "Old and urgent"), { link: true, key: "oldurgent" }));
     if (oldOther.length && api.hqMark) more.push(button(`Move ${plural(oldOther.length, "other old one")} to Someday`, () => setAside(oldOther), { link: true, key: "setaside" }));
@@ -124,7 +124,7 @@
     if (front) main.lastElementChild.append(...[workday(), weatherCard()].filter(Boolean));
     if (front) {
       const bar = dayTools();
-      if (p.done.length) bar.append(button(`See ${p.done.length} done`, () => { routine = true; dayOnly = day(); setScreen("past"); }, { link: true, key: "donetoday" }));
+      if (p.done.length) bar.append(button("See what's done", () => { routine = true; dayOnly = day(); setScreen("past"); }, { link: true, key: "donetoday" }));
       main.append(bar);
     }
     main.append(...DRAW[layout](p));
@@ -157,9 +157,14 @@
         const seen = new Map(), newest = [], older = [];
         [...list].sort((a, b) => b.title.localeCompare(a.title)).forEach(it => { const name = it.title.replace(/\s*\d{4}-\d{2}-\d{2}$/, ""); if (seen.has(name)) { seen.get(name).n++; older.push(it); } else { const one = { it, n: 0 }; seen.set(name, one); newest.push(one); } });
         newest.sort((a, b) => list.indexOf(a.it) - list.indexOf(b.it));
-        return [...newest.map(({ it, n }) => row(it, { sub: n ? `${it.why || ""} · ${n} older` : it.why })), ...older.map(it => row(it, { sub: it.why }))];
+        const out = newest.map(({ it, n }) => row(it, { sub: n ? `${it.why || ""} · ${n} older` : it.why }));
+        if (older.length) { const f = fold("older|" + older[0].key, `Older copies (${older.length})`, older.map(it => row(it, { sub: it.why }))); f.dataset.older = ""; out.push(f); }
+        return out;
       };
-      out.needs = fold("needs", `Needs you (${needs.length})`, DO.map(([label, is]) => [label, needs.filter(is)]).filter(([, list]) => list.length).map(([label, list]) => fold("needs|" + label, `${label} (${list.length})`, rows(list))));
+      // a series counts once: its older copies are folded away under their own number
+      const once = list => new Set(list.map(it => it.title.replace(/\s*\d{4}-\d{2}-\d{2}$/, ""))).size;
+      const groups = DO.map(([label, is]) => [label, needs.filter(is)]).filter(([, list]) => list.length);
+      out.needs = fold("needs", `Needs you (${groups.reduce((n, [, list]) => n + once(list), 0)})`, groups.map(([label, list]) => fold("needs|" + label, `${label} (${once(list)})`, rows(list))));
       if (layout !== "front") out.push(out.needs);
     }
     const recent = api.openNote ? DATA.hq.recent || [] : [];

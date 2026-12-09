@@ -73,7 +73,7 @@
     if (it.next) panel.append(node(`<p><b>Next:</b> ${esc(it.next)}</p>`));
     if (it.summary) panel.append(node(`<p class="vg-hq-rest">${esc(it.summary)}</p>`));
     const make = ([label, letter, go], i) => { const b = button(label, go, { primary: !i, key: `act|${label}` }); if (letter) { b.dataset.hint = letter; b.setAttribute("aria-keyshortcuts", letter); } return b; };
-    const all = actionsFor(it), few = all.length > 4 ? 3 : all.length, acts = node('<div class="vg-hq-acts"></div>');
+    const all = actionsFor(it), few = all.length > 5 ? 4 : all.length, acts = node('<div class="vg-hq-acts"></div>');
     acts.append(...all.slice(0, few).map(make)); panel.append(acts);
     if (all.length > few) { const rest = node('<div class="vg-hq-acts"></div>'); rest.append(...all.slice(few).map((a, i) => make(a, i + 1))); panel.append(fold("moreacts", "More", [rest])); }
     if (it.path) panel.append(node(`<small class="vg-hq-src">${esc(it.path)}</small>`));
