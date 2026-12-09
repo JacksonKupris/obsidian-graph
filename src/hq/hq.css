@@ -332,5 +332,5 @@
 .vg-hq.is-narrow .vg-hq-column > .vg-hq-needsbox { order: 3; }
 .vg-hq.is-narrow .vg-hq-daylist + .vg-hq-pastside { margin-top: var(--ds-space-6); }
 /* ---- loop round 2 */
-@media (pointer: fine) { .vg-hq:not(.is-narrow):not(.is-mobile) .vg-hq-sheet .vg-hq-tick { width: 24px; height: 24px; min-height: 24px; } }
+.vg-hq:not(.is-narrow):not(.is-mobile) .vg-hq-sheet .vg-hq-tick { width: 24px; height: 24px; min-height: 24px; }
 .vg-hq .vg-hq-then .vg-hq-h2:not(.vg-hq-kick) { font-size: var(--ds-fs-sm); color: var(--hq-dim); }
