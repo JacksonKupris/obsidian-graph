@@ -15,7 +15,8 @@ const { fails, ok: check } = checks();
       await tab.ev(`(() => { const rgb = s => { const c = document.createElement("canvas").getContext("2d"); c.fillStyle = "#000"; c.fillStyle = s; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
         window.__labels = []; const f = CanvasRenderingContext2D.prototype.fillText;
         CanvasRenderingContext2D.prototype.fillText = function (t, x, y, w) { if (/^600 14px/.test(this.font)) window.__labels.push({ t: String(t), fill: rgb(this.fillStyle), bg: rgb(this.strokeStyle), a: this.globalAlpha }); return f.call(this, t, x, y, w); }; })()`);
-      await tab.ev(`${V}.openView("2d")`); await sleep(500); await tab.ev(`window.__labels = []; ${V}.drawNow()`); await sleep(300);
+      await tab.ev(`${V}.openView("2d")`); await sleep(500); // a slow machine has not placed the names yet after a fixed pause: wait for them, then check them
+      await tab.waitFor(`(window.__labels = [], ${V}.drawNow(), window.__labels.filter(l => l.a >= 0.5).length >= 3) ? 1 : 0`, 15000);
       const L = await tab.ev(`window.__labels`);
       const lit = L.filter(l => l.a >= 0.5);
       check(lit.length >= 3, `${tag}: topic names must be drawn, or this test reads nothing: ${L.length} drawn, ${lit.length} undimmed`);
