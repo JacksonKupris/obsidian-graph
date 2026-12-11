@@ -29,9 +29,9 @@ const FILES = [{ path: `${D}/2026/12-December/Journal/2026-12-08.md`, text: "## 
     check(await ev(`window.__saved[window.__saved.length - 1]`) === "all", "the choice was not handed to the host to keep");
     // the same bar sits under Projects and Finished, and w moves on to the next one
     await ev(`window.vaultHQ.setScreen("past")`); await sleep(200);
-    check(await bar() === "Work 2|Personal 1|All 3*", "Finished does not carry the same switch");
+    check(await bar() === "Work 0|Personal 0|All 0*", `Finished does not carry the switch, counting what is finished: ${await bar()}`);
     await ev(`document.querySelector(".vg-hq-main").dispatchEvent(new KeyboardEvent("keydown", { key: "w", bubbles: true }))`); await sleep(200);
-    check(await bar() === "Work 2*|Personal 1|All 3", `w did not move All on to Work: ${await bar()}`);
+    check(await bar() === "Work 0*|Personal 0|All 0", `w did not move All on to Work: ${await bar()}`);
   } catch (e) { fails.push("crashed: " + e.message); }
   await tab.close();
   finish(fails, "Work, Personal and All: the default hides personal, each side shows its own, counts follow, w cycles, the choice is kept", "scope");

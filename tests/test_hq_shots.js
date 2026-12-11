@@ -43,7 +43,6 @@ const FILES = [
         await ev(`document.fonts.ready.then(() => 1)`); await sleep(500);
         check(await ev(`document.querySelectorAll(".vg-hq-main .vg-hq-item").length > 0`), `${name}: the screen has nothing on it`);
         check(await ev(`[...document.querySelectorAll(".vg-hq-front > .vg-hq-column")].every(c => c.childElementCount > 0)`), `${name}: an empty column`);
-        check(await ev(`(() => { const a = document.querySelector(".vg-hq-pastside .vg-hq-lastday"), b = document.querySelector(".vg-hq-pastside .vg-hq-then"); return !a || !b || a.getBoundingClientRect().top < b.getBoundingClientRect().top; })()`), `${name}: Earlier is above Yesterday`);
         const shot = await tab.send("Page.captureScreenshot", { format: "png" });
         const got = shot.data || shot.result.data, file = path.join(SET, name);
         if (approve) { fs.mkdirSync(SET, { recursive: true }); fs.writeFileSync(file, Buffer.from(got, "base64")); continue; }

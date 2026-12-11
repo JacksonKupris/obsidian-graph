@@ -92,7 +92,7 @@ const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open
       const act = label => ev(`(() => { const b = [...document.querySelectorAll(".vg-hq-panel .vg-hq-acts button")].find(x => x.textContent === ${JSON.stringify(label)}); if (!b) return 0; b.click(); return 1; })()`);
       const before = await counts(), n = +before.split(" ").pop();
       assert(n > 0, "the page has no project waiting for approval to try");
-      await ev(`document.querySelector(".vg-hq-main .vg-hq-pill.is-proposed, .vg-hq-main .vg-hq-pill.is-pending").closest(".vg-hq-item").click()`);
+      await ev(`document.querySelector(".vg-hq-main .vg-hq-pill.is-proposed, .vg-hq-main .vg-hq-pill.is-pending, .vg-hq-main .vg-hq-item[aria-label*='created ']").closest(".vg-hq-item").click()`);
       assert(await act("Mark approved"), `${where}: no Approve action`);
       await sleep(150);
       assert.strictEqual(await counts(), `Waiting on approval ${n - 1}`, `${where}: the approved project went back to waiting`);

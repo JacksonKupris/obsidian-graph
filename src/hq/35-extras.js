@@ -26,8 +26,9 @@
     show(); timer = setInterval(() => { if (!d.box.isConnected) return clearInterval(timer); show(); }, 1000);
   }
 
-  // how many open things each side holds, so the switch says what is behind the other one
-  const scopeCounts = () => { const open = LIST.filter(it => ["task", "plan", "carried"].includes(it.kind)); return { work: open.filter(it => !VGRules.isPersonal(it.title)).length, personal: open.filter(it => VGRules.isPersonal(it.title)).length, all: open.length }; };
+  // how many of this screen's things each side holds: open tasks, live projects, or what was finished
+  const SCOPED = { today: () => LIST.filter(it => ["task", "plan", "carried"].includes(it.kind)), work: () => everyLive(), past: () => finished() };
+  const scopeCounts = () => { const all = SCOPED[cur](), personal = all.filter(it => VGRules.isPersonal(it.title)).length; return { work: all.length - personal, personal, all: all.length }; };
   function setScope(k) { world.scope = k; saveWorld(); sel = null; render(); }
   function scopeBar() { const n = scopeCounts(); return filters(SCOPES.map(([k, label]) => [`${label} ${n[k]}`, scopeNow() === k, () => setScope(k)])); }
   const once = list => [...new Map(list.map(x => [x.title.toLowerCase(), x])).values()];
@@ -49,14 +50,20 @@
   }
   const dayTools = () => { const both = [button("Plan my day", planDay, { key: "planday" }), button("Wrap up", wrapUp, { key: "wrapup" })]; return tools(...(now().getHours() >= 17 ? both.reverse() : both)); };
 
-  // the last seven days, one bar each; pressing a bar lists that day on Finished. "Usual" is the average weekday of the four weeks before.
+  // what a day chart's numbers mean. "Usual" is the average weekday of the four weeks before.
+  function chartNote(what) {
+    const rows = doneRows().filter(x => tidy(x) && inSystem(x));
+    const back = Array.from({ length: 28 }, (_, i) => { const d = new Date(now()); d.setHours(12); d.setDate(d.getDate() - i - 1); return d; }).filter(d => d.getDay() % 6);
+    const usual = Math.round(back.reduce((n, d) => n + rows.filter(x => x.day === VGRules.localDay(d)).length, 0) / back.length);
+    return node(`<p class="vg-hq-rest">${esc(what)} A usual weekday is ${usual}.</p>`);
+  }
+  // the last seven days, one bar each; pressing a bar lists that day on Finished
   function weekSheet() {
     const rows = doneRows().filter(x => tidy(x) && inSystem(x)), days = lastDays(7);
     if (!rows.some(x => days.includes(x.day))) return null;
-    const back = Array.from({ length: 28 }, (_, i) => { const d = new Date(now()); d.setHours(12); d.setDate(d.getDate() - i - 1); return d; }).filter(d => d.getDay() % 6);
-    const usual = Math.round(back.reduce((n, d) => n + rows.filter(x => x.day === VGRules.localDay(d)).length, 0) / back.length), today = rows.filter(x => x.day === day()).length;
+    const today = rows.filter(x => x.day === day()).length;
     const chart = dayChart(days, rows, d => { routine = false; period = Math.max(period, daysAgo(d) + 1); dayOnly = d; setScreen("past"); });
-    return sheet([cardHead("✓", "plain", "Done this week", today ? `${today} today` : undefined), node(`<p class="vg-hq-rest">A taller bar is more done. A usual weekday is ${usual}.</p>`), chart], "vg-hq-week");
+    return sheet([cardHead("✓", "plain", "Done this week", today ? `${today} today` : undefined), chartNote("A taller bar is more done."), chart], "vg-hq-week");
   }
   // what you finished a week and a month ago, when the journals loaded go back that far
   function onThisDay() {
@@ -64,6 +71,10 @@
     const all = doneRows().filter(x => tidy(x) && inSystem(x));
     const found = [[7, "A week ago"], [28, "Four weeks ago"], [364, "A year ago"]].map(([n, label]) => [label, back(n), all.filter(x => x.day === back(n))]).filter(([, , list]) => list.length);
     if (!found.length) return null;
-    return sheet([kick("Earlier"), ...found.flatMap(([label, d, list]) => [heading(label, list.length), row(list[0], { sub: "" }),
-      ...(list.length > 1 ? [button(`All ${list.length}`, () => { routine = false; period = Math.max(period, daysAgo(d) + 1); dayOnly = d; setScreen("past"); }, { link: true, key: `then|${d}` })] : [])])], "vg-hq-then");
+    const then = (label, d, list) => {
+      const h = heading(label, list.length > 1 ? undefined : list.length);
+      if (list.length > 1) h.append(button(`All ${list.length}`, () => { routine = false; period = Math.max(period, daysAgo(d) + 1); dayOnly = d; setScreen("past"); }, { link: true, key: `then|${d}` }));
+      return [h, row(list[0], { sub: "" })];
+    };
+    return sheet([cardHead("↺", "plain", "Earlier"), ...found.flatMap(x => then(...x))], "vg-hq-then");
   }

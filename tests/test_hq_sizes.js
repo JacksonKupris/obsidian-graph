@@ -53,7 +53,7 @@ const MOUNT = `(() => { if (window.vaultHQ) window.vaultHQ.destroy(); DATA.hq.re
     // two days of finished work: the sample vault's journals are older than a month
     await ev(`(() => { DATA.hq.journals.push({ path: "Daily/a.md", tasks: [{ mark: "x", line: 1, text: "Fixed the label printer ✅ 2026-12-07" }, { mark: "x", line: 2, text: "Wrote the install guide ✅ 2026-12-05" }, { mark: "x", line: 3, text: "Replaced the dead scanner ✅ 2026-12-01" }] });
       window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: {}, layout: "front", now: new Date("2026-12-08T12:00") }); window.vaultHQ.setScreen("past"); })()`); await sleep(200);
-    check(await ev(`!!document.querySelector(".vg-hq-pasttop .vg-hq-lastday") && !!document.querySelector(".vg-hq-pasttop .vg-hq-then")`), "Past has no Yesterday or Earlier card");
+    check(await ev(`!!document.querySelector(".vg-hq-pasttop .vg-hq-then")`), "Past has no Earlier card");
     check(await ev(`document.querySelectorAll(".vg-hq-daylist > .vg-hq-h2").length === 1`), "Past lists every day under the calendar");
     check(await ev(`!!document.querySelector(".vg-hq-cal .is-shown")`), "the calendar does not mark the day being listed");
     // the next-step box says what it wants, offers the usual answers, and a stage change changes the stage

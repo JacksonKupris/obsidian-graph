@@ -64,7 +64,7 @@ const FILES = [
     await ev(`document.querySelector(".vg-hq-also .vg-hq-item, .vg-hq-leadrow").click()`); await sleep(200);
     check(await ev(`[...document.querySelectorAll(".vg-hq-panel button")].filter(b => b.textContent.trim() === "Close").length === 1`), "the phone panel has two Close buttons");
     await mount(true, "past");
-    check(await ev(`(() => { const l = document.querySelector(".vg-hq-daylist"), s = document.querySelector(".vg-hq-pastside"); return !!l && !!s && l.getBoundingClientRect().top < s.getBoundingClientRect().top; })()`), "on a phone the pressed day's list sits below the older cards");
+    check(await ev(`(() => { const l = document.querySelector(".vg-hq-daylist"), s = document.querySelector(".vg-hq-pastside"); return !!l && (!s || l.getBoundingClientRect().top < s.getBoundingClientRect().top); })()`), "on a phone the pressed day's list sits below the older cards");
   } catch (e) { fails.push("crashed: " + e.message); }
   await tab.close();
   finish(fails, "the views: names not paths, one word per action, Needs you by action, cards that name their system", "views");
