@@ -88,9 +88,9 @@
     });
     return r;
   }
-  // one row for everything. o: sub, right, pill, tick (a task's circle), action [label, run], chip
+  // one row for everything. o: sub, right, pill, tick (a task's circle), action [label, run], chip, whole (the line unsplit)
   function row(item, o = {}) {
-    const [head, rest] = nameOf(item), sub = o.sub === undefined ? rest : o.sub;
+    const [head, rest] = o.whole ? [item.title, ""] : nameOf(item), sub = o.sub === undefined ? rest : o.sub;
     const r = node(`<div class="vg-hq-item${sel && sel.key === item.key ? " is-sel" : ""}${item.kind === "done" ? " is-done" : ""}" role="button" tabindex="0" aria-expanded="${!!(sel && sel.key === item.key)}" data-key="${esc(item.key)}" aria-label="${esc([head, sub, o.pill, o.right].filter(Boolean).join(", "))}">
       ${o.tick ? `<button type="button" class="vg-hq-tick" aria-label="Done: ${esc(head)}"></button>` : ""}
       <span class="vg-hq-text"><span class="vg-hq-a">${esc(head)}</span>${sub ? `<span class="vg-hq-b">${esc(sub)}</span>` : ""}</span>

@@ -26,7 +26,7 @@ const OPTS = `api: (window.__log = [], { openNote: () => {}, hqFocus: async () =
     const more = await ev(`!!document.querySelector(".vg-hq-also .vg-hq-item, .vg-hq-leadrow")`);
     if (more) { await ev(`document.querySelector(".vg-hq-leadrow, .vg-hq-also .vg-hq-item").click()`); await sleep(200); check(await ev(`getComputedStyle(document.querySelector(".vg-hq-panel")).display !== "none"`), "pressing a task opened no panel"); await ev(`window.vaultHQ.setScreen("work")`); }
     await ev(`window.vaultHQ.setScreen("work")`); await sleep(200);
-    check(await ev(`[...document.querySelectorAll(".vg-hq-columns h2")].map(h => h.textContent.replace(/[0-9 ]+$/, "")).join("|") === "Waiting on approval|In progress|Testing"`), "projects are not laid out by stage");
+    check(await ev(`[...document.querySelectorAll(".vg-hq-columns h2")].map(h => h.childNodes[1].textContent.trim()).join("|") === "Waiting on approval|In progress|Testing"`), "projects are not laid out by stage");
     await ev(`window.vaultHQ.setScreen("past")`); await sleep(200);
     check(await ev(`document.querySelectorAll(".vg-hq-cal .vg-hq-link").length === 31 && !document.querySelector(".vg-hq-chart")`), "the past is not a month calendar");
     await ev(`(() => { const s = [...document.querySelectorAll(".vg-hq-picker")].find(x => [...x.options || []].some(o => o.value === "night")); s.value = "night"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`); await sleep(200);

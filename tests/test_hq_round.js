@@ -54,7 +54,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     await press("All");
 
     // the open project's panel follows what was just done to it
-    await ev(`(() => { const p = document.querySelector(".vg-hq-main .vg-hq-pill.is-proposed, .vg-hq-main .vg-hq-pill.is-pending"); if (p) p.closest(".vg-hq-item").click(); })()`);
+    await ev(`(() => { const p = document.querySelector(".vg-hq-main .vg-hq-pill.is-proposed, .vg-hq-main .vg-hq-pill.is-pending, .vg-hq-main .vg-hq-item[aria-label*='created ']"); if (p) p.closest(".vg-hq-item").click(); })()`);
     check(await press("Mark approved"), "no Approve action");
     await sleep(150);
     check(await ev(`![...document.querySelectorAll(".vg-hq-panel button")].some(b => b.textContent === "Mark approved")`), "the panel still offers Approve after approving");
