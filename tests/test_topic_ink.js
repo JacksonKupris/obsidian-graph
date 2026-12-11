@@ -13,9 +13,8 @@ const { fails, ok: check } = checks();
       await tab.ev(`document.querySelectorAll(".vg-tour, .vg-tour-card").forEach(x => x.remove())`);
       await tab.ev(`document.querySelector(".vg-root").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`); await sleep(400);
       await tab.ev(`(() => { const rgb = s => { const c = document.createElement("canvas").getContext("2d"); c.fillStyle = "#000"; c.fillStyle = s; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); };
-        window.__measured = []; const m = CanvasRenderingContext2D.prototype.measureText; CanvasRenderingContext2D.prototype.measureText = function (t) { if (/^600 14px/.test(this.font)) window.__measured.push(String(t)); return m.call(this, t); };
         window.__labels = []; const f = CanvasRenderingContext2D.prototype.fillText;
-        CanvasRenderingContext2D.prototype.fillText = function (t, x, y, w) { window.__fonts = window.__fonts || {}; const k = this.font.split(" ").slice(0, 2).join(" "); window.__fonts[k] = (window.__fonts[k] || 0) + 1; if (/^600 14px/.test(this.font)) window.__labels.push({ t: String(t), fill: rgb(this.fillStyle), bg: rgb(this.strokeStyle), a: this.globalAlpha }); return f.call(this, t, x, y, w); }; })()`);
+        CanvasRenderingContext2D.prototype.fillText = function (t, x, y, w) { if (/^600 14px/.test(this.font)) window.__labels.push({ t: String(t), fill: rgb(this.fillStyle), bg: rgb(this.strokeStyle), a: this.globalAlpha }); return f.call(this, t, x, y, w); }; })()`);
       await tab.ev(`${V}.openView("2d")`); await sleep(500); // a slow machine has not placed the names yet after a fixed pause: wait for them, then check them
       await tab.waitFor(`(window.__labels = [], ${V}.drawNow(), window.__labels.filter(l => l.a >= 0.5).length >= 3) ? 1 : 0`, 15000);
       const L = await tab.ev(`window.__labels`);
@@ -24,7 +23,7 @@ const { fails, ok: check } = checks();
         const fs = require("fs"), dir = require("path").join(__dirname, "shots", "actual"), shot = await tab.send("Page.captureScreenshot", { format: "png" });
         fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(require("path").join(dir, `topic-names-${tag}.png`), Buffer.from(shot.data || shot.result.data, "base64"));
       }
-      check(lit.length >= 3, `${tag}: topic names must be drawn, or this test reads nothing: ${L.length} drawn, ${lit.length} undimmed; ${await tab.ev(`JSON.stringify({ fonts: window.__fonts || {}, canvas: [...document.querySelectorAll(".vg-root canvas")].map(c => c.clientWidth + "x" + c.clientHeight), size: innerWidth + "x" + innerHeight, date: new Date().toDateString(), measured: [...new Set(window.__measured)], focus: !!document.querySelector(".vg-focusbar, .vg-focus:not([hidden])"), view: (document.querySelector(".vg-root") || {}).dataset })`)}`);
+      check(lit.length >= 3, `${tag}: topic names must be drawn, or this test reads nothing: ${L.length} drawn, ${lit.length} undimmed`);
       for (const l of lit) {
         const eff = l.fill.map((v, i) => Math.round(v * l.a + l.bg[i] * (1 - l.a))), c = contrast(eff, l.bg);
         check(c >= 4.5, `${tag}: topic name "${l.t}" is ${c.toFixed(2)}:1 (ink ${l.fill}, alpha ${l.a}, page ${l.bg})`);
