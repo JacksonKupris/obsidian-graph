@@ -1,5 +1,13 @@
   // ---- the vault writes (WRITE_PRIMITIVES): each records its change in the open undo entry, then writes
   fileAt(p) { return fileIn(this.app.vault, p); }
+  // The one way any surface opens a note: in this tab, or its own tab. A name that no longer resolves says so.
+  openNote(notePath, newPane) {
+    const target = String(notePath || "");
+    const file = this.fileAt(target) ||
+      (this.app.metadataCache.getFirstLinkpathDest && this.app.metadataCache.getFirstLinkpathDest(target.replace(/\.md$/i, ""), ""));
+    if (file instanceof TFile) this.app.workspace.getLeaf(newPane ? "tab" : false).openFile(file);
+    else new Notice(`Not found (renamed since the last refresh?): ${notePath}`);
+  }
   pathTaken(p) { return !!this.app.vault.getAbstractFileByPath(normalizePath(p)); }   // a note, another file or a folder
   fmOf(file) { return fmIn(this.app.metadataCache, file); }
   // a JSON file's contents, or fallback when it's missing or doesn't parse (another device may be writing it)

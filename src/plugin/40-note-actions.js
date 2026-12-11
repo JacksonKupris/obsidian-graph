@@ -258,13 +258,7 @@
   // Each write publishes the new state to every surface, the one that made it included.
   viewActions(owner) {
     return {
-      openNote: (notePath, newPane) => {
-        const target = String(notePath || "");
-        const file = this.fileAt(target) ||
-          (this.app.metadataCache.getFirstLinkpathDest && this.app.metadataCache.getFirstLinkpathDest(target.replace(/\.md$/i, ""), ""));
-        if (file instanceof TFile) this.app.workspace.getLeaf(newPane ? "tab" : false).openFile(file);
-        else new Notice(`Not found (renamed since the last refresh?): ${notePath}`);
-      },
+      openNote: (notePath, newPane) => this.openNote(notePath, newPane),
       openDaily: date => this.openDaily(date),
       openStandup: date => this.openDaily(date, "standup"),
       linkNotes: (fromPath, toPath, why) => this.linkNotes(fromPath, toPath, why),

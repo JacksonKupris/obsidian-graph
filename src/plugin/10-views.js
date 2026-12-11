@@ -85,10 +85,7 @@ class VaultGraphLocalView extends ItemView {
       initialView: this.plugin.settings.localView || undefined,
       onViewChange: view => { if (this.plugin.settings.localView !== view) { this.plugin.settings.localView = view; this.plugin.saveSettings(); } },
       ...this.plugin.viewActions(this),
-      openNote: (notePath, newPane) => {
-        const file = this.plugin.fileAt(notePath);
-        if (file instanceof TFile) this.app.workspace.getLeaf(newPane ? "tab" : false).openFile(file);
-      },
+      openNote: (notePath, newPane) => this.plugin.openNote(notePath, newPane),
       onHoverNote: (notePath, event) => this.app.workspace.trigger("hover-link", {
         event, source: VIEW_TYPE, hoverParent: this, targetEl: this.contentEl, linktext: notePath,
       }),
@@ -355,7 +352,7 @@ class VaultGraphSuggestView extends ItemView {
     // close every open task in a note (the same setNoteTasks the graph's task lists use)
     const taskAll = (id, how) => { const tn = byId.get(id), a = VGActions.ACTIONS.find(x => x.key === (how === "-" ? "cancel" : "complete"));
       return [a.label(tn, ctx), () => run(a.key, tn)]; };
-    const openNote = id => ["Open", () => { const f = this.plugin.fileAt(id); if (f instanceof TFile) this.app.workspace.getLeaf(false).openFile(f); }];
+    const openNote = id => ["Open", () => this.plugin.openNote(id, false)];
     // one row per item: its action (VGActions.runToday, as in the graph), Open, Not related for a pair, and hide
     const row = (it, pick) => {
       const done = pick && liveDone(it), noteId = it.id || (it.ids || [])[0], tn = noteId && byId.get(noteId);
