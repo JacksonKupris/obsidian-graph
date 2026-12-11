@@ -20,6 +20,10 @@ const { fails, ok: check } = checks();
       await tab.waitFor(`(window.__labels = [], ${V}.drawNow(), window.__labels.filter(l => l.a >= 0.5).length >= 3) ? 1 : 0`, 15000);
       const L = await tab.ev(`window.__labels`);
       const lit = L.filter(l => l.a >= 0.5);
+      if (lit.length < 3) {   // keep what the page looked like: GitHub uploads tests/shots/actual
+        const fs = require("fs"), dir = require("path").join(__dirname, "shots", "actual"), shot = await tab.send("Page.captureScreenshot", { format: "png" });
+        fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(require("path").join(dir, `topic-names-${tag}.png`), Buffer.from(shot.data || shot.result.data, "base64"));
+      }
       check(lit.length >= 3, `${tag}: topic names must be drawn, or this test reads nothing: ${L.length} drawn, ${lit.length} undimmed; ${await tab.ev(`JSON.stringify({ fonts: window.__fonts || {}, canvas: [...document.querySelectorAll(".vg-root canvas")].map(c => c.clientWidth + "x" + c.clientHeight), size: innerWidth + "x" + innerHeight, date: new Date().toDateString(), measured: [...new Set(window.__measured)], focus: !!document.querySelector(".vg-focusbar, .vg-focus:not([hidden])"), view: (document.querySelector(".vg-root") || {}).dataset })`)}`);
       for (const l of lit) {
         const eff = l.fill.map((v, i) => Math.round(v * l.a + l.bg[i] * (1 - l.a))), c = contrast(eff, l.bg);
