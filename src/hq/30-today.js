@@ -51,7 +51,8 @@
   // ---- Front page: what to do first, what else is on today, and how the day is going, side by side
   const sheet = (kids, cls) => { const s = node(`<div class="vg-hq-sheet${cls ? " " + cls : ""}"></div>`); s.append(...kids); return s; };
   // a card's heading: round marker, name, count, and one action ("Review all") at the right
-  const cardHead = (glyph, tone, text, count, action) => { const k = heading(text, count); k.classList.add("vg-hq-kick"); k.insertAdjacentHTML("afterbegin", badge(glyph, tone)); if (action) k.append(action); return k; };
+  const dress = (k, glyph, tone, action) => { k.classList.add("vg-hq-kick"); k.insertAdjacentHTML("afterbegin", badge(glyph, tone)); if (action) k.append(action); return k; };
+  const cardHead = (glyph, tone, text, count, action) => dress(heading(text, count), glyph, tone, action);
   const reviewAll = (items, label) => (items.length > 1 ? button(`Review all ${items.length}`, () => review(items, label), { key: `reviewall|${label}` }) : null);
   const kick = (text, extra) => { const k = heading(text); k.classList.add("vg-hq-kick"); if (extra) k.append(extra); return k; };
   const weight = it => (it.urgent ? 8 : 0) - (MACHINE.test(it.title) ? 10 : 0) + SIGNALS.reduce((n, s) => n + (s[0].test(it.title) ? s[1] : 0), 0);
@@ -71,13 +72,6 @@
     if (pick("Focus")) bar.append(button("Focus", pick("Focus")[2], { key: "lead|focus" }));
     ["Not today", "Add to tomorrow's plan", "Someday", "Cancel task"].map(pick).filter(a => a && a !== main).slice(0, 3).forEach(([label, , go]) => bar.append(button(label, go, { link: true, key: `lead|${label}` })));
     return sheet([kick("Do this first", node(`<small>${esc(reasonFor(it))}</small>`)), lead, bar], "vg-hq-lead");
-  }
-  function lastDaySheet() {
-    const before = doneRows().filter(x => x.day < day() && inSystem(x) && tidy(x));
-    if (!before.length) return null;
-    const d = before[0].day, items = before.filter(x => x.day === d);
-    const label = daysAgo(d) === 1 ? "Yesterday" : new Date(`${d}T12:00`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
-    return sheet([kick(label, button(`All ${items.length}`, () => { routine = false; dayOnly = d; setScreen("past"); }, { link: true, key: "lastday" })), ...items.slice(0, 5).map(x => row(x, { chip: true }))], "vg-hq-lastday");
   }
   const DRAW = {
     front: p => {

@@ -125,7 +125,7 @@
       const next = go => async () => { if (go) { if (await go() === false) return; } else skipped.add(it.key); i++; step(); };
       const skip = button("Skip for now", next(null));
       const bar = footer(...acts.map(([name, , go], n) => { const b = button(`${n + 1}  ${name}`, next(go)); b.dataset.n = n + 1; return b; }), skip, button("Stop", d.close, { link: true }));
-      body.replaceChildren(node(`<div><small>${i + 1} of ${items.length}${it.why ? " · " + esc(it.why) : ""}</small><h3>${esc(head)}</h3><p>${esc(rest)}</p><p class="vg-hq-rest">What should happen to this task?</p></div>`), bar);
+      body.replaceChildren(node(`<div><small>${i + 1} of ${items.length}${it.why ? " · " + esc(it.why) : ""}</small><h3>${esc(head)}</h3><p>${esc(rest)}</p><p class="vg-hq-rest">What should happen to this ${it.kind === "project" ? "project" : "task"}?</p></div>`), bar);
       skip.focus();
     };
     d.box.addEventListener("keydown", e => { const b = body.querySelector(`[data-n="${e.key}"]`); if (b) { e.preventDefault(); b.click(); } });
