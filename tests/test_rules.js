@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Regression tests for the shared rulebook (src/rules.js + a rules file) and the code that uses it.
+// Regression tests for the shared rulebook (src/core/rules.js + a rules file) and the code that uses it.
 //   node tests/test_rules.js [--vault [dir]]        exit 0 = pass
 // 1. the rules themselves; 3. no surface re-grows its own copy of a shared rule (the drift this module ended);
 // 4. one action path; 6. note actions, scenes, shared state; the graph data and search on the vault under test.
@@ -7,7 +7,7 @@
 const { checks } = require("./kit");
 const fs = require("fs"), path = require("path"), { execFileSync } = require("child_process");
 const env = require("./env"), S = path.join(env.ROOT, "src"), S_DIR = S, build = require("../build");
-const srcOf = f => (f === "view.js" ? build.viewSource() : f === "plugin.js" ? build.pluginSource() : fs.readFileSync(path.join(S, f), "utf8"));   // the renderer: src/view/*.js joined
+const srcOf = f => (f === "view.js" ? build.viewSource() : f === "plugin.js" ? build.pluginSource() : fs.readFileSync(path.join(S, f), "utf8"));   // the renderer: src/graph/view/*.js joined
 const PY = process.platform === "win32" ? "python" : "python3";   // Linux has no plain "python"
 const R = env.rules;
 const VGRules = new Function(`${require("../build").rulesSource(R)}; return VGRules;`)();
@@ -141,7 +141,11 @@ check("adopt done once linked", [VGRules.questDone({ kind: "adopt", id: "c.md" }
   check("today: a skip lasts two weeks", [skip("2026-10-25"), skip("2026-11-10")], [false, true]);
   check("today: three picks, each an item", VGRules.todayPick(L).map(p => L.some(i => i.key === p.key) && p.done === false), [true, true, true]);
   const A = new Function("VGRules", `${require("../build").actionsSource()}; return VGActions;`)(VGRules);
-  check("today: every kind has an action", Object.keys(VGRules.TODAY_XP).filter(k => !A.TODAY[k]), []);
+  check("today: every kind has an action", VGRules.TODAY_KINDS.filter(k => !A.TODAY[k]), []);
+  // personal and routine are two separate rules, and a copied update leaves out both, so Work, Personal and a standup never disagree
+  const lines = ["Book the dentist (personal)", "Order the printer parts", "Security updates waiting on this PC", "Dependabot weekly: 3 alerts", "Fix the sync (personal) and the label", "", "USN-1234-1: a bug"];
+  check("scope: isPersonal and isRoutine are separate", lines.map(x => [VGRules.isPersonal(x), VGRules.isRoutine(x)]), [[true, false], [false, false], [false, true], [false, true], [true, false], [false, false], [false, true]]);
+  check("scope: a copied update is what is neither personal nor routine", lines.every(x => VGRules.workNews(x) === (!VGRules.isPersonal(x) && !VGRules.isRoutine(x))), true);
 }
 
 // Vault HQ: the notes it reads (hqKind), what it reads from them (hqGather), the items it makes in the one Today list,
@@ -444,13 +448,13 @@ for (const f of ["view.js", "plugin.js", "hq"]) {
     VGActions.ACTIONS.forEach(a => { if (!viewIcons.has(a.icon)) fails.push(`action ${a.key}: icon "${a.icon}" missing from the view's ICON set`);
       if (!lucide.has(a.icon)) fails.push(`action ${a.key}: icon "${a.icon}" missing from the plugin's LUCIDE map`); });
     // folder names come from the rules file's "folders" (so the plugin works in another vault): none in code
-    const scenes = fs.readdirSync(path.join(S, "scenes")).map(f => [f, fs.readFileSync(path.join(S, "scenes", f), "utf8")]);
-    [["view.js", view], ["plugin.js", plugin], ["actions.js", fs.readFileSync(path.join(S, "actions.js"), "utf8")], ...scenes].forEach(([f, t]) =>
+    const scenes = fs.readdirSync(path.join(S, "graph", "scenes")).map(f => [f, fs.readFileSync(path.join(S, "graph", "scenes", f), "utf8")]);
+    [["view.js", view], ["plugin.js", plugin], ["actions.js", fs.readFileSync(path.join(S, "core", "actions.js"), "utf8")], ...scenes].forEach(([f, t]) =>
       t.split(/\r?\n/).forEach((l, i) => { const code = l.replace(/\/\/.*$/, ""); if (/["'`/(](00-Inbox|01-Daily|04-People|05-Archive|_scripts|_System|_templates|03-Resources)\b/.test(code) || /\$\{[^}]*\}\s*in 00-Inbox/.test(code)) fails.push(`${f}:${i + 1} names a vault folder (use VGRules.folders)`); }));
     // one vault's own systems (its stack words, platform tags) live in the rules file's "stack", not in the engine or
     // the analysis: a quoted system name in their code (comments aside) fails
     const SYSTEM_WORD = /["'](?:project\/)?(rti|cvr|odoo|resgrid|clickup|rti-console|us-cellular)["']/i;
-    [["engine.js", fs.readFileSync(path.join(S, "engine.js"), "utf8"), /\/\/.*$/]].forEach(([f, t, comment]) =>
+    [["engine.js", fs.readFileSync(path.join(S, "core", "engine.js"), "utf8"), /\/\/.*$/]].forEach(([f, t, comment]) =>
       t.split(/\r?\n/).forEach((l, i) => { if (SYSTEM_WORD.test(l.replace(comment, ""))) fails.push(`${f}:${i + 1} names one vault's system (put it in the rules file's "stack")`); }));
     // the content log's paths come from the rules file's "files": the backup outside the plugin folder is what
     // survives a plugin reinstall (2026-10-22), so no part names its own path
@@ -462,7 +466,7 @@ for (const f of ["view.js", "plugin.js", "hq"]) {
       if (/["'`/]content-log\.json/.test(l.replace(/(\/\/|#).*$/, ""))) fails.push(`${f}:${i + 1} names the content log's path (use the rules' "files")`); }));
     // scenes use the shared topic helpers (topicNotes, topicBusy, topicPair, topicsWithNotes, daylight, topicLabel), not their own copies
     scenes.forEach(([f, t]) => [[/n\.cluster === c(\.id)?\b/, "topicNotes"], [/DATA\.(pairs|gaps)\b/, "topicPair"], [/getHours\(\)/, "daylight"], [/reduce\(\(s, n\) => s \+ activity\(n\)/, "topicBusy"], [/l\.kind === "(gap|similar)"[^;]*l\.kind === "(gap|similar)"|near_dupes/, "reactionsAmong"]]
-      .forEach(([re, helper]) => { if (re.test(t)) fails.push(`scenes/${f} repeats what ${helper}() does`); }));
+      .forEach(([re, helper]) => { if (re.test(t)) fails.push(`graph/scenes/${f} repeats what ${helper}() does`); }));
     // the shared parts (UI settings, gridDims, chance) aren't rewritten by a view or scene: a square grid, a random
     // event per frame, or the selection colour as a literal
     [...build.viewParts(), ...scenes.map(([f, t]) => ["scenes/" + f, t])].forEach(([f, t]) => t.split(/\r?\n/).forEach((l, i) => {
@@ -477,7 +481,7 @@ for (const f of ["view.js", "plugin.js", "hq"]) {
       const defs = [...whole.matchAll(/\b(?:view|scene)\("([\w-]+)", \{/g)].map(m => m[1]);
       const lensBlock = whole.slice(whole.indexOf("const LENSES = {"), whole.indexOf("Object.keys(LENSES).forEach"));
       const lensKeys = [...lensBlock.matchAll(/(\w+): \{ menu: "\w+", name: /g)].map(m => m[1]);
-      check("the view list is there to check", [defs.length >= 14, lensKeys.length >= 25, ["2d", "subway", "radar", "dungeon"].every(k => defs.includes(k))], [true, true, true]);
+      check("the view list is there to check", [defs.length >= 14, lensKeys.length >= 25, ["2d", "subway", "clock", "dungeon"].every(k => defs.includes(k))], [true, true, true]);
       defs.filter((k, i) => defs.indexOf(k) !== i).forEach(k => fails.push(`view "${k}" is defined twice`));
       const hints = [...whole.matchAll(/\bhint: "([^"]{12,})"/g)].map(m => m[1]);
       [...new Set(hints)].forEach(h => { const n = whole.split(`"${h}"`).length - 1; if (n !== 1) fails.push(`the hint "${h.slice(0, 40)}…" is written ${n} times (a view's text lives in its definition)`); });
@@ -536,18 +540,17 @@ for (const f of ["view.js", "plugin.js", "hq"]) {
       const out = M(base, mine, disk);
       check("shared merge: both devices' skips kept", Object.keys(out.review.skipped).sort(), ["a", "here", "there"]);
       check("shared merge: an entry removed here stays removed", out.review.ft, {});
-      check("shared merge: hidden items, finished missions and log from both", [out.cosmos.hidden, out.cosmos.done.map(d => d.id), out.cosmos.log.map(l => l.text)], [["h1", "h2"], ["d1", "d2"], ["here", "there", "old"]]);
-      check("shared merge: XP adds both devices' gains", out.cosmos.xp, 150);
+      check("shared merge: hidden items from both", out.cosmos.hidden, ["h1", "h2"]);
       { const al = (b, m, d) => M({ cosmos: { alchemyRuns: b } }, { cosmos: { alchemyRuns: m } }, { cosmos: { alchemyRuns: d } }).cosmos.alchemyRuns;
-        check("shared merge: Alchemy reactions add up like XP", [al(5, 7, 6), al(undefined, 3, undefined)], [8, 3]); }
+        check("shared merge: Alchemy reactions add up", [al(5, 7, 6), al(undefined, 3, undefined)], [8, 3]); }
       check("shared merge: today's quests done on either device", out.cosmos.daily.quests.map(q => !!q.done), [true, true]);
-      check("shared merge: queued actions taken here stay taken, new ones kept", out.pending, ["p2"]);
       check("shared merge: settings follow this device", out.cosmos.theme, "gold");
       // the next save from here (base = what it wrote) still keeps the other device's additions it never loaded
-      const again = M(mine, { ...mine, cosmos: { ...mine.cosmos, xp: 140 } }, out);
-      check("shared merge: the other device's changes survive the next save", [Object.keys(again.review.skipped).sort(), again.cosmos.hidden, again.cosmos.xp], [["a", "here", "there"], ["h1", "h2"], 160]);
+      const again = M(mine, mine, out);
+      check("shared merge: the other device's changes survive the next save", [Object.keys(again.review.skipped).sort(), again.cosmos.hidden], [["a", "here", "there"], ["h1", "h2"]]);
       check("shared merge: no file yet", M(null, mine, null), mine);
       const plug = build.pluginSource();
+      check("XP, ranks, achievements and streaks stay gone", [/\bXP\b/, /rankOfXp|awardXp|logDiscovery|Achievement unlocked|Weekly challenge|day streak/, /cos\.(xp|ach|log|weekly|theme)\b/].filter(re => re.test(plug)).map(String), []);
       check("the graph view saves the shared file through the merge", /mergeShared\(store && store\.base, mine, disk\)/.test(plug), true);
       // device ledgers: a stale device's save (Sync keeps its copy, which never saw the other device's marks) loses nothing
       {

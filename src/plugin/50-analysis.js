@@ -54,7 +54,8 @@
       for (const r of ids) for (const t of G.links[r] || []) if (ids.has(t)) inl.set(t, (inl.get(t) || 0) + 1);
       out.nodes.forEach(n => { if (n.person || n.moc) return; n.inlinks = inl.get(n.id) || 0; n.outlinks = (G.links[n.id] || []).filter(t => ids.has(t)).length;
         const f = this.fileAt(n.id), fm = (f instanceof TFile && this.fmOf(f)) || {}; n.refs = !!(fm.references && [].concat(fm.references).length);
-        const e = CONTENT.log[n.id], rv = /^\d{4}-\d{2}-\d{2}/.test(String(fm.reviewed || "")) ? String(fm.reviewed).slice(0, 10) : ""; if (e) { n.edited = [e.since, rv].filter(Boolean).sort().pop(); n.age = daysSince(n.edited); } }); }
+        const e = CONTENT.log[n.id], rv = /^\d{4}-\d{2}-\d{2}/.test(String(fm.reviewed || "")) ? String(fm.reviewed).slice(0, 10) : ""; if (e) { n.edited = [e.since, rv].filter(Boolean).sort().pop(); n.age = daysSince(n.edited); } });
+      VGRules.settleRefs(out.nodes); }
     out.since = VGEngine.dayShift(out.date, 365); out.dailies_used = N.used;
     return out;
   }
@@ -213,13 +214,13 @@
     try { const s = await this.app.vault.adapter.stat(normalizePath(`${this.manifest.dir}/main.js`)); return `${s.size}|${s.mtime}`; } catch (e) { return ""; }
   }
   // The weekly State of the vault note (writeStateNote, run by the gardener) gets pictures:
-  // Weather, Radar and Food web as they look now, saved to the attachments folder and embedded under "## Maps".
+  // Weather, Heat clock and Food web as they look now, saved to the attachments folder and embedded under "## Maps".
   async stateSnapshots() {
     const notes = this.app.vault.getMarkdownFiles().filter(f => f.path.startsWith(`${VGRules.folders.reports}/State of the Vault `)).sort((a, b) => b.path.localeCompare(a.path));
     if (!notes.length) { new Notice("No State of the vault note yet: run the analysis with --state (the Friday gardener does)"); return; }
     const leaf = await this.open(), v = leaf.view; await sleep(1200); if (!v.handle) return;
     const was = v.handle._debug.st.view, day = today(), lines = [];
-    for (const w of ["weather", "radar", "foodweb"]) {
+    for (const w of ["weather", "clock", "foodweb"]) {
       v.handle.setView(w); await sleep(3200);
       const name = `${VGRules.folders.attachments}/state-${day}-${w}.png`;
       await this.saveBinary(name, await v.handle.snapshot(), { replace: true }); lines.push(`![[${VGShared.baseOf(name)}]]`);
@@ -254,7 +255,7 @@
     await this.ioFrontMatter(file, fm => { fm.reviewed = today(); });
   }
 
-  // Cosmos bodies, today's picks, XP, saved views and review skips live in a vault file so every device shares them.
+  // Cosmos bodies, today's picks, saved views and review skips live in a vault file so every device shares them.
   // "Not for me" on a Today item: an open graph applies it (and refills today's three); otherwise it goes into the shared
   // game file, which the graph honours when it next opens. Either way it's hidden on every device.
   async hideGameItem(key) {

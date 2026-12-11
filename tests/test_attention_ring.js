@@ -24,7 +24,7 @@ const env = require("./env");
     assert.ok(many.free > 60 && many.kept <= 20 && many.ids === 221, "ringClusters with a budget must merge further until the marks fit it: " + JSON.stringify(many));
     assert.deepStrictEqual(many.budget, [20, 10, 28], "the budget follows the pane's size, within limits");
     let seen = 0, badged = 0;
-    for (const view of ["2d", "3d", "neural", "subway", "weather", "radar"]) {
+    for (const view of ["2d", "3d", "neural", "subway", "weather"]) {
       await tab.ev(`window.vaultGraph._debug.openView(${JSON.stringify(view)})`); await sleep(1500);
       const r = await tab.ev(`window.vaultGraph._debug.attention().filter(x => x.at)`);
       assert.ok(r.length > 0, view + ": some notes must be flagged and placed (saw " + r.length + ")");
@@ -51,9 +51,10 @@ const env = require("./env");
     assert.ok(badged > 0, "the sample's crowded views must draw at least one count badge");
     // tapping a badge selects the notes behind it
     await tab.ev(`window.vaultGraph._debug.openView("neural")`); await sleep(1500);
-    // the layout drifts while it settles (slower on a busy runner): wait for a badge that stays put
-    let bd2 = await tab.ev(`window.vaultGraph._debug.ringBadges()`);
-    for (let i = 0; i < 20; i++) { await sleep(250); const next = await tab.ev(`window.vaultGraph._debug.ringBadges()`); const still = next.length && bd2.length && Math.hypot(next[0].x - bd2[0].x, next[0].y - bd2[0].y) < 0.5; bd2 = next; if (still) break; }
+    // tap only once the layout and camera are at rest: on a busy runner two reads can match just because no frame was drawn
+    assert.ok(await tab.waitFor("window.vaultGraph._debug.moving() ? 0 : 1", 30000), "the neural layout must come to rest");
+    await tab.ev(`window.vaultGraph._debug.drawNow && window.vaultGraph._debug.drawNow()`);
+    const bd2 = await tab.ev(`window.vaultGraph._debug.ringBadges()`);
     assert.ok(bd2.length, "the neural view must show a badge to tap");
     {
       const rect = await tab.ev(`(() => { const r = document.querySelector(".vg-root canvas").getBoundingClientRect(); return [r.left, r.top]; })()`);
@@ -61,14 +62,17 @@ const env = require("./env");
       const open = await tab.ev(`window.vaultGraph._debug.ringBadges().find(b => { const e = document.elementFromPoint(${rect[0]} + b.x, ${rect[1]} + b.y); return e && e.tagName === "CANVAS"; }) || null`);
       assert.ok(open, "a badge must be in the open to tap");
       for (const type of ["mousePressed", "mouseReleased"]) await tab.send("Input.dispatchMouseEvent", { type, x: rect[0] + open.x, y: rect[1] + open.y, button: "left", clickCount: 1 });
-      await sleep(400);
-      const sel = await tab.ev(`document.querySelector(".vg-inspector") && !document.querySelector(".vg-inspector").hidden ? 1 : 0`);
-      assert.ok(sel, "tapping a badge must open the notes behind it");
+      let sel = 0;   // up to 3 s: a busy runner takes longer than a fixed pause to open the panel
+      for (let i = 0; i < 30 && !sel; i++) { await sleep(100); sel = await tab.ev(`document.querySelector(".vg-inspector") && !document.querySelector(".vg-inspector").hidden ? 1 : 0`); }
+      assert.ok(sel, "tapping a badge must open the notes behind it " + (sel ? "" : JSON.stringify({ tapped: open, now: await tab.ev(`window.vaultGraph._debug.ringBadges().slice(0, 4)`) })));
     }
     // the switch turns it off
     await tab.ev(`window.vaultGraph._debug.openView("2d")`); await sleep(600);
     await tab.ev(`(() => { const cb = document.querySelector(".vg-l-attention"); cb.checked = false; cb.dispatchEvent(new Event("change", { bubbles: true })); })()`); await sleep(700);
-    const off = await tab.ev(`(() => { const W = VGActions.PROBLEMS.map(p => [1, 3, 5].map(i => parseInt(p.ring.slice(i, i + 2), 16))), cv = document.querySelector(".vg-cv"), g = cv.getContext("2d"), s = cv.width / cv.clientWidth; let amber = 0; for (const x of window.vaultGraph._debug.attention().filter(x => x.at).slice(0, 12)) { const rr = Math.max(4, Math.min(24, x.at.r)) + 4, d = g.getImageData(Math.round((x.at.x + rr) * s) - 1, Math.round(x.at.y * s), 3, 1).data; for (let i = 0; i < 9; i += 4) if (W.some(c => Math.abs(d[i] - c[0]) < 30 && Math.abs(d[i + 1] - c[1]) < 30 && Math.abs(d[i + 2] - c[2]) < 30) && d[i + 3] > 80) { amber++; break; } } return amber; })()`);
+    // the canvas repaints a frame after the switch; on a slow machine that is later than a fixed wait, so poll for the painted rings to go
+    const measureOff = () => tab.ev(`(() => { const W = VGActions.PROBLEMS.map(p => [1, 3, 5].map(i => parseInt(p.ring.slice(i, i + 2), 16))), cv = document.querySelector(".vg-cv"), g = cv.getContext("2d"), s = cv.width / cv.clientWidth; let amber = 0; for (const x of window.vaultGraph._debug.attention().filter(x => x.at).slice(0, 12)) { const rr = Math.max(4, Math.min(24, x.at.r)) + 4, d = g.getImageData(Math.round((x.at.x + rr) * s) - 1, Math.round(x.at.y * s), 3, 1).data; for (let i = 0; i < 9; i += 4) if (W.some(c => Math.abs(d[i] - c[0]) < 30 && Math.abs(d[i + 1] - c[1]) < 30 && Math.abs(d[i + 2] - c[2]) < 30) && d[i + 3] > 80) { amber++; break; } } return amber; })()`);
+    let off = await measureOff();
+    for (let i = 0; i < 20 && off !== 0; i++) { await sleep(300); off = await measureOff(); }
     assert.strictEqual(off, 0, "with the switch off no ring is painted");
     assert.strictEqual(await tab.ev(`document.querySelectorAll(".vg-legend .vg-lg-attn-set").length`), 0, "with the switch off the legend drops the entries");
     // every problem has its own look, and a note with two problems gets a ring of two colours

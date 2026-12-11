@@ -32,7 +32,7 @@ console.log("ok - phone app: command writes icons intact");
 const { hqFromFolder } = require("../scripts/vault_hq"), env = require("./env");
 const got = hqFromFolder(env.dir(), rules);
 assert(got.journalHistory.length >= 5 && got.hq.journals.length > 0, "the test vault's journals are read");
-assert(fs.readFileSync(path.join(__dirname, "..", "src", "view", "62-science.js"), "utf8").includes("DATA.journalHistory"), "the lenses read the carried journals");
+assert(fs.readFileSync(path.join(__dirname, "..", "src", "graph", "view", "62-science.js"), "utf8").includes("DATA.journalHistory"), "the lenses read the carried journals");
 console.log("ok - phone app: journals and HQ notes travel with the page");
 // waking the app (unlock, back from another app) catches it up: run the page's live script against stand-ins and watch what it does
 (async () => {

@@ -288,6 +288,12 @@
     await this.ioFrontMatter(file, fm => { fm.status = status; });
     if (reason) await this.ioProcess(file, text => { const nl = text.includes("\r\n") ? "\r\n" : "\n"; return text.replace(/\s*$/, "") + nl + nl + `**Why ${status}:** ${reason}` + nl; });
   }
+  // The next step HQ shows for a project: its note's own `next:` property (empty takes it away)
+  async setProjectNext(notePath, text) {
+    const file = this.fileAt(notePath);
+    if (!file) throw new Error("missing note");
+    await this.ioFrontMatter(file, fm => { if (text) fm.next = text; else delete fm.next; });
+  }
   // A project's status from HQ: its status, its updated date and its status tag (VGRules.withStatusTag), in one write.
   // closeTasks: a closing status also ticks (or cancels) every open task in it (VGRules.closeMark). Returns how many.
   async setProjectStatus(notePath, status, closeTasks = false) {

@@ -81,7 +81,9 @@
       if (dir && await io.exists(dir)) for (const p of (await io.list(dir)).files.filter(x => x.endsWith(".json")))
         { const json = await this.readJson(p); if (json) files.push({ path: p, json }); }   // none: a record being written
     } catch (e) { /* no run records on this device */ }
-    return VGRules.hqGather(files, { today: day });
+    const hq = VGRules.hqGather(files, { today: day }), ws = this.app.workspace;
+    hq.recent = VGRules.recentNotes((ws.getLastOpenFiles ? ws.getLastOpenFiles() : []).filter(p => this.fileAt(p)), { day });
+    return hq;
   }
   // The status bar's next step and where it leads
   nextStepSoon(ms = 1500) { if (!this.nextEl) return; clearTimeout(this.nextTimer); this.nextTimer = setTimeout(() => this.updateNextStep(), ms); }
@@ -89,19 +91,9 @@
     if (!this.nextEl) return;
     try {
       const data = await this.graphData(), sh = await this.loadShared();
-      if (this.focusNow) return;   // the clock has the status bar; a session that started while this was reading
       const n = VGRules.hqNextOf(data || {}, { review: sh && sh.review, hidden: sh && sh.cosmos && sh.cosmos.hidden, today: today() });
       const v = VGRules.nextView(n); this.nextEl.setText(v.text); this.nextEl.setAttr("aria-label", v.aria);
     } catch (e) { console.error("Vault Graph: next step not worked out", e); }
-  }
-  // A focus session running in HQ: its clock takes the status bar, so it shows while you work in a note, and the graph's chip follows.
-  showFocus(s) {
-    const changed = !this.focusNow !== !s; this.focusNow = s || null;
-    if (changed) this.app.workspace.getLeavesOfType(VIEW_TYPE).forEach(l => { if (l.view && l.view.handle && l.view.handle.syncNext) l.view.handle.syncNext(); });
-    if (!this.nextEl) return;
-    this.nextEl.toggleClass("is-over", !!(s && s.over));
-    if (!s) { clearTimeout(this.nextTimer); this.updateNextStep(); return; }
-    this.nextEl.setText(`${s.paused ? "Paused" : "Focus"} ${s.clock} · ${s.title}`); this.nextEl.setAttr("aria-label", `Go to: ${s.title}`);
   }
   async goNextStep() { const leaf = await this.openHQ(); if (!leaf.view.handle && leaf.view.render) await leaf.view.render(); if (leaf.view.handle) leaf.view.handle.next(); }
   // one HQ, however many tabs a restart or an update left

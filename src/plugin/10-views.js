@@ -23,6 +23,7 @@ class VaultGraphView extends ItemView {
     const root = el.createDiv();
     this.handle = mountVaultGraph(root, structuredClone(data), {   // the view keeps positions on its nodes: its own copy
       ...this.plugin.viewActions(this),   // the same actions every graph surface gets
+      palette: this.plugin.settings.hqPalette, onPalette: p => this.plugin.setPalette(p),   // the one remembered theme, shared with Vault HQ
       store: {   // layout + view settings live in the plugin's data.json (Obsidian Sync carries it)
         load: () => this.plugin.settings.view || null,
         save: view => { this.plugin.settings.view = this.plugin.followSaved(view); this.plugin.saveSettings(); },   // an open graph still holds old paths after a move
@@ -169,19 +170,22 @@ class VaultHQView extends ItemView {
     const api = this.plugin.viewActions(this), open = api.openNote;
     api.openNote = notePath => open(notePath, true);   // a note opens in its own tab: HQ stays where it is
     api.searchNotes = (query, count) => this.plugin.recall(query, count);
+    api.fetchText = url => requestUrl({ url }).then(r => r.text);   // news and weather: a page may not read other sites itself
     this.handle = mountVaultHQ(el.createDiv({ cls: "vg-hq-root" }), d, {
-      api, state, mobile: Platform.isMobile, screen: this.plugin.settings.hqScreen, onNext: () => this.plugin.nextStepSoon(), onSession: s => this.plugin.showFocus(s), notify: msg => new Notice(msg, 0),
+      api, state, mobile: Platform.isMobile, screen: this.plugin.settings.hqScreen, onNext: () => this.plugin.nextStepSoon(),
       onScreen: s => { this.plugin.settings.hqScreen = s; this.plugin.saveSettings(); },
+      palette: this.plugin.settings.hqPalette, onPalette: p => this.plugin.setPalette(p), layout: this.plugin.settings.hqLayout, onLayout: l => { this.plugin.settings.hqLayout = l; this.plugin.saveSettings(); },
+      paper: this.plugin.settings.hqPaper, onPaper: p => { this.plugin.settings.hqPaper = p; this.plugin.saveSettings(); },
+      world: this.plugin.settings.hqWorld, onWorld: w => { this.plugin.settings.hqWorld = w; this.plugin.saveSettings(); },
       ask: (title, text, ok) => confirmModal(this.app, title, text, ok),
-      input: (title, text, placeholder) => inputModal(this.app, title, text, placeholder),
+      input: (title, text, placeholder, ok, check) => inputModal(this.app, title, text, placeholder, ok, check),
       onDone: msg => this.plugin.recordAction(msg),
-      openGraph: to => this.plugin.openGraphAt(to),
     });
   }
 }
 
 // Suggestions sidebar: the one next step for the note you're writing, plus today's quests. Built with
-// Obsidian's DOM helpers (no innerHTML). Actions ask first and count toward XP/quests in the graph.
+// Obsidian's DOM helpers (no innerHTML). Actions ask first and tick Today's three.
 const SUGGEST_TYPE = "vault-graph-suggest";
 // the shared actions' icon names (the graph's own set) as Obsidian's Lucide icons
 const LUCIDE = { open: "external-link", target: "crosshair", link: "link", plus: "plus", reviewed: "check", file: "bookmark", tasks: "check-square",
@@ -227,7 +231,7 @@ class VaultGraphSuggestView extends ItemView {
     return {
       api, data,
       ask: (title, text, ok) => this.confirm(title, text, ok),
-      input: (title, text, placeholder) => inputModal(this.app, title, text, placeholder),
+      input: (title, text, placeholder, ok, check) => inputModal(this.app, title, text, placeholder, ok, check),
       showRows: async path => { const leaf = await this.plugin.openHQ();   // a report's rows, ticked in Vault HQ
         for (let t = 0; t < 40 && !leaf.view.handle; t++) await sleep(100); if (leaf.view.handle) leaf.view.handle.showRows(path); },
       pick: (placeholder, filter) => this.pickNote(placeholder, f => !filter || filter(f.path)).then(f => (f ? f.path : null)),
@@ -271,8 +275,8 @@ class VaultGraphSuggestView extends ItemView {
       const said = (data.said_unlinked || []).find(([id]) => id === n.id);
       // same rule as appendSection's "Already in…"
       const inMap = moc ? VGRules.onMap(moc, n.id) : null;
-      if (said && moc && !inMap) items.push({ icon: "sun", title: `Named in ${said[1]} daily notes but never linked`, sub: `Add it to ${moc.title} so its topic map links it`, btn: "Add to map", run: () => run("map") });
-      else if (said) items.push({ icon: "sun", title: `Named in ${said[1]} daily notes but never linked`, sub: "Turn the first plain mention in each into a link", btn: "Link mentions", run: () => run("mentions") });
+      if (said && moc && !inMap) items.push({ icon: "sun", title: VGRules.LINK_WORDS.namedIn(said[1]), sub: `Add it to ${moc.title} so its topic map links it`, btn: "Add to map", run: () => run("map") });
+      else if (said) items.push({ icon: "sun", title: VGRules.LINK_WORDS.namedIn(said[1]), sub: "Turn the first plain mention in each into a link", btn: "Link mentions", run: () => run("mentions") });
       if (moc && inMap === false && !(said && moc)) items.push({ icon: "hexagon", title: `Not listed in its topic's map`, sub: moc.title, btn: "Add to map", run: () => run("map") });
       data.links.filter(l => VGRules.isSuggestion(l) && (l.source === n.id || l.target === n.id)).forEach(l => {
         const other = byId.get(l.source === n.id ? l.target : l.source); if (!other) return;
@@ -344,13 +348,7 @@ class VaultGraphSuggestView extends ItemView {
     const list = VGRules.todayList(data, { review: sh && sh.review, hidden: [...hidden], today: today() });
     const saved = cos.daily && cos.daily.date === today() ? (cos.daily.quests || []).filter(q => !hidden.has(q.key) && (q.done || VGRules.missionValid(q, g))) : null;
     const picks = saved || VGRules.todayPick(list), pickKeys = new Set(picks.map(q => q.key));
-    sec("Today");
-    const stats = el.createDiv({ cls: "vg-s-stats" });
-    const days = new Set((cos.log || []).map(e => e.date)); let d = new Date(), streak = 0;
-    if (!days.has(localDay(d))) d.setDate(d.getDate() - 1);
-    while (days.has(localDay(d))) { streak++; d.setDate(d.getDate() - 1); }
-    [[`${streak}`, "day streak"], [`${cos.xp || 0}`, "XP"], [`${picks.filter(q => liveDone(q)).length}/${picks.length}`, "today"]]
-      .forEach(([v, l]) => { const c = stats.createDiv(); c.createEl("b", { text: v }); c.createSpan({ text: l }); });
+    sec(`Today · ${picks.filter(q => liveDone(q)).length}/${picks.length} done`);
     // close every open task in a note (the same setNoteTasks the graph's task lists use)
     const taskAll = (id, how) => { const tn = byId.get(id), a = VGActions.ACTIONS.find(x => x.key === (how === "-" ? "cancel" : "complete"));
       return [a.label(tn, ctx), () => run(a.key, tn)]; };
@@ -370,7 +368,7 @@ class VaultGraphSuggestView extends ItemView {
       if (VGActions.todayWhen(it, ctx)) actions.push([VGActions.todayLabel(it), async () => { if (await VGActions.runToday(it, ctx) && pick) await this.plugin.markQuestDone(it.key); }]);
       if (it.kind === "link") actions.push(["Not related", () => this.act("Dismiss", () => this.plugin.dismiss(it.a, it.b, "gap"), `Dismissed ${it.names[0]} ↔ ${it.names[1]}`)]);
       // an HQ item (a task, a draft...): the same Later, Reject, Delegate and Open as in Vault HQ
-      VGActions.todayMore(it, ctx).filter(m => !(m.key === "open" && VGActions.todayLabel(it) === "Open")).forEach(m => actions.push([m.label, () => VGActions.runMore(m, it, ctx)]));
+      VGActions.todayMore(it, ctx).filter(m => !(m.key === "open" && VGActions.todayOpens(it))).forEach(m => actions.push([m.label, () => VGActions.runMore(m, it, ctx)]));
       if (tn && !VGRules.TODAY_GROUP[it.kind]) actions.push(openNote(noteId));
       if (tn && tn.tasks > 0) actions.push(taskAll(noteId, "x"), taskAll(noteId, "-"));   // the item's note has open tasks
       actions.forEach(([label, fn], i) => { const btn = acts.createEl("button", { text: label, cls: i === 0 ? "mod-cta" : "" }); btn.onclick = () => fn(); });

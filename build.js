@@ -4,8 +4,8 @@
 //   node build.js manifest                                       the repo's manifest.json, from package.json's version
 //   node build.js page --data <graph.json> [--rules <file>] [--out <file>]   the graph page (default out: .out/Vault Graph.html)
 // --rules is a vault's rules file (folder names, thresholds); default config/rules.json, the sample vault's.
-// The renderer is one closure (mountVaultGraph) written in parts, src/view/*.js in name order: the build joins them,
-// so each part can be read and reviewed on its own while they share one scope. Each scene (src/scenes/*.js) gets its
+// The renderer is one closure (mountVaultGraph) written in parts, src/graph/view/*.js in name order: the build joins them,
+// so each part can be read and reviewed on its own while they share one scope. Each scene (src/graph/scenes/*.js) gets its
 // own scope inside the renderer, so it sees the renderer's helpers but its own names can't clash with them or each other.
 const fs = require("fs"), path = require("path");
 const ROOT = __dirname, SRC = path.join(ROOT, "src");
@@ -16,36 +16,36 @@ const loadRules = file => JSON.parse(fs.readFileSync(file || path.join(ROOT, "co
 
 // The shared rulebook with its rule data filled in: the one place that's done (the build and every test use it).
 // A function replacer, so a "$&" or "$'" in a rule pattern goes in as written.
-const rulesSource = rules => { const src = read("shared.js") + "\n" + read("rules.js");
-  if (src.split("__RULES_JSON__").length !== 2) throw new Error("src/rules.js needs __RULES_JSON__ exactly once (where the rule data goes)");
+const rulesSource = rules => { const src = read("core/shared.js") + "\n" + read("core/rules.js");
+  if (src.split("__RULES_JSON__").length !== 2) throw new Error("src/core/rules.js needs __RULES_JSON__ exactly once (where the rule data goes)");
   return src.replace("__RULES_JSON__", () => JSON.stringify(rules)); };
 // the engine or the science on their own, for tests: they need the shared helpers and nothing else from the bundle
-const engineSource = () => read("shared.js") + "\n" + read("engine.js");
-const scienceSource = () => read("shared.js") + "\n" + read("science.js");
+const engineSource = () => read("core/shared.js") + "\n" + read("core/engine.js");
+const scienceSource = () => read("core/shared.js") + "\n" + read("core/science.js");
 // the release rules on their own: the plugin's updater bundles them, and scripts/install_release.js and the tests load them from here
-const releaseSource = () => read("release.js");
-const actionsSource = () => read("shared.js") + "\n" + read("actions.js");
+const releaseSource = () => read("core/release.js");
+const actionsSource = () => read("core/shared.js") + "\n" + read("core/actions.js");
 // the rulebook, then the shared note actions (they use the rules)
 // Vault HQ in parts (src/hq/*.js), one closure joined in name order, like the renderer
 const hqJs = () => fs.readdirSync(path.join(SRC, "hq")).filter(f => f.endsWith(".js")).sort().map(f => fs.readFileSync(path.join(SRC, "hq", f), "utf8")).join("");
-const rulesJs = rules => rulesSource(rules) + "\n" + read("parts.js") + "\n" + read("actions.js") + "\n" + read("tour.js") + "\n" + read("science.js");
+const rulesJs = rules => rulesSource(rules) + "\n" + read("core/parts.js") + "\n" + read("core/actions.js") + "\n" + read("core/tour.js") + "\n" + read("core/science.js");
 
 // [[name, text]] for each part of the renderer, in the order they join (tests check them one by one)
-const viewParts = () => fs.readdirSync(path.join(SRC, "view")).filter(f => f.endsWith(".js")).sort()
-  .map(f => [`view/${f}`, fs.readFileSync(path.join(SRC, "view", f), "utf8")]);
+const viewParts = () => fs.readdirSync(path.join(SRC, "graph", "view")).filter(f => f.endsWith(".js")).sort()
+  .map(f => [`graph/view/${f}`, fs.readFileSync(path.join(SRC, "graph", "view", f), "utf8")]);
 const pluginSource = () => fs.readdirSync(path.join(SRC, "plugin")).filter(f => f.endsWith(".js")).sort().map(f => fs.readFileSync(path.join(SRC, "plugin", f), "utf8")).join("");   // one file's worth of plugin, joined
 const viewSource = () => viewParts().map(([, t]) => t).join("");   // the renderer as one file, scenes not spliced in
-// The graphs library (vault-graph-views, pinned in package.json), built into the renderer: one bundle that defines VaultGraphViews.
-const LIB_FILE = path.join(ROOT, "node_modules", "vault-graph-views", "dist", "vault-graph-views.js");
+// The graphs (views/, README there), built into the renderer: one bundle that defines VaultGraphViews. The bundle is committed.
+const LIB_FILE = path.join(ROOT, "views", "dist", "vault-graph-views.js");
 function libraryJs() {
-  if (!fs.existsSync(LIB_FILE)) throw new Error("the graphs library isn't installed (node_modules/vault-graph-views). Next: npm install (needs the internet once; see CONTRIBUTING.md)");
+  if (!fs.existsSync(LIB_FILE)) throw new Error("views/dist/vault-graph-views.js is missing. Next: npm install, then npm run build:views");
   return fs.readFileSync(LIB_FILE, "utf8");
 }
 function viewJs() {
-  const scenes = fs.readdirSync(path.join(SRC, "scenes")).filter(f => f.endsWith(".js")).sort()
-    .map(f => `\n  // ---- scene: ${f}\n  (() => {\n` + fs.readFileSync(path.join(SRC, "scenes", f), "utf8") + "\n  })();\n").join("");
+  const scenes = fs.readdirSync(path.join(SRC, "graph", "scenes")).filter(f => f.endsWith(".js")).sort()
+    .map(f => `\n  // ---- scene: ${f}\n  (() => {\n` + fs.readFileSync(path.join(SRC, "graph", "scenes", f), "utf8") + "\n  })();\n").join("");
   const view = viewSource();
-  if (view.split("/*@scenes*/").length !== 2) throw new Error("src/view/ needs one /*@scenes*/ marker");
+  if (view.split("/*@scenes*/").length !== 2) throw new Error("src/graph/view/ needs one /*@scenes*/ marker");
   return libraryJs() + "\n" + view.replace("/*@scenes*/", () => scenes);
 }
 
@@ -53,12 +53,13 @@ function viewJs() {
 // "vault-graph", which a published plugin uses (Obsidian replaced this one with it on synced devices).
 const pluginId = rules => rules.files.content_log.split("/").slice(-2, -1)[0];
 
-function buildPlugin(rules) {
+// part "hq" leaves the graph's drawing code (the views library, the renderer and its scenes) out of main.js
+function buildPlugin(rules, part) {
   const header = "/* Vault Graph - GENERATED by build.js; do not edit.\n"
-    + "   Sources: src/shared.js, src/rules.js (+ the vault's rules file), src/parts.js, src/actions.js, src/tour.js, src/hq/*.js, src/engine.js, src/view/*.js (+ src/scenes/*.js), src/release.js, src/plugin/*.js. */\n";
+    + "   Sources: src/core/shared.js, src/core/rules.js (+ the vault's rules file), src/core/parts.js, src/core/actions.js, src/core/tour.js, src/hq/*.js, src/core/engine.js, src/graph/view/*.js (+ src/graph/scenes/*.js), src/core/release.js, src/plugin/*.js. */\n";
   return {
-    "main.js": header + rulesJs(rules) + "\n" + hqJs() + "\n" + read("engine.js") + "\n" + viewJs() + "\n" + releaseSource() + "\n" + pluginSource(),
-    "styles.css": read("tokens.css") + "\n" + read("parts.css") + "\n" + read("view.css") + "\n" + read("hq.css") + "\n.vg-host { padding: 0 !important; overflow: hidden; }\n.vg-host > div { height: 100%; }\n"
+    "main.js": header + rulesJs(rules) + "\n" + hqJs() + "\n" + read("core/engine.js") + "\n" + (part === "hq" ? "" : viewJs() + "\n") + releaseSource() + "\n" + pluginSource(),
+    "styles.css": read("core/tokens.css") + "\n" + read("core/parts.css") + "\n" + read("graph/view.css") + "\n" + read("hq/hq.css") + "\n.vg-host { padding: 0 !important; overflow: hidden; }\n.vg-host > div { height: 100%; }\n"
       + "/* Obsidian desktop's floating status bar covers the bottom of the pane: lift the bottom chrome */\n"
       + "body:not(.is-mobile) .vg-host .vg-root { --vg-bottom: calc(var(--status-bar-height, 22px) + 8px); }\n",
     "manifest.json": JSON.stringify({
@@ -69,6 +70,17 @@ function buildPlugin(rules) {
     // the rulebook on its own, for the vault's own tests
     "rules.js": "/* Vault Graph rules - GENERATED by build.js; do not edit. */\n" + rulesSource(rules)
       + "\nif (typeof module !== \"undefined\") module.exports = VGRules;\n",
+  };
+}
+
+// Vault HQ as its own plugin: the same sources told they are HQ (VG_PART), so it starts only HQ's side. It shares the
+// code rather than copying it; trimming the graph's code out of this bundle is the next step.
+function buildHQPlugin(rules) {
+  const graph = buildPlugin(rules, "hq");
+  return {
+    "main.js": 'var VG_PART = "hq";\n' + graph["main.js"],
+    "styles.css": graph["styles.css"],
+    "manifest.json": JSON.stringify({ ...JSON.parse(graph["manifest.json"]), id: "jk-vault-hq", name: "Vault HQ", description: "Your vault's home screen: what to do today, where each project stands, and what got done." }, null, 2) + "\n",
   };
 }
 
@@ -108,7 +120,7 @@ function buildPage(data, rules) {
   const js = rulesJs(rules) + "\n" + viewJs();
   // an inline <script> ends at the first "</script"; no source may contain one
   if (js.toLowerCase().includes("</script")) throw new Error("inline script contains </script");
-  return PAGE.replace("__CSS__", () => read("tokens.css") + read("parts.css") + read("view.css")).replace("__VIEW__", () => js)
+  return PAGE.replace("__CSS__", () => read("core/tokens.css") + read("core/parts.css") + read("graph/view.css")).replace("__VIEW__", () => js)
     .replace("__DATA__", () => JSON.stringify(data).replace(/<\//g, "<\\/"));
 }
 
@@ -121,7 +133,7 @@ function buildHQPage(data, rules) {
   // Obsidian's own rules for every button (mobile's included): HQ is tested against them, since they win over a
   // single class (a project card showed one clipped line on the phone)
   const obsidianButtons = "button { display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; height: 30px; padding: 4px 12px; background-color: #3a3a3a; box-shadow: 0 1px 2px rgba(0,0,0,.4); text-align: center; }\n";
-  return PAGE.split("<script>")[0].replace("<title>Vault Graph</title>", "<title>Vault HQ</title>").replace("__CSS__", () => obsidianButtons + read("tokens.css") + read("parts.css") + read("hq.css"))
+  return PAGE.split("<script>")[0].replace("<title>Vault Graph</title>", "<title>Vault HQ</title>").replace("__CSS__", () => obsidianButtons + read("core/tokens.css") + read("core/parts.css") + read("hq/hq.css"))
     .replace('<div id="vg" style="height:100%"></div>', '<div id="hq" style="height:100%"></div>')
     + `<script>\n${js}\nconst DATA = ${JSON.stringify(data).replace(/<\//g, "<\\/")};\n`
     + `window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, {\n  api: { openNote: p => { (window.__opened = window.__opened || []).push(p); } },\n  ${HQ_OPTS}\n});\n</script></body></html>\n`;
@@ -150,8 +162,9 @@ if (require.main === module) {
   } else {
     const out = arg("--out", path.join(ROOT, "dist"));
     for (const [f, text] of Object.entries(buildPlugin(rules))) writeIfChanged(path.join(out, f), text);
+    for (const [f, text] of Object.entries(buildHQPlugin(rules))) writeIfChanged(path.join(out, "vault-hq", f), text);
     console.log(`Built ${path.relative(process.cwd(), out) || "."}/ (${pluginId(rules)} ${pkg.version})`);
   }
 }
 
-module.exports = { ROOT, loadRules, pluginSource, rulesSource, engineSource, scienceSource, releaseSource, actionsSource, viewParts, viewSource, buildPlugin, buildPage, buildHQPage, HQ_OPTS, pluginId, writeIfChanged };
+module.exports = { ROOT, loadRules, pluginSource, rulesSource, engineSource, scienceSource, releaseSource, actionsSource, viewParts, viewSource, buildPlugin, buildHQPlugin, buildPage, buildHQPage, HQ_OPTS, pluginId, writeIfChanged };

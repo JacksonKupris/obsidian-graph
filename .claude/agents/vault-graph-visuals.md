@@ -31,7 +31,7 @@ This is one system (the rules in the session's global rules: one source of truth
 - 3D goes through the iso kit (`isoKit`: project, wall, slab, block, depth sort): a roof that doesn't join is likely a kit or block-shape issue, so every scene that uses it improves.
 - Colours, sizes and timings that carry meaning live in the renderer's one `UI` settings object; theme colours in the CSS custom properties. Add a token there rather than a literal in a scene.
 - Scenes share `drawSprite`, `backdrop`, `walker`, `windowSprite`, `MOTION`, `topicLabel`. Improve those; don't fork a private copy (tests/test_rules.js fails on several kinds of copy).
-- HTML parts: the existing component classes in `src/view.css`. Change the component, not one instance.
+- HTML parts: the existing component classes in `src/graph/view.css`. Change the component, not one instance.
 Keep behaviour and wording as they are unless the user asked; this is about how things look. Interface text, if you touch any, states facts with no reassurance.
 
 ## 4. Check

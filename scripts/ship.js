@@ -7,6 +7,7 @@
 // check, a conflict or a failed release stops it with the reason and the next step; nothing is retried blindly.
 // Needs the GitHub CLI (`gh auth login`). By hand: wait for the checks, merge on GitHub, then `npm run release` on main (RELEASING.md).
 const { spawnSync } = require("child_process");
+const HQ_REPO = new Function(require("../build").releaseSource() + "\nreturn VGRelease;")().HQ_REPO;
 const path = require("path");
 const { ROOT, gitIn, githubSlug } = require("./lib"), { checkState, gitState, openPrs } = require("./queue");
 
@@ -57,7 +58,7 @@ function releaseOutcome(run, tagBefore, tagNow, releaseUrl) {
   if (!run) return { ok: false, why: "GitHub has not started testing main's newest commit (see its Actions page)" };
   if (run.status !== "completed") return { action: "wait" };
   if (run.conclusion !== "success") return { ok: false, why: `GitHub's run on main ${run.conclusion}: ${run.url}. Re-run its failed jobs; a tag with no release is published then` };
-  return tagNow && tagNow !== tagBefore ? { ok: true, done: `Released ${tagNow}: ${releaseUrl}` } : { ok: true, done: "No release: only docs, tests or scripts changed, so nothing new ships" };
+  return tagNow && tagNow !== tagBefore ? { ok: true, done: `Released ${tagNow}: ${releaseUrl}` } : { ok: true, done: "No release from this run: nothing that ships changed, or a newer merge releases it (npm run release:check says which)" };
 }
 const latestTag = () => { gitIn(ROOT)("fetch", "--tags", "--quiet", "origin"); return gitIn(ROOT)("tag", "--list", "--sort=-v:refname").out.split(/\r?\n/).find(t => /^\d+\.\d+\.\d+$/.test(t)) || ""; };
 // After a merge GitHub tests main and releases it by itself; this waits for that run and says what came out
@@ -82,6 +83,10 @@ async function ship(pr, opts) {
   const before = latestTag(), m = await merge(pr, opts);
   if (!m.ok) return m;
   const r = await releaseMain(before);
+  if (r.ok && /^Released /.test(r.done || "")) {
+    const asked = gh("workflow", "run", "publish.yml", "-R", HQ_REPO);
+    r.done += asked.status === 0 ? "; Vault HQ's release was asked for" : "; Vault HQ's release wasn't asked for (it publishes by itself within 3 hours)";
+  }
   return r.ok ? { ok: true, line: `SHIPPED #${pr}: ${r.done}` } : { ok: false, line: `MERGED #${pr} but NOT RELEASED: ${r.why}.` };
 }
 

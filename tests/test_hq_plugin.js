@@ -85,6 +85,13 @@ const H = env.rules.hq;
   app.workspace.getLeaf = () => ({openFile:f => opened.push(f.path)});
   await p.viewActions({}).openDaily(day);
   check("journal shortcut chooses the canonical path, not insertion order", opened, [right]);
+  // already open: go to that tab, don't stack another
+  const shown = [], tabs = app.workspace.getLeavesOfType;
+  app.workspace.getLeavesOfType = type => (type === "markdown" ? [{ getViewState: () => ({ state: { file: right } }) }] : []);
+  app.workspace.revealLeaf = async leaf => { shown.push(leaf.getViewState().state.file); };
+  await p.viewActions({}).openDaily(day);
+  check("an open journal is revealed, not opened twice", [opened, shown], [[right], [right]]);
+  app.workspace.getLeavesOfType = tabs;
 
   // marks: Later for today, Done on a plan item, Undo takes one back; marks from another day go
   shared["shared.json"] = JSON.stringify({ v: 1, review: { hq: { "carried|old": "later:2000-01-01" } } });

@@ -57,13 +57,11 @@
     this.app.workspace.revealLeaf(leaf);
   }
 
-  // An action taken outside the graph (sidebar): hand it to an open graph view, or queue it in the shared
-  // game file; the graph awards XP/quests from the queue next time it opens (one rulebook: the renderer's).
-  async recordAction(text) {
+  // An action taken outside the graph (sidebar): an open graph view ticks Today's three; the sidebar redraws.
+  async recordAction() {
     const view = this.app.workspace.getLeavesOfType(VIEW_TYPE).map(l => l.view).find(v => v && v.handle);
-    if (view) { view.handle.record(text); return; }
-    await this.updateShared(sh => { sh.pending = [...(sh.pending || []), text]; return sh; });
-    this.app.workspace.getLeavesOfType(SUGGEST_TYPE).forEach(l => l.view.renderSoon && l.view.renderSoon());
+    if (view) view.handle.record();
+    else this.app.workspace.getLeavesOfType(SUGGEST_TYPE).forEach(l => l.view.renderSoon && l.view.renderSoon());
   }
 
   async openLocal() {
@@ -73,6 +71,8 @@
   }
 
   async saveSettings() { await this.saveData(this.settings); }
+  setPalette(p) { if (this.settings.hqPalette === p) return; this.settings.hqPalette = p; this.syncAppTheme(); return this.saveSettings(); }   // the one colour theme, for HQ and the graph
+  syncAppTheme() { if (this.servesHQ === false) return; VGShared.applyPalette(document.body, this.settings.themeObsidian ? this.settings.hqPalette : "obsidian"); }   // the same theme on all of Obsidian, only when the setting is on
 
   // Notes written from the graph (hub, bridge, map, wanted). mode "create": never overwrite -- pick a
   // free name instead. mode "regen": keep the note's text above the generated marker, replace below it.
@@ -202,7 +202,11 @@
           } finally { if (engine) await engine.end_templater_task(path); }
         }
       }
-      await this.app.workspace.getLeaf("tab").openFile(file);
+      // already open in a tab: go to it rather than stacking another
+      const tabs = this.app.workspace.getLeavesOfType ? this.app.workspace.getLeavesOfType("markdown") : [];
+      const open = tabs.find(l => ((l.getViewState && l.getViewState().state) || {}).file === file.path);
+      if (open) await this.app.workspace.revealLeaf(open);
+      else await this.app.workspace.getLeaf("tab").openFile(file);
       return file.path;
     };
     const pending = (this.dailyQueue || Promise.resolve()).catch(() => {}).then(run);
@@ -273,6 +277,7 @@
       moveTasks: (items, to) => this.moveTasks(items, to),
       recentChanges: () => this.recentChanges(),
       version: () => this.manifest.version,
+      hqVisit: keys => this.updateShared(sh => { sh.review = sh.review || {}; sh.review.hqVisit = { at: new Date().toISOString(), keys: keys.slice(0, 500) }; return sh; }),
       hqNewsSeen: version => this.updateShared(sh => { sh.review = sh.review || {}; sh.review.hqNewsSeen = version; return sh; }),
       labelUndo: (id, label) => this.labelUndo(id, label),
       setParents: rows => this.setParents(rows),
@@ -284,9 +289,9 @@
       capture: (text, kind, to) => this.capture(text, kind, to),
       hqTourSeen: () => this.updateShared(sh => { sh.review = sh.review || {}; sh.review.hqTour = true; return sh; }),
       goNextStep: () => this.goNextStep(),
-      focusNow: () => this.focusNow || null,
       resolveLink: (target, from) => { const f = this.app.metadataCache.getFirstLinkpathDest(target, from || ""); return f ? f.path : null; },
       hqFocus: keys => this.hqFocus(keys),
+      setProjectNext: (notePath, text) => this.setProjectNext(notePath, text),
       hqSession: (day, minutes, project) => this.updateShared(sh => { sh.review = sh.review || {}; sh.review.sessions = VGRules.sessionAdded(sh.review, day, minutes); if (project) sh.review.sessionFor = { ...(sh.review.sessionFor || {}), [project]: VGRules.projectMinutes(sh.review, project) + minutes }; return sh; }),
       readNote: async notePath => { const f = this.fileAt(notePath); if (!(f instanceof TFile)) throw new Error("missing note"); return this.app.vault.cachedRead(f); },
       hqHome: hidden => this.updateShared(sh => { sh.review = sh.review || {}; sh.review.hqHome = hidden; return sh; }),

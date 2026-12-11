@@ -1,6 +1,7 @@
 // kit.js - what the tests share, so each one holds only what it checks.
 //   const { sleep, checks, finish, openPage, tools } = require("./kit")
 //   sleep(ms)
+//   steady(tab, expr)      wait until a page value stops changing
 //   const { fails, check, ok, that } = checks()   check(name, got, want) compares as JSON; ok(pass, what) and that(what, pass, detail) want pass true
 //   finish(fails, "what passed", "what failed")   prints the result and exits: 1 when anything failed
 //   const tab = await openPage({ html, mobile })   a page on a free port (tests/cdp.js). Without Chrome the test says it was skipped and ends
@@ -48,4 +49,33 @@ const a11yAudit = (rootSel, srSel) => `(() => {
 // the values vault-design.css gives Obsidian: contrast is judged on these, since a button's ink on its accent belongs to the theme
 const FLEXOKI = { light: { "--background-primary": "#FFFCF0", "--background-secondary": "#F2F0E5", "--background-modifier-border": "#E6E4D9", "--text-normal": "#100F0F", "--text-muted": "#6F6E69", "--text-faint": "#878580", "--interactive-accent": "#BC5215", "--text-on-accent": "#FFFCF0", "--text-accent": "#BC5215" }, dark: { "--background-primary": "#100F0F", "--background-secondary": "#1C1B1A", "--background-modifier-border": "#282726", "--text-normal": "#CECDC3", "--text-muted": "#878580", "--text-faint": "#6F6E69", "--interactive-accent": "#DA702C", "--text-on-accent": "#100F0F", "--text-accent": "#F9AE77" } };
 
-module.exports = { sleep, checks, finish, openPage, tools, a11yAudit, contrast, FLEXOKI };
+// A note of a library view that is on screen to click (`h`: the page expression for its scene's api; `ids`: only these):
+// found, hovered (the plugin's hover can move the stage), then found again where it now stands.
+async function noteOn(tab, h, ids = null) {
+  const find = () => tab.ev(`(() => { const h = ${h}.handle(), only = ${JSON.stringify(ids)}; for (let y = 100; y < innerHeight - 60; y += 6) for (let x = 60; x < innerWidth - 60; x += 6) { const k = h.keyAt(x, y); if (k && k.kind === "note" && (!only || only.includes(k.id)) && (document.elementFromPoint(x, y) || {}).tagName === "CANVAS") return { id: k.id, x, y }; } return null; })()`);
+  const first = await find(); if (!first) return null;
+  await tab.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: first.x, y: first.y, button: "none" }); await sleep(400);
+  return (await find()) || first;
+}
+
+// Wait until `expr` on the page answers the same, non-empty value for `still` ms: what a test waits for in place of
+// a fixed pause. A value still changing after `limit` ms is a failure.
+async function steady(tab, expr, { still = 250, step = 50, limit = 30000 } = {}) {
+  const began = Date.now();
+  let last, since = 0;
+  while (Date.now() - began < limit) {
+    await sleep(step);
+    let v = null;
+    try { v = await tab.ev(expr); } catch (e) {}   // not there yet
+    if (v === null || v === undefined || v !== last) since = Date.now();
+    else if (Date.now() - since >= still) return v;
+    last = v;
+  }
+  throw new Error(`still changing after ${limit} ms: ${expr} (last: ${last})`);
+}
+// Stop the graph's first-run tour the way a person does: a key press so it never starts, Escape if it already has.
+// Deleting its box from the page (as many older tests do) leaves the tour running, and it then takes the next Escape.
+const noTour = tab => tab.ev(`(() => { const r = document.querySelector(".vg-root"), key = k => r.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
+  key("Shift"); if (document.querySelector(".vg-tour, .vg-tour-card")) key("Escape"); })()`);
+
+module.exports = { noTour, steady, noteOn, sleep, checks, finish, openPage, tools, a11yAudit, contrast, FLEXOKI };

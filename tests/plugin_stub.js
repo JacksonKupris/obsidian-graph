@@ -9,14 +9,20 @@
 const fs = require("fs"), os = require("os"), path = require("path"), Module = require("module");
 const build = require("../build");
 
-function load(rules, overrides = {}) {
+function load(rules, overrides = {}, which = "graph") {
   const file = path.join(os.tmpdir(), `vg-plugin-${process.pid}-${Date.now()}.js`);
-  fs.writeFileSync(file, build.buildPlugin(rules)["main.js"] + "\n;module.exports.__VG = { VGRules, VGActions, VGEngine, liveMerge };");
+  fs.writeFileSync(file, (which === "hq" ? build.buildHQPlugin : build.buildPlugin)(rules)["main.js"] + "\n;module.exports.__VG = { VGRules, VGActions, VGEngine, liveMerge };");
   const Stub = class {}, stub = new Proxy({ normalizePath: p => p, Platform: {}, setIcon() {}, debounce: f => f, addIcon() {}, ...overrides }, { get: (t, k) => (k in t ? t[k] : Stub) });
   const orig = Module._load;
   Module._load = function (req, ...a) { return req === "obsidian" ? stub : orig.call(this, req, ...a); };
   try { const Plugin = require(file); return { Plugin, ...Plugin.__VG, TFile: Stub }; }
   finally { Module._load = orig; fs.unlinkSync(file); }
+}
+
+// the little of window and document that starting the plugin touches
+function fakeDom() {
+  global.window = global.window || { setInterval: () => 0, setTimeout: () => 0, clearTimeout() {}, addEventListener() {} };
+  global.document = global.document || { body: { classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, style: { setProperty() {}, removeProperty() {} }, removeAttribute() {}, setAttribute() {}, dataset: {} }, addEventListener() {} };
 }
 
 // frontmatter tags as Obsidian reads them, for the simple frontmatter the sample vault has
@@ -106,4 +112,4 @@ function liveVault(dir, TFile, o = {}) {
     workspace: { getLeavesOfType: () => [], getLeaf: () => ({ openFile: async () => {} }) } };
 }
 
-module.exports = { load, fakeVault, liveVault, frontmatter };
+module.exports = { fakeDom, load, fakeVault, liveVault, frontmatter };

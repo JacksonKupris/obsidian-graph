@@ -1,6 +1,6 @@
 {
   "name": "vault-graph",
-  "version": "0.6.147",
+  "version": "0.6.355",
   "private": true,
   "description": "Obsidian plugin that maps a vault: topic clusters, bridge notes, gaps, views and lenses.",
   "scripts": {
@@ -14,17 +14,24 @@
     "audit:nodes": "node tests/audit_nodes.js --per 3 --gate",
     "audit:nodes:vault": "node tests/audit_nodes.js --vault --per 3 --gate --out .out/node-audit-real.md",
     "release": "node scripts/release.js",
+    "mutate": "node views/scripts/mutate.cjs",
     "sample": "node fixtures/make_sample.js",
+    "release:check": "node scripts/ci_release.js --plan",
     "install-release": "node scripts/install_release.js",
     "sync": "node scripts/sync.js",
     "queue": "node scripts/queue.js",
+    "hunt": "node scripts/hunt.js",
     "look": "node scripts/look.js",
-    "ship": "node scripts/ship.js"
+    "ship": "node scripts/ship.js",
+    "build:views": "node views/build.js",
+    "test:views": "node views/tests/run.js"
   },
   "engines": {
     "node": ">=22"
   },
   "devDependencies": {
-    "vault-graph-views": "github:JacksonKupris/vault-graph-views#v0.24.3"
+    "acorn": "^8.19.0",
+    "esbuild": "0.28.2",
+    "three": "0.187.0"
   }
 }

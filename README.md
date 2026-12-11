@@ -14,7 +14,11 @@ An Obsidian plugin that maps your vault: it finds the topics your notes form, th
 
 It never changes a note without asking, and every change it makes can be undone.
 
+Vault HQ's front page reads public news feeds and, once you type a town, that town's forecast from [Open-Meteo](https://open-meteo.com/). Nothing from your notes is sent. Choose the feeds on the News card; switch News or Weather off under **Customise**. Offline, the rest of HQ works as before.
+
 ## Install
+The repository is `obsidian-graph`; the plugin is **Vault Graph** (folder `jk-vault-graph`).
+
 
 With [BRAT](https://github.com/TfTHacker/obsidian42-brat): **Add beta plugin** → `JacksonKupris/obsidian-graph`, then enable **Vault Graph**. BRAT keeps it updated from the releases.
 
@@ -52,19 +56,19 @@ npm test -- --changed         # only the tests that load what this branch change
 npm test -- --only lens_load  # only the named tests, comma-separated (npm test -- --list shows the names)
 npm run test:vault            # the same on a real vault (local.json's "vault", or --vault <dir>)
 npm run build                 # dist/: main.js, styles.css, manifest.json, rules.js (sample rules)
-npm run deploy                # test on the vault, install its check file there (--plugin: this build too, until the next release)
+npm run deploy                # test on the vault, install its check file there (--plugin: this build too, until the next release, testing only what the branch changed)
 npm run release [-- minor]    # bump, test, tag and push from main; CI publishes the release, then it's installed in local.json's vault
 npm run sync                  # this computer and GitHub the same, on any branch (before work, after each commit)
 npm run queue                 # open pull requests and their checks, merged-not-released, branches with no pull request
 npm run install-release       # install the latest release (or -- 0.6.15, -- --vault <dir>) into a vault
 ```
 
-Setting up a computer, branches and pull requests, `npm run sync`: [CONTRIBUTING.md](CONTRIBUTING.md). Releasing, failed runs and working offline: [RELEASING.md](RELEASING.md).
+Setting up a computer, branches and pull requests, `npm run sync`: [CONTRIBUTING.md](CONTRIBUTING.md). Releasing, failed runs and working offline: [RELEASING.md](RELEASING.md). Mutation testing (tests that can't fail): [docs/mutation-testing.md](docs/mutation-testing.md).
 
 ```sh
 npm run page -- --data <graph.json> [--rules <file>]   # the standalone graph page, in .out/
 npm run sample -- --analyse   # regenerate fixtures/ with the plugin's own analysis
-node scripts/cas9_model.js    # rebuild the Cas9 scene's model (src/view/14-cas9-model.js) from PDB 5F9R and 1BNA; --print: the numbers only
+node scripts/cas9_model.js    # rebuild the Cas9 scene's model (src/graph/view/14-cas9-model.js) from PDB 5F9R and 1BNA; --print: the numbers only
 ```
 
 Slower checks, by hand: `node tests/click_all.js [--mobile]` (every control, about 5 minutes), `node tests/layout_random.js`, `node tests/shots.js [--mobile]`, `node tests/polish_loop.js [--full]`. Each takes `--vault` too. They need Chrome.

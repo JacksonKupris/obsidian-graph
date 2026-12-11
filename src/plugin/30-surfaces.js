@@ -90,15 +90,6 @@
       el.createEl("div", { cls: "vg-embed-note", text: "This note isn't in the graph yet (it has no links to other topic notes, or the data is older than the note)." });
   }
 
-  // The graph, and optionally a view or a lens in it (to: { view, lens }). A new tab has no handle until its data has loaded.
-  async openGraphAt(to) {
-    const leaf = await this.open(); if (!to) return leaf;
-    if (leaf.loadIfDeferred) await leaf.loadIfDeferred();
-    for (let i = 0; i < 100 && !(leaf.view && leaf.view.handle); i++) await new Promise(r => setTimeout(r, 100));
-    const h = leaf.view && leaf.view.handle; if (!h) return leaf;
-    if (to.view) h.setView(to.view); if (to.lens) h.openLens(to.lens);
-    return leaf;
-  }
   async open() {
     let leaf = this.app.workspace.getLeavesOfType(VIEW_TYPE)[0];
     if (!leaf) {

@@ -74,7 +74,7 @@ function liveMerge(app, data, since) {
   for (const file of vault.getMarkdownFiles()) {
     if (byId.has(file.path) || !(knowledge(file) || joins(file))) continue;
     const n = { id: file.path, name: file.basename, cluster: -1, bc: 0, folder: file.parent ? file.parent.path : "", mentions: 0, recent: 0,
-      inlinks: 0, outlinks: 0, broken: 0, tasks: 0, words: 0, age: 0, refs: false, isolated: true, live: true };
+      inlinks: 0, outlinks: 0, broken: 0, tasks: 0, words: 0, age: 0, refs: VGRules.noRefsValue(data.nodes), isolated: true, live: true };
     byId.set(n.id, n); added.push(n);
   }
   const isNote = id => byId.has(id) && !byId.get(id).person && !byId.get(id).moc;
@@ -124,7 +124,7 @@ function liveMerge(app, data, since) {
     n.inlinks = inl.get(n.id) || 0; n.outlinks = outl.get(n.id) || 0; n.isolated = !deg.has(n.id);
     n.age = contentAge(app, n.id, n.age);   // real edits since the analysis count ("stale" goes away when you edit); bulk touches don't
     const f = fileIn(vault, n.id);   // tasks checked off or added since the analysis (the run counts "- [ ]" lines the same way)
-    if (f instanceof TFile && (!since || f.stat.mtime > since)) n.tasks = ((cache.getFileCache(f) || {}).listItems || []).filter(li => li.task === " ").length;
+    if (f instanceof TFile && (!since || f.stat.mtime > since)) n.tasks = VGRules.isChecklist(n) ? 0 : ((cache.getFileCache(f) || {}).listItems || []).filter(li => li.task === " ").length;
   }
   for (const n of added) {   // a new note joins its neighbours' most common cluster
     const votes = {};

@@ -1,0 +1,59 @@
+  // ---- colour themes: the shared list (VGShared.PALETTES) swaps the variables hq.css reads. Chosen under "Customise"
+  // on every screen, with Today's layout.
+  let hqPalette = opts.palette || "obsidian";
+  const paletteNow = () => VGShared.paletteOf(hqPalette);
+  // The front page has its own page colour, for HQ only; "theme" follows the shared colour theme like the other layouts
+  const PAPERS = [["warm", "Warm"], ["white", "Grey"], ["stone", "Stone"], ["night", "Night"], ["theme", "My colour theme"]];
+  let paper = PAPERS.some(p => p[0] === opts.paper) ? opts.paper : "night";
+  function setPaper(p) { paper = p; if (opts.onPaper) opts.onPaper(p); render(); }
+  const applyPalette = () => {
+    const own = layout === "front" && paper !== "theme";
+    if (own) el.dataset.paper = paper; else delete el.dataset.paper;
+    VGShared.applyPalette(el, own ? "obsidian" : hqPalette);
+  };
+  function customise() {
+    const theme = picker("Theme", VGShared.PALETTES, VGShared.PALETTES.find(p => VGShared.paletteIs(paletteNow(), p[0]))[0], setPalette); theme.dataset.palette = ""; theme.title = "Colour theme";
+    const edit = button("Edit colours", openColourEditor, { link: true, key: "editcolors" }); edit.dataset.editcolors = "";
+    const box = fold("custom", "Customise", [...(cur === "today" ? [labelled(picker("Layout", LAYOUTS, layout, setLayout))] : []), ...(layout === "front" ? [labelled(picker("Colour", PAPERS, paper, setPaper))] : []), ...(layout !== "front" || paper === "theme" ? [theme, edit] : []), ...(layout === "front" ? worldSwitches() : [])]);
+    box.classList.add("vg-hq-custom");
+    // a menu you have tabbed or clicked away from closes
+    box.addEventListener("focusout", e => { if (e.relatedTarget && !box.contains(e.relatedTarget)) { box.open = false; folds.delete("custom"); } });
+    return box;
+  }
+  function setPalette(p) {
+    if (!VGShared.PALETTES.some(x => x[0] === p) && !VGShared.customOf(p)) return;
+    p = VGShared.paletteChoice(paletteNow(), p); if (p === paletteNow()) return;
+    hqPalette = p; if (opts.onPalette) opts.onPalette(p);
+    applyPalette();
+  }
+  // four to eight pickers, each readable pairing listed live (VGShared.customChecks), previewed on the page. Save only while
+  // every pairing passes; Escape or Cancel puts the saved colours back.
+  function openColourEditor() {
+    if (el.querySelector(".vg-hq-colours")) return;
+    const was = paletteNow(); let baseHue = null, saved = false, cols = VGShared.customOf(was) || VGShared.liveColours(el) || VGShared.CUSTOM_DEFAULT.slice();
+    const body = node(`<div class="vg-hq-colourbody"><p>Page, panel, text and accent set the look. Good, warning, error and link carry meaning. Every other colour follows from these.</p>
+      <label class="vg-hq-colourbase">Start from a colour <input type="color" data-colour-base value="${cols[3]}"></label>
+      <div class="vg-hq-colourgrid">${VGShared.CUSTOM_NAMES.map((n, i) => `<label>${n}<input type="color" data-colour="${i}" value="${cols[i]}"></label>`).join("")}</div>
+      <ul class="vg-hq-colourchecks" aria-live="polite"></ul></div>`);
+    const list = body.querySelector(".vg-hq-colourchecks");
+    const fill = () => body.querySelectorAll("[data-colour]").forEach((x, i) => { x.value = cols[i]; });
+    const isDark = () => VGShared.contrast(cols[0], "#ffffff") > VGShared.contrast(cols[0], "#000000");
+    const preview = () => {
+      VGShared.applyPalette(el, VGShared.customKey(cols)); const rows = VGShared.customChecks(cols);
+      list.innerHTML = rows.map(c => `<li class="${c.ok ? "is-ok" : "is-bad"}"><b>${c.ok ? "✓" : "✗"}</b> ${esc(c.what)} <span>${c.ratio.toFixed(1)}:1</span></li>`).join("") + (rows.every(c => c.ok) ? "" : '<li class="is-note">Needs 4.5:1 or more to be easy to read. Change the colours until every line has a tick.</li>');
+      save.disabled = !rows.every(c => c.ok);
+    };
+    const suggest = () => { cols = VGShared.suggestPalette(Math.floor(Math.random() * 4294967296), isDark(), baseHue === null ? undefined : baseHue); fill(); preview(); };
+    const save = button("Save", () => { const next = VGShared.customKey(cols); saved = true; hqPalette = next; if (next !== was && opts.onPalette) opts.onPalette(next); d.close(); render(); }, { primary: true });
+    const tool = (name, mark, go) => { const b = button(name, go); b.dataset[mark] = ""; return b; };
+    save.dataset.colourSave = "";
+    const d = openDialog("Edit colours", [body, footer(tool("Suggest colours", "colourSuggest", suggest), tool("Reset to default", "colourReset", () => { cols = VGShared.CUSTOM_DEFAULT.slice(); fill(); preview(); }), tool("Cancel", "colourCancel", () => d.close()), save)], body.querySelector("input"));
+    d.box.classList.add("vg-hq-colours");
+    d.box.onclosed = () => { if (!saved) VGShared.applyPalette(el, was); else applyPalette(); };
+    body.addEventListener("input", e => {
+      if (e.target.dataset.colourBase != null) { baseHue = VGShared.hueOfHex(e.target.value); return suggest(); }
+      const i = e.target.dataset.colour; if (i == null) return;
+      cols = cols.map((c, j) => (j === +i ? e.target.value.toLowerCase() : c)); preview();
+    });
+    preview();
+  }

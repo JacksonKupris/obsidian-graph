@@ -8,24 +8,24 @@ const run = a => spawnSync(process.execPath, [path.join(__dirname, "run.js"), ..
 const all = run(["--list"]).stdout.split("\n").filter(Boolean);
 const src = s => { try { return fs.readFileSync(path.join(__dirname, s), "utf8"); } catch (e) { return ""; } };
 const changed = files => S.pickChanged(files, all, src).names;
-ok(all.length >= 40 && all.includes("test_hq.js") && all.includes("test_dungeon.js") && all.includes("smoke_page.js"), "the step list is missing or short: " + all.length);
+ok(all.length >= 40 && all.includes("test_hq_screens.js") && all.includes("test_dungeon.js") && all.includes("smoke_page.js"), "the step list is missing or short: " + all.length);
 
 // --only
 check("only: three spellings name one test", S.pickOnly(["lens_load", "test_lens_load", "tests/test_lens_load.js"], all), { names: ["test_lens_load.js"], unknown: [] });
 check("only: a name that matches nothing is reported", S.pickOnly(["rules", "lens_lod"], all), { names: ["test_rules.js"], unknown: ["lens_lod"] });
 
 // --changed
-check("a shared file runs everything", changed(["src/rules.js"]).length, all.length);
+check("a shared file runs everything", changed(["src/core/rules.js"]).length, all.length);
 check("the build runs everything", changed(["build.js"]).length, all.length);
 check("the test kit runs everything", changed(["tests/kit.js"]).length, all.length);
 check("a file nobody has classified runs everything", changed(["src/something_new.js"]).length, all.length);
 check("docs alone run only the quick checks", changed(["README.md", "docs/x.md"]), S.ALWAYS.filter(s => all.includes(s)));
-const hq = changed(["src/hq/10-screens.js"]), graph = changed(["src/scenes/dungeon.js"]), eng = changed(["src/engine.js"]);
-ok(hq.includes("test_hq.js") && hq.includes("test_hq_layout.js") && !hq.includes("test_dungeon.js") && !hq.includes("test_cosmos_views.js"), "an HQ change should run the HQ tests and not the graph's: " + hq);
+const hq = changed(["src/hq/10-screens.js"]), graph = changed(["src/graph/scenes/dungeon.js"]), eng = changed(["src/core/engine.js"]);
+ok(hq.includes("test_hq_screens.js") && hq.includes("test_design_rules.js") && !hq.includes("test_dungeon.js") && !hq.includes("test_cosmos_views.js"), "an HQ change should run the HQ tests and not the graph's: " + hq);
 ok(graph.includes("test_dungeon.js") && graph.includes("test_lens_load.js") && !graph.includes("test_hq.js") && !graph.includes("test_engine.js"), "a scene change should run the graph tests and not HQ's: " + graph);
 ok(eng.includes("test_engine.js") && eng.includes("test_science.js") && !eng.includes("test_dungeon.js"), "an analysis change should run the engine tests: " + eng);
 ok([hq, graph, eng].every(xs => S.ALWAYS.every(s => xs.includes(s))), "the quick checks run on every change");
-ok(hq.length < all.length * 0.7 && graph.length < all.length * 0.7, `a change to one part should leave out a good share of the suite: hq ${hq.length}, graph ${graph.length} of ${all.length}`);
+ok(hq.length < all.length * 0.7 && graph.length < all.length * 0.9, `a change to one part should leave out a good share of the suite (the graph is most of it, so its bound is looser): hq ${hq.length}, graph ${graph.length} of ${all.length}`);
 check("a changed test runs itself", changed(["tests/test_queue.js"]).includes("test_queue.js"), true);
 check("a windows path is read the same", changed(["src\\hq\\10-screens.js"]), hq);
 // a test that names no part runs with any part, so a new test is never left out by default

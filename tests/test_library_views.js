@@ -4,7 +4,7 @@
 // plugin's status, a real click on a note of the fold selects that note in the plugin, and the plugin's selection is marked
 // in the library's view. Each check can fail: the view is looked up by name, so a scene that was never registered fails too.
 //   node tests/test_library_views.js [--vault [dir]]        exit 0 = pass
-const { sleep, checks, finish, openPage } = require("./kit");
+const { sleep, checks, finish, openPage, noteOn: libNoteOn } = require("./kit");
 const env = require("./env");
 (async () => {
   const full = env.data(), { fails, ok } = checks();
@@ -17,22 +17,20 @@ const env = require("./env");
     tab = await openPage({ html: env.pageWith(`linkNotes: async (...a) => { (window.__links = window.__links || []).push(a); return true; }, guideScan: async g => { const s = VGScience.guideSurvey(g); for (const [p, t] of window.__guideNotes || []) s.add(p, t); return s.done(); },`, data) });
     if (!await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000)) throw new Error("the graph didn't mount");
     await tab.ev(`window.__errs = []; addEventListener("error", e => __errs.push(String(e.message)))`);
-    // a note of a library view that is on screen to click: found, hovered (the plugin's hover can move the stage), then found again where it now stands
-    const findNote = h => tab.ev(`(() => { const h = ${h}.handle(); for (let y = 100; y < innerHeight - 60; y += 6) for (let x = 60; x < innerWidth - 60; x += 6) { const k = h.keyAt(x, y); if (k && k.kind === "note" && (document.elementFromPoint(x, y) || {}).tagName === "CANVAS") return { id: k.id, x, y }; } return null; })()`);
-    const noteOn = async h => { const first = await findNote(h); if (!first) return null; await tab.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: first.x, y: first.y, button: "none" }); await sleep(400); return (await findNote(h)) || first; };
+    const noteOn = h => libNoteOn(tab, h);
     const calm = async () => { await tab.ev(`document.querySelectorAll('.vg-tour, .vg-tour-card').forEach(x => x.remove()); ${D}.drawNow()`); await sleep(60); };
     ok(await tab.ev(`typeof VaultGraphViews === "object" && typeof VaultGraphViews.mountViews === "function"`), "the graphs library is built into the page");
-    ok(await tab.ev(`!!${D}.scenes()["genome-lib"]`), "the plugin has a scene for the library's Genome fold");
+    ok(await tab.ev(`!!${D}.scenes().genome`), "the plugin's Genome fold is a scene");
 
-    await tab.ev(`${D}.setView("genome-lib")`); await sleep(1900); await calm();
+    await tab.ev(`${D}.setView("genome")`); await sleep(1900); await calm();
     const host = await tab.ev(`(() => { const h = ${q(".vg-lib")}, c = h && h.querySelector("canvas"); return { there: !!h, hidden: h ? h.hidden : null, canvas: !!c, w: c ? c.clientWidth : 0, plugin: ${q(".vg-cv")}.style.visibility }; })()`);
     ok(host.there && !host.hidden && host.canvas && host.w > 200, `the library's canvas is shown over the plugin's: ${JSON.stringify(host)}`);
     ok(host.plugin === "hidden", "the plugin's own canvas is put away under it");
-    const api = `${D}.scenes()["genome-lib"].api`;
+    const api = `${D}.scenes().genome.api`;
     const fold = await tab.ev(`(() => { const G = ${api}.handle().api.layout(); return { beads: G.beads.length }; })()`);
     ok(fold.beads === data.strand.days.length, `the library folds the plugin's ${data.strand.days.length} days (${fold.beads} beads)`);
     const stat = await tab.ev(`${api}.handle().stat()`);
-    ok(/days · .* domains · .* loops/.test(stat) && (await tab.ev(`${q(".vg-status")}.innerText`)).includes(stat), `the library's stat line is the plugin's status: ${stat}`);
+    ok(/days · .* stretch.* · .* loops?/.test(stat) && (await tab.ev(`${q(".vg-status")}.innerText`)).includes(stat), `the library's stat line is the plugin's status: ${stat}`);
 
     // a phone has no Escape key: its back gesture is handle.back(), the same step Escape takes. It closes an open lens, then says there is nothing left
     await tab.ev(`window.vaultGraph.openLens("survival")`); await sleep(800);
@@ -181,26 +179,7 @@ const env = require("./env");
     const wrote = await tab.ev(`window.__links || []`);
     ok(wrote.length === 1 && /slime mould/.test(wrote[0][2]), `confirming writes the link once: ${JSON.stringify(wrote)}`);
 
-    // Cyberpunk: the library's 3D city, hidden beside the plugin's own until it has been looked at; a real click on a tower selects its note
-    ok(await tab.ev(`!!${D}.scenes()["cyberpunk-lib"] && !!${D}.scenes().cyberpunk`), "the plugin has its own Cyberpunk and a scene for the library's");
-    await tab.ev(`${D}.setView("cyberpunk-lib")`); await sleep(1900); await calm();
-    const city = `${D}.scenes()["cyberpunk-lib"].api`;
-    await tab.ev(`${city}.handle().api.hold()`);
-    const towers = await tab.ev(`${city}.handle().api.towers()`);
-    ok(towers >= 10, `the library builds towers from the plugin's notes (${towers})`);
-    const cstat2 = await tab.ev(`${city}.handle().stat()`);
-    // the plugin's selection from the views above is still picked, so the line is the whole city's or the picked tower's
-    ok(/( towers? · \d+ dark · \d+ districts?$| in · (dark|busy|dim)| · map of \d+ notes?$)/.test(cstat2) && (await tab.ev(`${q(".vg-status")}.innerText`)).includes(cstat2), `its stat line is the plugin's status: ${cstat2}`);
-    const tnote = await noteOn(city);
-    ok(!!tnote, "a tower of Cyberpunk is on screen to click");
-    if (tnote) {
-      for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) { await tab.send("Input.dispatchMouseEvent", { type, x: tnote.x, y: tnote.y, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 }); await sleep(60); }
-      await sleep(300); await calm();
-      ok((await tab.ev(`window.vaultGraph.viewport().selected`)) === tnote.id, "a click on a tower selects its note in the plugin");
-      ok((await tab.ev(`${city}.handle().api.selected()`)) === tnote.id, "and the city marks the same tower");
-    }
-
-    // City: the library's daylight city, a view in the menu with no copy in the plugin; a real click on a building selects its note
+    // City: the library's city, a view in the menu with no copy in the plugin; a real click on a building selects its note
     ok(await tab.ev(`!!${D}.scenes().city && ${D}.views().includes("city") && !${D}.scenes().city.hidden`), "City is a view in the menu");
     await tab.ev(`window.vaultGraph.select && window.vaultGraph.select(null); ${D}.setView("city")`); await sleep(1900); await calm();
     const town = `${D}.scenes().city.api`;
@@ -236,45 +215,13 @@ const env = require("./env");
       }
     }
 
-    // Radar: the library's first flat view, hidden beside the plugin's own; a real click on a blip selects its note
-    ok(await tab.ev(`!!${D}.scenes()["radar-lib"] && !!${D}.scenes().radar`), "the plugin has its own Radar and a scene for the library's");
-    await tab.ev(`${D}.setView("radar-lib")`); await sleep(1900); await calm();
-    const rad = `${D}.scenes()["radar-lib"].api`;
-    await tab.ev(`${rad}.handle().api.hold()`);
-    ok((await tab.ev(`${rad}.handle().api.blips()`)) >= 1, "the library builds blips from the plugin's notes with open tasks");
-    const rstat = await tab.ev(`${rad}.handle().stat()`);
-    ok(/^[0-9]+ open tasks? · [0-9]+ notes?$| · [0-9]+ open tasks? · waiting [0-9]+ days$/.test(rstat) && (await tab.ev(`${q(".vg-status")}.innerText`)).includes(rstat), `its stat line is the plugin's status: ${rstat}`);
-    const rnote = await noteOn(rad);
-    ok(!!rnote, "a blip of Radar is on screen to click");
-    if (rnote) {
-      for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) { await tab.send("Input.dispatchMouseEvent", { type, x: rnote.x, y: rnote.y, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 }); await sleep(60); }
-      await sleep(300); await calm();
-      ok((await tab.ev(`window.vaultGraph.viewport().selected`)) === rnote.id, "a click on a blip selects its note in the plugin");
-      ok((await tab.ev(`${rad}.handle().api.selected()`)) === rnote.id, "and Radar marks the same blip");
-    }
-
-    // Heat clock: hidden beside the plugin's own; a real click on a cell picks its topic in the library's view
-    ok(await tab.ev(`!!${D}.scenes()["clock-lib"] && !!${D}.scenes().clock`), "the plugin has its own Heat clock and a scene for the library's");
-    await tab.ev(`${D}.setView("clock-lib")`); await sleep(1900); await calm();
-    const clk = `${D}.scenes()["clock-lib"].api`;
-    ok((await tab.ev(`${clk}.handle().api.rings()`)) >= 1, "the library builds rings from the plugin's rhythm");
-    const hstat = await tab.ev(`${clk}.handle().stat()`);
-    ok(/^[0-9]+ topics? · busiest /.test(hstat) && (await tab.ev(`${q(".vg-status")}.innerText`)).includes(hstat), `its stat line is the plugin's status: ${hstat}`);
-    const hring = await tab.ev(`(() => { const h = ${clk}.handle(); for (let y = 100; y < innerHeight - 60; y += 6) for (let x = 60; x < innerWidth - 60; x += 6) { const k = h.keyAt(x, y); if (k && k.kind === "ring" && (document.elementFromPoint(x, y) || {}).tagName === "CANVAS") return { id: k.id, x, y }; } return null; })()`);
-    ok(!!hring, "a cell of the Heat clock is on screen to click");
-    if (hring) {
-      for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) { await tab.send("Input.dispatchMouseEvent", { type, x: hring.x, y: hring.y, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 }); await sleep(60); }
-      await sleep(300); await calm();
-      ok((await tab.ev(`${clk}.handle().api.focus()`)) === hring.id, "a click on a cell picks its topic");
-    }
-
     // Food web (3D): hidden beside the plugin's own; the levels come from the plugin's converter (webForViews), one place
-    ok(await tab.ev(`!!${D}.scenes()["foodweb-lib"] && !!${D}.scenes().foodweb`), "the plugin has its own Food web and a scene for the library's");
-    await tab.ev(`${D}.setView("foodweb-lib")`); await sleep(1900); await calm();
-    const fw = `${D}.scenes()["foodweb-lib"].api`;
+    await tab.ev(`${D}.setView("foodweb")`); await sleep(900); await tab.ev(`${q('[data-dim="3d"]')}.click()`); await sleep(1900); await calm();
+    const fw = `${D}.scenes().city.api`;
     ok((await tab.ev(`${fw}.handle().api.notes()`)) >= 3, "the library builds spheres from the plugin's notes");
     const fstat = await tab.ev(`${fw}.handle().stat()`);
-    ok(/^mean level [0-9.]+ · top [0-9.]+ · incoherence [0-9.]+ · [0-9]+ endangered notes?$/.test(fstat) && (await tab.ev(`${q(".vg-status")}.innerText`)).includes(fstat), `its stat line is the plugin's status: ${fstat}`);
+    // the whole web's line, or the picked note's (one picked in the views above is still picked)
+    ok(/^mean level [0-9.]+ · top [0-9.]+ · incoherence [0-9.]+ · [0-9]+ endangered notes?$| · rests on [0-9]+ notes? · [0-9]+ notes? rest on it/.test(fstat) && (await tab.ev(`${q(".vg-status")}.innerText`)).includes(fstat), `its stat line is the plugin's status: ${fstat}`);
 
     // another view: the library's canvas goes away and the plugin's own is back
     await tab.ev(`${D}.setView("2d")`); await sleep(900); await calm();

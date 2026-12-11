@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Writes src/view/14-cas9-model.js: the molecule the CRISPR view draws (src/scenes/cas9.js), from two public crystal structures.
+// Writes src/graph/view/14-cas9-model.js: the molecule the CRISPR view draws (src/graph/scenes/cas9.js), from two public crystal structures.
 //   5F9R  S. pyogenes Cas9 with its guide RNA on double-stranded DNA, primed to cut (Jiang et al., Science 351:867, 2016)
 //   1BNA  the B-DNA dodecamer (Drew et al., PNAS 78:2179, 1981): one base pair and the step to the next one
 // Protein Data Bank entries are public domain (CC0). Run it again only to change the model; the output is committed.
@@ -10,7 +10,7 @@
 // atom into three bytes, and works out where the DNA carries on past both ends of the crystal (the frames the scene grows
 // its two tails from). It stops, saying why, if the structure isn't what it expects.
 const fs = require("fs"), path = require("path");
-const ROOT = path.join(__dirname, ".."), OUT = path.join(ROOT, "src", "view", "14-cas9-model.js"), CACHE = path.join(ROOT, ".out", "pdb");
+const ROOT = path.join(__dirname, ".."), OUT = path.join(ROOT, "src", "graph", "view", "14-cas9-model.js"), CACHE = path.join(ROOT, ".out", "pdb");
 const PRINT = process.argv.includes("--print");
 const stop = msg => { console.error("cas9_model: " + msg); process.exit(1); };
 const need = (ok, msg) => { if (!ok) stop(msg); };

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Every view says what it shows: a hint in the registry, and a legend on screen for each canvas view (cas9-lib, genome-lib,
-// survivors, triage and wikirace had none). Reads the real page, one view at a time, so a new view without a legend fails here.
+// Every view says what it shows: a hint in the registry, and a legend on screen for each canvas view (cas9-lib,
+// survivors, triage and wikirace had none once). Reads the real page, one view at a time, so a new view without a legend fails here.
 const assert = require("assert");
 const { sleep, openPage } = require("./kit");
 const env = require("./env");
