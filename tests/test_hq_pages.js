@@ -48,6 +48,17 @@ const PROJECTS = [
     check(await ev(`!!document.querySelector(".vg-hq-pasttop > :first-child .vg-hq-daylist")`), "Finished: the day's list is not under the calendar");
     check(await ev(`!!document.querySelector(".vg-hq-then > .vg-hq-kick > .vg-hq-badge") && !!document.querySelector('.vg-hq-then h2 [data-key^="then|"]')`), "Finished: the Earlier card does not look like the others");
     check(await ev(`(() => { const a = [...document.querySelectorAll(".vg-hq-daylist .vg-hq-a")].find(x => x.textContent.startsWith("Updated the setup")); return !!a && a.clientHeight <= parseFloat(getComputedStyle(a).lineHeight) * 2 + 2; })()`), "Finished: a long line fills the list");
+    // ---- the 2026-12-10 persona pass
+    check(await ev(`[...document.querySelectorAll(".vg-hq-daylist .vg-hq-item")].every(r => !r.querySelector(".vg-hq-b"))`), "Finished: a sentence is split into a title and a cut-off tail");
+    check(await ev(`/: \\d+ finished$/.test(document.querySelector(".vg-hq-cal .vg-hq-link").getAttribute("aria-label"))`), "Finished: a day's number is read with no word for it");
+    check(await ev(`document.querySelector(".vg-hq-cal .is-shown")?.getAttribute("aria-current") === "date"`), "Finished: the listed day is not told apart to a screen reader");
+    check(await ev(`/from a week ago/.test(document.querySelector('.vg-hq-then [data-key^="then|"]').getAttribute("aria-label") || "")`), "Finished: All n does not say from when");
+    await ev(`window.vaultHQ.setScreen("work")`); await sleep(200);
+    check(await ev(`(() => { const keys = [...document.querySelectorAll(".vg-hq-main [data-key]")].map(x => x.dataset.key); return new Set(keys).size === keys.length; })()`), "Projects: two controls share one name, so the keyboard jumps between them");
+    check(await ev(`!!document.querySelector('.vg-hq-main [data-key="nextsteps|In progress"]')`), "Projects: Write next steps is named after a project, so focus is lost once that one has a step");
+    await ev(`document.querySelector('[data-key="reviewall|Waiting on approval"]').click()`); await sleep(250);
+    check(await ev(`(() => { const t = document.querySelector(".vg-hq-dialog")?.textContent || ""; return /project/.test(t) && !/this task/.test(t); })()`), "Review all calls a project a task");
+    await ev(`document.querySelector(".vg-hq-dialog").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`); await sleep(150);
     await ev(`window.vaultHQ.setScreen("past"); document.querySelector('[data-key="routine"]').click()`); await sleep(250);
     check(await ev(`/Security advisory|library needs an update/.test(document.querySelector(".vg-hq-daylist").textContent)`), "Finished: Show routine shows none");
   } catch (e) { fails.push("crashed: " + e.message); }

@@ -6,7 +6,7 @@
     const all = live(), age = p => daysAgo(p.updated), quietDays = p => !waitingOn(p) && age(p) > 21;
     const moved = all.filter(p => age(p) !== null && age(p) <= 7).length, missing = all.filter(p => !waitingOn(p) && !p.next).sort((a, b) => (age(a) ?? 999) - (age(b) ?? 999));
     main.append(title(NAME.work, `${plural(all.length, "live project")} · ${moved ? plural(moved, "project note") : "no project note"} edited in the last 7 days`));
-    const kinds = [["", "All", () => true], ["approval", "Waiting on approval", waitingOn], ["stale", "Not edited in 3 weeks", quietDays]];
+    const kinds = [["", "Any stage", () => true], ["approval", "Waiting on approval", waitingOn], ["stale", "Not edited in 3 weeks", quietDays]];
     const bar = filters(kinds.map(([k, label, test]) => [`${label} ${all.filter(test).length}`, workOnly === k, () => { workOnly = k; render(); }]));
     main.append(bar);
     const board = layout === "front" && !workOnly;
@@ -25,11 +25,11 @@
       const testing = p => /test/.test(p.status), recent = list => list.sort((a, b) => (age(a) ?? 999) - (age(b) ?? 999));
       const lanes = [["Waiting on approval", waiting], ["In progress", going.filter(p => !testing(p))], ["Testing", going.filter(testing)]];
       const cards = columns(lanes.map(([name, list], n) => [name, list.length ? (n ? recent(list) : longestFirst(list)).map(line) : [node('<p class="vg-hq-rest">Nothing here.</p>')]]));
-      const steps = list => { const lack = missing.filter(p => list.includes(p)); return lack.length && api.setProjectNext ? button(`Write next steps (${lack.length})`, () => nextSteps(lack), { key: `nextsteps|${lack[0].key}` }) : null; };
+      const steps = (list, name) => { const lack = missing.filter(p => list.includes(p)); return lack.length && api.setProjectNext ? button(`Write next steps (${lack.length})`, () => nextSteps(lack), { key: `nextsteps|${name}` }) : null; };
       [...cards.children].forEach((c, n) => {
         const [name, list] = lanes[n];
         c.classList.add("vg-hq-sheet");
-        dress(c.firstElementChild, ["?", "→", "✓"][n], n ? "plain" : "warn", n ? steps(list) : reviewAll(longestFirst(list), name));
+        dress(c.firstElementChild, ["?", "→", "✓"][n], n ? "plain" : "warn", n ? steps(list, name) : reviewAll(longestFirst(list), name));
       });
       main.append(cards);
     }

@@ -73,7 +73,7 @@
     if (!found.length) return null;
     const then = (label, d, list) => {
       const h = heading(label, list.length > 1 ? undefined : list.length);
-      if (list.length > 1) h.append(button(`All ${list.length}`, () => { routine = false; period = Math.max(period, daysAgo(d) + 1); dayOnly = d; setScreen("past"); }, { link: true, key: `then|${d}` }));
+      if (list.length > 1) { const all = button(`All ${list.length}`, () => { routine = false; period = Math.max(period, daysAgo(d) + 1); dayOnly = d; setScreen("past"); }, { link: true, key: `then|${d}` }); all.setAttribute("aria-label", `All ${list.length} from ${label.toLowerCase()}`); h.append(all); }
       return [h, row(list[0], { sub: "" })];
     };
     return sheet([cardHead("↺", "plain", "Earlier"), ...found.flatMap(x => then(...x))], "vg-hq-then");
