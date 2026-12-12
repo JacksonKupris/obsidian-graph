@@ -7,7 +7,7 @@
   const unblockFirst = list => list.filter(p => (waitingOn(p) || !p.next) && movedOn(p)).sort((a, b) => movedOn(b).localeCompare(movedOn(a)))[0] || null;
   function unblockSheet(p, line) {
     const ask = waitingOn(p) && actionsFor(p).find(a => a[0] === "Copy approval request");
-    const act = ask ? ["Copy request", ask[2]] : !waitingOn(p) && api.setProjectNext ? ["Write next step", () => nextSteps([p])] : null;
+    const act = ask ? [`Copy request${p.approver ? ` for ${p.approver}` : ""}`, ask[2]] : !waitingOn(p) && api.setProjectNext ? ["Write next step", () => nextSteps([p])] : null;
     const why = waitingOn(p) ? "waiting on approval" : "no next step";   // who it waits on is in the row
     const lead = line(p), bar = node('<div class="vg-hq-acts"></div>');
     lead.classList.add("vg-hq-leadrow");

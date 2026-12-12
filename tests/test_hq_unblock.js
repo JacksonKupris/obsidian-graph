@@ -56,6 +56,8 @@ const PROJECTS = [
     check(await ev(`!!document.querySelector("${list} details[data-more]") && /^4 more/.test(document.querySelector("${list} details[data-more] summary").textContent)`), `Finished: the rest of a long day is not behind "n more": ${await text(list + " details[data-more] summary")}`);
     const group = await ev(`(() => { const f = [...document.querySelectorAll("${list} details")].find(d => /^Cloudflare Scope \\(3\\)/.test(d.querySelector("summary").textContent)); return f ? [...f.querySelectorAll(".vg-hq-a")].map(a => a.textContent.split(" ")[0]).join(",") : ""; })()`);
     check(group === "Ran,Wrote,Mapped", `Finished: one line of work is not grouped latest first: "${group}"`);
+    check(await ev(`![...document.querySelectorAll("${list} details .vg-hq-a")].some(a => /Cloudflare Scope$/.test(a.textContent))`), "Finished: a row in a group ends with the group's name again");
+    check(await ev(`[...document.querySelectorAll(".vg-hq-cal [data-key^='day|']")].filter(b => b.tabIndex === 0).length === 1`), "Finished: Tab stops on every day of the calendar");
     const copy = await text('[data-key="copy"]');
     check(/since the Dec 5 standup \(11\)/.test(copy), `Finished: Copy is not since the last standup: "${copy}"`);
     await ev(`document.querySelector('[data-key="copy"]').click()`); await sleep(150);
@@ -67,6 +69,9 @@ const PROJECTS = [
     await key("ArrowUp");
     check(await ev(`document.activeElement?.dataset.key === "day|${back(9)}"`), `Finished: Up does not move a week back (${await ev("document.activeElement?.dataset.key")})`);
     check(await ev(`(() => { const t = document.querySelector(".vg-hq-title"), bars = []; for (let n = t.nextElementSibling; n && n.matches(".vg-hq-controls, .vg-hq-filters, .vg-hq-tools"); n = n.nextElementSibling) bars.push(n); return bars.length === 1; })()`), "Finished: the controls under the title take more than one row");
+    // nothing since the standup: Copy offers the latest day, never the whole month
+    await ev(`(() => { DATA.hq.standups = [{ path: "s.md", date: "${back(1)}", plan: [] }]; window.vaultHQ.update(DATA); })()`); await sleep(250);
+    check(/^Copy Dec 7 \(11\)$/.test(await text('[data-key="copy"]')), `Finished: with nothing since the standup Copy says "${await text('[data-key="copy"]')}"`);
     // a year ago: that date, not 365 days of calendar
     await ev(`document.querySelector('.vg-hq-then [data-key="then|${back(364)}"]').click()`); await sleep(300);
     const cal = await ev(`document.querySelectorAll(".vg-hq-cal [data-key^='day|']").length`);

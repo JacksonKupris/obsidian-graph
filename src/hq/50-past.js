@@ -17,7 +17,7 @@
       chart.append(b);
     });
     // in the calendar the arrow keys go a day or a week; Enter lists the day
-    if (calendar) arrowGrid(chart, days.map(d => `day|${d}`), 7);
+    if (calendar) arrowGrid(chart, days.map(d => `day|${d}`), 7, `day|${dayOnly || [...days].reverse().find(d => rows.some(x => x.day === d)) || days[days.length - 1]}`);
     return chart;
   }
   const PERIODS = [[7, "7 days"], [14, "14 days"], [31, "Month"]];
@@ -32,8 +32,11 @@
   function dayList(d, items) {
     const lines = new Map();
     items.forEach(x => { const k = workOf(x); if (!lines.has(k)) lines.set(k, []); lines.get(k).push(x); });
-    const entries = [...lines].map(([k, list]) => [k, list.sort((a, b) => (b.line || 0) - (a.line || 0))]).sort((a, b) => b[1].length - a[1].length)
-      .map(([k, list]) => [list.length, list.length === 1 ? row(list[0], { chip: true, whole: true }) : fold(`${d}|${k}`, `${k} (${list.length})`, list.map(x => row(x, { whole: true })))]);
+    // inside a group a line does not end with the group's own name again
+    const bare = (x, k) => { const t = x.title.replace(/[.\s]+$/, ""); return t.toLowerCase().endsWith(" " + k.toLowerCase()) ? { ...x, title: t.slice(0, -k.length).replace(/[\s.,;:]+$/, "").replace(/\s+(?:in|on|for|to|of|from)$/i, "") } : x; };
+    const latest = list => Math.max(...list.map(x => x.line || 0));
+    const entries = [...lines].map(([k, list]) => [k, list.sort((a, b) => (b.line || 0) - (a.line || 0))]).sort((a, b) => b[1].length - a[1].length || latest(b[1]) - latest(a[1]))
+      .map(([k, list]) => [list.length, list.length === 1 ? row(list[0], { chip: true, whole: true }) : fold(`${d}|${k}`, `${k} (${list.length})`, list.map(x => row(bare(x, k), { whole: true })))]);
     const shown = entries.length > HANDFUL + 1 ? entries.slice(0, HANDFUL) : entries, rest = entries.slice(shown.length);
     const out = shown.map(e => e[1]);
     if (rest.length) { const more = fold(`daymore|${d}`, `${rest.reduce((n, e) => n + e[0], 0)} more`, rest.map(e => e[1])); more.dataset.more = ""; out.push(more); }
@@ -63,8 +66,11 @@
     // the update to copy: the pressed day, else everything since the last standup, else the whole period
     const since = dayOnly ? null : ((DATA.hq || {}).standups || []).find(s => s.date < day());
     const sinceRows = since ? doneRows().filter(x => x.day > since.date && inSystem(x) && workNews(x)) : [];
+    // nothing since the standup: the latest day with work, never the whole month
+    const shortDate = d => new Date(`${d}T12:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" }), lastDay = (all.find(workNews) || {}).day;
     const copy = dayOnly ? copyButton("Copy this day", shown.filter(workNews))
       : sinceRows.length ? copyButton(`Copy since the ${new Date(`${since.date}T12:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })} standup`, sinceRows)
+      : since && lastDay ? copyButton(`Copy ${shortDate(lastDay)}`, all.filter(x => x.day === lastDay && workNews(x)))
       : copyButton(`Copy all ${period} days`, shown.filter(workNews));
     main.append(bar, tools(copy,
       api.openStandup && button("Today's standup", () => api.openStandup(day()), { key: "standup" }),
