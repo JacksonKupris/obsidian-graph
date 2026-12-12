@@ -16,26 +16,64 @@
         : `<small>${n}</small><i style="--h:${Math.round((n / most) * 70)}"></i><span>${days.length > 14 ? date.getDate() : date.toLocaleDateString("en-US", { weekday: "short" })}</span>`;
       chart.append(b);
     });
+    // in the calendar the arrow keys go a day or a week; Enter lists the day
+    if (calendar) arrowGrid(chart, days.map(d => `day|${d}`), 7);
     return chart;
+  }
+  const PERIODS = [[7, "7 days"], [14, "14 days"], [31, "Month"]];
+  function showDay(d) {
+    routine = false; dayOnly = d;
+    const fit = PERIODS.find(([n]) => n > daysAgo(d)); if (fit && fit[0] > period) period = fit[0];
+    setScreen("past");
+  }
+  // a day of work, a handful at a time: one line of work (its topic, or the note it names) is one fold, latest result first
+  const workOf = x => topicOf(x.title) || (String(x.text).match(/\[\[([^\]|#]+)/) || [])[1] || x.key;
+  const HANDFUL = 5;
+  function dayList(d, items) {
+    const lines = new Map();
+    items.forEach(x => { const k = workOf(x); if (!lines.has(k)) lines.set(k, []); lines.get(k).push(x); });
+    const entries = [...lines].map(([k, list]) => [k, list.sort((a, b) => (b.line || 0) - (a.line || 0))]).sort((a, b) => b[1].length - a[1].length)
+      .map(([k, list]) => [list.length, list.length === 1 ? row(list[0], { chip: true, whole: true }) : fold(`${d}|${k}`, `${k} (${list.length})`, list.map(x => row(x, { whole: true })))]);
+    const shown = entries.length > HANDFUL + 1 ? entries.slice(0, HANDFUL) : entries, rest = entries.slice(shown.length);
+    const out = shown.map(e => e[1]);
+    if (rest.length) { const more = fold(`daymore|${d}`, `${rest.reduce((n, e) => n + e[0], 0)} more`, rest.map(e => e[1])); more.dataset.more = ""; out.push(more); }
+    return out;
   }
   // what was finished in the chosen period, either side of Work/Personal
   const finished = () => { const from = lastDays(period)[0]; return doneRows().filter(x => x.day >= from && bySystem(x) && (routine || tidy(x))); };
+  const longDate = (d, year) => new Date(`${d}T12:00`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}) });
+  const copyButton = (label, list) => button(`${label} (${list.length})`, () => copyText(weekly(list), `Copied ${plural(list.length, "line")}`), { key: "copy" });
+  // a day older than the longest period (a year ago, from Earlier) is listed alone, without a year of calendar
+  function awayDay(main, d) {
+    const items = doneRows().filter(x => x.day === d && inSystem(x) && (routine || tidy(x)));
+    main.append(title(NAME.past, `${plural(items.length, routine ? "thing" : "work item")} done on ${longDate(d, true)}`));
+    main.append(tools(button("Back to recent days", () => { dayOnly = ""; render(); }, { key: "backtodays" }), copyButton("Copy this day", items.filter(workNews))));
+    const box = node('<div class="vg-hq-sheet vg-hq-daylist"></div>');
+    box.append(heading(longDate(d, true), items.length), ...dayList(d, items));
+    main.append(items.length ? box : empty("Nothing finished that day. ", ["Back to recent days", () => { dayOnly = ""; render(); }]));
+  }
   SCREEN.past = main => {
+    if (dayOnly && daysAgo(dayOnly) >= PERIODS[PERIODS.length - 1][0]) return awayDay(main, dayOnly);
     const days = lastDays(period);
     const all = finished().filter(inScope), hidden = routine ? 0 : doneRows().filter(x => x.day >= days[0] && inSystem(x) && !tidy(x)).length;
     if (!days.includes(dayOnly)) dayOnly = "";
     const shown = all.filter(x => !dayOnly || x.day === dayOnly);
     main.append(title(NAME.past, `${plural(all.length, routine ? "thing" : "work item")} done in the last ${period} days${hidden ? ` · ${hidden} routine not shown` : ""}`));
-    const bar = filters([[7, "7 days"], [14, "14 days"], [31, "Month"]].map(([n, label]) => [label, period === n, () => { period = n; render(); }]));
-    const update = shown.filter(workNews);
-    main.append(bar, tools(
-      button(`Copy ${dayOnly ? "this day" : `all ${period} days`} (${update.length})`, () => copyText(weekly(update), `Copied ${plural(update.length, "line")}`), { key: "copy" }),
+    const bar = filters(PERIODS.map(([n, label]) => [label, period === n, () => { period = n; render(); }]));
+    // the update to copy: the pressed day, else everything since the last standup, else the whole period
+    const since = dayOnly ? null : ((DATA.hq || {}).standups || []).find(s => s.date < day());
+    const sinceRows = since ? doneRows().filter(x => x.day > since.date && inSystem(x) && workNews(x)) : [];
+    const copy = dayOnly ? copyButton("Copy this day", shown.filter(workNews))
+      : sinceRows.length ? copyButton(`Copy since the ${new Date(`${since.date}T12:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" })} standup`, sinceRows)
+      : copyButton(`Copy all ${period} days`, shown.filter(workNews));
+    main.append(bar, tools(copy,
       api.openStandup && button("Today's standup", () => api.openStandup(day()), { key: "standup" }),
       button("Show routine", () => { routine = !routine; render(); }, { on: routine, link: true, key: "routine" })));
-    const chart = dayChart(days, all, d => { dayOnly = dayOnly === d ? "" : d; render(); }, layout === "front");
+    const front = layout === "front";
+    const chart = dayChart(days, all, d => { dayOnly = dayOnly === d ? "" : d; render(); }, front);
     // the front page keeps "a week ago" beside the calendar, and the day's list under it
-    const explained = [chartNote(layout === "front" ? "Each day shows how many you finished; press one to list it." : "A taller bar is more done."), chart];
-    const earlier = layout === "front" ? onThisDay() : null;
+    const explained = [chartNote(front ? `Each day shows how many you finished; press one to list it${narrow() ? "" : ", or use the arrow keys"}.` : "A taller bar is more done."), chart];
+    const earlier = front ? onThisDay() : null;
     let column = main;
     if (earlier) {
       const top = node('<div class="vg-hq-pasttop"><div></div><div class="vg-hq-pastside"></div></div>');
@@ -43,16 +81,11 @@
     }
     column.append(...explained);
     // on the front page the calendar is the way through the month: one day is listed, the pressed one or the latest
-    const front = layout === "front", listed = [...new Set(shown.map(x => x.day))].slice(0, front ? 1 : undefined);
+    const listed = [...new Set(shown.map(x => x.day))].slice(0, front ? 1 : undefined);
     if (front && listed.length) { const on = main.querySelector(`.vg-hq-cal [data-key="day|${listed[0]}"]`); if (on) { on.classList.add("is-shown"); on.setAttribute("aria-current", "date"); } }
     // the front page lists the day in a card of its own, like everything else
     const into = front && listed.length ? node('<div class="vg-hq-sheet vg-hq-daylist"></div>') : main;
     if (into !== main) column.append(into);
-    listed.forEach(d => {
-      const items = shown.filter(x => x.day === d), topics = new Map();
-      into.append(heading(new Date(`${d}T12:00`).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }), items.length));
-      items.forEach(x => { const k = topicOf(x.title) || x.key; if (!topics.has(k)) topics.set(k, []); topics.get(k).push(x); });
-      [...topics].sort((a, b) => b[1].length - a[1].length).forEach(([k, list]) => into.append(list.length === 1 ? row(list[0], { chip: true, whole: true }) : fold(`${d}|${k}`, `${k} (${list.length})`, list.map(x => row(x, { whole: true })))));
-    });
+    listed.forEach(d => { const items = shown.filter(x => x.day === d); into.append(heading(longDate(d), items.length), ...dayList(d, items)); });
     if (!shown.length) main.append(empty("Nothing finished in this time. ", period < 31 ? ["Look back a month", () => { period = 31; render(); }] : ["Go to Today", () => setScreen("today")]));
   };

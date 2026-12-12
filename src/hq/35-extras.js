@@ -62,7 +62,7 @@
     const rows = doneRows().filter(x => tidy(x) && inSystem(x)), days = lastDays(7);
     if (!rows.some(x => days.includes(x.day))) return null;
     const today = rows.filter(x => x.day === day()).length;
-    const chart = dayChart(days, rows, d => { routine = false; period = Math.max(period, daysAgo(d) + 1); dayOnly = d; setScreen("past"); });
+    const chart = dayChart(days, rows, showDay);
     return sheet([cardHead("✓", "plain", "Done this week", today ? `${today} today` : undefined), chartNote("A taller bar is more done."), chart], "vg-hq-week");
   }
   // what you finished a week and a month ago, when the journals loaded go back that far
@@ -73,7 +73,7 @@
     if (!found.length) return null;
     const then = (label, d, list) => {
       const h = heading(label, list.length > 1 ? undefined : list.length);
-      if (list.length > 1) { const all = button(`All ${list.length}`, () => { routine = false; period = Math.max(period, daysAgo(d) + 1); dayOnly = d; setScreen("past"); }, { link: true, key: `then|${d}` }); all.setAttribute("aria-label", `All ${list.length} from ${label.toLowerCase()}`); h.append(all); }
+      if (list.length > 1) { const all = button(`All ${list.length}`, () => showDay(d), { link: true, key: `then|${d}` }); all.setAttribute("aria-label", `All ${list.length} from ${label.toLowerCase()}`); h.append(all); }
       return [h, row(list[0], { sub: "" })];
     };
     return sheet([cardHead("↺", "plain", "Earlier"), ...found.flatMap(x => then(...x))], "vg-hq-then");

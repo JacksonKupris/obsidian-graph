@@ -40,7 +40,8 @@ function mountVaultHQ(root, data, opts) {
   }
   const marks = () => ((STATE.review || {}).hq || {});
   const chosen = () => VGRules.hqFocusItems(LIST, STATE.review, day());
-  const projects = () => VGRules.hqProjects(DATA).filter(p => !isGone(p.path));
+  // documents that collect stories or scopes are not projects of their own (rules: hq.project_documents)
+  const projects = () => VGRules.hqProjects(DATA).filter(p => !p.document && !isGone(p.path));
   const systemOfPath = path => { const parts = String(path || "").split("/"); return parts[0] === (VGRules.folders.systems || "Systems") && parts.length > 2 ? parts[1] : ""; };
   const systemNames = () => [...new Set(projects().map(p => systemOfPath(p.path)).filter(Boolean))];
   // a task line has no folder of its own: it belongs to a system it names

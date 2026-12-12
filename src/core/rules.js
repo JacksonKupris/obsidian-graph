@@ -407,6 +407,8 @@ const VGRules = (() => {
   const STATUS = H.statuses || {}, statusGroup = s => Object.keys(STATUS).find(k => (STATUS[k] || []).includes(String(s || "").toLowerCase())) || "other";
   // the project kinds by frontmatter type, with their labels (an older rules file names one scope_type)
   const PROJECT_TYPES = H.project_types || (H.scope_type ? { [H.scope_type]: "Scope" } : {});
+  // a note that collects many stories or scopes ("User Stories - Inventory") is a document, not a project of its own
+  const PROJECT_DOCS = H.project_documents ? new RegExp(H.project_documents, "i") : null;
   // a note's frontmatter tags, without #: a list, or Obsidian's comma or space separated text
   const tagsOf = fm => [].concat((fm && fm.tags) || []).flatMap(t => String(t).split(/[\s,]+/)).map(t => t.replace(/^#/, "")).filter(Boolean);
   // a note's project type: its type field (a type/ tag alone isn't enough: hubs and docs carry type/project too)
@@ -688,7 +690,8 @@ const VGRules = (() => {
         const systems = [...new Set([...tags.filter(t => /^(?:system|project)\//i.test(t)), ...[].concat(fm.system || [], fm.project || []).map(plainTask).filter(Boolean)])];
         const references = value => [].concat(value || []).map(v => String(v).replace(/^\[\[|\]\]$/g, "").split("|")[0]).filter(Boolean);
         hq.projects.push({ path: f.path, name, kind: PROJECT_TYPES[projectType(fm)], title: codeNameWords(titleOf(f.text, f.path).replace(/^(Scope of Work|User Story)\s*[—–:-]\s*/i, "")),
-        status: String(fm.status || "").toLowerCase(), group: statusGroup(fm.status), summary: scopeSummary(f.text), estimate: scopeEstimate(f.text), created: String(fm.created || ""), approver: plainTask(fm.approver || fm.waiting_on || ""),
+        status: String(fm.status || "").toLowerCase(), group: statusGroup(fm.status), summary: scopeSummary(f.text), estimate: scopeEstimate(f.text), created: String(fm.created || ""),
+        approver: plainTask(fm.approver || fm.waiting_on || "") || H.default_approver || "", document: !!PROJECT_DOCS && PROJECT_DOCS.test(name),
         tags, systems, tasks, chunks: recallChunks(f.text), parents: references(fm.parent || fm["Parent task"]), related: references(fm.related),
         updated: String(fm.updated || fm.modified || fm.created || ""), next: stepOf(fm.next) });
       }

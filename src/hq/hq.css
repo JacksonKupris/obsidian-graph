@@ -216,7 +216,13 @@
 .vg-hq .vg-hq-news .vg-hq-item { flex-wrap: wrap; row-gap: var(--ds-space-1); position: relative; }
 .vg-hq .vg-hq-news .vg-hq-item .vg-hq-btn { margin-left: auto; font-size: var(--ds-fs-sm); padding: var(--ds-space-1) var(--ds-space-3); position: absolute; right: var(--ds-space-3); bottom: var(--ds-space-2); }
 .vg-hq .vg-hq-session .vg-hq-rest { margin-top: var(--ds-space-5); font-size: var(--ds-fs-lg); }
-.vg-hq.is-front .vg-hq-page > .vg-hq-tools { margin: 0 0 var(--ds-space-6); }
+.vg-hq.is-front .vg-hq-page > .vg-hq-controls { margin: 0 0 var(--ds-space-6); }
+/* the switch, filters and tools under a title: one row, wrapping only when the pane is narrow */
+.vg-hq-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-3) var(--ds-space-6); margin: var(--ds-space-4) 0; }
+.vg-hq-controls > .vg-hq-filters, .vg-hq-controls > .vg-hq-tools { margin: 0; }
+.vg-hq .vg-hq-unblock { margin-bottom: var(--ds-space-6); }
+/* a headline's "Add as task" shows on the row a pointer or the keyboard is on; a saved one keeps its mark */
+@media (hover: hover) { .vg-hq .vg-hq-news .vg-hq-item:not(.is-saved):not(:hover):not(:focus-within) > .vg-hq-btn { opacity: 0; } }
 /* ---- screen sizes: three columns when there is room, two with the third underneath side by side, then one */
 .vg-hq.is-front .vg-hq-page { width: min(1560px, 100%); }
 @container (max-width: 1179px) {

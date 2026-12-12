@@ -48,6 +48,17 @@
     d.lastElementChild.append(...rows);
     return d;
   }
+  // a grid of buttons the arrow keys walk: left and right one step, up and down one row. keys: the buttons' data-key in order
+  function arrowGrid(box, keys, across) {
+    box.addEventListener("keydown", e => {
+      const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -across, ArrowDown: across }[e.key], at = e.target.closest("[data-key]");
+      if (!step || !at || !keys.includes(at.dataset.key)) return;
+      e.preventDefault(); e.stopPropagation();
+      const to = keys[keys.indexOf(at.dataset.key) + step], b = to && [...box.querySelectorAll("[data-key]")].find(x => x.dataset.key === to);
+      if (b) b.focus();
+    });
+    return box;
+  }
   // side by side where there is room, stacked where there is not
   function columns(list) {
     const box = node('<div class="vg-hq-columns"></div>');
