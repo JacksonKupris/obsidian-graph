@@ -68,8 +68,10 @@
     list.forEach(([name, items]) => { const c = node("<section></section>"); c.append(heading(name, items.filter(x => x.classList.contains("vg-hq-item")).length + items.reduce((n, x) => n + (x.matches("details") ? x.querySelectorAll(".vg-hq-item").length : 0), 0)), ...(items.length ? items : [empty("Nothing here. ", ["Add a task", openAdd])])); box.append(c); });
     return box;
   }
+  // options: [value, name] pairs, or [group name, [[value, name] ...]] for a labelled group
   function picker(label, options, value, pick) {
-    const s = node(`<select class="vg-hq-input vg-hq-picker" data-key="${esc(label)}" aria-label="${esc(label)}">${options.map(([k, name]) => `<option value="${k}"${k === value ? " selected" : ""}>${esc(name)}</option>`).join("")}</select>`);
+    const opt = ([k, name]) => `<option value="${k}"${k === value ? " selected" : ""}>${esc(name)}</option>`;
+    const s = node(`<select class="vg-hq-input vg-hq-picker" data-key="${esc(label)}" aria-label="${esc(label)}">${options.map(o => (Array.isArray(o[1]) ? `<optgroup label="${esc(o[0])}">${o[1].map(opt).join("")}</optgroup>` : opt(o))).join("")}</select>`);
     s.onchange = () => pick(s.value);
     return s;
   }

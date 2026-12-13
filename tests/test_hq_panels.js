@@ -15,6 +15,9 @@ const env = require("./env");
     await ev(`(() => { const d = VGRules.localDay(new Date()); DATA.hq.journals = [{ path: "Daily/" + d + ".md", date: d, tasks: [{ mark: "x", text: "Fixed the label printer ✅ " + d, line: 1 }] }, ...(DATA.hq.journals || [])]; })()`);
     await ev(`(() => { window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { hqFocus: async () => {}, hqMark: async () => {}, openNote: () => {}, fetchText: async () => "" }, layout: "list" }); })()`);
     await sleep(250);
+    // 2026-12-12: the line under the greeting names only counts that are there ("2 done today · 3 to go"), never "0 to go" or "(0 work)"
+    const sub = await ev(`document.querySelector(".vg-hq-title p")?.textContent || "none"`);
+    check(/ done today/.test(sub) && !/(^|[^0-9])0 (to go|done|work)|work\)/.test(sub), `the line under the greeting shows an empty count: ${sub}`);
     // the panel
     await ev(`document.querySelector(".vg-hq-main .vg-hq-item").click()`); await sleep(200);
     const close = await ev(`(() => { const p = document.querySelector(".vg-hq-panel").getBoundingClientRect(), c = document.querySelector(".vg-hq-panel > .vg-hq-close")?.getBoundingClientRect(), h = document.querySelector(".vg-hq-panel h3").getBoundingClientRect(); return c ? [Math.round(p.right - c.right), Math.round(c.top - p.top), Math.round(h.top - c.top)] : null; })()`);
@@ -41,6 +44,16 @@ const env = require("./env");
     const chose = await ev(`(() => { const s = [...document.querySelectorAll(".vg-hq-custom select")].find(x => [...x.options].some(o => o.value === "Minimal")); if (!s) return "no menu"; s.value = "Minimal"; s.onchange ? s.onchange() : s.dispatchEvent(new Event("change")); return window.__app.chose; })()`);
     check(chose === "Minimal", `Customise's Obsidian theme menu does not switch the theme: ${chose}`);
     check(await ev(`(() => { const s = [...document.querySelectorAll(".vg-hq-custom .vg-hq-labelled select")].map(x => Math.round(x.getBoundingClientRect().left)); return s.length === 3 && new Set(s).size === 1; })()`), "Customise's three menus do not line up");
+    await ev(`document.querySelector('.vg-hq-custom summary').click()`); await sleep(100);
+    // 2026-12-12: one Colour menu; a paper colour and a colour theme are both picked there, and Edit colours shows only with a theme
+    await ev(`window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: {}, layout: "list", paper: "night" })`); await sleep(200);
+    await ev(`document.querySelector('.vg-hq-custom summary').click()`); await sleep(100);
+    const pick = k => ev(`(() => { const s = document.querySelector('.vg-hq-custom select[data-key="Colour"]'); s.value = ${JSON.stringify(k)}; s.onchange(); })()`).then(() => sleep(150));
+    check(await ev(`document.querySelectorAll(".vg-hq-custom select").length === 2 && !document.querySelector("[data-editcolors]")`), "Customise has more than Layout and Colour menus, or Edit colours, on a paper colour");
+    await pick("ocean");
+    check(await ev(`(() => { const r = document.querySelector(".vg-hq"); return !r.dataset.paper && r.dataset.vgPalette === "ocean" && !!document.querySelector("[data-editcolors]"); })()`), "picking Ocean from the Colour menu does not put the Ocean theme on");
+    await pick("warm");
+    check(await ev(`document.querySelector(".vg-hq").dataset.paper === "warm" && !document.querySelector("[data-editcolors]")`), "picking Warm from the Colour menu does not put the Warm paper on");
     await ev(`document.querySelector('.vg-hq-custom summary').click()`); await sleep(100);
     // a dialog's choices: an even grid
     await ev(`[...document.querySelectorAll(".vg-hq-main button")].find(b => b.textContent.trim() === "Plan my day").click()`); await sleep(250);

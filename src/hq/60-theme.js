@@ -12,9 +12,11 @@
     VGShared.applyPalette(el, own ? "obsidian" : hqPalette);
   };
   function customise() {
-    const theme = picker("Palette", VGShared.PALETTES, VGShared.PALETTES.find(p => VGShared.paletteIs(paletteNow(), p[0]))[0], setPalette); theme.dataset.palette = ""; theme.title = "Colour theme";
+    // one menu: a paper colour, or a colour theme (which is "My colour theme" with that theme)
+    const themeKey = VGShared.PALETTES.find(p => VGShared.paletteIs(paletteNow(), p[0]))[0];
+    const colour = picker("Colour", [["Paper colours", PAPERS.filter(p => p[0] !== "theme")], ["Colour themes", VGShared.PALETTES]], paper === "theme" ? themeKey : paper, setColour); colour.dataset.palette = "";
     const edit = button("Edit colours", openColourEditor, { link: true, key: "editcolors" }); edit.dataset.editcolors = "";
-    const box = fold("custom", "Customise", [...(cur === "today" ? [labelled(picker("Layout", LAYOUTS, layout, setLayout))] : []), labelled(picker("Colour", PAPERS, paper, setPaper)), ...(paper === "theme" ? [labelled(theme), edit] : []), ...appSwitches(), ...worldSwitches()]);
+    const box = fold("custom", "Customise", [...(cur === "today" ? [labelled(picker("Layout", LAYOUTS, layout, setLayout))] : []), labelled(colour), ...(paper === "theme" ? [edit] : []), ...appSwitches(), ...worldSwitches()]);
     box.classList.add("vg-hq-custom");
     // a menu you have tabbed or clicked away from closes
     box.addEventListener("focusout", e => { if (e.relatedTarget && !box.contains(e.relatedTarget)) { box.open = false; folds.delete("custom"); } });
@@ -27,6 +29,11 @@
     if (themes.length) out.push(labelled(picker("Obsidian theme", [["", "Default"], ...themes.map(t => [t, t])], a.current(), t => { a.choose(t); render(); })));
     out.push(button("Use for all of Obsidian", () => { a.setOn(!a.on()); render(); }, { on: a.on(), key: "appwide" }));
     return out;
+  }
+  function setColour(k) {
+    if (PAPERS.some(p => p[0] === k)) return setPaper(k);
+    setPalette(k);
+    if (paper !== "theme") setPaper("theme"); else render();
   }
   function setPalette(p) {
     if (!VGShared.PALETTES.some(x => x[0] === p) && !VGShared.customOf(p)) return;
