@@ -78,7 +78,7 @@
     const side = sideLists(), cards = node('<div class="vg-hq-cards"></div>');
     cards.append(...[
       picks && (picks.length || p.pile.length) && sheet([...(picks.length ? [cardHead("+", "plain", "Pick for today", picks.length, reviewAll(picks.map(x => x.it), "Pick for today")), ...(oneWhy(picks) ? [node(`<p class="vg-hq-rest">${esc(oneWhy(picks))}</p>`)] : []), ...pickRows({ picks: oneWhy(picks) ? picks.map(x => ({ ...x, why: "" })) : picks, quiet: true })] : [kick("Backlog")]), ...pileParts(p.pile)], "vg-hq-planbox"),
-      side.needs && sheet([side.needs], "vg-hq-needsbox"), side.length && sheet(side, "vg-hq-waitbox")].filter(Boolean));
+      side.needs && sheet(side.needs, "vg-hq-needsbox"), side.length && sheet(side, "vg-hq-waitbox")].filter(Boolean));
     return cards;
   }
   const add = () => button("+ Add a task", openAdd, { link: true, key: "frontadd" });
@@ -93,7 +93,7 @@
       return [grid, belowCards(p, picks)];
     },
     // everything on today in one card, in your order; what to pick from and what waits on you below it
-    list: p => [place("today", [sheet([cardHead("→", "plain", "Today", p.mine.length), ...(p.mine.length ? p.mine.map(it => orderable(taskRow(it, { chip: true }), it)) : [node('<p class="vg-hq-rest">Nothing chosen yet.</p>')]), add(), ...doneFold(p)], "vg-hq-also")]), belowCards(p, p.picks)],
+    list: p => [place("today", [sheet([cardHead("→", "plain", "Today", p.mine.length), ...(p.mine.length ? p.mine.map(it => orderable(taskRow(it, { chip: true }), it)) : [node('<p class="vg-hq-rest">Nothing chosen yet.</p>'), ...(p.picks.length ? [button(`Pick from ${p.picks.length}`, () => review(p.picks.map(x => x.it), "Pick for today"), { key: "pickfrom" })] : [])]), add(), ...doneFold(p)], "vg-hq-also")]), belowCards(p, p.picks)],
     // one task at a time with every action for it; the rest wait in the queue count
     one: p => {
       const queue = [...p.mine, ...p.picks.map(x => x.it), ...p.pile].filter((it, i, all) => all.findIndex(o => o.key === it.key) === i), it = queue[0];
@@ -103,13 +103,14 @@
       // the main action and the next three in view; every other action behind More, as on the panel
       const acts = actionsFor(it), more = acts.slice(5).map(([label, , go]) => button(label, go, { link: true, key: `one|${label}` }));
       acts.slice(0, 5).forEach(([label, , go], i) => bar.append(button(label, go, { primary: !i, link: i > 1, key: `one|${label}` })));
-      return [sheet([kick("One at a time", node(`<small>1 of ${queue.length}</small>`)), lead, bar, ...(more.length ? [fold("onemore", `More (${more.length})`, more)] : [])], "vg-hq-lead vg-hq-focus"), ...doneFold(p), belowCards(p, null)];
+      return [sheet([kick("One at a time", node(`<small>1 of ${queue.length}</small>`)), lead, bar, ...(more.length ? [fold("onemore", `More (${more.length})`, more)] : [])], "vg-hq-lead vg-hq-focus"), ...(p.done.length ? [sheet(doneFold(p), "vg-hq-also")] : []), belowCards(p, null)];
     },
     // three cards side by side: what to choose from, today, and done; drag a row between them
     board: p => {
-      const choose = [...p.picks.map(({ it }) => taskRow(it)), ...p.pile.filter(it => !p.picks.some(x => x.it.key === it.key)).slice(0, 7).map(it => taskRow(it, { right: agoWords(it.age) }))];
+      const plus = it => (api.hqFocus ? { action: ["+ Today", () => choose(it, true)] } : {});
+      const toChoose = [...p.picks.map(({ it }) => taskRow(it, plus(it))), ...p.pile.filter(it => !p.picks.some(x => x.it.key === it.key)).slice(0, 7).map(it => taskRow(it, { right: agoWords(it.age), ...plus(it) }))];
       const done = [...p.done.slice(0, 6).map(doneRow), ...(p.done.length > 6 ? [fold("boarddone", `${p.done.length - 6} more`, p.done.slice(6).map(doneRow))] : [])];
-      const board = columns([["To choose", choose], ["Today", p.mine.map(it => taskRow(it))], ["Done", done]]);
+      const board = columns([["To choose", toChoose], ["Today", p.mine.map(it => taskRow(it))], ["Done", done]]);
       [...board.children].forEach((c, n) => {
         const name = ["choose", "today", "done"][n]; c.dataset.zone = name; zone(c, it => drop(it, name));
         c.classList.add("vg-hq-sheet"); dress(c.firstElementChild, ["+", "→", "✓"][n], "plain");
@@ -173,7 +174,7 @@
       // a series counts once: its older copies are folded away under their own number
       const once = list => new Set(list.map(it => it.title.replace(/\s*\d{4}-\d{2}-\d{2}$/, ""))).size;
       const groups = DO.map(([label, is]) => [label, needs.filter(is)]).filter(([, list]) => list.length);
-      out.needs = fold("needs", `Needs you (${groups.reduce((n, [, list]) => n + once(list), 0)})`, groups.map(([label, list]) => fold("needs|" + label, `${label} (${once(list)})`, rows(list))));
+      out.needs = [cardHead("!", "warn", "Needs you", groups.reduce((n, [, list]) => n + once(list), 0)), ...groups.map(([label, list]) => fold("needs|" + label, `${label} (${once(list)})`, rows(list)))];
     }
     const recent = api.openNote ? DATA.hq.recent || [] : [];
     if (recent.length) out.push(heading("Jump back in"), ...recent.map(n => button(n.title, () => api.openNote(n.path), { link: true, key: `recent|${n.path}` })));

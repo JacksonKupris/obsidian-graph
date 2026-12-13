@@ -178,7 +178,7 @@
 /* in a slim column a row's name takes the whole line and its pill, date and button sit under it */
 .vg-hq.is-front .vg-hq-cards .vg-hq-item, .vg-hq.is-front .vg-hq-also .vg-hq-item, .vg-hq.is-front .vg-hq-columns .vg-hq-item { flex-wrap: wrap; row-gap: var(--ds-space-2); }
 /* a wrapping row keeps its tick beside the words; the date and the button go under them */
-.vg-hq.is-front .vg-hq-item > .vg-hq-tick + .vg-hq-text { flex: 1 1 calc(100% - 48px); min-width: 0; }
+.vg-hq.is-front .vg-hq-item > .vg-hq-tick + .vg-hq-text { flex: 1 1 12em; min-width: 0; }
 .vg-hq.is-front .vg-hq-cards .vg-hq-text, .vg-hq.is-front .vg-hq-also .vg-hq-text, .vg-hq.is-front .vg-hq-columns .vg-hq-text { flex: 1 1 100%; }
 .vg-hq.is-front .vg-hq-title .vg-hq-dayline { margin-top: calc(-1 * var(--ds-space-2)); }
 .vg-hq .vg-hq-cal .vg-hq-link[data-size="1"] b { font-size: var(--ds-fs-base); }
@@ -283,7 +283,7 @@
 .vg-hq.is-front .vg-hq-daylist > .vg-hq-item { border-bottom: 1px solid var(--hq-line); border-radius: 0; margin-left: 0; margin-right: 0; }
 .vg-hq.is-front .vg-hq-daylist .vg-hq-item .vg-hq-a { max-width: 110ch; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* dialogs, panel, menus */
-.vg-hq .vg-hq-card > b { font-family: var(--ds-serif); font-size: var(--ds-fs-xl); }
+.vg-hq .vg-hq-card > b { font-size: var(--ds-fs-xl); }
 .vg-hq .vg-hq-wraplist { padding-left: 0; list-style: none; }
 .vg-hq .vg-hq-wraplist li { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; max-height: none; }
 .vg-hq .vg-hq-focusmode .vg-hq-card { background: none; border: 0; box-shadow: none; text-align: center; align-items: center; width: min(900px, 100%); }

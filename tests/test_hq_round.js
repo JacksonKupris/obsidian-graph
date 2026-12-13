@@ -74,7 +74,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     check(card && /older task/.test(card.words), `the backlog card: ${card && card.words}`);
     check(card && card.shown.length === 1 && /^Review (the oldest|all) \d+$/.test(card.shown[0]) && card.rows === 0, `one button and no rows until asked: ${card && card.shown}`);
     check(!(await ev(`[...document.querySelectorAll(".vg-hq-item .vg-hq-sub")].some(x => /mentions/.test(x.textContent))`)), "a suggestion is explained by a word in its title");
-    check(await ev(`(() => { const d = [...document.querySelectorAll(".vg-hq-needsbox details, .vg-hq-panel details")].find(x => /^Needs you/.test(x.querySelector("summary").textContent.trim())); return !!d && !d.open; })()`), "housekeeping is open beside Today");
+    check(await ev(`(() => { const d = [...document.querySelectorAll(".vg-hq-needsbox > details")]; return d.length > 0 && d.every(x => !x.open); })()`), "housekeeping is open beside Today");
     // a review starts on Skip, so a stray Enter finishes nothing
     check(await press("Review "), "the Review button");
     check(await ev(`document.activeElement.textContent === "Skip for now"`), "a review starts on an action that changes the task");

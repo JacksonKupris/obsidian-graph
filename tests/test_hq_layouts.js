@@ -31,6 +31,9 @@ const env = require("./env");
       await mount(old); await sleep(200);
       check(await ev(`document.querySelector(".vg-hq").dataset.layout === "list"`), `a saved "${old}" layout does not open as List`);
     }
+    await mount("board"); await sleep(250);
+    check(await ev(`[...document.querySelectorAll('[data-zone="choose"] .vg-hq-item')].every(r => [...r.querySelectorAll(".vg-hq-btn")].some(b => b.textContent === "+ Today"))`), "Board: a row to choose from can only be dragged to Today");
+    check(await ev(`!!document.querySelector(".vg-hq-needsbox > .vg-hq-kick .vg-hq-badge")`), "Needs you is not a card like the others");
     await mount("one"); await sleep(250);
     check(await ev(`document.querySelectorAll(".vg-hq-focus > .vg-hq-acts .vg-hq-btn").length <= 5`), "One at a time shows every action in a row");
     check(await ev(`!!document.querySelector('.vg-hq-focus details [data-key="onemore"]') || !!document.querySelector('.vg-hq-focus summary[data-key="onemore"]')`), "One at a time has no More for the other actions");
