@@ -12,7 +12,7 @@ const GROUPS = [
   ["Base: element defaults inside HQ", /^\.vg-hq (button|\*|:focus|h[1-6]|small)|^\.vg-hq\s*\{/],
   ["Page frame and scrolling", /vg-hq-(root|host|top|nav|main|side|toast|ghost|flyer|brand|systems|col|column|menu|page|box|hist|front|only|wide)\b|is-dragging|^\.vg-hq\.is-front\s*\{/],
   ["Header: title, scope, filters, tools, Customise", /vg-hq-(title|filters|tools|controls|weather|dayline|custom|labelled|picker|search|input)\b/],
-  ["The lead item (Do this first, Unblock first, One at a time)", /vg-hq-(lead|leadrow|focus|unblock)\b/],
+  ["The lead item (Do this first, Unblock first)", /vg-hq-(lead|leadrow|focus|unblock)\b/],
   ["The task panel", /vg-hq-(panel|src|close|rest)\b/],
   ["Dialogs, Focus, Wrap up and the colour editor", /vg-hq-(dialog|card|colour\w*|session|end|focusmode|clock|wraplist|steps|choices|keys)\b/],
   ["Finished: calendar, day list, week chart", /vg-hq-(cal|daylist|chart|week|past\w*|day\w*)\b/],
@@ -27,6 +27,7 @@ const NARROW = /is-narrow|is-mobile|^@media|^@container|is-snug/;
 function blocks(css) {
   const out = []; let buf = "", depth = 0, lead = "";
   for (const line of css.split("\n")) {
+    if (/^\/\* ==== .* ==== \*\/$/.test(line)) continue;   // a group heading from an earlier run: written again below
     if (!depth && !buf && (/^\s*$/.test(line) || /^\s*\/\*.*\*\/\s*$/.test(line) || (lead && !/\*\//.test(lead.split("\n").slice(-2)[0] || "x") && /^\s*\/\*/.test(lead) && !lead.includes("*/")))) {
       if (/^\s*$/.test(line)) continue;
       lead += line + "\n"; continue;

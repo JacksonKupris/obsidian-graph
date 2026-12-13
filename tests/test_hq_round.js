@@ -81,23 +81,24 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     await key("Escape");
 
     // j moves from the open row, and the panel follows
-    await ev(`document.querySelectorAll(".vg-hq-main .vg-hq-item")[1].click()`);
+    const shown = `[...document.querySelectorAll(".vg-hq-main .vg-hq-item")].filter(r => !r.closest("details:not([open])"))`;   // j skips a closed fold's rows
+    await ev(`${shown}[1].click()`);
     const first = await ev(`document.querySelector(".vg-hq-panel h3").textContent`);
     await key("j");
-    check(await ev(`document.activeElement === document.querySelectorAll(".vg-hq-main .vg-hq-item")[2] && document.querySelector(".vg-hq-panel h3").textContent !== ${JSON.stringify(first)}`), "j did not move on from the open row with its panel");
+    check(await ev(`document.activeElement === ${shown}[2] && document.querySelector(".vg-hq-panel h3").textContent !== ${JSON.stringify(first)}`), "j did not move on from the open row with its panel");
     await key("Escape");
 
     // nothing is on Today twice, in any layout
-    for (const layout of ["list", "day", "board", "compact", "systems"]) {
+    for (const layout of ["todo", "front"]) {
       await ev(`window.vaultHQ.setScreen("today"); (() => { const s = document.querySelector(".vg-hq-picker"); s.value = "${layout}"; s.onchange(); })()`);
       const twice = await ev(`(() => { const k = [...document.querySelectorAll(".vg-hq-main .vg-hq-item, .vg-hq-panel .vg-hq-item")].filter(r => !r.closest("details:not([open])")).map(r => r.dataset.key); return k.filter((x, i) => k.indexOf(x) !== i); })()`);
       check(twice.length === 0, `${layout}: shown twice: ${twice.slice(0, 3).join(", ")}`);
     }
-    await ev(`(() => { const s = document.querySelector(".vg-hq-picker"); s.value = "list"; s.onchange(); })()`);
+    await ev(`(() => { const s = document.querySelector(".vg-hq-picker"); s.value = "todo"; s.onchange(); })()`);
 
     // Jump back in opens the note itself, and an approval says how long and offers the request
     await ev(`window.vaultHQ.setScreen("today"); DATA.hq.recent = [{ path: "Notes/Printer Fault.md", title: "Printer Fault" }]; window.vaultHQ.update(DATA)`);
-    check(await ev(`(() => { const b = [...document.querySelectorAll(".vg-hq-waitbox button, .vg-hq-panel button")].find(x => x.textContent === "Printer Fault"); if (!b) return false; window.__log && (window.__log.length = 0); b.click(); return true; })()`), "no Jump back in list");
+    check(await ev(`(() => { const b = [...document.querySelectorAll(".vg-hq-recent button, .vg-hq-waitbox button, .vg-hq-panel button")].find(x => x.textContent === "Printer Fault"); if (!b) return false; window.__log && (window.__log.length = 0); b.click(); return true; })()`), "no Jump back in list");
     check(await ev(`!!window.__log && window.__log.some(x => x[0] === "open" && x[1] === "Notes/Printer Fault.md")`), "a recent note does not open in one press");
     const waits = await ev(`(() => { const h = [...document.querySelectorAll(".vg-hq-panel h4, .vg-hq-panel h2, .vg-hq-panel h3")].find(x => /Waiting on approval/.test(x.textContent)); if (!h) return null; return [...document.querySelectorAll(".vg-hq-panel .vg-hq-item")].filter(r => !r.closest("details")).map(r => !![...r.querySelectorAll("button")].find(b => b.textContent === "Copy request")); })()`);
     check(!waits || waits.length > 0 && waits.every(Boolean), `an approval row has no request button: ${waits}`);
@@ -133,7 +134,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     // cancel a task from its row: out of the way until the row is pointed at or tabbed to, one press, with Undo
     {
       await ev(`window.vaultHQ.setScreen("today")`); await sleep(200);
-      const x = `document.querySelector(".vg-hq-main .vg-hq-item .vg-hq-cancel")`;
+      const x = `document.querySelector(".vg-hq-main .vg-hq-item:not(.vg-hq-leadrow) .vg-hq-cancel")`;
       check(await ev(`!!${x}`), "no task row offers Cancel");
       await ev(`document.activeElement.blur()`);
       check(await ev(`getComputedStyle(${x}).opacity`) === "0", "the cancel button shows on every row all the time");

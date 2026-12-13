@@ -2,7 +2,7 @@
 // Photograph the whole of Vault HQ: every screen, one picture per screenful all the way down, then with the lists
 // opened, and every panel and dialog, at phone, laptop and wide sizes. For looking at it, and for persona runs: a
 // problem below the first screenful is invisible in a top-of-page screenshot.
-//   node scripts/hq_tour.js <out folder> [--vault <vault>] [--paper warm|white|stone|night] [--sizes 390,1100,1700] [--layout front|list|day|one|board|compact|systems]
+//   node scripts/hq_tour.js <out folder> [--vault <vault>] [--paper warm|white|stone|night] [--sizes 390,1100,1700] [--layout todo|front]
 // Needs a build (npm run build) and Chrome. Without --vault it uses the sample vault. Nothing is written to a vault.
 const path = require("path"), fs = require("fs");
 const env = require("../tests/env"), kit = require("../tests/kit");
@@ -19,7 +19,7 @@ const API = `{ openNote: () => {}, openDaily: async () => {}, openStandup: async
   fetchText: async url => url.includes("api.open-meteo")
     ? JSON.stringify({ current: { temperature_2m: 41, weather_code: 3 }, daily: { time: ["2026-12-08", "2026-12-09"], weather_code: [3, 61], temperature_2m_max: [45, 40], temperature_2m_min: [33, 30], precipitation_probability_max: [10, 70] } })
     : "<rss><channel>" + [1, 2].map(n => "<item><title>A made-up headline about databases and servers, part " + n + "</title><link>https://example.com/" + encodeURIComponent(url) + n + "</link><pubDate>Tue, 08 Dec 2026 0" + n + ":00:00 GMT</pubDate></item>").join("") + "</channel></rss>" }`;
-const layout = arg("layout", "front");   // --layout list|day|one|board|compact|systems photographs another To do layout
+const layout = arg("layout", "todo");   // --layout front photographs the Front page
 const OPTS = `api: ${API}, layout: ${JSON.stringify(layout)}, paper: ${JSON.stringify(paper)}, world: { town: { name: "Springfield", lat: 39.8, lon: -89.6 } },`;
 
 // what can be opened on Today: [picture name, how to open it]
