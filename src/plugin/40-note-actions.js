@@ -72,7 +72,12 @@
 
   async saveSettings() { await this.saveData(this.settings); }
   setPalette(p) { if (this.settings.hqPalette === p) return; this.settings.hqPalette = p; this.syncAppTheme(); return this.saveSettings(); }   // the one colour theme, for HQ and the graph
-  syncAppTheme() { if (this.servesHQ === false) return; VGShared.applyPalette(document.body, this.settings.themeObsidian ? this.settings.hqPalette : "obsidian"); }   // the same theme on all of Obsidian, only when the setting is on
+  // HQ's colour on all of Obsidian, only while the setting is on: an HQ paper (Night, Warm ...) with Obsidian's light or dark mode to match,
+  // or the colour theme when the paper is "My colour theme". Off hands Obsidian its own colours and mode back.
+  syncAppTheme() { if (this.servesHQ === false) return; const on = this.settings.themeObsidian === true, paper = on ? VGShared.paperOf(this.settings.hqPaper, this.settings.hqPalette) : null;
+    VGShared.applyPaper(document.body, paper); VGShared.applyPalette(document.body, paper === "theme" ? this.settings.hqPalette : "obsidian"); }
+  setThemeObsidian(v) { this.settings.themeObsidian = v === true; this.syncAppTheme(); return this.saveSettings(); }   // the one switch: Settings and HQ's Customise
+  setPaper(p) { this.settings.hqPaper = p; this.syncAppTheme(); return this.saveSettings(); }   // the same theme on all of Obsidian, only when the setting is on
 
   // Notes written from the graph (hub, bridge, map, wanted). mode "create": never overwrite -- pick a
   // free name instead. mode "regen": keep the note's text above the generated marker, replace below it.

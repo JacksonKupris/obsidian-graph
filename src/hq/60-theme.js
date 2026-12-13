@@ -2,10 +2,9 @@
   // on every screen, with Today's layout.
   let hqPalette = opts.palette || "obsidian";
   const paletteNow = () => VGShared.paletteOf(hqPalette);
-  // The front page has its own page colour, for HQ only; "theme" follows the shared colour theme like the other layouts
-  const PAPERS = [["warm", "Warm"], ["white", "Grey"], ["stone", "Stone"], ["night", "Night"], ["theme", "My colour theme"]];
-  // with no paper chosen yet, someone who has their own colour theme keeps it
-  let paper = PAPERS.some(p => p[0] === opts.paper) ? opts.paper : opts.palette ? "theme" : "night";
+  // HQ's page colour (the shared list: VGShared.PAPERS); "theme" follows the shared colour theme
+  const PAPERS = VGShared.PAPERS;
+  let paper = VGShared.paperOf(opts.paper, opts.palette);
   function setPaper(p) { paper = p; if (opts.onPaper) opts.onPaper(p); render(); }
   const applyPalette = () => {
     const own = paper !== "theme";
@@ -13,13 +12,21 @@
     VGShared.applyPalette(el, own ? "obsidian" : hqPalette);
   };
   function customise() {
-    const theme = picker("Theme", VGShared.PALETTES, VGShared.PALETTES.find(p => VGShared.paletteIs(paletteNow(), p[0]))[0], setPalette); theme.dataset.palette = ""; theme.title = "Colour theme";
+    const theme = picker("Palette", VGShared.PALETTES, VGShared.PALETTES.find(p => VGShared.paletteIs(paletteNow(), p[0]))[0], setPalette); theme.dataset.palette = ""; theme.title = "Colour theme";
     const edit = button("Edit colours", openColourEditor, { link: true, key: "editcolors" }); edit.dataset.editcolors = "";
-    const box = fold("custom", "Customise", [...(cur === "today" ? [labelled(picker("Layout", LAYOUTS, layout, setLayout))] : []), labelled(picker("Colour", PAPERS, paper, setPaper)), ...(paper === "theme" ? [theme, edit] : []), ...worldSwitches()]);
+    const box = fold("custom", "Customise", [...(cur === "today" ? [labelled(picker("Layout", LAYOUTS, layout, setLayout))] : []), labelled(picker("Colour", PAPERS, paper, setPaper)), ...(paper === "theme" ? [labelled(theme), edit] : []), ...appSwitches(), ...worldSwitches()]);
     box.classList.add("vg-hq-custom");
     // a menu you have tabbed or clicked away from closes
     box.addEventListener("focusout", e => { if (e.relatedTarget && !box.contains(e.relatedTarget)) { box.open = false; folds.delete("custom"); } });
     return box;
+  }
+  // the host's own theme controls (opts.appTheme, from the plugin): Obsidian's installed themes, and HQ's colour on all of Obsidian
+  function appSwitches() {
+    const a = opts.appTheme; if (!a) return [];
+    const themes = a.themes(), out = [];
+    if (themes.length) out.push(labelled(picker("Obsidian theme", [["", "Default"], ...themes.map(t => [t, t])], a.current(), t => { a.choose(t); render(); })));
+    out.push(button("Use for all of Obsidian", () => { a.setOn(!a.on()); render(); }, { on: a.on(), key: "appwide" }));
+    return out;
   }
   function setPalette(p) {
     if (!VGShared.PALETTES.some(x => x[0] === p) && !VGShared.customOf(p)) return;

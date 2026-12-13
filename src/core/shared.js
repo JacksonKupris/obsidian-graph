@@ -80,6 +80,18 @@ const VGSharedMake = () => {
     for (const k of Object.keys(customVars(CUSTOM_DEFAULT))) el.style.removeProperty(k);
     if (c) { el.dataset.vgPalette = "custom"; for (const [k, v] of Object.entries(customVars(c))) el.style.setProperty(k, v); } else if (p === "obsidian") delete el.dataset.vgPalette; else el.dataset.vgPalette = p;
     return p; };
+  // HQ's own page colours (tokens.css: .vg-hq[data-paper], and body[data-vg-paper] when they go on all of Obsidian); "theme" follows the colour theme
+  const PAPERS = [["warm", "Warm"], ["white", "Grey"], ["stone", "Stone"], ["night", "Night"], ["theme", "My colour theme"]], DARK_PAPERS = ["night"];
+  // with no paper chosen yet, someone who has their own colour theme keeps it
+  const paperOf = (paper, palette) => (PAPERS.some(p => p[0] === paper) ? paper : palette && palette !== "obsidian" ? "theme" : "night");
+  // a paper on all of Obsidian: its colours on <body>, and Obsidian's light or dark mode to match it. Anything else hands both back.
+  // Obsidian's themes key their colours off the theme-dark / theme-light class, so the mode has to follow the paper too.
+  const applyPaper = (body, paper) => {
+    const own = !!paper && paper !== "theme" && PAPERS.some(p => p[0] === paper), was = body.dataset.vgMode;
+    if (!own) { delete body.dataset.vgPaper; if (was) { delete body.dataset.vgMode; body.classList.toggle("theme-dark", was === "dark"); body.classList.toggle("theme-light", was !== "dark"); } return null; }
+    if (!was) body.dataset.vgMode = body.classList.contains("theme-dark") ? "dark" : "light";
+    const dark = DARK_PAPERS.includes(paper); body.dataset.vgPaper = paper; body.classList.toggle("theme-dark", dark); body.classList.toggle("theme-light", !dark);
+    return paper; };
   const DAY_MS = 864e5;
   const noon = day => new Date(day + "T12:00:00");
   const utcNoon = day => Date.parse(day + "T12:00:00Z");
@@ -124,6 +136,6 @@ const VGSharedMake = () => {
     const to = lum(b) > 0.4 ? 0 : 255;   // toward black on a light page, white on a dark one
     for (let t = 0.05; t <= 1.0001; t += 0.05) { const out = "#" + c.map(v => hex2(v + (to - v) * t)).join(""); if (contrast(out, bg) >= min) return out; }
     return to ? "#ffffff" : "#000000"; };
-  return { hueOfHex, longDate, liveColours, suggestPalette, GAP_RANK, PALETTES, CUSTOM_NAMES, CUSTOM_DEFAULT, customOf, customKey, customVars, customChecks, paletteIs, paletteChoice, paletteOf, applyPalette, inkOn, contrast, scopeOf, scopeHas, escapeHtml, escapeRegex, baseOf, nameOf, plural, gapWhy, plainLinks, stripFrontmatter, DAY_MS, noon, utcNoon, shiftDay, daysBetween, pad2, shortDate, canUseWorker, inWorker, offThread };
+  return { hueOfHex, longDate, liveColours, suggestPalette, GAP_RANK, PALETTES, CUSTOM_NAMES, CUSTOM_DEFAULT, customOf, customKey, customVars, customChecks, paletteIs, paletteChoice, paletteOf, applyPalette, PAPERS, DARK_PAPERS, paperOf, applyPaper, inkOn, contrast, scopeOf, scopeHas, escapeHtml, escapeRegex, baseOf, nameOf, plural, gapWhy, plainLinks, stripFrontmatter, DAY_MS, noon, utcNoon, shiftDay, daysBetween, pad2, shortDate, canUseWorker, inWorker, offThread };
 };
 const VGShared = VGSharedMake();

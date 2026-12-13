@@ -32,6 +32,16 @@ const env = require("./env");
     const gap = await ev(`(() => { const b = document.querySelector('.vg-hq-custom [aria-pressed="true"]'); return b ? parseFloat(getComputedStyle(b, "::before").marginRight) : -1; })()`);
     check(gap > 0, `a tick in Customise touches its word (gap ${gap})`);
     await ev(`document.querySelector('.vg-hq-custom summary').click()`); await sleep(100);
+    // 2026-12-12: Customise offers Obsidian's installed themes and HQ's colour on all of Obsidian, through the host's one switch
+    await ev(`(() => { window.__app = { on: false, chose: "" }; window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { fetchText: async () => "" }, layout: "list",
+      appTheme: { on: () => window.__app.on, setOn: v => { window.__app.on = v; }, themes: () => ["Flexoki", "Minimal"], current: () => "Flexoki", choose: t => { window.__app.chose = t; } } }); })()`); await sleep(250);
+    await ev(`document.querySelector('.vg-hq-custom summary').click()`); await sleep(150);
+    const wide = await ev(`(() => { const b = document.querySelector('.vg-hq-custom [data-key="appwide"]'); if (!b) return "no switch"; b.click(); return window.__app.on && document.querySelector('.vg-hq-custom [data-key="appwide"]').getAttribute("aria-pressed"); })()`);
+    check(wide === "true", `Customise has no working "Use for all of Obsidian" switch: ${wide}`);
+    const chose = await ev(`(() => { const s = [...document.querySelectorAll(".vg-hq-custom select")].find(x => [...x.options].some(o => o.value === "Minimal")); if (!s) return "no menu"; s.value = "Minimal"; s.onchange ? s.onchange() : s.dispatchEvent(new Event("change")); return window.__app.chose; })()`);
+    check(chose === "Minimal", `Customise's Obsidian theme menu does not switch the theme: ${chose}`);
+    check(await ev(`(() => { const s = [...document.querySelectorAll(".vg-hq-custom .vg-hq-labelled select")].map(x => Math.round(x.getBoundingClientRect().left)); return s.length === 3 && new Set(s).size === 1; })()`), "Customise's three menus do not line up");
+    await ev(`document.querySelector('.vg-hq-custom summary').click()`); await sleep(100);
     // a dialog's choices: an even grid
     await ev(`[...document.querySelectorAll(".vg-hq-main button")].find(b => b.textContent.trim() === "Plan my day").click()`); await sleep(250);
     check(await ev(`(() => { const e = document.querySelector(".vg-hq-dialog .vg-hq-end"); return !!e && getComputedStyle(e).display === "grid"; })()`), "a dialog's choices wrap raggedly instead of an even grid");
