@@ -47,7 +47,12 @@
     applyPalette();
     const page = node('<div class="vg-hq-page"></div>'); main.replaceChildren(page); SCREEN[cur](page);
     const head = page.querySelector(".vg-hq-title");
-    { const bar = scopeBar(); if (head) head.after(bar); else page.prepend(bar); }
+    {
+      const bar = scopeBar(); if (head) head.after(bar); else page.prepend(bar);
+      // the switch and the screen's own filters and tools sit on one row under the title
+      const controls = node('<div class="vg-hq-controls"></div>'); bar.before(controls);
+      for (let n = bar; n && n.matches(".vg-hq-filters, .vg-hq-tools");) { const next = n.nextElementSibling; controls.append(n); n = next; }
+    }
     if (head && systemOnly) { const only = node('<div class="vg-hq-only"></div>'); only.append(button(`Only ${systemOnly}  ×`, () => { systemOnly = ""; render(); }, { key: "only" })); head.after(only); }
     const settings = customise(); if (!narrow()) nav.append(settings); else if (layout === "front") page.append(settings); else if (head) head.after(settings);
     drawPanel(page);

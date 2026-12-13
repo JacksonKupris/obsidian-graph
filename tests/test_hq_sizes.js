@@ -59,7 +59,8 @@ const MOUNT = `(() => { if (window.vaultHQ) window.vaultHQ.destroy(); DATA.hq.re
     // the next-step box says what it wants, offers the usual answers, and a stage change changes the stage
     await ev(`(() => { window.vaultHQ.destroy(); window.__log = []; window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { setProjectNext: async (p, t) => window.__log.push(["next", t]), setProjectStatus: async (p, s) => window.__log.push(["status", s]) }, layout: "front" }); window.vaultHQ.setScreen("work"); })()`); await sleep(200);
     const press = label => ev(`(() => { const b = [...document.querySelectorAll(".vg-hq button")].find(x => x.textContent.trim() === ${JSON.stringify(label)}); if (!b) return false; b.focus(); b.click(); return true; })()`);
-    const openBox = async () => { await ev(`document.querySelector(".vg-hq-columns section:nth-child(2) .vg-hq-item").click()`); await sleep(150); const ok = await press("Add next step") || await press("Change next step"); await sleep(150); return ok; };
+    // a project in progress: the one the lead card asks to unblock, or the first in the In progress card
+    const openBox = async () => { for (const s of [".vg-hq-unblock .vg-hq-item", ".vg-hq-columns section:nth-child(2) .vg-hq-item"]) { if (!await ev(`(() => { const r = document.querySelector(${JSON.stringify(s)}); if (r) r.click(); return !!r; })()`)) continue; await sleep(150); if (await press("Add next step") || await press("Change next step")) { await sleep(150); return true; } await press("Close"); await sleep(100); } return false; };
     check(await openBox(), "no next step action on a project in progress");
     check(await ev(`/What has to happen next/.test((document.querySelector(".vg-hq-dialog") || {}).textContent || "")`), "the box does not say what it is asking");
     check(await press("Test it"), "no fixed choices"); await sleep(200);

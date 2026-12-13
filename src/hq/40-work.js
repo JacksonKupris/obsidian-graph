@@ -2,6 +2,18 @@
   const asItem = p => Object.assign(p, { key: `project|${p.path}`, kind: "project", state: p.status.replace(/-/g, " ") });
   const everyLive = () => projects().filter(p => (p.group === "active" || p.group === "waiting") && bySystem(p)).map(asItem);
   const live = () => everyLive().filter(inScope);
+  // the one to unblock: of the projects that wait for a yes or have no next step, the one that moved last
+  const movedOn = p => String(p.updated || p.created || "");
+  const unblockFirst = list => list.filter(p => (waitingOn(p) || !p.next) && movedOn(p)).sort((a, b) => movedOn(b).localeCompare(movedOn(a)))[0] || null;
+  function unblockSheet(p, line) {
+    const ask = waitingOn(p) && actionsFor(p).find(a => a[0] === "Copy approval request");
+    const act = ask ? [`Copy request${p.approver ? ` for ${p.approver}` : ""}`, ask[2]] : !waitingOn(p) && api.setProjectNext ? ["Write next step", () => nextSteps([p])] : null;
+    const why = waitingOn(p) ? "waiting on approval" : "no next step";   // who it waits on is in the row
+    const lead = line(p), bar = node('<div class="vg-hq-acts"></div>');
+    lead.classList.add("vg-hq-leadrow");
+    if (act) bar.append(button(act[0], act[1], { primary: true, key: "unblock|main" }));
+    return sheet([kick("Unblock first", node(`<small>${esc(why)}</small>`)), lead, ...(act ? [bar] : [])], "vg-hq-lead vg-hq-unblock");
+  }
   SCREEN.work = main => {
     const all = live(), age = p => daysAgo(p.updated), quietDays = p => !waitingOn(p) && age(p) > 21;
     const moved = all.filter(p => age(p) !== null && age(p) <= 7).length, missing = all.filter(p => !waitingOn(p) && !p.next).sort((a, b) => (age(a) ?? 999) - (age(b) ?? 999));
@@ -15,9 +27,13 @@
     const shown = all.filter(kinds.find(k => k[0] === workOnly)[2]);
     // a row under "Waiting on approval" or in a stage card does not say its stage again
     const lanePill = p => (waitingOn(p) || board && /^(in progress|testing)$/.test(p.state) ? "" : p.state);
-    const line = p => row(p, { pill: lanePill(p), sub: layout === "front" ? [areaOf(p), p.next && `Next: ${p.next}`].filter(Boolean).join(" · ") : p.next ? `Next: ${p.next}` : p.summary || "", right: waitingOn(p) ? waitedWords(p) || "no date" : age(p) === null ? "no date" : `edited ${agoWords(age(p))}` });
+    const who = p => (waitingOn(p) && p.approver ? `Waiting on ${p.approver}` : "");
+    const line = p => row(p, { pill: lanePill(p), sub: layout === "front" ? [who(p), areaOf(p), p.next && `Next: ${p.next}`].filter(Boolean).join(" · ") : [who(p), p.next ? `Next: ${p.next}` : p.summary || ""].filter(Boolean).join(" · "), right: waitingOn(p) ? waitedWords(p) || "no date" : age(p) === null ? "no date" : `edited ${agoWords(age(p))}` });
     if (!shown.length) main.append(empty("Nothing here. ", workOnly || systemOnly ? ["Show all", () => { workOnly = ""; systemOnly = ""; render(); }] : ["Go to Today", () => setScreen("today")]));
-    const waiting = shown.filter(waitingOn), rest = shown.filter(p => !waitingOn(p)), quiet = workOnly ? [] : rest.filter(p => age(p) > 90);
+    // on the board one card leads with the project to unblock, and it is not listed again in its stage
+    const lead = board ? unblockFirst(shown) : null;
+    if (lead) main.append(unblockSheet(lead, line));
+    const waiting = shown.filter(p => waitingOn(p) && p !== lead), rest = shown.filter(p => !waitingOn(p) && p !== lead), quiet = workOnly ? [] : rest.filter(p => age(p) > 90);
     if (waiting.length && !board) main.append(heading("Waiting on approval", waiting.length), ...waiting.map(line));
     const going = rest.filter(p => !quiet.includes(p));
     if (board) {

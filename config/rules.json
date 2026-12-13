@@ -375,6 +375,8 @@
       "project": "Project",
       "user-story": "Story"
     },
+    "project_documents": "^(?:User Stories|Scopes of Work)\\b|\\bUser Stories$",
+    "default_approver": "",
     "statuses": {
       "active": [
         "in-progress",

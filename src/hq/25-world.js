@@ -74,6 +74,7 @@
     const lines = list.map(x => {
       const saved = world.saved.includes(x.url), r = row(newsItem(x), { sub: [x.source, ageWords(x.when)].filter(Boolean).join(" · "), action: api.capture ? [saved ? "Saved" : "Add as task", () => readLater(newsItem(x))] : undefined });
       const b = r.querySelector(".vg-hq-btn"); if (b) b.setAttribute("aria-label", `${saved ? "Saved" : "Add as task"}: ${x.title}`);
+      r.classList.toggle("is-saved", saved);
       return r;
     });
     const none = busy ? node('<p class="vg-hq-rest">Loading headlines…</p>') : empty(shownFeeds.length ? "Couldn't load these headlines. " : "No topics chosen. ", shownFeeds.length ? ["Try again", () => { shownFeeds.forEach(f => fetched.delete(f[2])); render(); }] : ["Choose topics", chooseFeeds]);
