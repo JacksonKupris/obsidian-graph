@@ -116,7 +116,8 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
 
     // at most a few buttons before "More", none cut off
     await ev(`document.querySelector(".vg-hq-main .vg-hq-item").click()`);
-    check(await ev(`document.querySelector(".vg-hq-panel > .vg-hq-acts").children.length <= 4`), "the panel shows every action at once");
+    // 2026-12-12: five at most, the shared rule (splitActions: the first four, plus Cancel task), the same as One at a time and Plan my day
+    check(await ev(`document.querySelector(".vg-hq-panel > .vg-hq-acts").children.length <= 5`), "the panel shows every action at once");
     check(await ev(`[...document.querySelectorAll(".vg-hq-panel button")].every(b => b.scrollWidth <= b.clientWidth + 1)`), "a panel button is cut off");
     await key("Escape");
 
