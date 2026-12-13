@@ -31,6 +31,7 @@
     return out;
   }
   function setColour(k) {
+    if (/^glass/.test(k) && opts.appTheme && !opts.appTheme.on()) opts.appTheme.setOn(true);   // Glass is made for the whole app (Jackson 2026-12-12)
     if (PAPERS.some(p => p[0] === k)) return setPaper(k);
     setPalette(k);
     if (paper !== "theme") setPaper("theme"); else render();

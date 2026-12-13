@@ -94,7 +94,7 @@ const VGSharedMake = () => {
     if (c) for (const [k, v] of Object.entries(customVars(c))) el.style.setProperty(k, v);
     return p; };
   // HQ's own page colours (tokens.css: .vg-hq[data-paper], and body[data-vg-paper] when they go on all of Obsidian); "theme" follows the colour theme
-  const PAPERS = [["warm", "Warm"], ["white", "Grey"], ["stone", "Stone"], ["night", "Night"], ["glass", "Glass"], ["theme", "My colour theme"]], DARK_PAPERS = ["night", "glass"];
+  const PAPERS = [["warm", "Warm"], ["white", "Grey"], ["stone", "Stone"], ["night", "Night"], ["glass", "Glass"], ["glass-light", "Glass light"], ["theme", "My colour theme"]], DARK_PAPERS = ["night", "glass"];
   // with no paper chosen yet, someone who has their own colour theme keeps it
   const paperOf = (paper, palette) => (PAPERS.some(p => p[0] === paper) ? paper : palette && palette !== "obsidian" ? "theme" : "night");
   // a paper on all of Obsidian: its colours on <body>, and Obsidian's light or dark mode to match it. Anything else hands both back.
