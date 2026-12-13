@@ -22,6 +22,20 @@
     spriteCache.set(key, c); return c;
   }
   const blit = (kind, col, x, y, r) => ctx.drawImage(sprite(kind, col), x - r, y - r, 2 * r, 2 * r);
+  // ---- Glass (tokens.css, Jackson's pick 2026-12-12): the 2D and 3D graph get a deep glow behind the notes, a soft halo round each
+  // note (stronger on the picked and hovered one) and links tinted with the accent. On only where the page sets --vg-glow-a, which
+  // only the Glass blocks do, so every other look draws exactly as before. All static: nothing pulses, so reduced motion has nothing to stop.
+  const glassOn = () => !!css("--vg-glow-a");
+  // above this many notes only the picked, hovered and lit ones get a halo. A halo is one pre-rendered image per note, about 2 µs
+  // each: measured on Jackson's vault (787 notes) a 2D frame went from 3.5 to 5.4 ms, 3D from 3.3 to 3.5 ms (tests/test_graph_glass.js
+  // prints it). At the cap that is about 3 ms more a frame; past it the cost stays flat.
+  const GLASS_HALOS = 1500;
+  const alphaOf = col => { const m = col.match(/[\d.]+/g); return m && m.length > 3 ? +m[3] : 1; };
+  // the two glows where the CSS glow (--vg-glow) puts them: violet off the top left, teal off the bottom right. [colour, x, y, radius]
+  const glassGlows = () => { const s = Math.max(W, H); return [[css("--vg-glow-a"), W * 0.1, -H * 0.08, s * 0.78], [css("--vg-glow-b"), W * 1.08, H * 1.08, s * 0.68]]; };
+  function glassBackdrop() { for (const [col, x, y, r] of glassGlows()) { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, col); g.addColorStop(1, rgba(col, 0)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); } }
+  // a halo's size and strength, shared by 2D and 3D: [radius as a multiple of the note's, alpha as a share of the note's], or null for none
+  const glassHalo = (n, many, litSet) => { if (n.ghost) return null; const hot = st.selected === n.id || st.hover === n.id || (st.multi && st.multi.has(n.id)); return hot ? [4.5, 0.9] : !many || (litSet && litSet.has(n.id)) ? [2.8, 0.3] : null; };
   let labelRects = [];
   // the screen boxes of the solids and figures drawn this frame (iso.hit adds them), so note names keep off them
   let bodies = [];
@@ -100,7 +114,8 @@
     const dpr = screenDpr();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const gl3 = glOn();
-    ctx.clearRect(0, 0, W, H); if (!gl3) { ctx.fillStyle = css("--vg-bg"); ctx.fillRect(0, 0, W, H); }   // clear first: the theme background can be see-through
+    const glass = glassOn();
+    ctx.clearRect(0, 0, W, H); if (!gl3) { ctx.fillStyle = css("--vg-bg"); ctx.fillRect(0, 0, W, H); if (glass) glassBackdrop(); }   // clear first: the theme background can be see-through
     project();
     const litSet = lit(), fd = st.focusDist;
     const fg = css("--vg-fg"), muted = css("--vg-muted"), bg = css("--vg-bg"), accent = css("--vg-accent");
@@ -115,17 +130,17 @@
       const dimmed = litSet && !(litSet.has(l.s.id) && litSet.has(l.t.id));
       // in 3D, ordinary links fade with distance (three bands keep the batching cheap)
       const band = st.three && !dimmed && l.kind === "link" ? Math.min(2, Math.max(0, Math.floor(((a.depth + b.depth) / 2 + 300) / 300))) : "";
-      const key = dimmed ? "dim" : l.kind + band;
+      const key = dimmed ? "dim" : glass && litSet && l.kind === "link" ? "hot" : l.kind + band;   // Glass: a link of the picked note is brighter
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(a, b);
     }
-    const stroke = { dim: css("--vg-edge-dim"), link: css("--vg-edge"), gap: css("--vg-gap"), similar: css("--vg-sim"), person: css("--vg-person"), wanted: css("--vg-muted"), moc: css("--vg-muted") };
+    const stroke = { dim: css("--vg-edge-dim"), link: glass ? css("--vg-graph-edge") : css("--vg-edge"), hot: css("--vg-graph-edge-hot"), gap: css("--vg-gap"), similar: css("--vg-sim"), person: css("--vg-person"), wanted: css("--vg-muted"), moc: css("--vg-muted") };
     const bandAlpha = [1, 0.55, 0.25];
     for (const [key, pts] of groups) {
       ctx.beginPath();
       const kind = key.replace(/\d$/, ""), band = key.match(/\d$/);
-      ctx.globalAlpha = band ? bandAlpha[+band[0]] : VGRules.SUGGESTION_KINDS.has(kind) && !litSet ? 0.45 : kind === "person" ? 0.22 : kind === "moc" ? 0.12 : kind === "wanted" ? 0.4 : 1;
-      ctx.strokeStyle = stroke[kind]; ctx.lineWidth = kind === "link" ? (band && band[0] === "0" ? 1.1 : 0.8) : kind === "dim" || kind === "person" ? 0.6 : 1.2;
+      ctx.globalAlpha = (kind === "hot" ? 0.85 : band ? bandAlpha[+band[0]] : VGRules.SUGGESTION_KINDS.has(kind) && !litSet ? 0.45 : kind === "person" ? 0.22 : kind === "moc" ? 0.12 : kind === "wanted" ? 0.4 : 1) * (glass && kind === "link" ? 0.32 : 1);
+      ctx.strokeStyle = stroke[kind]; ctx.lineWidth = kind === "hot" ? 1.3 : kind === "link" ? (band && band[0] === "0" ? 1.1 : 0.8) : kind === "dim" || kind === "person" ? 0.6 : 1.2;
       ctx.setLineDash(VGRules.SUGGESTION_KINDS.has(kind) ? [4, 4] : kind === "wanted" || kind === "moc" ? [2, 3] : []);
       for (let i = 0; i < pts.length; i += 2) { ctx.moveTo(pts[i].x, pts[i].y); ctx.lineTo(pts[i + 1].x, pts[i + 1].y); }
       ctx.stroke();
@@ -135,13 +150,22 @@
     // nodes, far to near
     order = active.filter(n => P.has(n.id)).sort((a, b) => P.get(b.id).depth - P.get(a.id).depth);
     const spheres = st.three && !(MOBILE && active.length > 350);   // the badges are drawn after the labels, which steer round them
-    for (const n of order) {
-      // zoom grows nodes sub-linearly (like 2D); in 3D, perspective (s/k) scales near/far on top
-      const p = P.get(n.id), rel = st.three ? Math.pow(p.s / cam.k, 1.3) * 1.2 : 1;
-      const r = Math.max(1.6, worldRadius(n) * Math.pow(cam.k, 0.8) * rel);
+    // zoom grows nodes sub-linearly (like 2D); in 3D, perspective (s/k) scales near/far on top
+    const look = (n, p) => {
+      const rel = st.three ? Math.pow(p.s / cam.k, 1.3) * 1.2 : 1, r = Math.max(1.6, worldRadius(n) * Math.pow(cam.k, 0.8) * rel);
       let a = litSet && !litSet.has(n.id) ? 0.08 : 1;
       if (fd) a *= UI.focusAlpha[Math.min(fd.get(n.id) || 0, 4)];
       if (st.three) a *= Math.min(1, Math.max(0.5, p.s / cam.k));
+      return [r, a];
+    };
+    // Glass: the halos first, all of them under every note, added as light so a crowd of them brightens instead of covering notes
+    if (glass) {
+      const many = order.length > GLASS_HALOS; ctx.globalCompositeOperation = "lighter";
+      for (const n of order) { const h = glassHalo(n, many, litSet); if (!h) continue; const p = P.get(n.id), [r, a] = look(n, p); if (a < 0.2) continue; ctx.globalAlpha = a * h[1]; blit("glow", fillOf(n), p.x, p.y, r * h[0]); }
+      ctx.globalCompositeOperation = "source-over";
+    }
+    for (const n of order) {
+      const p = P.get(n.id), [r, a] = look(n, p);
       ctx.globalAlpha = a;
       const col = fillOf(n);
       if (n.ghost) {   // not written yet: hollow, dashed

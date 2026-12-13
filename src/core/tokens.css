@@ -51,10 +51,14 @@ body[data-vg-palette="midnight"], .vg-root[data-vg-palette="midnight"], .vg-hq[d
 .vg-hq[data-paper="stone"], body[data-vg-paper="stone"] { --background-primary: #bdbbb4; --background-secondary: #cfcdc6; --background-modifier-border: #a8a59c; --background-modifier-hover: #c4c2bb; --text-normal: #141414; --text-muted: #34322e; --interactive-accent: #741b10; --text-on-accent: #fff; color-scheme: light; }
 .vg-hq[data-paper="night"], body[data-vg-paper="night"] { --background-primary: #151412; --background-secondary: #1f1d1a; --background-modifier-border: #38332c; --background-modifier-hover: #2a2722; --text-normal: #eee8da; --text-muted: #aaa292; --interactive-accent: #e0897a; --text-on-accent: #1a0f0c; color-scheme: dark; }
 /* Glass (Jackson's pick for a sleek, futuristic look, 2026-12-12): frosted see-through panels over a deep purple-to-teal glow.
-   One paper: HQ, and with "Use for all of Obsidian" the whole app. The solid colours are what text and contrast are measured on. */
+   One paper: HQ, and with "Use for all of Obsidian" the whole app. The solid colours are what text and contrast are measured on.
+   --vg-glow-a and -b are the glow's two colours: the CSS glow and the graph's canvas (10-draw.js, 12-gl.js) both paint from them, and the
+   graph draws its Glass look only where they are set. --vg-graph-edge is a link (drawn see-through), -hot a link of the picked note. */
 .vg-hq[data-paper="glass"], body[data-vg-paper="glass"] { --background-primary: #0d0c18; --background-secondary: #15132a; --background-modifier-border: #2c2a48; --background-modifier-hover: #1e1c36; --text-normal: #eceaf6; --text-muted: #aca8c8; --text-faint: #7d7a99; --interactive-accent: #8b6cff; --text-on-accent: #ffffff; --text-accent: #bcaaff; color-scheme: dark;
   --vg-glass: rgba(255, 255, 255, 0.055); --vg-glass-strong: rgba(255, 255, 255, 0.085); --vg-glass-solid: rgba(18, 16, 34, 0.8); --vg-glass-edge: rgba(255, 255, 255, 0.12); --vg-glass-blur: blur(22px) saturate(140%);
-  --vg-glow: radial-gradient(1100px 640px at 10% -8%, rgba(112, 64, 214, 0.55), transparent 62%), radial-gradient(900px 640px at 108% 108%, rgba(18, 128, 170, 0.5), transparent 60%);
+  --vg-glow-a: rgba(112, 64, 214, 0.55); --vg-glow-b: rgba(18, 128, 170, 0.5);
+  --vg-glow: radial-gradient(1100px 640px at 10% -8%, var(--vg-glow-a), transparent 62%), radial-gradient(900px 640px at 108% 108%, var(--vg-glow-b), transparent 60%);
+  --vg-graph-edge: #a896ff; --vg-graph-edge-hot: #7fd3f0;
   --vg-glass-accent: linear-gradient(135deg, #8b6cff, #3fb8e6); }
 .vg-hq[data-paper="glass"] { background: var(--vg-glow), #07070d; --hq-side: var(--vg-glass); }
 .vg-hq.is-front[data-paper="glass"] { --hq-card: var(--vg-glass-solid); }
