@@ -23,7 +23,7 @@ const env = require("./env");
       check(apart < 16, `${where} a tick sits ${Math.round(apart)}px away from its words`);
       for (const screen of ["work", "past"]) {
         await ev(`window.vaultHQ.setScreen("${screen}")`); await sleep(150);
-        check(await ev(`!!document.querySelector(${JSON.stringify(screen === "work" ? ".vg-hq-columns .vg-hq-sheet" : ".vg-hq-cal")})`), `${where} ${screen} is not the shared design`);
+        check(await ev(`!!document.querySelector(${JSON.stringify(screen === "work" ? ".vg-hq-stage, .vg-hq-unblock" : ".vg-hq-strip")})`), `${where} ${screen} is not the shared design`);
       }
       await ev(`window.vaultHQ.setScreen("today")`); await sleep(150);
     }

@@ -42,7 +42,8 @@ const draft = (name, day) => ({ path: `Inbox/For Review/${name}.md`, name, title
     await ev(`document.querySelector(".vg-hq-also .vg-hq-item").click()`); await sleep(200);
     check(await ev(`["Someday"].every(l => [...document.querySelectorAll(".vg-hq-panel button")].some(b => b.textContent.trim().startsWith(l) && !b.closest("details")))`), "the panel hides actions the task card shows");
     await ev(`window.vaultHQ.setScreen("past")`); await sleep(200);
-    check(await ev(`(() => { const b = [...document.querySelectorAll(".vg-hq-main button")].find(x => x.textContent.startsWith("Copy ")); return !!b && !b.classList.contains("is-primary"); })()`), "copying a month of work is the loudest button on Past");
+    // Copy standup is the main button (Phase D, 2026-12-12), so it copies a day or what is new since the last standup, never a month
+    check(await ev(`(() => { const b = [...document.querySelectorAll(".vg-hq-main button")].find(x => x.textContent.startsWith("Copy ")); return !!b && b.classList.contains("is-primary") && /^Copy standup: (since )?[A-Z][a-z]{2} \\d+ \\(\\d+\\)$/.test(b.textContent); })()`), "Copy standup is not the main button, or it copies more than a day or since the last standup");
   } catch (e) { fails.push("crashed: " + e.message); }
   await tab.close();
   finish(fails, "front page numbers: headings match their lists, a series counts once, broken first", "counts");
