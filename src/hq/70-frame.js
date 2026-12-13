@@ -71,9 +71,10 @@
     const it = sel, [head, rest] = nameOf(it);
     panel.setAttribute("aria-label", head);
     panel.classList.add("is-open");
-    panel.append(button("Close", () => select(null), { link: true, key: "close" }), node(`<h3 tabindex="-1">${esc(head)}</h3>`));
+    const close = button("Close", () => select(null), { key: "close" }); close.classList.add("vg-hq-close"); close.title = "Close (Esc)";
+    panel.append(close, node(`<h3 tabindex="-1">${esc(head)}</h3>`));
     if (rest) panel.append(node(`<p class="vg-hq-rest">${esc(rest)}</p>`));
-    const facts = [areaOf(it), it.state, it.why, it.day && agoWords(daysAgo(it.day))].filter(Boolean).join(" · ");
+    const facts = [areaOf(it), it.state, it.why, it.day && `${it.kind === "done" ? "done " : ""}${agoWords(daysAgo(it.day))}`].filter(Boolean).join(" · ");
     if (facts) panel.append(node(`<p class="vg-hq-rest">${esc(facts)}</p>`));
     if (it.next) panel.append(node(`<p><b>Next:</b> ${esc(it.next)}</p>`));
     if (it.summary) panel.append(node(`<p class="vg-hq-rest">${esc(it.summary)}</p>`));
