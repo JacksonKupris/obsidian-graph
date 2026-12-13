@@ -14,21 +14,16 @@
   function customise() {
     // one menu: a paper colour, or a colour theme (which is "My colour theme" with that theme)
     const themeKey = VGShared.PALETTES.find(p => VGShared.paletteIs(paletteNow(), p[0]))[0];
-    const colour = picker("Colour", [["Paper colours", PAPERS.filter(p => p[0] !== "theme")], ["Colour themes", VGShared.PALETTES]], paper === "theme" ? themeKey : paper, setColour); colour.dataset.palette = "";
+    // one plain list: Obsidian's own colours, Glass, the page colours, then the colour themes. Any pick is the look of HQ and all of Obsidian.
+    const own = VGShared.PALETTES.filter(p => p[0] === "obsidian").map(([k]) => [k, "Obsidian's own"]), themes = VGShared.PALETTES.filter(p => p[0] !== "obsidian");
+    const now = paper === "theme" ? themeKey : paper;
+    const colour = picker("Theme", [...own, ...PAPERS.filter(p => p[0] !== "theme"), ...themes], now, setColour); colour.dataset.palette = "";
     const edit = button("Edit colours", openColourEditor, { link: true, key: "editcolors" }); edit.dataset.editcolors = "";
-    const box = fold("custom", "Customise", [...(cur === "today" ? [labelled(picker("Layout", LAYOUTS, layout, setLayout))] : []), labelled(colour), ...(paper === "theme" ? [edit] : []), ...appSwitches(), ...worldSwitches()]);
+    const box = fold("custom", "Customise", [...(cur === "today" ? [labelled(picker("Layout", LAYOUTS, layout, setLayout))] : []), labelled(colour), ...(paper === "theme" ? [edit] : []), ...worldSwitches()]);
     box.classList.add("vg-hq-custom");
     // a menu you have tabbed or clicked away from closes
     box.addEventListener("focusout", e => { if (e.relatedTarget && !box.contains(e.relatedTarget)) { box.open = false; folds.delete("custom"); } });
     return box;
-  }
-  // the host's own theme controls (opts.appTheme, from the plugin): Obsidian's installed themes, and HQ's colour on all of Obsidian
-  function appSwitches() {
-    const a = opts.appTheme; if (!a) return [];
-    const themes = a.themes(), out = [];
-    if (themes.length) out.push(labelled(picker("Obsidian theme", [["", "Default"], ...themes.map(t => [t, t])], a.current(), t => Promise.resolve(a.choose(t)).then(render))));
-    out.push(button("Use for all of Obsidian", () => { a.setOn(!a.on()); render(); }, { on: a.on(), key: "appwide" }));
-    return out;
   }
   function setColour(k) {
     if (PAPERS.some(p => p[0] === k)) return setPaper(k);

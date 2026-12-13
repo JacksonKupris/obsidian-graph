@@ -36,7 +36,7 @@
   // cancelling a task: the same one action from its row, its panel and the c key
   const cancelFor = it => (WORK.has(it.kind) && it.line !== undefined && api.setTasksStatus ? () => settle(it.key, VGActions.runBatch([it], "-", ctx())) : null);
   // [label, key, run] for any item
-  // the actions in view for one item, the same on the panel, One at a time and Plan my day: the first four, plus Cancel task
+  // the actions in view for one item, the same on the panel and in Plan my day: the first four, plus Cancel task
   // so an old task can always be dropped in one step; every other action is behind More. skip leaves out actions by key letter.
   function splitActions(it, skip = []) {
     const all = actionsFor(it).filter(a => !skip.includes(a[1]));

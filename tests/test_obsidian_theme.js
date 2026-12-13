@@ -41,33 +41,24 @@ const run = async () => {
   check(!/!important/.test(css), "no !important: other plugins and snippets can still adjust it");
   let depth = 0; for (const c of css) { if (c === "{") depth++; if (c === "}") depth--; if (depth < 0) break; } check(depth === 0, "every rule in theme.css opens and closes");
 
-  // the plugin carries the theme and installs it only on request
+  // the plugin carries the theme and keeps it in Obsidian's themes folder; Obsidian's theme changes only when the person picks it there
   const main = build.buildPlugin(env.rules)["main.js"];
   check(main.includes("Vault Modern") && main.includes(JSON.stringify(css).slice(1, 200)), "main.js carries the built theme");
   const { Plugin } = stub.load(env.rules), P = Plugin.prototype;
-  check(typeof P.chooseAppTheme === "function" && typeof P.appThemes === "function", "the plugin has appThemes and chooseAppTheme");
-  if (typeof P.chooseAppTheme !== "function") return;
+  check(typeof P.refreshAppTheme === "function", "the plugin has refreshAppTheme");
+  check(!("appThemes" in P) && !("chooseAppTheme" in P), "HQ still has its own Obsidian theme menu (Obsidian's Appearance settings do that)");
+  if (typeof P.refreshAppTheme !== "function") return;
   const mk = (settings, files = {}) => {
     const set = [], p = Object.create(P); p.settings = settings; p.saveSettings = async () => {};
-    p.app = { vault: { configDir: ".obsidian", getConfig: k => (k === "cssTheme" ? p.current : undefined), adapter: {
-      exists: async f => f in files || Object.keys(files).some(x => x.startsWith(f + "/")), mkdir: async () => {}, read: async f => files[f], write: async (f, t) => { files[f] = t; } } },
-      customCss: { themes: { Minimal: {} }, readThemes: async () => { if (files[".obsidian/themes/Vault Modern/theme.css"]) p.app.customCss.themes["Vault Modern"] = {}; }, setTheme: t => { set.push(t); p.current = t; } } };
-    p.current = "Minimal"; return { p, set, files };
+    p.app = { vault: { configDir: ".obsidian", adapter: { exists: async f => f in files || Object.keys(files).some(x => x.startsWith(f + "/")), mkdir: async () => {}, read: async f => files[f], write: async (f, t) => { files[f] = t; } } },
+      customCss: { setTheme: t => { set.push(t); } } };
+    return { p, set, files };
   };
-  let { p, set, files } = mk({ themeObsidian: true });
-  check(p.appThemes().includes("Vault Modern") && p.appThemes().includes("Minimal"), "with the switch on, the menu offers Vault Modern beside the installed themes");
-  check(!mk({ themeObsidian: false }).p.appThemes().includes("Vault Modern"), "with the switch off, the menu lists only installed themes");
-  await p.chooseAppTheme("Minimal"); check(!files[".obsidian/themes/Vault Modern/theme.css"] && set.join() === "Minimal", "picking another theme installs nothing");
-  await p.chooseAppTheme("Vault Modern");
-  check(files[".obsidian/themes/Vault Modern/theme.css"] === css && JSON.parse(files[".obsidian/themes/Vault Modern/manifest.json"]).name === "Vault Modern", "picking Vault Modern installs theme.css and manifest.json in .obsidian/themes/Vault Modern");
-  check(set[set.length - 1] === "Vault Modern", "picking Vault Modern makes it Obsidian's theme");
-  // an installed copy is kept current on start; the person's choice is left alone
-  ({ p, set, files } = mk({ themeObsidian: true }, { ".obsidian/themes/Vault Modern/theme.css": "old", ".obsidian/themes/Vault Modern/manifest.json": "{}" }));
-  await p.refreshAppTheme(); check(files[".obsidian/themes/Vault Modern/theme.css"] === css && !set.length, "on start an installed Vault Modern is updated, and the theme in use is not changed");
-  ({ p, set, files } = mk({ themeObsidian: true }));
-  await p.refreshAppTheme(); check(!Object.keys(files).length && !set.length, "on start nothing is installed when Vault Modern isn't");
-  // the HQ menu goes through the plugin's own methods
+  let { p, set, files } = mk({}, { ".obsidian/themes/Vault Modern/theme.css": "old", ".obsidian/themes/Vault Modern/manifest.json": "{}" });
+  await p.refreshAppTheme(); check(files[".obsidian/themes/Vault Modern/theme.css"] === css && !set.length, "on start an older Vault Modern is updated, and the theme in use is not changed");
+  ({ p, set, files } = mk({}));
+  await p.refreshAppTheme(); check(files[".obsidian/themes/Vault Modern/theme.css"] === css && JSON.parse(files[".obsidian/themes/Vault Modern/manifest.json"]).name === "Vault Modern" && !set.length, "on start Vault Modern is put in the themes folder without switching to it");
   const views = read("src/plugin/10-views.js");
-  check(/themes:\s*\(\)\s*=>\s*this\.plugin\.appThemes\(\)/.test(views) && /choose:\s*t\s*=>\s*this\.plugin\.chooseAppTheme\(t\)/.test(views), "HQ's Obsidian theme menu lists and picks through appThemes and chooseAppTheme");
+  check(!/appTheme:/.test(views), "HQ is still handed an Obsidian theme menu");
 };
-run().catch(e => fails.push("crashed: " + e.stack)).then(() => finish(fails, "Vault Modern is built from the tokens and installed only when picked", "obsidian theme"));
+run().catch(e => fails.push("crashed: " + e.stack)).then(() => finish(fails, "Vault Modern is built from the tokens and kept in Obsidian's themes folder", "obsidian theme"));
