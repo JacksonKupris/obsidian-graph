@@ -30,7 +30,7 @@ const offBase = (colour, base) => { const [r, g, b] = [1, 3, 5].map(i => parseIn
     tab = await openPage({ html: env.hqPage(""), mobile: false });
     if (!await tab.waitFor("window.vaultHQ ? 1 : 0", 20000)) throw new Error("HQ didn't mount");
     // the colour editor belongs to "My colour theme"; HQ opens on its own paper until that is chosen
-    await tab.ev(`(() => { const s = document.querySelector('select[data-key="Colour"]'); s.value = "theme"; s.onchange(); })()`); await sleep(200);
+    await tab.ev(`(() => { const s = document.querySelector('select[data-key="Colour"]'); s.value = "obsidian"; s.onchange(); })()`); await sleep(200);
     await tab.ev(`document.querySelector("[data-editcolors]").click()`); await sleep(300);
     check(await tab.ev(`!!document.querySelector("[data-colour-base]")`), "the editor has a colour to start from (the test can't pass without it)");
     const read = () => tab.ev(`[...document.querySelectorAll("[data-colour]")].map(x => x.value).join(",")`);

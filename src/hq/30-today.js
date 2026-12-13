@@ -126,7 +126,7 @@
   SCREEN.today = main => {
     const p = parts(), hour = now().getHours();
     const front = true, date = now().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-    main.append(title(hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening", front ? `${date} · ${p.done.length} done${p.done.filter(workNews).length < p.done.length ? ` (${p.done.filter(workNews).length} work)` : ""}, ${p.mine.length} to go` : `${date} · ${plural(p.done.length, "thing")} done so far`));
+    main.append(title(hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening", front ? [date, ...(p.done.length ? [`${p.done.length} done today`] : []), ...(p.mine.length ? [`${p.mine.length} to go`] : [])].join(" · ") :`${date} · ${plural(p.done.length, "thing")} done so far`));
     if (front) {
       const w = weatherCard(), sub = main.lastElementChild.querySelector("p");
       if (w) sub.append(" · ", w);
