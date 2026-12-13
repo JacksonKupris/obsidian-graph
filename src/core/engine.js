@@ -733,6 +733,29 @@ what when where which while who how why each other same see set use used using w
   // vault_graph.timeline, rhythm and closest_passages). A topic's id is what a gap, a map or a week of the timeline points at.
   const MIN_COMENTIONS = 2, MIN_ASSOC = 0.05, TOP_GAPS = 8, TOP_COMENTIONS = 20, EVIDENCE_PER_PAIR = 3;
   const TOPIC_TAG = /^(project|technology|feature|hardware)\//;
+  // Gaps: two topics that are related but link less than two topics their size usually do. Related means named together in
+  // daily notes (assoc: each pair of their notes' co-mentions, scaled by how often each note is named), or tags in common:
+  // the share of their tags they have in common (same tags = 3, worth about one strong co-mention), counting only tags few
+  // other topics carry. A tag on most topics, like a project every note sits under, says nothing about these two, and a share
+  // rather than a count keeps big topics, which carry more tags, from looking related for their size alone. A pair linked at
+  // the vault's usual rate for its size scores half; one linked twice as much, a third. The usual rate is all the links
+  // between topics over all the note pairs between topics, so "usual" is about two topics as big as these two.
+  //   sizes: notes per topic · links, assoc, days: Map "i,j" (i < j) -> links between them, summed assoc, daily notes naming both
+  //   tagSets: each topic's Set of topic tags. Returns the pairs that score, best first.
+  function rankGaps({ sizes, links, assoc, days, tagSets }) {
+    const many = Math.max(2, sizes.length / 2), carriers = new Map(); tagSets.forEach(s => s.forEach(t => bump(carriers, t)));
+    let between = 0, room = 0;
+    for (let i = 0; i < sizes.length; i++) for (let j = i + 1; j < sizes.length; j++) { between += links.get(`${i},${j}`) || 0; room += sizes[i] * sizes[j]; }
+    const rate = room ? between / room : 0, out = [];
+    for (let i = 0; i < sizes.length; i++) for (let j = i + 1; j < sizes.length; j++) {
+      const p = `${i},${j}`, telling = s => [...s].filter(t => carriers.get(t) <= many), ti = telling(tagSets[i]), tj = new Set(telling(tagSets[j]));
+      const shared = ti.filter(t => tj.has(t)), union = ti.length + tj.size - shared.length, related = 10 * (assoc.get(p) || 0) + (union ? 3 * shared.length / union : 0);
+      if (related < 2) continue;
+      const l = links.get(p) || 0, usual = rate * sizes[i] * sizes[j];
+      out.push({ i, j, shared: sorted(shared), links: l, comentions: days.get(p) || 0, usual: Math.round(usual), score: Math.round((related / (1 + (usual ? l / usual : 0))) * 100) / 100 });
+    }
+    return out.sort((x, y) => y.score - x.score || x.i - y.i || x.j - y.j);
+  }
   const nameLinked = adj => { const memo = new Map(), names = r => { if (!memo.has(r)) memo.set(r, new Set(Object.keys(adj[r] || {}).map(t => stemOf(t).toLowerCase()))); return memo.get(r); };
     return (a, b) => names(a).has(stemOf(b).toLowerCase()) || names(b).has(stemOf(a).toLowerCase()); };
   const dismissTest = keys => { const off = new Set(keys || []); return (a, b) => { const x = stemOf(a).toLowerCase(), y = stemOf(b).toLowerCase(); return off.has(x < y ? `${x}|${y}` : `${y}|${x}`); }; };
@@ -849,14 +872,16 @@ what when where which while who how why each other same see set use used using w
     const assoc = x => x[2] / Math.sqrt(Math.max(M[x[0]] || 0, 1) * Math.max(M[x[1]] || 0, 1)), significant = x => x[2] >= MIN_COMENTIONS && assoc(x) >= MIN_ASSOC;
     const key2 = (i, j) => (i < j ? `${i},${j}` : `${j},${i}`), links = new Map(), related = new Map(), relAssoc = new Map(), examples = new Map();
     for (const r of Object.keys(graph)) for (const [t, w] of Object.entries(graph[r])) if (pyCmp(r, t) < 0 && index[r] != null && index[t] != null && index[r] !== index[t]) bump(links, key2(index[r], index[t]), w);
-    for (const x of com) { const [a, b, n] = x; if (index[a] != null && index[b] != null && index[a] !== index[b] && !linked(a, b) && significant(x)) { const p = key2(index[a], index[b]);
-        bump(related, p, n); bump(relAssoc, p, assoc(x)); if (!examples.has(p)) examples.set(p, []); examples.get(p).push(x); } }
-    const tagSets = clusters.map(m => new Set(m.flatMap(r => (tags[r] || []).filter(t => TOPIC_TAG.test(t))))), gaps = [];
-    for (let i = 0; i < clusters.length; i++) for (let j = i + 1; j < clusters.length; j++) { const p = `${i},${j}`, sharedTags = [...tagSets[i]].filter(t => tagSets[j].has(t)), score = 10 * (relAssoc.get(p) || 0) + 0.5 * sharedTags.length; if (score < 2) continue;
-      const density = (links.get(p) || 0) / (clusters[i].length * clusters[j].length);
-      gaps.push({ shared_tags: sorted(sharedTags).slice(0, 5), clusters: [i, j], a: ids[i], b: ids[j], links: links.get(p) || 0, comentions: related.get(p) || 0, score: Math.round((score / (1 + 25 * density)) * 100) / 100,
-        suggest: byName((examples.get(p) || []).filter(x => !q.has(x[0]) && !q.has(x[1])), 3, skip, assoc) }); }
-    gaps.sort((x, y) => y.score - x.score || x.clusters[0] - y.clusters[0] || x.clusters[1] - y.clusters[1]);
+    // related: the daily notes that name a note of each topic together, each daily note once however many pairs it names
+    const relDays = new Map();
+    for (const x of com) { const [a, b] = x; if (index[a] != null && index[b] != null && index[a] !== index[b] && !linked(a, b) && significant(x)) { const p = key2(index[a], index[b]);
+        if (!relDays.has(p)) relDays.set(p, new Set()); (N.pairDays[`${a}\n${b}`] || N.pairDays[`${b}\n${a}`] || []).forEach(([, path]) => relDays.get(p).add(path));
+        bump(relAssoc, p, assoc(x)); if (!examples.has(p)) examples.set(p, []); examples.get(p).push(x); } }
+    relDays.forEach((s, p) => related.set(p, s.size));
+    const tagSets = clusters.map(m => new Set(m.flatMap(r => (tags[r] || []).filter(t => TOPIC_TAG.test(t)))));
+    const gaps = rankGaps({ sizes: clusters.map(m => m.length), links, assoc: relAssoc, days: related, tagSets }).map(g => { const p = `${g.i},${g.j}`;
+      return { shared_tags: g.shared.slice(0, 5), clusters: [g.i, g.j], a: ids[g.i], b: ids[g.j], links: g.links, comentions: g.comentions, usual: g.usual, score: g.score,
+        suggest: byName((examples.get(p) || []).filter(x => !q.has(x[0]) && !q.has(x[1])), 3, skip, assoc) }; });
     const top = gaps.slice(0, TOP_GAPS), unlinked = byName(com.filter(x => !linked(x[0], x[1]) && significant(x) && !q.has(x[0]) && !q.has(x[1])), TOP_COMENTIONS, skip, assoc);
     // the daily notes behind a co-mention: its most recent days, and the line in each that names the two
     const termsOf = {}; Object.entries(terms).forEach(([t, ns]) => ns.forEach(n => { (termsOf[n] = termsOf[n] || new Set()).add(t); })), dailyText = new Map(dailies.map(d => [d.path, d.text])), evidence = {};
@@ -955,7 +980,7 @@ what when where which while who how why each other same see set use used using w
   const evidenceLine = (ev, x, y, indent) => { for (const [, path, line] of ev[`${x}|${y}`] || ev[`${y}|${x}`] || []) if (line) return [`${indent}- e.g. ${noteLink(path)}: “${line}”`]; return []; };
   function gapsReport({ R, T, date, since, used }) {
     const info = T.topics, by = new Map(info.map(c => [c.id, c])), L = ["---", "type: report", `created: ${date}`, "tags:", "  - meta/cleanup", "---", "", `# Gaps & Bridges — ${date}`, "",
-      "Local, InfraNodus-style structure report. **Clusters** come from links between knowledge notes; **gaps** are cluster pairs that your journals/standups keep mentioning together (or that share tags) but that barely link to each other. Suggestions only — nothing was edited.", "",
+      "Local, InfraNodus-style structure report. **Clusters** come from links between knowledge notes; **gaps** are cluster pairs that your journals/standups keep mentioning together (or that share tags few other clusters carry) but that link less than two clusters their size usually do. Suggestions only — nothing was edited.", "",
       `- Daily notes used: **${used}** (since ${since || "the beginning"}; links plus plain-text mentions of titles/aliases; carried-over lines and repeated template link lists counted once)`,
       `- Knowledge notes: **${R.knowledge}** · linked: **${R.linked}** · no links to other knowledge notes: **${R.knowledge - R.linked}**`,
       `- Clusters (≥3 notes): **${info.length}** · connected components: ${R.components.slice(0, 6).join(", ")}`,
@@ -1081,7 +1106,7 @@ what when where which while who how why each other same see set use used using w
   const JOBS = { topicsJob, notesJob, analyseJob, codeDocs };
   const run = (name, input) => VGShared.offThread({ makers: { VGEngineMake }, listen: "e => { postMessage(VGEngineMake()[e.data.name](e.data.input)); }", message: { name, input }, here: () => JOBS[name](input), label: `${name} is`, stats });
 
-  return { wordVectors, similarLinks, gapsReport, mapReport, stateNote, rowsOf, linkedIn, appendSection, underFrontmatter, mapNote, bridgeNote, nodeTags, isAttachment: t => ATTACHMENT.test(t), dayShift, codeDocs, gitArgs, snapshotOf, changesFrom, run, stats, topicsJob, notesJob, analyseJob, topicParts, closestPassages, timeline, rhythm, mapsOf, mentionPass, taskAges, datedSeries, followThrough, textTwins, similarPairs, byName, mostlyCode, pyCmp, pyRandom, louvain, absorbSmall, betweenness, fsum, dot, stemOf, seriesKey, parseAjson, embeddings, topNeighbours, cohesionGraph,
+  return { wordVectors, similarLinks, rankGaps, gapsReport, mapReport, stateNote, rowsOf, linkedIn, appendSection, underFrontmatter, mapNote, bridgeNote, nodeTags, isAttachment: t => ATTACHMENT.test(t), dayShift, codeDocs, gitArgs, snapshotOf, changesFrom, run, stats, topicsJob, notesJob, analyseJob, topicParts, closestPassages, timeline, rhythm, mapsOf, mentionPass, taskAges, datedSeries, followThrough, textTwins, similarPairs, byName, mostlyCode, pyCmp, pyRandom, louvain, absorbSmall, betweenness, fsum, dot, stemOf, seriesKey, parseAjson, embeddings, topNeighbours, cohesionGraph,
     noteWords, topicWords, topicsOf, topicGraph, frontmatterTags, wantedNotes, sharedPairs, cleanTitle, readableNames, stacks, withStack, label, stableIds, titleCase };
 };
 const VGEngine = VGEngineMake();

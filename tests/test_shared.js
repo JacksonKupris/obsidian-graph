@@ -35,6 +35,12 @@ assert.strictEqual(S.gapWhy({ comentions: 4, links: 1 }), "named together in 4 d
 assert.strictEqual(S.gapWhy({ comentions: 12, links: 0 }), "named together in 12 daily notes, no links between them yet");
 assert.strictEqual(S.gapWhy({ comentions: 5, links: 40 }), "named together in 5 daily notes, 40 links");
 assert.strictEqual(S.gapWhy({ comentions: 0, links: 21 }), "related by shared tags, 21 links");
+// with the links two topics that size usually have, the comparison is the reason (2026-12-13: "23 links" alone didn't say whether 23 is few)
+assert.strictEqual(S.gapWhy({ comentions: 6, links: 6, usual: 13 }), "named together in 6 daily notes, 6 links where two topics this size usually have about 13");
+assert.strictEqual(S.gapWhy({ comentions: 2, links: 23, usual: 11 }), "named together in 2 daily notes, 23 links where two topics this size usually have about 11");
+assert.strictEqual(S.gapWhy({ comentions: 0, links: 1, usual: 4 }), "related by shared tags, 1 link where two topics this size usually have about 4");
+assert.strictEqual(S.gapWhy({ comentions: 3, links: 0, usual: 9 }), "named together in 3 daily notes, no links between them yet");
+assert.strictEqual(S.gapWhy({ comentions: 3, links: 2, usual: 0 }), "named together in 3 daily notes, only 2 links");
 assert.strictEqual(S.plural(1, "note"), "1 note"); assert.strictEqual(S.plural(2, "note"), "2 notes"); assert.strictEqual(S.plural(2, "person", "people"), "2 people");
 assert.strictEqual(S.plainLinks("see [[a/b|the note]] and [[c]]"), "see the note and c"); assert.strictEqual(S.stripFrontmatter("---\na: 1\n---\nbody"), "body"); assert.strictEqual(S.stripFrontmatter("---\r\na: 1\r\n---\r\nbody"), "body"); assert.strictEqual(S.stripFrontmatter("no front"), "no front");
 assert.strictEqual(S.shiftDay("2026-03-01", -1), "2026-02-28"); assert.strictEqual(S.shiftDay("2026-11-01", 1), "2026-11-02", "across a clock change"); assert.strictEqual(S.daysBetween("2026-01-01", "2026-03-01"), 59); assert.strictEqual(S.noon("2026-11-03").getDate(), 3); assert.strictEqual(S.noon("2026-11-03").getHours(), 12); assert.strictEqual(S.pad2(3), "03"); assert.strictEqual(S.pad2(12), "12");
