@@ -54,6 +54,7 @@ module.exports = class VaultGraphPlugin extends Plugin {
     await this.loadRules();   // before anything reads a folder name or threshold
     if (this.turnedOff) return;
     this.syncAppTheme();
+    if (this.servesHQ !== false) this.refreshAppTheme();   // an installed Vault Modern follows this version; nothing is switched
     // Obsidian puts its own light or dark mode back when its theme changes; the paper's mode goes on again
     if (this.app.workspace && this.app.workspace.on) this.registerEvent(this.app.workspace.on("css-change", () => this.syncAppTheme()));
     this.updater = new VaultGraphUpdater(this); this.updater.start();   // src/plugin/85-update.js
