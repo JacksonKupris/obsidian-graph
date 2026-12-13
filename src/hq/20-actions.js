@@ -36,6 +36,13 @@
   // cancelling a task: the same one action from its row, its panel and the c key
   const cancelFor = it => (WORK.has(it.kind) && it.line !== undefined && api.setTasksStatus ? () => settle(it.key, VGActions.runBatch([it], "-", ctx())) : null);
   // [label, key, run] for any item
+  // the actions in view for one item, the same on the panel, One at a time and Plan my day: the first four, plus Cancel task
+  // so an old task can always be dropped in one step; every other action is behind More. skip leaves out actions by key letter.
+  function splitActions(it, skip = []) {
+    const all = actionsFor(it).filter(a => !skip.includes(a[1]));
+    const few = all.filter((a, n) => n < 4 || a[0] === "Cancel task");
+    return [few, all.filter(a => !few.includes(a))];
+  }
   function actionsFor(it) {
     if (it.kind === "news") return newsActions(it);
     const out = [], c = ctx(), open = it.path && api.openNote ? ["Open note", "o", () => api.openNote(it.path)] : null;
@@ -120,7 +127,7 @@
     const step = () => {
       const it = items[i];
       if (!it) { body.replaceChildren(empty("All looked at.", [`Go to ${NAME.work}`, () => { d.close(); setScreen("work"); }]), footer(button("Close", d.close, { primary: true }))); body.querySelector("button").focus(); return; }
-      const [head, rest] = split(it.title), acts = actionsFor(it).filter(a => a[1] !== "o").filter((a, n) => n < 4 || a[0] === "Cancel task");
+      const [head, rest] = split(it.title), acts = splitActions(it, ["o"])[0];   // opening the note would leave the dialog
       // an action that failed or was dismissed leaves this task in front of the person; only a finished one (or Skip) moves on
       const next = go => async () => { if (go) { if (await go() === false) return; } else skipped.add(it.key); i++; step(); };
       const skip = button("Skip for now", next(null));

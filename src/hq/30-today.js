@@ -100,9 +100,9 @@
       if (!it) return [sheet([kick("One at a time"), empty("Nothing to do. ", ["Add a task", openAdd])], "vg-hq-lead"), ...doneFold(p), belowCards(p, null)];
       const bar = node('<div class="vg-hq-acts"></div>'), lead = row(it, { chip: true, sub: it.why || "" });
       lead.classList.add("vg-hq-leadrow");
-      // the main action and the next three in view; every other action behind More, as on the panel
-      const acts = actionsFor(it), more = acts.slice(5).map(([label, , go]) => button(label, go, { link: true, key: `one|${label}` }));
-      acts.slice(0, 5).forEach(([label, , go], i) => bar.append(button(label, go, { primary: !i, link: i > 1, key: `one|${label}` })));
+      // the same actions in view as the panel and Plan my day (splitActions); every other action behind More
+      const [acts, rest] = splitActions(it), more = rest.map(([label, , go]) => button(label, go, { link: true, key: `one|${label}` }));
+      acts.forEach(([label, , go], i) => bar.append(button(label, go, { primary: !i, link: i > 1, key: `one|${label}` })));
       return [sheet([kick("One at a time", node(`<small>1 of ${queue.length}</small>`)), lead, bar, ...(more.length ? [fold("onemore", `More (${more.length})`, more)] : [])], "vg-hq-lead vg-hq-focus"), ...(p.done.length ? [sheet(doneFold(p), "vg-hq-also")] : []), belowCards(p, null)];
     },
     // three cards side by side: what to choose from, today, and done; drag a row between them
