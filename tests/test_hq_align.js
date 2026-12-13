@@ -7,7 +7,7 @@ const env = require("./env");
 const NOW = "2026-12-08";
 const MOUNT = screen => `(() => { if (window.vaultHQ) window.vaultHQ.destroy();
   if (!window.__aligned) { window.__aligned = 1; DATA.hq.journals.push({ path: "Daily/a.md", tasks: [{ mark: "x", line: 1, text: "Fixed the label printer ✅ 2026-12-07" }, { mark: "x", line: 2, text: "Wrote the install guide ✅ 2026-12-07" }] }); }
-  window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { openNote: () => {}, hqFocus: async () => {}, hqMark: async () => {}, setTaskStatus: async () => {}, setTasksStatus: async () => {}, planLine: async () => {}, setProjectNext: async () => {}, setProjectStatus: async () => {} }, layout: "front", now: new Date("${NOW}T11:00") });
+  window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { openNote: () => {}, hqFocus: async () => {}, hqMark: async () => {}, setTaskStatus: async () => {}, setTasksStatus: async () => {}, planLine: async () => {}, setProjectNext: async () => {}, setProjectStatus: async () => {} }, layout: "front", mobile: innerWidth < 500, now: new Date("${NOW}T11:00") });
   window.vaultHQ.setScreen(${JSON.stringify(screen)}); })()`;
 // for every heading in the main column: the rows and fold arrows after it, up to the next heading, and how far each one's
 // content starts from the heading's left edge. Rows inside an opened fold and the lead card's own row are left out.
@@ -44,11 +44,21 @@ const MEASURE = `(() => {
         const off = rows.filter(r => Math.abs(r.off) > 1);
         check(!off.length, `${w} ${screen}: ${off.length} of ${rows.length} rows don't start at their heading: ${off.slice(0, 3).map(r => `"${r.row}" under "${r.head}" ${r.off > 0 ? "+" : ""}${r.off}px`).join("; ")}`);
       }
-      // the Next task card's smaller actions (Add to tomorrow's plan, Someday, Cancel task) share one row, even on a phone
-      await ev(MOUNT("today")); await sleep(250);
-      const links = await ev(`[...document.querySelectorAll(".vg-hq-lead .vg-hq-acts .vg-hq-link")].filter(b => b.offsetWidth).map(b => ({ t: b.textContent.trim(), top: Math.round(b.getBoundingClientRect().top), h: Math.round(b.getBoundingClientRect().height) }))`);
-      check(links.length >= 3, `${w}: the Next task card shows ${links.length} smaller actions: ${links.map(l => l.t).join(", ")}`);
-      check(new Set(links.map(l => l.top)).size === 1 && links.every(l => l.h < 40), `${w}: the Next task card's smaller actions take ${new Set(links.map(l => l.top)).size} rows: ${JSON.stringify(links)}`);
+      // the Next task card's smaller actions (Add to tomorrow's plan, Someday, Cancel task) take one row: all of them on a
+      // desktop; on a phone the first and More, which holds the rest. Also with 15% wider text, as another system's fonts can be.
+      for (const wider of [false, true]) {
+        await ev(MOUNT("today")); await sleep(250);
+        if (wider) { await ev(`document.querySelector(".vg-hq-lead").style.fontSize = "115%"`); await sleep(100); }
+        // where the words sit, not the box: a box can be centred while its words sit at its top
+        const inRow = await ev(`[...document.querySelectorAll(".vg-hq-lead .vg-hq-acts > .vg-hq-link, .vg-hq-lead .vg-hq-acts > .vg-hq-fold > summary")].filter(b => b.offsetWidth).map(b => { const r = document.createRange(); r.selectNodeContents(b); const t = [...r.getClientRects()].pop() || b.getBoundingClientRect(); return { t: b.textContent.trim(), mid: Math.round(t.top + t.height / 2), h: Math.round(b.getBoundingClientRect().height) }; })`);
+        const tag = `${w}${wider ? " (wider text)" : ""}`;
+        check(inRow.length >= (w < 500 ? 2 : 3), `${tag}: the Next task card's row of smaller actions holds ${inRow.map(l => l.t).join(", ")}`);
+        // one row, words on one line: every centre within 2px of the first (a second row would be 30px or more below)
+        check(inRow.every(l => Math.abs(l.mid - inRow[0].mid) <= 2 && l.h <= 44), `${tag}: the Next task card's smaller actions aren't one line: ${JSON.stringify(inRow)}`);
+        await ev(`document.querySelectorAll(".vg-hq-lead .vg-hq-acts > .vg-hq-fold").forEach(d => { d.open = true; })`); await sleep(100);
+        const all = await ev(`[...document.querySelectorAll(".vg-hq-lead .vg-hq-acts .vg-hq-link")].filter(b => b.offsetWidth).map(b => b.textContent.trim())`);
+        check(["Add to tomorrow's plan", "Someday", "Cancel task"].every(t => all.includes(t)), `${tag}: with More open the card offers ${all.join(", ")}`);
+      }
     }
   } catch (e) { fails.push("crashed: " + e.message); }
   await tab.close();
