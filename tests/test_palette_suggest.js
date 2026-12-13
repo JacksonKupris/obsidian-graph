@@ -49,6 +49,14 @@ const { fails, ok: check } = checks();
     check(seen.size >= 5, "each press gives a different set: " + seen.size + " distinct in 6");
     const box = await tab.ev(`(() => { const b = document.querySelector("[data-colour-suggest]").getBoundingClientRect(); return { w: b.width, h: b.height, right: b.right }; })()`);
     check(box.h >= 24 && box.right <= 390, "the Suggest button is tappable and on the phone screen: " + JSON.stringify(box));
+    // 2026-12-12: six ready-made ideas, three dark and three light, each filling a readable set when picked
+    check(await tab.ev(`document.querySelectorAll("[data-colour-idea]").length`) === 6, "the editor shows six colour ideas to pick from");
+    for (const n of [0, 5]) {
+      const before = await read();
+      await tab.ev(`document.querySelectorAll("[data-colour-idea]")[${n}].click()`); await sleep(150);
+      check(await read() !== before && await tab.ev(`document.querySelectorAll(".vg-hq-colourchecks .is-bad").length === 0`), `picking idea ${n + 1} does not fill a readable set`);
+    }
+    check(await tab.ev(`(() => { const r = [...document.querySelectorAll("[data-colour-idea]")].map(b => b.getBoundingClientRect()); return r.every(x => x.right <= 390 && x.height >= 24); })()`), "a colour idea is off the phone screen or too small to tap");
   } catch (e) { fails.push("crashed: " + e.message); }
   if (tab) await tab.close(); finish(fails, "Suggest fills a readable, harmonious set of eight colours");
 })();

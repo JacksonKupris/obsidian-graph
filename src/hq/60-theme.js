@@ -41,6 +41,7 @@
     const was = paletteNow(); let baseHue = null, saved = false, cols = VGShared.customOf(was) || VGShared.liveColours(el) || VGShared.CUSTOM_DEFAULT.slice();
     const body = node(`<div class="vg-hq-colourbody"><p>Page, panel, text and accent set the look. Good, warning, error and link carry meaning. Every other colour follows from these.</p>
       <label class="vg-hq-colourbase">Start from a colour <input type="color" data-colour-base value="${cols[3]}"></label>
+      <div class="vg-hq-colourideas" role="group" aria-label="Ideas"></div>
       <div class="vg-hq-colourgrid">${VGShared.CUSTOM_NAMES.map((n, i) => `<label>${n}<input type="color" data-colour="${i}" value="${cols[i]}"></label>`).join("")}</div>
       <ul class="vg-hq-colourchecks" aria-live="polite"></ul></div>`);
     const list = body.querySelector(".vg-hq-colourchecks");
@@ -51,7 +52,15 @@
       list.innerHTML = rows.map(c => `<li class="${c.ok ? "is-ok" : "is-bad"}"><b>${c.ok ? "✓" : "✗"}</b> ${esc(c.what)} <span>${c.ratio.toFixed(1)}:1</span></li>`).join("") + (rows.every(c => c.ok) ? "" : '<li class="is-note">Needs 4.5:1 or more to be easy to read. Change the colours until every line has a tick.</li>');
       save.disabled = !rows.every(c => c.ok);
     };
-    const suggest = () => { cols = VGShared.suggestPalette(Math.floor(Math.random() * 4294967296), isDark(), baseHue === null ? undefined : baseHue); fill(); preview(); };
+    const ideasBox = body.querySelector(".vg-hq-colourideas");
+    const ideas = () => ideasBox.replaceChildren(...[true, true, true, false, false, false].map((dark, n) => {
+      const set = VGShared.suggestPalette(Math.floor(Math.random() * 4294967296), dark, baseHue === null ? undefined : baseHue);
+      const b = button("", () => { cols = set.slice(); fill(); preview(); }, { key: `idea|${n}` });
+      b.setAttribute("aria-label", `Idea ${n + 1}, ${dark ? "dark" : "light"}`); b.dataset.colourIdea = "";
+      for (const i of [0, 1, 3, 7]) { const s = node('<i></i>'); s.style.setProperty("--c", set[i]); b.append(s); }
+      return b;
+    }));
+    const suggest = () => { cols = VGShared.suggestPalette(Math.floor(Math.random() * 4294967296), isDark(), baseHue === null ? undefined : baseHue); fill(); preview(); ideas(); };
     const save = button("Save", () => { const next = VGShared.customKey(cols); saved = true; hqPalette = next; if (next !== was && opts.onPalette) opts.onPalette(next); d.close(); render(); }, { primary: true });
     const tool = (name, mark, go) => { const b = button(name, go); b.dataset[mark] = ""; return b; };
     save.dataset.colourSave = "";
@@ -63,5 +72,5 @@
       const i = e.target.dataset.colour; if (i == null) return;
       cols = cols.map((c, j) => (j === +i ? e.target.value.toLowerCase() : c)); preview();
     });
-    preview();
+    ideas(); preview();
   }

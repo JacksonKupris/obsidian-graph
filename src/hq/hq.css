@@ -291,6 +291,9 @@
 .vg-hq .vg-hq-rest { margin-bottom: var(--ds-space-4); }
 .vg-hq.is-front .vg-hq-panel { padding: var(--ds-space-7); }
 .vg-hq-src { display: block; margin-top: var(--ds-space-5); overflow-wrap: anywhere; word-break: normal; margin-bottom: var(--ds-space-5); }
+.vg-hq-colourideas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ds-space-3); margin: var(--ds-space-4) 0; }
+.vg-hq .vg-hq-colourideas button { display: flex; gap: 0; padding: 0; height: 2.25rem; overflow: hidden; border-radius: var(--hq-radius); }
+.vg-hq-colourideas i { flex: 1; align-self: stretch; background: var(--c); }
 .vg-hq-custom [aria-pressed="true"]::before { content: "✓"; margin-right: var(--ds-space-3); }
 .vg-hq.is-front:not(.is-narrow) .vg-hq-nav > .vg-hq-fold > summary { font-size: var(--ds-fs-base); }
 /* phone */
