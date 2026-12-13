@@ -75,7 +75,7 @@
     main.append(bar, tools(copy,
       api.openStandup && button("Today's standup", () => api.openStandup(day()), { key: "standup" }),
       button("Show routine", () => { routine = !routine; render(); }, { on: routine, link: true, key: "routine" })));
-    const front = layout === "front";
+    const front = true;   // one design: the calendar and the day card on every layout
     const chart = dayChart(days, all, d => { dayOnly = dayOnly === d ? "" : d; render(); }, front);
     // the front page keeps "a week ago" beside the calendar, and the day's list under it
     const explained = [chartNote(front ? `Each day shows how many you finished; press one to list it${narrow() ? "" : ", or use the arrow keys"}.` : "A taller bar is more done."), chart];

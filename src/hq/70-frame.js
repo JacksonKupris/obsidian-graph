@@ -14,8 +14,8 @@
   const openJournal = () => api.openDaily(day());
   // HQ measures its own pane, which Obsidian's sidebars narrow. The front page stays a desktop page down to 640 (a
   // phone is always narrower); between that and 900 the panel lies over it
-  const narrow = () => el.clientWidth > 0 && el.clientWidth <= (layout === "front" && !opts.mobile ? 640 : 900);
-  const snug = () => !narrow() && el.clientWidth > 0 && el.clientWidth <= (layout === "front" ? 1130 : 900);
+  const narrow = () => el.clientWidth > 0 && el.clientWidth <= (!opts.mobile ? 640 : 900);
+  const snug = () => !narrow() && el.clientWidth > 0 && el.clientWidth <= 1130;
   const byKey = key => (key ? [...el.querySelectorAll("[data-key]")].find(x => x.dataset.key === key) : null);
   // the screen is redrawn whole: whatever had the keyboard keeps it, or the row that took its place does
   function refocus(key, index = -1) {
@@ -32,7 +32,7 @@
     compute(); drawHistory();
     const had = document.activeElement, inside = !!had && el.contains(had) && had !== search && !had.closest(".vg-hq-dialog");
     const key = inside && had.dataset ? had.dataset.key : "", index = inside ? [...main.querySelectorAll(".vg-hq-item")].indexOf(had.closest(".vg-hq-item")) : -1, scroll = main.scrollTop;
-    el.classList.toggle("is-narrow", narrow()); el.classList.toggle("is-snug", snug()); el.dataset.screen = cur; el.dataset.layout = cur === "today" ? layout : ""; el.classList.toggle("is-front", layout === "front");
+    el.classList.toggle("is-narrow", narrow()); el.classList.toggle("is-snug", snug()); el.dataset.screen = cur; el.dataset.layout = cur === "today" ? layout : ""; el.classList.add("is-front");
     nav.replaceChildren(node('<div class="vg-hq-brand">Vault HQ</div>'));
     SCREENS.forEach(([id, label, glyph]) => {
       const count = id === "today" ? todays().filter(inSystem).length : id === "work" ? live().length : 0;
@@ -43,7 +43,7 @@
     const systems = node('<div class="vg-hq-systems"><h5>Systems</h5></div>');
     systemNames().sort().forEach(s => systems.append(button(s, () => { systemOnly = systemOnly === s ? "" : s; sel = null; folds.delete("systems"); render(); }, { link: true, on: systemOnly === s, key: `system|${s}` })));
     // across the top there is no room for a list: the systems fold away behind one word
-    if (systems.children.length > 1) nav.append(layout === "front" && !narrow() ? fold("systems", systemOnly || "Systems", [systems]) : systems);
+    if (systems.children.length > 1) nav.append(!narrow() ? fold("systems", systemOnly || "Systems", [systems]) : systems);
     applyPalette();
     const page = node('<div class="vg-hq-page"></div>'); main.replaceChildren(page); SCREEN[cur](page);
     const head = page.querySelector(".vg-hq-title");
@@ -54,7 +54,7 @@
       for (let n = bar; n && n.matches(".vg-hq-filters, .vg-hq-tools");) { const next = n.nextElementSibling; controls.append(n); n = next; }
     }
     if (head && systemOnly) { const only = node('<div class="vg-hq-only"></div>'); only.append(button(`Only ${systemOnly}  ×`, () => { systemOnly = ""; render(); }, { key: "only" })); head.after(only); }
-    const settings = customise(); if (!narrow()) nav.append(settings); else if (layout === "front") page.append(settings); else if (head) head.after(settings);
+    const settings = customise(); if (!narrow()) nav.append(settings); else page.append(settings);
     drawPanel(page);
     main.scrollTop = scroll;
     // a panel over the whole page takes the page out of the keyboard's reach
@@ -66,7 +66,6 @@
     // an open project is drawn from what it is now, not what it was when opened
     if (sel && sel.kind === "project") { const fresh = projects().find(p => p.path === sel.path); if (fresh) sel = asItem(fresh); }
     if (!sel) {
-      if (cur === "today" && layout !== "front") (narrow() ? page : panel).append(...sideLists());
       return;
     }
     const it = sel, [head, rest] = nameOf(it);

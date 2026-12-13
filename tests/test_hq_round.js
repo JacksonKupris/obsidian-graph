@@ -74,7 +74,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     check(card && /older task/.test(card.words), `the backlog card: ${card && card.words}`);
     check(card && card.shown.length === 1 && /^Review (the oldest|all) \d+$/.test(card.shown[0]) && card.rows === 0, `one button and no rows until asked: ${card && card.shown}`);
     check(!(await ev(`[...document.querySelectorAll(".vg-hq-item .vg-hq-sub")].some(x => /mentions/.test(x.textContent))`)), "a suggestion is explained by a word in its title");
-    check(await ev(`(() => { const d = [...document.querySelectorAll(".vg-hq-panel details")].find(x => /^Needs you/.test(x.querySelector("summary").textContent.trim())); return !!d && !d.open; })()`), "housekeeping is open beside Today");
+    check(await ev(`(() => { const d = [...document.querySelectorAll(".vg-hq-needsbox > details")]; return d.length > 0 && d.every(x => !x.open); })()`), "housekeeping is open beside Today");
     // a review starts on Skip, so a stray Enter finishes nothing
     check(await press("Review "), "the Review button");
     check(await ev(`document.activeElement.textContent === "Skip for now"`), "a review starts on an action that changes the task");
@@ -97,7 +97,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
 
     // Jump back in opens the note itself, and an approval says how long and offers the request
     await ev(`window.vaultHQ.setScreen("today"); DATA.hq.recent = [{ path: "Notes/Printer Fault.md", title: "Printer Fault" }]; window.vaultHQ.update(DATA)`);
-    check(await ev(`(() => { const b = [...document.querySelectorAll(".vg-hq-panel button")].find(x => x.textContent === "Printer Fault"); if (!b) return false; window.__log && (window.__log.length = 0); b.click(); return true; })()`), "no Jump back in list");
+    check(await ev(`(() => { const b = [...document.querySelectorAll(".vg-hq-waitbox button, .vg-hq-panel button")].find(x => x.textContent === "Printer Fault"); if (!b) return false; window.__log && (window.__log.length = 0); b.click(); return true; })()`), "no Jump back in list");
     check(await ev(`!!window.__log && window.__log.some(x => x[0] === "open" && x[1] === "Notes/Printer Fault.md")`), "a recent note does not open in one press");
     const waits = await ev(`(() => { const h = [...document.querySelectorAll(".vg-hq-panel h4, .vg-hq-panel h2, .vg-hq-panel h3")].find(x => /Waiting on approval/.test(x.textContent)); if (!h) return null; return [...document.querySelectorAll(".vg-hq-panel .vg-hq-item")].filter(r => !r.closest("details")).map(r => !![...r.querySelectorAll("button")].find(b => b.textContent === "Copy request")); })()`);
     check(!waits || waits.length > 0 && waits.every(Boolean), `an approval row has no request button: ${waits}`);

@@ -21,14 +21,14 @@
     const kinds = [["", "Any stage", () => true], ["approval", "Waiting on approval", waitingOn], ["stale", "Not edited in 3 weeks", quietDays]];
     const bar = filters(kinds.map(([k, label, test]) => [`${label} ${all.filter(test).length}`, workOnly === k, () => { workOnly = k; render(); }]));
     main.append(bar);
-    const board = layout === "front" && !workOnly;
+    const board = !workOnly;
     // on the board each stage card offers its own; elsewhere there is one button for all of them
     if (!board && missing.length && api.setProjectNext) main.append(tools(button(`Write next steps for ${plural(missing.length, "project")}`, () => nextSteps(missing), { key: "nextsteps" })));
     const shown = all.filter(kinds.find(k => k[0] === workOnly)[2]);
     // a row under "Waiting on approval" or in a stage card does not say its stage again
     const lanePill = p => (waitingOn(p) || board && /^(in progress|testing)$/.test(p.state) ? "" : p.state);
     const who = p => (waitingOn(p) && p.approver ? `Waiting on ${p.approver}` : "");
-    const line = p => row(p, { pill: lanePill(p), sub: layout === "front" ? [who(p), areaOf(p), p.next && `Next: ${p.next}`].filter(Boolean).join(" · ") : [who(p), p.next ? `Next: ${p.next}` : p.summary || ""].filter(Boolean).join(" · "), right: waitingOn(p) ? waitedWords(p) || "no date" : age(p) === null ? "no date" : `edited ${agoWords(age(p))}` });
+    const line = p => row(p, { pill: lanePill(p), sub: [who(p), areaOf(p), p.next && `Next: ${p.next}`].filter(Boolean).join(" · "), right: waitingOn(p) ? waitedWords(p) || "no date" : age(p) === null ? "no date" : `edited ${agoWords(age(p))}` });
     if (!shown.length) main.append(empty("Nothing here. ", workOnly || systemOnly ? ["Show all", () => { workOnly = ""; systemOnly = ""; render(); }] : ["Go to Today", () => setScreen("today")]));
     // on the board one card leads with the project to unblock, and it is not listed again in its stage
     const lead = board ? unblockFirst(shown) : null;
@@ -52,7 +52,7 @@
     else group(going).forEach(([area, items]) => main.append(heading(area || "Other", items.length), ...items.sort((a, b) => (age(a) ?? 999) - (age(b) ?? 999)).map(line)));
     if (quiet.length) {
       const box = fold("quiet", `Not edited for 3 months (${quiet.length})`, quiet.map(line));
-      if (layout === "front") box.classList.add("vg-hq-sheet");
+      box.classList.add("vg-hq-sheet");
       main.append(box);
     }
   };

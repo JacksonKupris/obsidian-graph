@@ -64,7 +64,8 @@ const OPTS = `api: (window.__log = [], { openNote: () => {}, hqFocus: async () =
     await ev(`document.querySelector(".vg-hq-leadrow").click()`); await sleep(200);
     check(await ev(`document.querySelector(".vg-hq-col").inert === true`), "the keyboard can reach the page behind the panel");
     await ev(`(() => { window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: {}, layout: "list" }); })()`); await sleep(150);
-    check(await ev(`!document.querySelector(".vg-hq").classList.contains("is-front") && !document.querySelector(".vg-hq").dataset.paper && !document.querySelector(".vg-hq-front")`), "the other layouts changed");
+    // 2026-12-12: one design for every layout; only the arrangement of To do differs
+    check(await ev(`document.querySelector(".vg-hq").classList.contains("is-front") && !!document.querySelector(".vg-hq").dataset.paper && !document.querySelector(".vg-hq-front") && !!document.querySelector(".vg-hq-main .vg-hq-sheet")`), "another layout does not share the front page's design");
     await ev(`(() => { window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { fetchText: async () => "<rss><channel></channel></rss>", openNote: () => {} }, layout: "front" }); window.vaultHQ.setScreen("today"); })()`); await sleep(200);
     check(await ev(`document.querySelectorAll(".vg-hq-front > .vg-hq-column").length === 2 && document.querySelectorAll(".vg-hq-cards > .vg-hq-sheet").length >= 2`), "the first task and the news are not side by side with the cards below");
     // a mount whose writes are logged, so "opening Review all changed nothing" can fail
