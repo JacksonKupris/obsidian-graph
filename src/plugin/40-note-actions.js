@@ -78,6 +78,24 @@
     VGShared.applyPaper(document.body, paper); VGShared.applyPalette(document.body, paper === "theme" ? this.settings.hqPalette : "obsidian"); }
   setThemeObsidian(v) { this.settings.themeObsidian = v === true; this.syncAppTheme(); return this.saveSettings(); }   // the one switch: Settings and HQ's Customise
   setPaper(p) { this.settings.hqPaper = p; this.syncAppTheme(); return this.saveSettings(); }   // the same theme on all of Obsidian, only when the setting is on
+  // Obsidian's own theme (HQ's "Obsidian theme" menu): the installed themes, plus Vault Modern (VG_THEME, built from the design
+  // tokens) while "Use for all of Obsidian" is on. Picking Vault Modern copies it into the vault's themes folder first; the
+  // person's theme changes only when they pick one here.
+  appThemes() { const have = Object.keys((this.app.customCss && this.app.customCss.themes) || {});
+    return [...new Set(this.settings.themeObsidian === true ? [...have, VG_THEME.name] : have)].sort(); }
+  async chooseAppTheme(t) { const css = this.app.customCss; if (!css) return;
+    if (t === VG_THEME.name) { await this.writeAppTheme(); if (css.readThemes) await css.readThemes(); }
+    css.setTheme(t); }
+  appThemeDir() { return `${this.app.vault.configDir}/themes/${VG_THEME.name}`; }
+  async writeAppTheme() { const a = this.app.vault.adapter, dir = this.appThemeDir();
+    if (!(await a.exists(dir))) await a.mkdir(dir);
+    for (const [f, text] of [["theme.css", VG_THEME.css], ["manifest.json", VG_THEME.manifest]]) {
+      const file = `${dir}/${f}`; let was = null; try { was = await a.read(file); } catch (e) { /* new file */ }
+      if (was !== text) await a.write(file, text);   // an unchanged file isn't written, so Sync has nothing to upload
+    } }
+  // on start: a Vault Modern already in the vault is brought up to this version's; one that isn't is left out
+  async refreshAppTheme() { try { if (await this.app.vault.adapter.exists(`${this.appThemeDir()}/theme.css`)) await this.writeAppTheme(); }
+    catch (e) { console.warn("Vault Graph: couldn't update the Vault Modern theme", e); } }
 
   // Notes written from the graph (hub, bridge, map, wanted). mode "create": never overwrite -- pick a
   // free name instead. mode "regen": keep the note's text above the generated marker, replace below it.
