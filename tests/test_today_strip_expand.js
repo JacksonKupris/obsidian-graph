@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The graphs' "Biggest gap" strip is cut off with an ellipsis on a phone. Its full text opens on a tap, but nothing said so and a keyboard
+// The graphs' "Gap" strip is cut off with an ellipsis on a phone. Its full text opens on a tap, but nothing said so and a keyboard
 // couldn't reach it (two personas on the 3D view). The text is a button that says whether it is open, and Enter opens it.
 const assert = require("assert");
 const { sleep, openPage } = require("./kit");

@@ -8,7 +8,7 @@
     await api.hqFocus(keys); relist(); render();
   }
   const orderable = (r, it) => (api.hqFocus ? zone(r, from => putBefore(from, it)) : r);
-  const orderAction = it => (api.hqFocus && WORK.has(it.kind) ? [["Do this first", "", async () => { await putBefore(it, todays()[0]); toast("Moved to the top"); }]] : []);
+  const orderAction = it => (api.hqFocus && WORK.has(it.kind) ? [["Move to top", "", async () => { await putBefore(it, todays()[0]); toast("Moved to the top"); }]] : []);
 
   // one task and a clock, nothing else
   const FOCUS_MINUTES = 25;
@@ -20,7 +20,7 @@
     const show = () => { const s = remaining(); clockEl.textContent = s ? `${Math.floor(s / 60)}:${VGShared.pad2(s % 60)}` : "0:00"; if (!s) body.lastElementChild.textContent = "Time's up"; };
     const pause = button("Pause", () => { left = remaining(); since = clock(); paused = !paused; pause.textContent = paused ? "Resume" : "Pause"; show(); });
     const finish = tickFor(it);
-    const d = openDialog("Focus", [body, footer(...[finish && button("Done", () => { d.close(); finish(); }, { primary: true }), pause, button("Leave", () => d.close())].filter(Boolean))], pause);   // Enter twice must not finish the task
+    const d = openDialog("Focus", [body, footer(...[finish && button("Done", () => { d.close(); finish(); }, { primary: true }), pause, button("Close", () => d.close())].filter(Boolean))], pause);   // Enter twice must not finish the task
     d.box.classList.add("vg-hq-focusmode");
     d.box.onclosed = () => clearInterval(timer);
     show(); timer = setInterval(() => { if (!d.box.isConnected) return clearInterval(timer); show(); }, 1000);
@@ -41,21 +41,21 @@
     const p = parts(), update = once(p.done.filter(workNews)), hidden = p.done.length - update.length;
     const body = node(`<div><p><b>${plural(update.length, "work item")} done today</b></p>${hidden ? `<p class="vg-hq-rest">${hidden} personal, routine or repeated not shown</p>` : ""}<ul class="vg-hq-wraplist" tabindex="0" aria-label="Done today">${update.map(x => `<li>${esc(split(x.title)[0])}</li>`).join("")}</ul><p class="vg-hq-rest">${p.mine.length ? `${plural(p.mine.length, "task")} still open` : "Nothing left open"}</p></div>`);
     if (!update.length) body.querySelector(".vg-hq-wraplist").remove();   // an empty list is an invisible tab stop
-    const d = openDialog("Wrap up", [body, footer(...[
-      p.mine.length && button("Go through what's left", () => { d.close(); review(p.mine, "What's left"); }),
+    const d = openDialog("End of day", [body, footer(...[
+      p.mine.length && button("Review open tasks", () => { d.close(); review(p.mine, "Open tasks"); }),
       api.openStandup && button("Today's standup", () => { d.close(); api.openStandup(day()); }),
       update.length && button("Copy update", () => { copyText(weekly(update), `Copied ${plural(update.length, "line")}`); d.close(); }, { primary: true }),
       button("Close", () => d.close()),
     ].filter(Boolean))]);
   }
-  const dayTools = () => { const both = [button("Plan my day", planDay, { key: "planday" }), button("Wrap up", wrapUp, { key: "wrapup" })]; return tools(...(now().getHours() >= 17 ? both.reverse() : both)); };
+  const dayTools = () => { const both = [button("Plan my day", planDay, { key: "planday" }), button("End of day", wrapUp, { key: "wrapup" })]; return tools(...(now().getHours() >= 17 ? both.reverse() : both)); };
 
   // what a day chart's numbers mean. "Usual" is the average weekday of the four weeks before.
   function chartNote(what) {
     const rows = doneRows().filter(x => tidy(x) && inSystem(x));
     const back = Array.from({ length: 28 }, (_, i) => { const d = new Date(now()); d.setHours(12); d.setDate(d.getDate() - i - 1); return d; }).filter(d => d.getDay() % 6);
     const usual = Math.round(back.reduce((n, d) => n + rows.filter(x => x.day === VGRules.localDay(d)).length, 0) / back.length);
-    return node(`<p class="vg-hq-rest">${esc(what)} A usual weekday is ${usual}.</p>`);
+    return node(`<p class="vg-hq-rest">${esc(what)} Weekday average over the last 4 weeks: ${usual}.</p>`);
   }
   // the last seven days, one bar each; pressing a bar lists that day on Finished
   function weekSheet() {
@@ -63,7 +63,7 @@
     if (!rows.some(x => days.includes(x.day))) return null;
     const today = rows.filter(x => x.day === day()).length;
     const chart = dayChart(days, rows, showDay);
-    return sheet([cardHead("✓", "plain", "Done this week", today ? `${today} today` : undefined), chartNote("A taller bar is more done."), chart], "vg-hq-week");
+    return sheet([cardHead("✓", "plain", "Done this week", today ? `${today} today` : undefined), chartNote("Each bar is the tasks finished that day."), chart], "vg-hq-week");
   }
   // what you finished a week and a month ago, when the journals loaded go back that far
   function onThisDay() {

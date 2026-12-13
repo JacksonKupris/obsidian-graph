@@ -20,7 +20,7 @@ const OPTS = `api: (window.__keys = null, { openNote: () => {}, openStandup: asy
     check(before.length >= 2, "the sample vault gave nothing to order: " + before.length);
     await ev(`document.querySelectorAll(".vg-hq-also .vg-hq-item")[0].click()`); await sleep(150);
     check(await ev(`(() => { const d = document.querySelector(".vg-hq-panel details"); if (d) d.open = true; return true; })()`), "");
-    check(await press("Do this first"), "the panel offers no way to move a task to the top");
+    check(await press("Move to top"), "the panel offers no way to move a task to the top");
     await sleep(200);
     check((await rows())[0] === before[1], "moving it first did not");
     check(await ev(`window.__keys && window.__keys[0] === ${JSON.stringify(before[1])}`), "the order was not saved");
@@ -32,7 +32,7 @@ const OPTS = `api: (window.__keys = null, { openNote: () => {}, openStandup: asy
     await ev(`document.querySelector(".vg-hq-focusmode button").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`); await sleep(150);
     check(await ev(`!document.querySelector(".vg-hq-focusmode")`), "Escape did not leave focus mode");
     check(await ev(`document.activeElement.textContent === "Focus"`), "leaving focus mode lost the keyboard's place");
-    check(await press("Wrap up"), "no wrap up"); await sleep(150);
+    check(await press("End of day"), "no End of day"); await sleep(150);
     check(await ev(`/done today/.test((document.querySelector(".vg-hq-dialog") || {}).textContent || "")`), "wrap up says nothing about the day");
     check(await ev(`!document.querySelector(".vg-hq-wraplist") || document.querySelector(".vg-hq-wraplist").tabIndex === 0`), "the done list cannot be scrolled by keyboard");
     await press("Close"); await sleep(100);

@@ -69,7 +69,7 @@ function buildPlugin(rules, part) {
       + "body:not(.is-mobile) .vg-host .vg-root { --vg-bottom: calc(var(--status-bar-height, 22px) + 8px); }\n",
     "manifest.json": JSON.stringify({
       id: pluginId(rules), name: "Vault Graph", version: pkg.version, minAppVersion: MIN_APP_VERSION,
-      description: "Your vault's home screen and map: capture, focus, what your notes know about any task, search that finds what you half remember, and views of your notes.",
+      description: "Vault HQ, your vault's home screen (tasks, projects and what got done), and a graph of how your notes link, with views and suggestions.",
       author: "Jackson", isDesktopOnly: false,
     }, null, 2) + "\n",
     // the rulebook on its own, for the vault's own tests

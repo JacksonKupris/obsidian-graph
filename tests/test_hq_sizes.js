@@ -67,8 +67,8 @@ const MOUNT = `(() => { if (window.vaultHQ) window.vaultHQ.destroy(); DATA.hq.re
     check(await press("Test it"), "no fixed choices"); await sleep(200);
     check(await ev(`window.__log.some(l => l[0] === "next" && l[1] === "Test it") && !document.querySelector(".vg-hq-dialog")`), "a choice was not saved");
     await press("Close"); await openBox();
-    check(await press("It's finished"), "no way to say it is finished"); await sleep(200);
-    check(await ev(`window.__log.some(l => l[0] === "status" && l[1] === "done") && !window.__log.some(l => l[1] === "It's finished")`), "finished was written as a next step instead of changing the stage");
+    check(await ev(`(() => { const b = [...document.querySelectorAll(".vg-hq-dialog button")].find(x => x.textContent.trim() === "Finished"); if (!b) return false; b.click(); return true; })()`), "no way to say it is finished"); await sleep(200);
+    check(await ev(`window.__log.some(l => l[0] === "status" && l[1] === "done") && !window.__log.some(l => l[0] !== "status" && l[1] === "Finished")`), "finished was written as a next step instead of changing the stage");
     const next = await ev(`(() => { const p = VGRules.hqGather([{ path: "Systems/Kiosk/Tasks/A Job.md", text: "# A Job", fm: { type: "project", status: "in-progress", next: "Done" } }, { path: "Systems/Kiosk/Tasks/B Job.md", text: "# B Job", fm: { type: "project", status: "in-progress", next: "Ship the script" } }], { today: "2026-12-08" }).projects; return p.map(x => x.next).sort().join("|"); })()`);
     check(next === "|Ship the script", `a stage name shows as the next step: ${next}`);
   } catch (e) { fails.push("crashed: " + e.message); }

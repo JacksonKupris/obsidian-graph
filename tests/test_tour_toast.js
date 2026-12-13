@@ -10,7 +10,7 @@ const D = "window.vaultGraph._debug";
     if (!await tab.waitFor(`window.vaultGraph && ${D} ? 1 : 0`, 30000)) throw new Error("the graph didn't mount");
     const up = await tab.waitFor(`document.querySelector(".vg-tour, .vg-tour-card") ? 1 : 0`, 8000);
     check(!!up, "the tour starts on an untouched page (the check can't fail without it)");
-    await ev(`${D}.toast("Biggest gap: shown as a hint")`); await sleep(300);
+    await ev(`${D}.toast("Gap: shown as a hint")`); await sleep(300);
     check(await ev(`!document.querySelector(".vg-toast")`), "an explanatory toast stays quiet while the tour shows");
     await ev(`${D}.toast("Something went wrong", "warn")`); await sleep(300);
     check(await ev(`!!document.querySelector(".vg-toast.is-warn")`), "a warning still shows during the tour");

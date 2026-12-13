@@ -1,7 +1,7 @@
   // ---- the frame: nav, the one command box, the panel, keys, and the handle the plugin holds
   el.className = "vg-hq" + (opts.mobile ? " is-mobile" : "");
   el.innerHTML = `<nav class="vg-hq-nav" aria-label="Vault HQ"></nav>
-    <div class="vg-hq-col"><header class="vg-hq-top"><span class="vg-hq-hist"></span><div class="vg-hq-box"><input class="vg-hq-search" type="search" aria-controls="vg-hq-menu" placeholder="Add a task, search, or jump…" aria-label="Add a task, or search" role="combobox" aria-expanded="false"><div class="vg-hq-menu" id="vg-hq-menu" role="listbox" hidden></div></div></header>
+    <div class="vg-hq-col"><header class="vg-hq-top"><span class="vg-hq-hist"></span><div class="vg-hq-box"><input class="vg-hq-search" type="search" aria-controls="vg-hq-menu" placeholder="Add a task or search…" aria-label="Add a task, or search" role="combobox" aria-expanded="false"><div class="vg-hq-menu" id="vg-hq-menu" role="listbox" hidden></div></div></header>
     <div class="vg-hq-main" tabindex="-1"></div></div><aside class="vg-hq-panel"></aside>`;
   root.appendChild(el); el.appendChild(toastEl);
   const hist = el.querySelector(".vg-hq-hist");
@@ -112,7 +112,7 @@
     compute();
     const v = search.value.trim(), words = v.toLowerCase().split(/\s+/).filter(Boolean), has = s => words.every(w => String(s).toLowerCase().includes(w));
     const open = item => () => { setScreen(item.kind === "project" ? "work" : "today"); select(item); };
-    const go = [...SCREENS.map(([id, label]) => [label, () => setScreen(id)]), ["Someday", showSomeday], ["Colour theme", openColourEditor], ...(api.openDaily ? [["Open today's journal", openJournal]] : []), ...(api.openStandup ? [["Open today's standup", () => api.openStandup(day())]] : [])];
+    const go = [...SCREENS.map(([id, label]) => [label, () => setScreen(id)]), ["Someday", showSomeday], ["Edit colours", openColourEditor], ...(api.openDaily ? [["Open today's journal", openJournal]] : []), ...(api.openStandup ? [["Open today's standup", () => api.openStandup(day())]] : [])];
     const groups = [
       ["Add", v && api.capture ? [[`Add task: ${v}`, () => addTask(v)]] : []],
       ["Go to", adding && !v ? [] : go.filter(([n]) => has(n))],

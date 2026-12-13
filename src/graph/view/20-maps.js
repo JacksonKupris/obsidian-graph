@@ -11,7 +11,7 @@
   function view(key, def) { return VIEWS[key] = { icon: "grid", ...def }; }   // no field of its own beside the definition's: a scene has a key() already
   // the picker's groups, in order: a view says which it's in (menu); within one, views come in the order they're defined.
   // A view with no menu lands in "More".
-  const VIEW_MENUS = [["see", "See the vault"], ["tasks", "Tasks"], ["notes", "Notes that need you"], ["topics", "Topics and structure"], ["play", "Play"], ["own", "Your own"]];
+  const VIEW_MENUS = [["see", "Whole vault"], ["tasks", "Tasks"], ["notes", "Notes to fix"], ["topics", "Topics and structure"], ["play", "Play"], ["own", "Your views"]];
   // A view merged into another (the library's table): its name, wherever it was kept or linked, opens the replacement with
   // the look it had.
   function nowView(v) {
@@ -25,7 +25,7 @@
   const viewName = v => (VIEWS[v] ? VIEWS[v].short || VIEWS[v].name : v);
   // the graphs' today strip: the biggest gap between two topics
   const gapToday = () => { const g = (DATA.gaps || [])[0];
-    return g ? { text: `Biggest gap: ${clusterName(g.a)} ↔ ${clusterName(g.b)} · ${VGShared.gapWhy(g)}`, label: "Show both topics", run: () => focusClusters([g.a, g.b]), title: VGShared.GAP_RANK } : null; };
+    return g ? { text: `Gap: ${clusterName(g.a)} ↔ ${clusterName(g.b)} · ${VGShared.gapWhy(g)}`, label: "Show both topics", run: () => focusClusters([g.a, g.b]), title: VGShared.GAP_RANK } : null; };
   view("2d", { kind: "graph", name: "Graph", short: "2D", icon: "hub", menu: "see", hint: "Notes and links: topics, most connecting notes and gaps", today: gapToday });
   view("3d", { kind: "graph", name: "Graph in 3D", short: "3D", icon: "layers", menu: "see", hint: "The same graph in depth; drag to turn it", today: gapToday });
   view("neural", { kind: "graph", name: "Neural", icon: "brain", menu: "see", hint: "Topics as brain lobes, links firing between them", today: gapToday });
@@ -66,7 +66,7 @@
     layout: geo => foodwebLayout(geo), draw: now => drawFoodweb(now),
     legend: item => item("↑", "height is trophic level, the base at the bottom") + item("<b style='color:#f87171'>◯</b>", "endangered: relied on, stale"),
     today() { const ks = keystones(), x = ks[0];
-      return x ? { text: `Keystone at risk: ${x.n.name} · ${x.deps} notes depend on it, unchanged for ${x.n.age} days (${ks.length} like it)`, label: "Review", run: () => { reveal(x.n.id); } } : null; } });
+      return x ? { text: `Relied on and stale: ${x.n.name} · ${x.deps} notes depend on it, unchanged for ${x.n.age} days (${ks.length} like it)`, label: "Review", run: () => { reveal(x.n.id); } } : null; } });
   /*@scenes*/
   // scenes written in notes (the plugin collects every ```vault-graph-scene block into DATA.scenes); a block with
   // errors still draws from the words it got right, and its note shows the errors

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // A "gap" is two topics talked about together but barely linked. Every place that lists gaps says so the same way (VGShared.gapWhy),
-// and the matrix's "Biggest gaps" never lists a pair nobody has talked about together.
+// and the matrix's "Gaps" never lists a pair nobody has talked about together.
 // Found by the persona pass 2026-11-21: "0 co-mentions · only 21 links" was listed as a gap for the best-linked pair on the real vault.
 //   node tests/test_gap_text.js [--vault [dir]]        exit 0 = pass
 const { sleep, checks, finish, openPage } = require("./kit"), env = require("./env");

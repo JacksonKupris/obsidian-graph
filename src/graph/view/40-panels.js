@@ -35,9 +35,9 @@
       ${c.linked_delta ? `<li><b>${c.linked_delta > 0 ? "+" : ""}${c.linked_delta}</b> ${wordFor(Math.abs(c.linked_delta), "linked note")}</li>` : ""}
       ${line((c.acted || []).length, "suggestion acted on", "suggestions acted on")}${line((c.gaps_closed || []).length, "gap closed", "gaps closed")}${line((c.gaps_new || []).length, "new gap", "new gaps")}
       ${line((c.new_clusters || []).length, `new topic: ${esc((c.new_clusters || []).join(", "))}`, `new topics: ${esc((c.new_clusters || []).join(", "))}`)}${line((c.new_notes || []).length, "new note", "new notes")}
-      ${line((c.active || []).length, "note became active", "notes became active")}${line((c.quiet || []).length, "note went quiet", "notes went quiet")}</ul>` +
+      ${line((c.active || []).length, "note now named in daily notes", "notes now named in daily notes")}${line((c.quiet || []).length, "note no longer named in daily notes", "notes no longer named in daily notes")}</ul>` +
       ((c.acted || []).length ? VGParts.section({ title: "Acted on", count: c.acted.length, body: sideList(c.acted.map(p => `<div class="vg-item-sub vg-pad">${esc(pairName(p))}</div>`), "more") }) : "") +
-      ((c.quiet || []).length ? VGParts.section({ title: "Went quiet", count: c.quiet.length, body: sideList(c.quiet.filter(id => byId[id]).map(id => noteRow(id))) }) : "");
+      ((c.quiet || []).length ? VGParts.section({ title: "No longer named in daily notes", count: c.quiet.length, body: sideList(c.quiet.filter(id => byId[id]).map(id => noteRow(id))) }) : "");
     return card(`Since ${esc(c.since)}`, "what changed since the last analysis", body);
   }
   // ---- Today: the one list of next steps (VGRules.todayList; it replaced the review queue, the daily quests and the
@@ -58,8 +58,8 @@
   function todayHtml(more) {
     ensureDaily();
     const picks = cos.daily.quests, keys = new Set(picks.map(q => q.key)), rest = todayItems().filter(it => !keys.has(it.key));
-    const out = (picks.length ? VGParts.section({ title: "Today's three", count: `${picks.filter(q => q.done).length}/${picks.length}`, body: picks.map(q => todayRow(q, q)).join("") }) : "")
-      + (rest.length && more ? VGParts.section({ title: "Next up", count: rest.length, body: VGParts.list(rest.slice(0, 40).map(it => todayRow(it)), { first: more, word: "more" }) }) : "");
+    const out = (picks.length ? VGParts.section({ title: "Today", count: `${picks.filter(q => q.done).length}/${picks.length}`, body: picks.map(q => todayRow(q, q)).join("") }) : "")
+      + (rest.length && more ? VGParts.section({ title: "Later", count: rest.length, body: VGParts.list(rest.slice(0, 40).map(it => todayRow(it)), { first: more, word: "more" }) }) : "");
     return out || emptyNext("Nothing to do today.", "lens:write", "lens:blind");
   }
   // after an item's write: what this graph shows changes at once (the plugin's re-merge confirms it)
@@ -140,7 +140,7 @@
     }).sort((a, b) => b.miss - a.miss);
     const unmapped = DATA.clusters.filter(c => !mocOf[c.id] && c.size >= 6);
     const mapIds = new Set(mocs.map(m => m.id)), otherMaps = nodes.filter(n => n.moc && !mapIds.has(n.id));   // drawn as hexagons and counted by the pill, but cover no topic
-    return card("Maps", "how much of each topic its map lists · click to light up what it misses",
+    return card("Maps", "share of each topic's notes that its map links to · click one to show the notes it leaves out",
       rows.map(({ m, size, miss, pct }) => `${VGParts.item({ cls: "vg-maprow", attrs: `data-moc="${esc(m.id)}"`, lead: `<span class="vg-hex" style="--c:${colorOf(m.clusters[0])}"></span>`, title: `<span><b>${esc(m.title)}</b></span>`, mid: `<span class="vg-bar"><i style="width:${Math.max(3, pct)}%;background:${colorOf(m.clusters[0])}"></i></span>`, sub: `${pct}% of ${size} listed · ${miss ? `${miss} missing` : "complete"}${m.clusters.length > 1 ? ` · ${m.clusters.length} topics` : ""}` })}`).join("") +
       (otherMaps.length ? VGParts.section({ title: "Other maps", count: otherMaps.length, body: sideList(otherMaps.map(n => noteRow(n.id, `lists ${plural(n.outlinks, "note")}, not a topic's map`)), "maps") }) : "") +
       (unmapped.length ? VGParts.section({ title: "No map yet", count: unmapped.length, body: sideList(unmapped.map(c => `${VGParts.item({ cls: "vg-unmapped", attrs: `data-c="${c.id}"`, lead: `<span class="vg-dot" style="background:${colorOf(c.id)}"></span>`, title: `<span>${esc(clusterName(c.id))}</span>`, sub: `${plural(c.size, "note")}${opts.writeNote ? " · make one from its row under Topics" : ""}` })}`), "topics") }) : ""));
@@ -161,9 +161,9 @@
       `${VGParts.cards([stat(linked, "linked notes", "", "all", "Search notes, most connecting first"), stat(DATA.clusters.length, "topics", "", "topics", "List the topics"),
         stat(DATA.gaps.length, "topic gaps", DATA.gaps.length ? "accent" : "", "gaps", "Open the topic matrix: pairs of topics that barely link"), stat(iso, "unlinked notes", iso > linked * 0.25 ? "warn" : "", "unlinked", "Open a list of the notes with no links")])}` +
       renderChanges() + renderMaps() +
-      card("Biggest gaps", (opts.writeNote ? "related topics that barely link · draft a bridge note" : "related topics that barely link") + " · " + VGShared.GAP_RANK,
+      card("Gaps", (opts.writeNote ? "related topics that barely link · draft a bridge note" : "related topics that barely link") + " · " + VGShared.GAP_RANK,
         DATA.gaps.length ? sideList(DATA.gaps.slice(0, 30).map(gapRow), "gaps") : `<div class="vg-empty">No gaps found.</div>`) +
-      card("Notes that hold topics together", "most routes between topics pass through them · keep them current",
+      card("Notes that hold topics together", "most routes between topics pass through them",
         sideList(ranked.slice(0, 30).map(id => noteRow(id, `${rankText(id)} most connecting · ${esc(clusterName(byId[id].cluster))}`)))) +
       (saidUnlinked.length ? card(VGRules.LINK_WORDS.named, "mentioned in daily notes without a link",
         sideList(saidUnlinked.slice(0, 30).map(([id, n]) => noteRow(id, `${n} daily notes`)))) : "") +
@@ -489,7 +489,7 @@
       <h2 class="vg-ins-title">${esc(n.name)}</h2>
       <div class="vg-muted vg-ins-path">${esc(n.id)}</div>
       <div class="vg-ins-actions vg-wrap"><span class="vg-noteacts"></span>
-        <button class="vg-btn" data-act="missing">${icon("target", 14)} Light up missing</button>
+        <button class="vg-btn" data-act="missing">${icon("target", 14)} Show missing</button>
         ${canAddToMap() && miss.length ? `<button class="vg-btn" data-act="addall">${icon("plus", 14)} Add top ${Math.min(10, miss.length)}</button>` : ""}</div>
       <div class="vg-ins-sec"><div class="vg-ins-h">Maps</div>${m.clusters.map(c => `<button class="vg-chip is-btn" data-c="${c}" style="--c:${colorOf(c)}">${esc(clusterById[c] ? clusterName(c) : "?")} · ${(clusterById[c] || { size: 0 }).size - (m.missing[c] || []).length}/${(clusterById[c] || { size: 0 }).size}</button>`).join(" ")}</div>
       <div class="vg-ins-sec"><div class="vg-ins-h">In the topic, not in the map <span class="vg-count">${miss.length}</span></div>
@@ -512,7 +512,7 @@
       `<div><span class="vg-ev-day">${esc(byId[o].name)}${theirs[0] ? " § " + esc(theirs[0]) : ""}</span><span class="vg-ev-line">${esc(theirs[1])}</span></div></div>` : "";
     return `<div class="vg-sugg-wrap"><div class="vg-sugg"><button class="vg-item" data-id="${esc(o)}"><span class="vg-dot" style="background:${colorOf(byId[o].cluster)}"></span>
       <span class="vg-item-main">${label(o)}<span class="vg-item-sub">${esc(VGRules.whyWords(l.why))}</span></span></button>${acts}</div>` +
-      (ev ? VGParts.more({ cls: "vg-evs", label: "Evidence from your dailies", body: ev }) : "") +
+      (ev ? VGParts.more({ cls: "vg-evs", label: "From your daily notes", body: ev }) : "") +
       (pas ? VGParts.more({ cls: "vg-evs", label: "Where they meet (shared words)", body: pas }) : "") + `</div>`;
   }
   function renderSeriesSection(id, { s, k }) {

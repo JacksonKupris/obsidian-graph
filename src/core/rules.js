@@ -954,12 +954,12 @@ const VGRules = (() => {
     const focus = hqFocusItems(list, review, day), plan = list.filter(i => i.kind === "plan" || i.kind === "task").length;
     if (focus.length) out.push({ text: `Focus: ${focus.map(i => i.title).join("; ")}.`, go: "today" }); else if (plan && hour < STANDUP_HOUR) out.push({ text: `${plan} planned for today; pick one to focus on.`, go: "today" });
     const top = (threads || []).find(t => t.project || t.area); if (top && top.items.length > 1) out.push({ text: `Most open work is in ${top.title} (${top.items.length}).`, ...(top.project ? { proj: top.project.path } : { go: "threads" }) });
-    // the same set the Needs you chip counts (group "needs"), split into what it is made of, so the two numbers agree
+    // the same set the To review card counts (group "needs"), split into what it is made of, so the two numbers agree
     const needs = list.filter(i => (i.group || TODAY_GROUP[i.kind]) === "needs"), counts = new Map(); needs.forEach(i => counts.set(i.kind, (counts.get(i.kind) || 0) + 1));
     const parts = [...counts].sort((x, y) => (y[0] === "approval") - (x[0] === "approval") || (y[0] === "review") - (x[0] === "review") || y[1] - x[1]).map(([k, n]) => VGShared.plural(n, kindName(k).toLowerCase(), kindWords(k)));
     // new since the last visit: only when there was a last visit to compare with (hqVisit holds the keys it showed)
     const before = review && review.hqVisit && new Set(review.hqVisit.keys || []), fresh = before ? needs.filter(i => !before.has(i.key)).length : 0;
-    if (needs.length) out.push({ text: `${needs.length} waiting on you${parts.length > 1 ? ": " + parts.join(", ") : ""}${fresh ? ` (${fresh} new since you were last here)` : ""}.`, go: "needs" });
+    if (needs.length) out.push({ text: `${needs.length} to review${parts.length > 1 ? ": " + parts.join(", ") : ""}${fresh ? ` (${fresh} new since your last visit)` : ""}.`, go: "needs" });
     // failed automations are not a brief line: the Automations chip carries the dot and count, and Do next names the job
     const named = hqPeople(data, list).filter(p => p.items.length), who = named[0]; if (who && who.items.length > 1) out.push({ text: `${who.name} is named in ${who.items.length} open tasks and drafts${named[1] && named[1].items.length === who.items.length ? "" : ", more than anyone else"}.`, go: "people" });
     return out;
@@ -1082,7 +1082,7 @@ const VGRules = (() => {
       add({ key: `write|${w.id}`, kind: "write", id: w.id, name: w.name, refs: w.refs, ids: [w.id], title: `Write “${w.name}”`, why: `${w.refs.length} notes link to it, but it doesn't exist`, score: 1 + w.refs.length / 3 }));
     (review.pinned || []).filter(id => byId.get(id)).forEach(id => add({ key: `pin|${id}`, kind: "hub", id, name: name(id), ids: [id], title: `Review ${name(id)}`, why: "You asked to review this", score: 9 }));
     ranked.slice(0, 60).map(id => byId.get(id)).filter(n => n.recent === 0).slice(0, 8).forEach(n =>
-      add({ key: `review|${n.id}`, kind: "hub", id: n.id, name: n.name, ids: [n.id], title: `Review ${n.name}`, why: `${VGShared.plural(touching.get(n.id) || 0, "note")} link to or from it, and it has been quiet for ${data.recent_days || 30}+ days`, score: 1.5 }));
+      add({ key: `review|${n.id}`, kind: "hub", id: n.id, name: n.name, ids: [n.id], title: `Review ${n.name}`, why: `${VGShared.plural(touching.get(n.id) || 0, "note")} link to or from it, and no daily note has named it in ${data.recent_days || 30}+ days`, score: 1.5 }));
     (data.clusters || []).filter(c => c.size >= 6 && !mapForCluster(mocs, c.id)).slice(0, 3).forEach(c =>
       add({ key: `chart|${c.id}`, kind: "chart", c: c.id, name: c.label || c.name, ids: nodes.filter(n => n.cluster === c.id).map(n => n.id), title: `Give ${c.label || c.name} a map`, why: `${c.size} notes, and no map lists them`, score: 2.5 }));
     // a map the plugin made (Create map) whose name no longer says anything about its topic: rename it to the topic's
@@ -1449,10 +1449,10 @@ const VGRules = (() => {
     const job = needs.find(i => i.kind === "job"); if (job) return { key: "job", label: `Check ${job.title}`, screen: "today", target: `.vg-hq-item[data-key^='job|']` };
     if (hour >= STANDUP_HOUR && done > 0 && !standup && H.standups !== "if_any") return { key: "standup", label: "Start today's standup", screen: "today", target: "[data-makestandup]" };
     if (focus.length) return { key: "do", label: focus[0].title, screen: "today", target: ".vg-hq-next [data-session]" };
-    if (hour >= STANDUP_HOUR && done > 0) return { key: "wrap", label: "See today's work", screen: "past", target: ".vg-hq-chart" };
+    if (hour >= STANDUP_HOUR && done > 0) return { key: "wrap", label: "Show what's done today", screen: "past", target: ".vg-hq-chart" };
     if (today.length) return { key: "plan", label: "Pick today's focus", screen: "today", target: ".vg-hq-next .vg-hq-star" };
-    if (needs.length) return { key: "needs", label: `Clear Needs you (${needs.length})`, screen: "today", target: ".vg-hq-sec .vg-hq-item[data-key]" };
-    return { key: "capture", label: "Capture what's next", screen: "today", target: ".vg-hq-captureinput" };
+    if (needs.length) return { key: "needs", label: `To review (${needs.length})`, screen: "today", target: ".vg-hq-sec .vg-hq-item[data-key]" };
+    return { key: "capture", label: "Add a task", screen: "today", target: ".vg-hq-captureinput" };
   }
   // The note a step points at, or null when the step is a task of its own (standup, wrap up, capture). The Do next card shows this, so it never names a different job from the header.
   function nextItem(step, list, focus) {
@@ -1479,10 +1479,10 @@ const VGRules = (() => {
       done: doneToday(data || {}, o.review, day).length, standup: (hq.standups || []).some(s => s.date === day), session: o.session || null });
   }
   // The one wording for a Next control, so the header, the status bar and the inspector never name it differently.
-  // A step ("Capture what's next") reads "Next: <label>"; a note's control is NEXT_NOTE.
+  // A step ("Add a task") reads "Next: <label>"; a note's control is NEXT_NOTE.
   // how many notes must link to one before it counts as well linked
   const WELL_LINKED = { min: 3 };
-  const NEXT_NOTE = { text: "Next note", counted: n => `Next note · ${n} left`, empty: "No more notes", title: "Notes with broken links first, then the ones the vault gains most from" };
+  const NEXT_NOTE = { text: "Next note", counted: n => `Next note · ${n} left`, empty: "No more notes", title: "Notes with broken links first, then the notes on the Upkeep list" };
   const nextView = step => ({ text: `Next: ${step.label}`, aria: `Go to: ${step.label}`, label: step.label });
   // Triage Run: the open tasks a run deals, oldest first, and what a swipe scores. An older task is worth more; a run of
   // decisions multiplies it, up to five times.

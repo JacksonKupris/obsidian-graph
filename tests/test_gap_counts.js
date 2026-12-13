@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// One gap list: the stat tile, the Biggest gaps card and the Topic matrix name the same pairs (3D persona round, 0.6.242: the tile said 8,
+// One gap list: the stat tile, the Gaps card and the Topic matrix name the same pairs (3D persona round, 0.6.242: the tile said 8,
 // the card 5 + "Show 3 gaps", the matrix listed 6 and coloured 10 cells red, one of them a pair no list named).
 //   node tests/test_gap_counts.js        exit 0 = pass
 const { sleep, checks, finish, openPage } = require("./kit"), env = require("./env");
@@ -18,7 +18,7 @@ const D = "window.vaultGraph._debug";
     const red = await tab.ev(`(() => { const s = new Set(); document.querySelectorAll(".vg-mx-cell").forEach(b => { if (!/vg-gap/.test(b.getAttribute("style") || "")) return; const [a, c] = b.dataset.cell.split(",").map(Number); s.add(Math.min(a, c) + "|" + Math.max(a, c)); }); return [...s].sort(); })()`);
     check(JSON.stringify(red) === JSON.stringify(want), "red cells are exactly the analysis's gaps: red " + JSON.stringify(red) + " vs gaps " + JSON.stringify(want));
     const listed = await tab.ev(`document.querySelectorAll(".vg-lens-body .vg-gaprow").length`);
-    check(listed === want.length, `the matrix's Biggest gaps lists every gap it colours (${listed} vs ${want.length})`);
+    check(listed === want.length, `the matrix's Gaps section lists every gap it colours (${listed} vs ${want.length})`);
   } finally { await tab.close(); }
   finish(fails, "stat, card and matrix agree on the gaps");
 })().catch(e => { console.error(e); process.exit(1); });

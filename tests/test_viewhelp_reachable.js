@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// "How to read this" can be tapped on a phone: the Biggest gap strip used to sit on the same spot, so a tap on the button hit the strip
+// "How to read this" can be tapped on a phone: the Gap strip used to sit on the same spot, so a tap on the button hit the strip
 // (three personas on the 3D view: "the explanation isn't reachable on a phone"). The point under the button's centre must be the button.
 const assert = require("assert");
 const { sleep, openPage } = require("./kit");

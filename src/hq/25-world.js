@@ -134,7 +134,7 @@
     const pick = r => { world.town = { name: r.name, lat: r.latitude, lon: r.longitude }; saveWorld(); d.close(); render(); };
     async function find() {
       const q = name.value.trim(); if (!q) return;
-      found.replaceChildren(node('<p class="vg-hq-rest">Looking…</p>'));
+      found.replaceChildren(node('<p class="vg-hq-rest">Searching…</p>'));
       try {
         const got = JSON.parse(await api.fetchText(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=5&language=en&format=json`)).results || [];
         found.replaceChildren(...(got.length ? got.map(r => button([r.name, r.admin1, r.country_code].filter(Boolean).join(", "), () => pick(r), { link: true })) : [node('<p class="vg-hq-rest">No town by that name.</p>')]));

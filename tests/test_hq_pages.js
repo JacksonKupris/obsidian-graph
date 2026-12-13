@@ -35,7 +35,7 @@ const PROJECTS = [
     const stages = () => ev(`[...document.querySelectorAll(".vg-hq-main .vg-hq-stage > .vg-hq-kick")].map(h => h.firstChild.textContent.trim()).join("|")`);
     const stageFilters = () => ev(`[...document.querySelectorAll(".vg-hq-main .vg-hq-filters")].slice(1).flatMap(f => [...f.querySelectorAll("button")].map(b => b.textContent)).join("|")`);
     check(await scope() === "Work 5|Personal 1|All 6", `Projects: the switch counts something other than projects: ${await scope()}`);
-    check(/^5 live projects/.test(await sub()), `Projects: the line under the title says ${await sub()}`);
+    check(/^5 open projects/.test(await sub()), `Projects: the line under the title says ${await sub()}`);
     check(await stages() === "Waiting on approval|In progress|Testing", `Projects: not one list by stage: "${await stages()}"`);
     check(await ev(`!document.querySelector(".vg-hq-columns") && !document.querySelector(".vg-hq-stage .vg-hq-badge")`), "Projects: the stages are still cards side by side");
     check(await ev(`[...document.querySelectorAll(".vg-hq-stage")].every(s => getComputedStyle(s).backgroundColor === "rgba(0, 0, 0, 0)" && getComputedStyle(s).borderTopWidth === "0px")`), "Projects: a stage sits on a surface; only the lead item does");
@@ -73,7 +73,7 @@ const PROJECTS = [
     check(await ev(`document.querySelector('[data-key="routine"]').textContent === "Show routine"`), "Finished: a second control for personal beside the switch");
     check(await ev(`(() => { const c = document.querySelector('.vg-hq-tools [data-key="copy"]'); return !!c && c.classList.contains("is-primary") && /^Copy standup: /.test(c.textContent) && c === c.parentElement.firstElementChild; })()`), "Finished: Copy standup is not the main button");
     check(await ev(`!document.querySelector(".vg-hq-cal") && document.querySelectorAll(".vg-hq-strip [data-key^='day|']").length === 14`), "Finished: the days are not a 14-day strip");
-    check(await ev(`/Each day.*usual weekday/.test(document.querySelector(".vg-hq-strip").previousElementSibling?.textContent || "")`), "Finished: the strip does not say what its numbers are");
+    check(await ev(`/Each day.*Weekday average over the last 4 weeks: [0-9]+/.test(document.querySelector(".vg-hq-strip").previousElementSibling?.textContent || "")`), "Finished: the strip does not say what its numbers are");
     check(await ev(`document.querySelector(".vg-hq-strip").nextElementSibling?.matches(".vg-hq-daylist")`), "Finished: the day's list does not follow the strip");
     check(await ev(`(() => { const l = document.querySelector(".vg-hq-daylist"); return getComputedStyle(l).backgroundColor === "rgba(0, 0, 0, 0)" && !l.querySelector("details:not([data-more])"); })()`), "Finished: the day's list is boxed or folded instead of plain rows");
     await ev(`document.querySelector('.vg-hq-main [data-key="filter|Month"]').click()`); await sleep(200);
