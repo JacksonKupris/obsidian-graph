@@ -146,7 +146,7 @@
       ${coreHtml()}
       ${(() => { const hit = damage.filter(d => d.stranded > 0); return lensSec("Cut notes, by what they'd strand", hit.map(d => noteLine(g.ids[d.i], `the only route to ${plural(d.stranded, "note")} · splits into ${d.parts} parts`)), { count: hit.length, word: "notes", empty: "No single note holds the main part together." }); })()}
       ${lensSec("Topics that rest on the fewest notes", topics.map(t => noteLine(t.hub, `${clusterName(t.c.id)}: falls apart without ${plural(t.bus, "note")} of ${t.n} · this one holds ${pct(t.top)} of its links · shared like ${t.eff.toFixed(1)} equal notes`)), { word: "topics", about: "\"Falls apart\" means no piece keeps half the topic. \"Shared like 3 equal notes\" means its links are as concentrated as if only 3 notes held them all evenly." })}
-      ${lead && who.top ? VGParts.section({ title: "People", hint: `${esc(lead.name)} has ${pct(who.top)} of the mentions in your dailies.`, body: lensAbout(`Across ${people.length} people that's like ${who.effective.toFixed(1)} people sharing them equally (Herfindahl). A count of mentions, not of who knows what.`) }) : ""}`;
+      ${lead && who.top ? VGParts.section({ title: "People", hint: `${esc(lead.name)} has ${pct(who.top)} of the mentions in your daily notes.`, body: lensAbout(`Across ${people.length} people that's like ${who.effective.toFixed(1)} people sharing them equally (Herfindahl). A count of mentions, not of who knows what.`) }) : ""}`;
   }
   // the k-core: what's left when you keep removing the least connected notes. Written links where the direction is known, each counted once.
   function coreHtml() {
@@ -278,7 +278,7 @@
       ${sciChart({ label: "Effective number of topics per week", xmax: H.length - 1, xticks: H.map((_, i) => i).filter(i => i % 4 === (H.length - 1) % 4), xfmt: i => `${H.length - 1 - i}w`, xlabel: "weeks ago", ymax, yticks: [0, ymax / 2, ymax], yfmt: y => y.toFixed(0), series: [{ pts: H.map((w, i) => [i, w.q2]), cls: "is-b" }, { pts: H.map((w, i) => [i, w.q1]), cls: "is-a" }] })}
       <p class="vg-sci-key"><i class="is-a"></i>effective topics <i class="is-b"></i>main topics</p>
       ${sciRead("Ecologists measure diversity this way: not how many species a forest has, but how evenly they're shared. Five topics at 20% each count as 5. Five where one takes 96% count as barely over 1. Neither is better: a focused week and a spread week suit different work, so this tells you which you've had.")}
-      ${lensAbout("Hill numbers (Hill 1973), order 1 and 2, on how often your dailies link or name each topic. It reads what you wrote down, not the hours you spent, and a topic is one the analysis found, so a new topic counts from when it was named.")}`;
+      ${lensAbout("Hill numbers (Hill 1973), order 1 and 2, on how often your daily notes link or name each topic. It reads what you wrote down, not the hours you spent, and a topic is one the analysis found, so a new topic counts from when it was named.")}`;
   }
   // ---- Version drift: what your notes say against what you run (the rules file's drift list)
   async function loadDrift() {

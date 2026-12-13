@@ -62,6 +62,10 @@ for (const [old, now] of REPLACED) {
 const prose = strings.filter(s => /\s/.test(s) && /[a-z]{3}/.test(s) && !/[{};]/.test(s.replace(/\$\{[^}]*\}/g, "")));
 for (const s of hits(x => HYPE.test(x.replace(/<[^>]*>/g, " ")), prose)) check(false, `hype word "${HYPE.exec(s)[0]}" in: ${JSON.stringify(s).slice(0, 140)}`);
 for (const s of hits(x => SHOUT.test(x.replace(/<[^>]*>/g, " ")), prose)) check(false, `an exclamation mark in: ${JSON.stringify(s).slice(0, 140)}`);
+// one name for a journal or standup: "daily notes", never "dailies" or a bare "a daily" (2026-12-13)
+const DAILY_NOUN = /\bdailies\b|\b(a|any|each|every|the|your|recent) daily\b(?! (notes?|standups?|journals?|mentions?|hunt|folder|plan)\b)/;
+check(strings.some(s => s.includes("daily notes")), `"daily notes" isn't in main.js (the test can't fail without it)`);
+for (const s of hits(x => DAILY_NOUN.test(x.replace(/<[^>]*>/g, " ")), prose)) check(false, `"${DAILY_NOUN.exec(s.replace(/<[^>]*>/g, " "))[0]}" reads "daily notes" now: ${JSON.stringify(s).slice(0, 140)}`);
 const desc = JSON.parse(out["manifest.json"]).description;
 check(!HYPE.test(desc) && !SHOUT.test(desc) && !REPLACED.some(([old]) => desc.includes(old)), `the plugin's description: ${desc}`);
 finish(fails, "the legend, tooltip and every interface string use plain words", "interface words");

@@ -38,7 +38,7 @@
   // links and settings open this, VaultGraphViews.RETIRED). It opens flat; 3D lifts the cells.
   scene("clock", {
     name: "Heat clock", icon: "clock", menu: "see", space: true, flatFirst: true, lib: true, hint: "When you work on what, and how long open tasks have waited",
-    toast: "Heat clock — each ring is a topic. Week and Year show when it comes up in your dailies; Waiting counts the notes whose oldest open task has waited that long, red past 90 days. Triage goes through them one by one.",
+    toast: "Heat clock — each ring is a topic. Week and Year show when it comes up in your daily notes; Waiting counts the notes whose oldest open task has waited that long, red past 90 days. Triage goes through them one by one.",
     layout: () => ({ pos: new Map(), bounds: [] }),
     draw: () => libDraw("clock", "clock", () => ({})),
     fit: n => !special(n) && n.tasks > 0,

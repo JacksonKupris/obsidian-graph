@@ -282,7 +282,7 @@ function mountVaultGraph(root, DATA, opts) {
         <button class="vg-dockbtn" data-body="repulsor" aria-pressed="false" title="Repulsor: push a topic away"><span>◎</span>Repulsor</button>
         <span class="vg-docksep"></span>
         <button class="vg-autobtn" data-auto="links" aria-pressed="true" title="Lines between linked notes">Links</button>
-        <button class="vg-autobtn" data-auto="comets" aria-pressed="true" title="Notes from recent dailies trail tails">Comets</button>
+        <button class="vg-autobtn" data-auto="comets" aria-pressed="true" title="Notes named in recent daily notes trail tails">Comets</button>
         <button class="vg-autobtn" data-auto="wormholes" aria-pressed="true" title="Link suggestions as portals">Wormholes</button>
         <button class="vg-autobtn" data-auto="belt" aria-pressed="true" title="Notes to write as an asteroid belt">Belt</button>
         <button class="vg-autobtn" data-auto="nebula" aria-pressed="true" title="Unlinked notes as a nebula">Nebula</button>
@@ -324,7 +324,7 @@ function mountVaultGraph(root, DATA, opts) {
       <div class="vg-focusbar" hidden></div>
       <div class="vg-focusbar vg-pathbar" hidden></div>
       <div class="vg-vision" role="group" aria-label="Screen style" title="Screen style: standard, night vision, thermal or old screen">
-        <button class="vg-visbtn" data-vision="std" aria-pressed="true" title="Standard colours">STD</button><button class="vg-visbtn" data-vision="nv" aria-pressed="false" title="Night vision: green on dark">NV</button><button class="vg-visbtn" data-vision="thermal" aria-pressed="false" title="Thermal: where your dailies are active">THERMAL</button><button class="vg-visbtn" data-vision="crt" aria-pressed="false" title="Old screen: scan lines">CRT</button>
+        <button class="vg-visbtn" data-vision="std" aria-pressed="true" title="Standard colours">STD</button><button class="vg-visbtn" data-vision="nv" aria-pressed="false" title="Night vision: green on dark">NV</button><button class="vg-visbtn" data-vision="thermal" aria-pressed="false" title="Thermal: where your daily notes are active">THERMAL</button><button class="vg-visbtn" data-vision="crt" aria-pressed="false" title="Old screen: scan lines">CRT</button>
       </div>
       <section class="vg-lens" hidden aria-label="View"><header class="vg-lens-h"><b class="vg-lens-title"></b><span class="vg-muted vg-lens-sub"></span>
         <button class="vg-ibtn vg-lens-close" aria-label="Close" title="Close (Esc)">${icon("close")}</button></header><div class="vg-lens-body"></div></section>

@@ -21,6 +21,10 @@ const PROJECTS = [
   const tab = await openPage({ html: env.hqPage("") });
   const { fails, ok: check } = checks();
   const ev = js => tab.ev(js);
+  // Finished's period is set in one place: no other screen sets its own (30-today.js had a stale "period = 31")
+  const fs = require("fs"), path = require("path"), hqDir = path.join(env.ROOT, "src", "hq");
+  const setters = fs.readdirSync(hqDir).filter(f => f.endsWith(".js") && /^\s*period\s*=(?!=)/m.test(fs.readFileSync(path.join(hqDir, f), "utf8")));
+  check(setters.length === 1 && setters[0] === "50-past.js", `period is set only by Finished (50-past.js), not by: ${setters.join(", ")}`);
   try {
     if (!await tab.waitFor("window.vaultHQ ? 1 : 0", 30000)) throw new Error("HQ didn't mount");
     await tab.send("Emulation.setDeviceMetricsOverride", { width: 1500, height: 950, deviceScaleFactor: 1, mobile: false });

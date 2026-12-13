@@ -3,7 +3,7 @@
   const topicOf = text => (String(text).match(/^([^:.]{3,40}?)(?: \(personal\))?:\s/) || [])[1] || "";
   const weekly = items => group(items).map(([area, list]) => `${area || "Other"}\n${list.map(x => `- ${x.title}`).join("\n")}`).join("\n\n");
   const lastDays = n => Array.from({ length: n }, (_, i) => { const d = new Date(now()); d.setHours(12); d.setDate(d.getDate() - (n - 1 - i)); return VGRules.localDay(d); });
-  // Finished opens on two weeks; a month is one press away. (30-today.js still sets a month for the old calendar: this wins.)
+  // Finished opens on two weeks; a month is one press away.
   const PERIODS = [[14, "14 days"], [31, "Month"]];
   period = PERIODS[0][0];
   // one button a day. As bars (the front page's week): a taller bar is more done. As a strip (Finished): weekday, date and

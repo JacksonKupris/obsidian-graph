@@ -19,7 +19,6 @@
   const LAYOUTS = [["todo", "To do"], ["front", "Front page"]];
   const layoutName = k => (LAYOUTS.some(l => l[0] === k) ? k : "todo");
   let layout = layoutName(opts.layout);
-  period = 31;   // a month reads as a calendar
   function setLayout(k) { layout = layoutName(k); sel = null; if (opts.onLayout) opts.onLayout(k); render(); }
   const parts = () => ({ mine: todays().filter(inSystem), done: doneRows().filter(x => x.day === day()), pile: carried(), picks: suggestions() });
   const pickRows = p => p.picks.map(({ it, why }, n) => taskRow(it, { sub: why, first: !n && !p.quiet, action: api.hqFocus ? ["+ Today", () => choose(it, true)] : undefined }));
@@ -67,7 +66,9 @@
       b.setAttribute("aria-label", `${main[0]}: ${split(it.title)[0]}`); bar.append(b);
     }
     if (pick("Focus")) bar.append(button("Focus", pick("Focus")[2], { key: "lead|focus" }));
-    ["Not today", "Add to tomorrow's plan", "Someday", "Cancel task"].map(pick).filter(a => a && a !== main).slice(0, 3).forEach(([label, , go]) => bar.append(button(label, go, { link: true, key: `lead|${label}` })));
+    const links = ["Not today", "Add to tomorrow's plan", "Someday", "Cancel task"].map(pick).filter(a => a && a !== main).slice(0, 3).map(([label, , go]) => button(label, go, { link: true, key: `lead|${label}` }));
+    // on a phone the first stays in view and the rest wait behind More, so they take one line whatever the font
+    if (narrow() && links.length > 1) bar.append(links[0], fold("leadmore", "More", links.slice(1))); else bar.append(...links);
     return sheet([kick("Next task", node(`<small>${esc(reasonFor(it))}</small>`)), lead, bar], "vg-hq-lead");
   }
   // the suggestions to pick from: one reason line when they share it, each row with "+ Today"

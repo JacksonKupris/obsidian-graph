@@ -58,12 +58,12 @@
     dupes: { menu: "notes", name: "Duplicates", icon: "copy", hint: "Likely duplicate notes side by side, with the links each one has", render: lensDupes },
     blind: { menu: "notes", name: "Blind spots", icon: "eye", hint: "Notes you name but do not link, topics not mentioned lately, unlinked notes, and notes nothing links to", render: lensBlind },
     write: { menu: "notes", name: "Write these next", icon: "file", hint: "Links to notes that don't exist yet, and short notes many others rely on", render: lensWrite },
-    missing: { menu: "notes", name: "Missing from dailies", icon: "gap", hint: "Notes no standup or journal mentions, most-linked first", render: lensMissing },
+    missing: { menu: "notes", name: "Missing from daily notes", icon: "gap", hint: "Notes no standup or journal mentions, most-linked first", render: lensMissing },
     blast: { menu: "notes", name: "Blast radius", icon: "target", field: "Epidemiology", hint: "If a note is wrong, how far does the mistake travel, and where's the tipping point?", render: lensBlast },
     spof: { menu: "notes", name: "Single points of failure", icon: "anchor", field: "Reliability engineering", hint: "The notes that hold the vault together, and how it breaks when they go", render: lensSpof },
     attention: { menu: "topics", name: "Attention", icon: "star", field: "Ecology", hint: "How many topics your week really went to, and whether you're focused or spread", render: lensAttention },
-    river: { menu: "topics", name: "Topic river", icon: "waves", hint: "Your dailies' topics as a stream over time, and each month's top topics", render: lensRiver },
-    timeline: { menu: "topics", name: "Timeline", icon: "timeline", hint: `What your dailies talked about, week by week (${(DATA.timeline || { weeks: [] }).weeks.length} weeks)`, render: lensTimeline },
+    river: { menu: "topics", name: "Topic river", icon: "waves", hint: "Topics in your daily notes as a stream over time, and each month's top topics", render: lensRiver },
+    timeline: { menu: "topics", name: "Timeline", icon: "timeline", hint: `What your daily notes talked about, week by week (${(DATA.timeline || { weeks: [] }).weeks.length} weeks)`, render: lensTimeline },
     matrix: { menu: "topics", name: "Topic matrix", icon: "grid", hint: "Every pair of topics: links vs. co-mentions — red cells are gaps", render: lensMatrix },
     folders: { menu: "topics", name: "Folders vs topics", icon: "folder", hint: "Where folder structure disagrees with what notes are about", render: lensFolders },
     ring: { menu: "topics", name: "Folder ring", icon: "ring", hint: "Links between folders — thin chords are knowledge that doesn't connect", render: lensRing },
@@ -143,7 +143,7 @@
     const box = body.querySelector(".vg-mx-detail"); if (!box) return;
     const sugg = links.filter(l => VGRules.isSuggestion(l) && ((l.s.cluster === a && l.t.cluster === b) || (l.s.cluster === b && l.t.cluster === a)));
     const pr = (DATA.pairs || []).find(x => (x[0] === a && x[1] === b) || (x[0] === b && x[1] === a)) || [a, b, 0, 0];
-    box.innerHTML = `<div class="vg-card"><div class="vg-card-h"><span>${esc(clusterName(a))} ↔ ${esc(clusterName(b))}</span><span class="vg-muted vg-card-hint">${plural(pr[2], "link")} · ${pr[3]} co-mentions in your dailies</span></div>
+    box.innerHTML = `<div class="vg-card"><div class="vg-card-h"><span>${esc(clusterName(a))} ↔ ${esc(clusterName(b))}</span><span class="vg-muted vg-card-hint">${plural(pr[2], "link")} · ${pr[3]} co-mentions in your daily notes</span></div>
       <div class="vg-ins-actions vg-wrap"><button class="vg-btn" data-cl="${a},${b}">${icon("target", 14)} Show both topics</button>
       ${opts.writeNote ? `<button class="vg-btn" data-bridge="${a},${b}">${icon("bridge", 14)} Draft bridge</button>` : ""}</div>
       ${lensSec("Suggested links", sugg.map(l => `<div class="vg-sugg"><button class="vg-item" data-id="${esc(l.s.id)}"><span class="vg-item-main"><span>${esc(l.s.name)} ↔ ${esc(l.t.name)}</span><span class="vg-item-sub">${esc(l.why)}</span></span></button>
@@ -208,7 +208,7 @@
       }).join("") + `</tr>`).join("");
     const worst = (DATA.gaps || []).filter(g => clusterById[g.a] && clusterById[g.b] && g.comentions > 0).map(g => ({ a: g.a, b: g.b, l: g.links, m: g.comentions }));   // the analysis's own order, the same as the banner; a gap is talked about together, so no co-mentions, no gap
     return `<div class="vg-mx-wrap"><table class="vg-mx">${head}${rows}</table></div><div class="vg-mx-detail"></div>
-      ${DATA.engine ? `<p class="vg-muted vg-lens-note">Co-mentions need the analysis, which this vault doesn't have yet.</p>` : ""}<p class="vg-muted vg-lens-note">Cell = <b>links</b>/<small>co-mentions</small>. Red: one of the ${Object.keys(isGap).length / 2} listed gaps. Gap: named together in dailies unusually often for their links. Green: has links, not a listed gap. Plain: no links, not a listed gap. Click a cell for what to do about it.</p>${VGParts.more({ label: "Column key", body: `<p>${mxKey(cs)}</p>` })}
+      ${DATA.engine ? `<p class="vg-muted vg-lens-note">Co-mentions need the analysis, which this vault doesn't have yet.</p>` : ""}<p class="vg-muted vg-lens-note">Cell = <b>links</b>/<small>co-mentions</small>. Red: one of the ${Object.keys(isGap).length / 2} listed gaps. Gap: named together in daily notes unusually often for their links. Green: has links, not a listed gap. Plain: no links, not a listed gap. Click a cell for what to do about it.</p>${VGParts.more({ label: "Column key", body: `<p>${mxKey(cs)}</p>` })}
       ${lensSec("Gaps", worst.map(g => `<div class="vg-gaprow"><button class="vg-item" data-cl="${g.a},${g.b}"><span class="vg-dots"><span class="vg-dot" style="background:${colorOf(g.a)}"></span><span class="vg-dot" style="background:${colorOf(g.b)}"></span></span>
         <span class="vg-item-main"><span>${esc(clusterName(g.a))} ↔ ${esc(clusterName(g.b))}</span><span class="vg-item-sub">${VGShared.gapWhy({ comentions: g.m, links: g.l })}</span></span></button>
         ${opts.writeNote ? `<button class="vg-ibtn" data-bridge="${g.a},${g.b}" title="Draft a bridge note">${icon("bridge", 15)}</button>` : ""}</div>`), { count: null, first: 6, hint: VGShared.GAP_RANK })}`;
@@ -451,11 +451,11 @@
 
   // Notes no daily mentions. They feed none of Timeline, Topic river, Attention or Weather, so a note listed here is invisible to them.
   function lensMissing() {
-    if (DATA.dailies_used == null) return needsAnalysis("Finding notes missing from dailies") || emptyNext("No daily notes have been read yet.", "daily");
+    if (DATA.dailies_used == null) return needsAnalysis("Finding notes missing from daily notes") || emptyNext("No daily notes have been read yet.", "daily");
     const miss = VGRules.unmentioned(nodes);
     if (!miss.length) return emptyNext("Every note is mentioned in a standup or journal.", "lens:write", "lens:stale");
     return `<p class="vg-muted vg-lens-note">${miss.length} of ${nodes.filter(n => !special(n)).length} notes aren't mentioned in any of the ${DATA.dailies_used} daily notes read. Name one in the next standup or journal.</p>
-      ${lensSec("Not in any daily", miss.slice(0, 100).map(n => noteLine(n.id, `${plural(n.inlinks || 0, "link")} in`, opts.openNote ? actBtn("data-open", n.id, `${icon("open", 12)} Open`) : "")), { count: miss.length, word: "notes" })}`;
+      ${lensSec("Not in any daily note", miss.slice(0, 100).map(n => noteLine(n.id, `${plural(n.inlinks || 0, "link")} in`, opts.openNote ? actBtn("data-open", n.id, `${icon("open", 12)} Open`) : "")), { count: miss.length, word: "notes" })}`;
   }
 
   // 4. Standup follow-through: "Work Expected Tomorrow" against what the next standups say got done
@@ -581,7 +581,7 @@
     const islands = ns.filter(n => n.isolated).sort((a, b) => b.words - a.words);
     const deadEnds = ns.filter(n => !n.inlinks && (n.outlinks || 0) >= 3).sort((a, b) => b.outlinks - a.outlinks);
     const sec = (title, n, hint, rows, empty) => lensSec(title, rows, { count: n, hint, empty, word: "more" });
-    return sec(VGRules.LINK_WORDS.named, said.length, "Your dailies mention these by name without a link, so the graph can't see the connection.",
+    return sec(VGRules.LINK_WORDS.named, said.length, "Your daily notes mention these by name without a link, so the graph can't see the connection.",
         said.map(([id, k]) => `<div class="vg-sugg">${noteRow(id, VGRules.LINK_WORDS.namedIn(k))}${fixSlot(id, "unlinked-mentions")}</div>`), DATA.engine ? "This needs the analysis, which this vault doesn't have yet." : "Every mention is linked.") +
       sec("Topics not mentioned lately", quiet.length, `Topics of 5+ notes that no daily note has named in ${DATA.recent_days} days.`,
         quiet.map(x => topicLine(x.c.id, `${x.size} notes · newest edit ${x.age}d ago`)), "Every topic came up recently.") +
@@ -613,7 +613,7 @@
     impMax = null;
     return `<p class="vg-muted vg-lens-note">Notes two links from the ${plural(active.length, "note")} you've been in lately, which you haven't touched.</p>
       ${lensAbout(`The biologist Stuart Kauffman called it the <i>adjacent possible</i>: you can't jump to a far-off idea, but every idea you hold opens a ring of next ones.${DATA.has_usage ? " Lately means daily mentions or opens." : ""}`)}
-      ${lensSec("One step past where you are", edge.slice(0, 40).map(({ n, r }) => noteLine(n.id, `via ${[...r.via].slice(0, 2).map(v => esc(byId[v].name)).join(", ")} · reached from ${plural(r.from.size, "active note")}`, opts.openNote ? actBtn("data-open", n.id, `${icon("open", 12)} Open`) : "")), { count: edge.length, word: "notes", empty: "Nothing two steps out. Link a few more notes from your dailies." })}
+      ${lensSec("One step past where you are", edge.slice(0, 40).map(({ n, r }) => noteLine(n.id, `via ${[...r.via].slice(0, 2).map(v => esc(byId[v].name)).join(", ")} · reached from ${plural(r.from.size, "active note")}`, opts.openNote ? actBtn("data-open", n.id, `${icon("open", 12)} Open`) : "")), { count: edge.length, word: "notes", empty: "Nothing two steps out. Link a few more notes from your daily notes." })}
       ${lensSec("Unlinked topic pairs", far.map(([a, b, x, y]) => `<div class="vg-sugg"><button class="vg-item" data-cl="${a.id},${b.id}"><span class="vg-item-main"><span>${esc(x.name)} × ${esc(y.name)}</span>
         <span class="vg-item-sub">${esc(shortName(a.id))} × ${esc(shortName(b.id))}</span></span></button>${opts.writeNote ? `<span class="vg-sugg-acts"><button class="vg-btn vg-btn-sm" data-bridge="${a.id},${b.id}">${icon("bridge", 12)} Draft bridge</button></span>` : ""}</div>`), { count: null, hint: "Two central notes from topics that never link. Ask what one would say about the other.", empty: "Every topic already links to every other." })}
       <div class="vg-ins-actions"><button class="vg-btn" data-relens="adjacent">${icon("sparkles", 14)} Shuffle pairs</button></div>`;

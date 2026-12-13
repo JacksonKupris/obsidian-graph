@@ -52,11 +52,11 @@
     today() { if (!mapCache.subway) return null; const sum = l => l.stops.reduce((a, id) => a + (byId[id].recent || 0), 0), L = topBy(mapCache.subway.lines, sum);
       return L ? { text: `Busiest line: ${clusterName(L.c)} · ${sum(L)} mentions in daily notes, last 30 days`, label: "Show it", run: () => focusClusters([L.c]) } : null; } });
   scene("weather", { realGround: true, name: "Weather", icon: "cloud", menu: "see", hint: "Which topics are heating up (L, storms) or going quiet (H)",
-    toast: "Weather — L is a topic busier than usual in your dailies, H a quiet one; storms are this week's bursts, fronts join topics that come up together",
+    toast: "Weather — L is a topic busier than usual in your daily notes, H a quiet one; storms are this week's bursts, fronts join topics that come up together",
     layout: geo => weatherLayout(geo), draw: now => drawWeather(now),
     legend: item => item("<b style='color:#b91c1c'>L</b>", "busier than usual") + item("<b style='color:#1d4ed8'>H</b>", "quieter") + item("⛈", "burst this week") + item("<i class='vg-lg-line' style='border-color:#dc2626'></i>", "front = come up together"),
     today() { const t = mapCache.weather && topBy(mapCache.weather.tops, x => x.a);
-      return t && t.a > 0.35 ? { text: `${clusterName(t.c)} is ${t.ratio.toFixed(1)}× busier than usual in your dailies${t.storm ? " (storm this week)" : ""}`, label: mocOf[t.c] && opts.openNote ? "Open its map" : "Show topic",
+      return t && t.a > 0.35 ? { text: `${clusterName(t.c)} is ${t.ratio.toFixed(1)}× busier than usual in your daily notes${t.storm ? " (storm this week)" : ""}`, label: mocOf[t.c] && opts.openNote ? "Open its map" : "Show topic",
         run: () => mocOf[t.c] && opts.openNote ? opts.openNote(mocOf[t.c].id, false) : focusClusters([t.c]) } : null; } });
   scene("foodweb", { name: "Food web", icon: "leaf", menu: "notes", hint: "Which notes feed which; stale ones others rely on are endangered",
     // 3D is the library's layers in space. Levels come from the direction of the written links, through one converter
