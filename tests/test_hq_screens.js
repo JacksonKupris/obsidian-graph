@@ -47,7 +47,7 @@ const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open
         assert.strictEqual(await ev(`!!document.querySelector(".vg-hq-panel.is-open")`), false, `${where}: ${screen}: Escape did not close the panel`);
         assert.strictEqual(await ev(`document.activeElement.classList.contains("vg-hq-item")`), true, `${where}: ${screen}: closing the panel lost the keyboard`);
       }
-      for (const layout of ["list", "one", "board"]) {   // 2026-12-12: Day, Compact and By system merged into List
+      for (const layout of ["todo", "front"]) {   // 2026-12-12: List, Board and One at a time retired; To do and the Front page
         await ev(`window.vaultHQ.setScreen("today"); (() => { const s = document.querySelector(".vg-hq-picker"); s.value = "${layout}"; s.onchange(); })()`);
         assert.strictEqual(await ev(`document.querySelector(".vg-hq").dataset.layout`), layout, `${where}: the ${layout} layout did not apply`);
         assert((await ev(`document.querySelectorAll(".vg-hq-main .vg-hq-item").length`)) > 0, `${where}: ${layout} shows no work`);
@@ -55,7 +55,7 @@ const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open
         assert(wide <= 1, `${where}: ${layout} scrolls sideways by ${wide}px`);
         await shot(`hq-layout-${layout}-${where}`);
       }
-      await ev(`(() => { const s = document.querySelector(".vg-hq-picker"); s.value = "list"; s.onchange(); })()`);
+      await ev(`(() => { const s = document.querySelector(".vg-hq-picker"); s.value = "todo"; s.onchange(); })()`);
       // the day's standup is one press from Past, and the status bar's next step only names screens that exist
       await ev(`window.__log.length = 0; window.vaultHQ.setScreen("past")`);
       assert(await ev(`(() => { const b = [...document.querySelectorAll(".vg-hq-main button")].find(x => x.textContent === "Today's standup"); if (!b) return 0; b.click(); return 1; })()`), `${where}: no way to open today's standup`);
@@ -70,11 +70,15 @@ const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open
       assert(await tab.waitFor(`window.__log.some(x => x[0] === "focus" && x[1].length === 1) ? 1 : 0`, 4000), `${where}: + Today wrote nothing`);
       await ev(`document.querySelector(".vg-hq-toast [data-undo]").click()`);
       assert(await tab.waitFor(`window.__log.some(x => x[0] === "focus" && x[1].length === 0) ? 1 : 0`, 4000), `${where}: Undo did not take it off`);
-      // drag with a real mouse: a card from "To choose" onto "Today" on the board
+      // drag with a real mouse: a pick from Later onto Today
       if (!mobile) {
-        await ev(`window.__log.length = 0; (() => { const s = document.querySelector(".vg-hq-picker"); s.value = "board"; s.onchange(); })()`);
-        const spot = sel => ev(`(() => { const e = document.querySelector('${sel}'); e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return [r.left + 40, r.top + Math.min(20, r.height / 2)]; })()`);
-        const from = await spot(`[data-zone="choose"] .vg-hq-item .vg-hq-a`), to = await ev(`(() => { const r = document.querySelector('[data-zone="today"]').getBoundingClientRect(); return [r.left + 40, r.top + Math.min(20, r.height / 2)]; })()`);
+        // Today and Later are one screen apart on To do: a tall window shows both, so the mouse can go from one to the other
+        const [wasWide, wasTall] = await ev("[window.innerWidth, window.innerHeight]");
+        await tab.send("Emulation.setDeviceMetricsOverride", { width: wasWide, height: 1800, deviceScaleFactor: 1, mobile: false });
+        await ev(`window.__log.length = 0; document.querySelector(".vg-hq-host").style.height = "1800px"; window.vaultHQ.setScreen("today"); document.querySelector(".vg-hq-main").scrollTop = 0`); await sleep(200);
+        const spot = sel => ev(`(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return [r.left + 40, r.top + Math.min(20, r.height / 2)]; })()`);
+        const from = await spot(`.vg-hq-later .vg-hq-item .vg-hq-a`), to = await spot(`[data-zone="today"]`);
+        assert(from[1] > 0 && from[1] < 1800 && to[1] > 0, `Later's first pick (${from}) or Today (${to}) is off the screen`);
         const mouse = (type, [x, y], buttons) => tab.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: 1 });
         await mouse("mousePressed", from, 1);
         for (let i = 1; i <= 6; i++) await mouse("mouseMoved", [from[0] + (to[0] - from[0]) * i / 6, from[1] + (to[1] - from[1]) * i / 6], 1);
@@ -82,7 +86,8 @@ const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open
         await mouse("mouseReleased", to, 0);
         assert(await tab.waitFor(`window.__log.some(x => x[0] === "focus" && x[1].length === 1) ? 1 : 0`, 4000), "dropping on Today wrote nothing");
         assert.strictEqual(await ev(`!!document.querySelector(".vg-hq-ghost") || !!document.querySelector(".vg-hq-panel.is-open")`), false, "the drop left the card behind or opened the row");
-        await ev(`document.querySelector(".vg-hq-toast [data-undo]").click(); (() => { const s = document.querySelector(".vg-hq-picker"); s.value = "list"; s.onchange(); })()`);
+        await ev(`document.querySelector(".vg-hq-toast [data-undo]").click(); document.querySelector(".vg-hq-host").style.height = "300px"`);
+        await tab.send("Emulation.setDeviceMetricsOverride", { width: wasWide, height: wasTall, deviceScaleFactor: 1, mobile: false });
         await sleep(100);
         await ev(`window.__log.length = 0`);
       }

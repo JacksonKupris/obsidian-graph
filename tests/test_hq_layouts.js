@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // 2026-12-12: every To do layout wears the front page's design (top bar, cards, the same colours) and only arranges
-// To do differently; Projects and Finished look the same whichever layout is chosen. Day, Compact and By system were
-// the same list three times and now open as List. A wrapping row keeps its tick beside its words, and One at a time
-// shows a handful of actions with the rest behind More.
+// To do differently; Projects and Finished look the same whichever layout is chosen. A wrapping row keeps its tick
+// beside its words. Phase B (2026-12-12): To do and the Front page are the two layouts; List, Board, One at a time and
+// every older name open To do.
 const { openPage, sleep, checks, finish } = require("./kit");
 const env = require("./env");
 (async () => {
@@ -13,7 +13,7 @@ const env = require("./env");
   try {
     if (!await tab.waitFor("window.vaultHQ ? 1 : 0", 30000)) throw new Error("HQ didn't mount");
     await tab.send("Emulation.setDeviceMetricsOverride", { width: 1300, height: 900, deviceScaleFactor: 1, mobile: false });
-    for (const layout of ["front", "list", "board", "one"]) {
+    for (const layout of ["todo", "front"]) {
       await mount(layout); await sleep(250);
       const where = `${layout}:`;
       check(await ev(`document.querySelector(".vg-hq").classList.contains("is-front") && !!document.querySelector(".vg-hq").dataset.paper`), `${where} not the front page's design`);
@@ -27,18 +27,15 @@ const env = require("./env");
       }
       await ev(`window.vaultHQ.setScreen("today")`); await sleep(150);
     }
-    for (const old of ["day", "compact", "systems"]) {
+    for (const old of ["list", "board", "one", "day", "compact", "systems"]) {
       await mount(old); await sleep(200);
-      check(await ev(`document.querySelector(".vg-hq").dataset.layout === "list"`), `a saved "${old}" layout does not open as List`);
+      check(await ev(`document.querySelector(".vg-hq").dataset.layout === "todo"`), `a saved "${old}" layout does not open To do`);
     }
-    await mount("board"); await sleep(250);
-    check(await ev(`[...document.querySelectorAll('[data-zone="choose"] .vg-hq-item')].every(r => [...r.querySelectorAll(".vg-hq-btn")].some(b => b.textContent === "+ Today"))`), "Board: a row to choose from can only be dragged to Today");
+    await mount("todo"); await sleep(250);
+    check(await ev(`[...document.querySelectorAll('.vg-hq-later > .vg-hq-item')].length > 0 && [...document.querySelectorAll('.vg-hq-later > .vg-hq-item')].every(r => [...r.querySelectorAll(".vg-hq-btn")].some(b => b.textContent === "+ Today"))`), "To do: a pick under Later has no + Today");
     check(await ev(`!!document.querySelector(".vg-hq-needsbox > .vg-hq-kick .vg-hq-badge")`), "Needs you is not a card like the others");
-    await mount("one"); await sleep(250);
-    check(await ev(`document.querySelectorAll(".vg-hq-focus > .vg-hq-acts .vg-hq-btn").length <= 5`), "One at a time shows every action in a row");
-    check(await ev(`!!document.querySelector('.vg-hq-focus details [data-key="onemore"]') || !!document.querySelector('.vg-hq-focus summary[data-key="onemore"]')`), "One at a time has no More for the other actions");
-    check(await ev(`(() => { const s = document.querySelector(".vg-hq-picker"); return [...s.options].map(o => o.value).join() === "front,list,board,one"; })()`), "the layout menu lists something other than the four layouts");
+    check(await ev(`(() => { const s = document.querySelector(".vg-hq-picker"); return [...s.options].map(o => o.value).join() === "todo,front"; })()`), "the layout menu lists something other than To do and Front page");
   } catch (e) { fails.push("crashed: " + e.message); }
   await tab.close();
-  finish(fails, "every layout shares the front page's design; four layouts; ticks beside their words; One at a time keeps a handful of actions", "layouts");
+  finish(fails, "every layout shares the front page's design; To do and Front page; ticks beside their words; retired layouts open To do", "layouts");
 })();

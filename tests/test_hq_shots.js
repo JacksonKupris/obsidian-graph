@@ -39,7 +39,7 @@ const FILES = [
       for (const screen of SCREENS) {
         const name = `${w}-${screen}.png`;
         await ev(`(() => { window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { openNote: () => {}, openDaily: async () => {}, openStandup: async () => {}, hqFocus: async () => {}, hqMark: async () => {}, capture: async () => {}, setTaskStatus: async () => {}, setProjectNext: async () => {}, setProjectStatus: async () => {}, planLine: async () => {} },
-          layout: "front", paper: "night", mobile: ${w < 500}, now: new Date("2026-12-08T11:00") }); window.vaultHQ.setScreen(${JSON.stringify(screen)}); })()`);
+          layout: "todo", paper: "night", mobile: ${w < 500}, now: new Date("2026-12-08T11:00") }); window.vaultHQ.setScreen(${JSON.stringify(screen)}); })()`);
         await ev(`document.fonts.ready.then(() => 1)`); await sleep(500);
         check(await ev(`document.querySelectorAll(".vg-hq-main .vg-hq-item").length > 0`), `${name}: the screen has nothing on it`);
         check(await ev(`[...document.querySelectorAll(".vg-hq-front > .vg-hq-column")].every(c => c.childElementCount > 0)`), `${name}: an empty column`);

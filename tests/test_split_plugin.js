@@ -78,11 +78,11 @@ async function start(which, hqEnabled, data, running, own) {
     check(themed === 0, "with Vault HQ enabled, Vault Graph leaves Obsidian's colours to it");
     const first = await start("hq", true, { hqPalette: "midnight", hqLayout: "board" });
     check(first.plugin.settings.hqPalette === "midnight" && first.plugin.settings.hqLayout === "board", "Vault HQ's first start copies the theme and layout from Vault Graph");
-    check((await start("hq", true)).plugin.settings.hqLayout === "front", "a new Vault HQ opens as the front page");
+    check((await start("hq", true)).plugin.settings.hqLayout === "todo", "a new Vault HQ opens on To do");
     const upgraded = await start("hq", true, null, null, { hqLayout: "day" });
-    check(upgraded.plugin.settings.hqLayout === "front" && upgraded.plugin.settings.hqFrontShown === true, "upgrading shows the front page once");
-    const chose = await start("hq", true, null, null, { hqLayout: "day", hqFrontShown: true });
-    check(chose.plugin.settings.hqLayout === "day", "a layout picked after that is kept");
+    check(upgraded.plugin.settings.hqLayout === "todo" && upgraded.plugin.settings.hqTodoShown === true, "upgrading shows To do once");
+    const chose = await start("hq", true, null, null, { hqLayout: "front", hqTodoShown: true });
+    check(chose.plugin.settings.hqLayout === "front", "a layout picked after that is kept");
   } catch (e) { fails.push("crashed: " + String(e.stack).slice(0, 700)); }
   finish(fails, "Vault HQ and Vault Graph never do the same job at once", "split plugin");
 })();
