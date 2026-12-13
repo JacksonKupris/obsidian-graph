@@ -41,7 +41,7 @@ const HQ_TYPE = "vault-graph-hq";   // Vault HQ: the vault's home screen (src/hq
 const STATE_VIEWS = () => [VIEW_TYPE, LOCAL_TYPE, HQ_TYPE];
 const MARKER = "%% vault-graph:generated";   // regenerated notes keep everything above this line
 const DEFAULTS = {
-  hqLayout: "front",   // how Vault HQ arranges Today; the others are under Customise
+  hqLayout: "todo",   // how Vault HQ arranges Today; the Front page is under Customise
   dataPath: VGRules.files.data,               // written by the analysis
   dismissedPath: VGRules.files.dismissed,
   sharedPath: VGRules.files.shared,           // cosmos + saved views + review state, synced with the vault

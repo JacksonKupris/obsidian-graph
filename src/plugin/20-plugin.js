@@ -48,9 +48,9 @@ module.exports = class VaultGraphPlugin extends Plugin {
       saved = await this.readJson(`${this.app.vault.configDir}/plugins/jk-vault-graph/data.json`);
     }
     this.settings = Object.assign({}, DEFAULTS, saved);
-    // HQ now opens as the front page. Someone upgrading sees it once and can switch back; a copied or new setup keeps its own
-    if (own && own.hqFrontShown !== true) this.settings.hqLayout = "front";
-    this.settings.hqFrontShown = true;
+    // HQ now opens on To do (2026-12-12). Someone upgrading sees it once and can switch back; a copied or new setup keeps its own
+    if (own && own.hqTodoShown !== true) this.settings.hqLayout = "todo";
+    this.settings.hqTodoShown = true;
     await this.loadRules();   // before anything reads a folder name or threshold
     if (this.turnedOff) return;
     this.syncAppTheme();

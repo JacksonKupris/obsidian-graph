@@ -26,9 +26,10 @@ const OPTS = `api: (window.__log = [], { openNote: () => {}, hqFocus: async () =
     const more = await ev(`!!document.querySelector(".vg-hq-also .vg-hq-item, .vg-hq-leadrow")`);
     if (more) { await ev(`document.querySelector(".vg-hq-leadrow, .vg-hq-also .vg-hq-item").click()`); await sleep(200); check(await ev(`getComputedStyle(document.querySelector(".vg-hq-panel")).display !== "none"`), "pressing a task opened no panel"); await ev(`window.vaultHQ.setScreen("work")`); }
     await ev(`window.vaultHQ.setScreen("work")`); await sleep(200);
-    check(await ev(`[...document.querySelectorAll(".vg-hq-columns h2")].map(h => h.childNodes[1].textContent.trim()).join("|") === "Waiting on approval|In progress|Testing"`), "projects are not laid out by stage");
+    // one list by stage, in the order work moves, and a stage with nothing in it is not drawn
+    check(await ev(`(() => { const order = ["Waiting on approval", "In progress", "Testing"], got = [...document.querySelectorAll(".vg-hq-stage > .vg-hq-kick")].map(h => h.firstChild.textContent.trim()); return got.length > 0 && got.every((g, i) => order.includes(g) && (!i || order.indexOf(g) > order.indexOf(got[i - 1]))) && [...document.querySelectorAll(".vg-hq-stage")].every(s => s.querySelector(".vg-hq-item")); })()`), "projects are not one list by stage");
     await ev(`window.vaultHQ.setScreen("past")`); await sleep(200);
-    check(await ev(`document.querySelectorAll(".vg-hq-cal .vg-hq-link").length === 31 && !document.querySelector(".vg-hq-chart")`), "the past is not a month calendar");
+    check(await ev(`document.querySelectorAll(".vg-hq-strip .vg-hq-link").length === 14 && !document.querySelector(".vg-hq-chart, .vg-hq-cal")`), "the past is not a 14-day strip");
     await ev(`(() => { const s = [...document.querySelectorAll(".vg-hq-picker")].find(x => [...x.options || []].some(o => o.value === "night")); s.value = "night"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`); await sleep(200);
     check(await ev(`document.querySelector(".vg-hq").dataset.paper === "night" && window.__log.some(l => l[0] === "paper")`), "choosing a page colour did nothing");
     // Obsidian shows a tooltip from a listener on the document for any aria-label: a row must not reach it
@@ -63,9 +64,9 @@ const OPTS = `api: (window.__log = [], { openNote: () => {}, hqFocus: async () =
     check(await ev(`(() => { const m = document.querySelector(".vg-hq-main"); return m.scrollWidth - m.clientWidth <= 1; })()`), "opening the lists scrolls the phone sideways");
     await ev(`document.querySelector(".vg-hq-leadrow").click()`); await sleep(200);
     check(await ev(`document.querySelector(".vg-hq-col").inert === true`), "the keyboard can reach the page behind the panel");
-    await ev(`(() => { window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: {}, layout: "list" }); })()`); await sleep(150);
+    await ev(`(() => { window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: {}, layout: "todo" }); })()`); await sleep(150);
     // 2026-12-12: one design for every layout; only the arrangement of To do differs
-    check(await ev(`document.querySelector(".vg-hq").classList.contains("is-front") && !!document.querySelector(".vg-hq").dataset.paper && !document.querySelector(".vg-hq-front") && !!document.querySelector(".vg-hq-main .vg-hq-sheet")`), "another layout does not share the front page's design");
+    check(await ev(`document.querySelector(".vg-hq").classList.contains("is-front") && !!document.querySelector(".vg-hq").dataset.paper && document.querySelector(".vg-hq").dataset.layout === "todo" && !document.querySelector(".vg-hq-cards") && !!document.querySelector(".vg-hq-main .vg-hq-sheet")`), "To do does not share the front page's design");
     await ev(`(() => { window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { fetchText: async () => "<rss><channel></channel></rss>", openNote: () => {} }, layout: "front" }); window.vaultHQ.setScreen("today"); })()`); await sleep(200);
     check(await ev(`document.querySelectorAll(".vg-hq-front > .vg-hq-column").length === 2 && document.querySelectorAll(".vg-hq-cards > .vg-hq-sheet").length >= 2`), "the first task and the news are not side by side with the cards below");
     // a mount whose writes are logged, so "opening Review all changed nothing" can fail

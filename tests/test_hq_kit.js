@@ -21,7 +21,7 @@ for (const f of files.filter(x => /^[345]0-/.test(x))) {
 }
 
 // Today's layouts are a written list too, and every choice a person can make sits under "Customise".
-const LAYOUTS = ["front", "list", "board", "one"];   // 2026-12-07: asked for ("I like the customization options"); front 2026-12-08: the approved preview ("Ship it"); 2026-12-12: Day, Compact and By system merged into List (Jackson: "repetitive or unpolished")
+const LAYOUTS = ["todo", "front"];   // 2026-12-07: asked for ("I like the customization options"); front 2026-12-08: the approved preview ("Ship it"); 2026-12-12: Day, Compact and By system merged into List (Jackson: "repetitive or unpolished"); 2026-12-12 Phase B: To do replaces List, Board and One at a time, Front page kept ("maybe front page but im open if something better is made")
 assert.deepStrictEqual([...read("30-today.js").match(/const LAYOUTS = \[(.*?)\];/)[1].matchAll(/\["(\w+)",/g)].map(m => m[1]), LAYOUTS, "a layout is added only when asked for, here and in 30-today.js together");
 for (const f of files.filter(x => !["10-kit.js", "60-theme.js"].includes(x))) assert(!/\bpicker\(/.test(read(f)), `src/hq/${f}: a setting goes under Customise (customise() in 60-theme.js)`);
 
