@@ -84,7 +84,7 @@ module.exports = class VaultGraphPlugin extends Plugin {
       this.addCommand({ id: "gaps-report", name: "Write the Gaps & Bridges report", callback: () => this.writeGapsReport() });
       this.addCommand({ id: "map-report", name: "Write the map alignment report", callback: () => this.writeMapReport() });
       this.addCommand({ id: "state-note", name: "Write the State of the vault note", callback: () => this.writeStateNote() });
-      this.addCommand({ id: "self-test", name: "Run self-test (every view, in the background; writes a report to the reports folder)", callback: () => this.selfTest(false) });
+      this.addCommand({ id: "self-test", name: "Run self-test (writes a report to the reports folder)", callback: () => this.selfTest(false) });
       this.addCommand({ id: "state-snapshots", name: "Add map snapshots to the latest State of the vault note", callback: () => this.stateSnapshots() });
     }
     if (this.servesHQ) {
@@ -101,7 +101,7 @@ module.exports = class VaultGraphPlugin extends Plugin {
       this.addCommand({ id: "cancel-task", name: "Cancel task on this line", editorCheckCallback: (checking, editor) => cancelAt(editor, checking) });
       this.registerEvent(this.app.workspace.on("editor-menu", (menu, editor) => { if (cancelAt(editor, true)) menu.addItem(i => i.setTitle("Cancel task").setIcon("x").onClick(() => cancelAt(editor))); }));
       this.addCommand({ id: "capture-note", name: "Capture a note", callback: captureFrom("note") });
-      this.addCommand({ id: "hq-palette", name: "Find or do anything (HQ)", callback: async () => { const leaf = await this.openHQ(); if (leaf.view.handle) leaf.view.handle.palette(); } });
+      this.addCommand({ id: "hq-palette", name: "Search HQ", callback: async () => { const leaf = await this.openHQ(); if (leaf.view.handle) leaf.view.handle.palette(); } });
       this.addRibbonIcon("layout-dashboard", "Open Vault HQ", () => this.openHQ());
       this.app.workspace.onLayoutReady(() => { if (this.settings.hqAtStart !== false) this.openHQ().then(() => setTimeout(() => { this.oneHQ(); [HQ_TYPE, VIEW_TYPE].flatMap(t => this.app.workspace.getLeavesOfType(t)).forEach(l => l.updateHeader && l.updateHeader()); }, 1500)).catch(e => console.error("Vault Graph: HQ didn't open", e));   // HQ is the home screen. After a plugin update the old tab reconnects a moment after this opens a new one, so look again
         setTimeout(() => this.recall("warm", 1).catch(() => {}), 8000); });   // read the notes and build search's index once things are quiet, so the first real search is instant
@@ -133,7 +133,7 @@ module.exports = class VaultGraphPlugin extends Plugin {
       this.addCommand({ id: "open-local", name: "Open local graph (follows the active note)", callback: () => this.openLocal() });
     }
     if (this.servesGraph) this.addCommand({
-      id: "refresh", name: "Re-analyse now (normally automatic)",
+      id: "refresh", name: "Re-analyse now",
       checkCallback: checking => { if (!Platform.isDesktopApp) return false; if (!checking) this.refresh(); return true; },
     });
     // the gardener (or Obsidian Sync) rewriting the data file updates open views

@@ -58,7 +58,7 @@
     const ideas = () => ideasBox.replaceChildren(...[true, true, true, false, false, false].map((dark, n) => {
       const set = VGShared.suggestPalette(Math.floor(Math.random() * 4294967296), dark, baseHue === null ? undefined : baseHue);
       const b = button("", () => { cols = set.slice(); fill(); preview(); }, { key: `idea|${n}` });
-      b.setAttribute("aria-label", `Idea ${n + 1}, ${dark ? "dark" : "light"}`); b.dataset.colourIdea = "";
+      b.setAttribute("aria-label", `Colour set ${n + 1}, ${dark ? "dark" : "light"}`); b.dataset.colourIdea = "";
       for (const i of [0, 1, 3, 7]) { const s = node('<i></i>'); s.style.setProperty("--c", set[i]); b.append(s); }
       return b;
     }));

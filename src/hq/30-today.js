@@ -54,11 +54,11 @@
   const kick = (text, extra) => { const k = heading(text); k.classList.add("vg-hq-kick"); if (extra) k.append(extra); return k; };
   const weight = it => (it.urgent ? 8 : 0) - (MACHINE.test(it.title) ? 10 : 0) + SIGNALS.reduce((n, s) => n + (s[0].test(it.title) ? s[1] : 0), 0);
   const firstOf = mine => mine.find(isChosen) || [...mine].sort((a, b) => weight(b) - weight(a))[0];
-  const reasonFor = it => (isChosen(it) ? "you chose it" : it.urgent ? "marked urgent" : (SIGNALS.find(s => s[0].test(it.title)) || [])[2] || (it.kind === "task" ? "top of today's list" : "suggested"));
+  const reasonFor = it => (isChosen(it) ? "chosen for today" : it.urgent ? "marked urgent" : (SIGNALS.find(s => s[0].test(it.title)) || [])[2] || (it.kind === "task" ? "first on today's list" : "from Later"));
   const oneWhy = picks => (picks.every(x => x.why === picks[0].why) ? picks[0].why : "");
   function leadSheet(it, p) {
     if (!it) return sheet([kick(NAME.today), empty("Nothing left on today's list. ", ["Add a task", openAdd])], "vg-hq-lead");
-    const all = actionsFor(it).filter(a => a[0] !== "Do this first"), lead = row(it, { chip: true }), bar = node('<div class="vg-hq-acts"></div>');
+    const all = actionsFor(it).filter(a => a[0] !== "Move to top"), lead = row(it, { chip: true }), bar = node('<div class="vg-hq-acts"></div>');
     lead.classList.add("vg-hq-leadrow");
     const pick = label => all.find(a => a[0] === label);
     const main = tickFor(it) ? all[0] : pick("Do today") || all[0];
@@ -68,7 +68,7 @@
     }
     if (pick("Focus")) bar.append(button("Focus", pick("Focus")[2], { key: "lead|focus" }));
     ["Not today", "Add to tomorrow's plan", "Someday", "Cancel task"].map(pick).filter(a => a && a !== main).slice(0, 3).forEach(([label, , go]) => bar.append(button(label, go, { link: true, key: `lead|${label}` })));
-    return sheet([kick("Do this first", node(`<small>${esc(reasonFor(it))}</small>`)), lead, bar], "vg-hq-lead");
+    return sheet([kick("Next task", node(`<small>${esc(reasonFor(it))}</small>`)), lead, bar], "vg-hq-lead");
   }
   // the suggestions to pick from: one reason line when they share it, each row with "+ Today"
   const pickList = picks => [...(oneWhy(picks) ? [node(`<p class="vg-hq-rest">${esc(oneWhy(picks))}</p>`)] : []), ...pickRows({ picks: oneWhy(picks) ? picks.map(x => ({ ...x, why: "" })) : picks, quiet: true })];
@@ -77,7 +77,7 @@
   function belowCards(p, picks) {
     const side = sideLists(), cards = node('<div class="vg-hq-cards"></div>');
     cards.append(...[
-      (picks.length || p.pile.length) && sheet([...(picks.length ? [cardHead("+", "plain", "Pick for today", picks.length, reviewPicks(picks, "Pick for today")), ...pickList(picks)] : [kick("Backlog")]), ...pileParts(p.pile)], "vg-hq-planbox"),
+      (picks.length || p.pile.length) && sheet([...(picks.length ? [cardHead("+", "plain", "Later", picks.length, reviewPicks(picks, "Later")), ...pickList(picks)] : [kick("Older tasks")]), ...pileParts(p.pile)], "vg-hq-planbox"),
       side.needs && sheet(side.needs, "vg-hq-needsbox"), side.length && sheet(side, "vg-hq-waitbox")].filter(Boolean));
     return cards;
   }
@@ -99,7 +99,7 @@
     },
     front: p => {
       const { lead, rest, picks } = firstAndRest(p);
-      const also = rest.length ? [cardHead("→", "plain", "Also today", rest.length), ...rest.map(it => orderable(taskRow(it, { chip: true }), it)), add()] : [node('<p class="vg-hq-rest">Nothing else today.</p>'), add()];
+      const also = rest.length ? [cardHead("→", "plain", "Today", rest.length), ...rest.map(it => orderable(taskRow(it, { chip: true }), it)), add()] : [node('<p class="vg-hq-rest">Nothing else today.</p>'), add()];
       const grid = node('<div class="vg-hq-front"></div>');
       grid.append(columnOf(leadSheet(lead, p), place("today", [sheet(also, "vg-hq-also")]), weekSheet()), columnOf(newsSheet()));
       if (!grid.lastElementChild.childElementCount) grid.lastElementChild.remove();
@@ -112,9 +112,9 @@
     return left > 0 ? meter((h - 9) / 8, `${Math.floor(left / 60)}h ${left % 60}m of the workday left`) : null;
   }
   SCREEN.today = main => {
-    const p = parts(), hour = now().getHours();
+    const p = parts();
     const front = true, date = now().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-    main.append(title(hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening", front ? [date, ...(p.done.length ? [`${p.done.length} done today`] : []), ...(p.mine.length ? [`${p.mine.length} to go`] : [])].join(" · ") :`${date} · ${plural(p.done.length, "thing")} done so far`));
+    main.append(title(NAME.today, front ? [date, ...(p.done.length ? [`${p.done.length} done today`] : []), ...(p.mine.length ? [`${p.mine.length} to go`] : [])].join(" · ") :`${date} · ${plural(p.done.length, "thing")} done so far`));
     if (front) {
       const w = weatherCard(), sub = main.lastElementChild.querySelector("p");
       if (w) sub.append(w);   // its " · " is drawn by hq.css, so a wrapped line never ends in a stray dot
@@ -122,7 +122,7 @@
     }
     if (front) {
       const bar = dayTools();
-      if (p.done.length) bar.append(button("See what's done", () => { routine = true; dayOnly = day(); setScreen("past"); }, { link: true, key: "donetoday" }));
+      if (p.done.length) bar.append(button("Show what's done", () => { routine = true; dayOnly = day(); setScreen("past"); }, { link: true, key: "donetoday" }));
       main.append(bar);
     }
     main.append(...DRAW[layout](p));
@@ -155,7 +155,7 @@
   // the notes you had open last, each one press away; head draws the heading (a card's or a plain one)
   function jumpBackIn(head) {
     const recent = api.openNote ? DATA.hq.recent || [] : [];
-    return recent.length ? [head("Jump back in"), ...recent.map(n => button(n.title, () => api.openNote(n.path), { link: true, key: `recent|${n.path}` }))] : [];
+    return recent.length ? [head("Recently opened"), ...recent.map(n => button(n.title, () => api.openNote(n.path), { link: true, key: `recent|${n.path}` }))] : [];
   }
   // everything only you can decide, grouped by what you do with it; null when there is nothing
   function needsParts() {
@@ -174,7 +174,7 @@
       // a series counts once: its older copies are folded away under their own number
       const once = list => new Set(list.map(it => it.title.replace(/\s*\d{4}-\d{2}-\d{2}$/, ""))).size;
       const groups = DO.map(([label, is]) => [label, needs.filter(is)]).filter(([, list]) => list.length);
-      return [cardHead("!", "warn", "Needs you", groups.reduce((n, [, list]) => n + once(list), 0)), ...groups.map(([label, list]) => fold("needs|" + label, `${label} (${once(list)})`, rows(list)))];
+      return [cardHead("!", "warn", "To review", groups.reduce((n, [, list]) => n + once(list), 0)), ...groups.map(([label, list]) => fold("needs|" + label, `${label} (${once(list)})`, rows(list)))];
     }
     return null;
   }

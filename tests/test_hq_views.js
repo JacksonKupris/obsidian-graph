@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The views pass: names not file paths, one word per action, "Needs you" split by what to do, project cards that say
+// The views pass: names not file paths, one word per action, "To review" split by what to do, project cards that say
 // the system and the next step, and the accent colour kept for things you press.
 const { openPage, sleep, checks, finish } = require("./kit");
 const env = require("./env");
@@ -30,8 +30,8 @@ const FILES = [
     await sleep(150);
     const today = await text();
     check(/Setup Commands/.test(today) && !/\/home\//.test(today), "a task shows a file path instead of the note's name");
-    check(/Drafts to accept \(1\)/.test(today) && /Notes to file \(1\)/.test(today), "Needs you does not say what to do with each");
-    check(/Pick for today/.test(today) && !/Plan today/.test(today), "two kinds of planning share a word");
+    check(/Drafts to accept \(1\)/.test(today) && /Notes to file \(1\)/.test(today), "To review does not say what to do with each");
+    check(/Later/.test(today) && !/Pick for today|Plan today/.test(today), "the list to pick from is not called Later on this layout too");
     check(/Add as task/.test(today) && !/Read later/.test(today), "Read later adds a task but does not say so");
     check(!/Set aside/.test(today), "Set aside and Someday are the same thing under two names");
     check(await ev(`(() => { const h = document.querySelector(".vg-hq-also .vg-hq-kick"), b = document.querySelector(".vg-hq-lead .vg-hq-btn.is-primary, .vg-hq-lead .vg-hq-acts button"); return !!h && !!b && getComputedStyle(h).color !== getComputedStyle(b).backgroundColor; })()`), "a heading wears the colour of the main button");
@@ -67,5 +67,5 @@ const FILES = [
     check(await ev(`(() => { const l = document.querySelector(".vg-hq-daylist"), s = document.querySelector(".vg-hq-pastside"); return !!l && (!s || l.getBoundingClientRect().top < s.getBoundingClientRect().top); })()`), "on a phone the pressed day's list sits below the older cards");
   } catch (e) { fails.push("crashed: " + e.message); }
   await tab.close();
-  finish(fails, "the views: names not paths, one word per action, Needs you by action, cards that name their system", "views");
+  finish(fails, "the views: names not paths, one word per action, To review by action, cards that name their system", "views");
 })();

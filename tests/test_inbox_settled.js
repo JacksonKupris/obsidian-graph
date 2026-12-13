@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// An inbox note that a decision note links to, or that is marked done, is not waiting on the person: it stays out of Needs you.
+// An inbox note that a decision note links to, or that is marked done, is not waiting on the person: it stays out of To review.
 // A note with nothing settled about it still shows.
 const assert = require("assert"), env = require("./env"), build = require("../build");
 const VGRules = new Function(`${build.rulesSource(env.rules)}; return VGRules;`)();   // the vault's rules, so the Inbox folder and decision type are known
@@ -20,4 +20,4 @@ assert.ok(list.includes("Inbox/Draft Plan 2026-11-05.md"), `a draft is still wai
 assert.ok(!list.includes("Inbox/Decided Plan 2026-11-02.md"), `a note a decision links to is settled: ${JSON.stringify(list)}`);
 assert.ok(!list.includes("Inbox/Done Plan 2026-11-03.md"), `a note marked done is settled: ${JSON.stringify(list)}`);
 assert.ok(!list.includes("Inbox/Shipped Plan 2026-11-04.md"), `a note marked shipped is settled: ${JSON.stringify(list)}`);
-console.log("ok - settled inbox notes stay out of Needs you");
+console.log("ok - settled inbox notes stay out of To review");

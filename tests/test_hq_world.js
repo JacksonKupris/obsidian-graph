@@ -39,7 +39,7 @@ const OPTS = `api: (window.__asked = [], window.__tasks = [], window.__world = n
     await ev(`window.__tasks.length = 0; window.vaultHQ.update(null)`); await sleep(100);
     check(await ev(`window.__asked.filter(u => u.includes("hnrss")).length === 1`), "a redraw fetched the feed again");
     await ev(`[...document.querySelectorAll(".vg-hq-news .vg-hq-item")].find(x => x.textContent.includes("Quiet one")).click()`); await sleep(200);
-    check(await ev(`(() => { const t = document.querySelector(".vg-hq-panel").textContent; return t.includes("The summary") && t.includes("Read it on the site") && t.includes("Add as task"); })()`), "pressing a headline did not open its summary and actions");
+    check(await ev(`(() => { const t = document.querySelector(".vg-hq-panel").textContent; return t.includes("The summary") && t.includes("Open article") && t.includes("Add as task"); })()`), "pressing a headline did not open its summary and actions");
     await ev(`[...document.querySelectorAll(".vg-hq-panel button")].find(b => b.textContent === "Add as task").click()`); await sleep(100);
     check(await ev(`window.__tasks.length === 1 && window.__tasks[0].startsWith("Read: Quiet one") && !window.__tasks[0].includes("http")`), "reading was not added as a task without a raw address");
     await ev(`window.vaultHQ.setScreen("work"); window.vaultHQ.setScreen("today")`);

@@ -281,7 +281,7 @@
     });
     cos.arranged = 2; trails.clear(); noteTrails.clear();
     cosmosCapture(); persistSoon(); kick();
-    if (announce) toast("Bodies arranged: co-orbital rings 120° apart at golden-ratio spacing, the black hole on a diving ellipse");
+    if (announce) toast("Bodies arranged");
   }
   function stepBodies(dt) {
     const held = drag && drag.body;
@@ -766,7 +766,7 @@
         <button class="vg-ibtn vg-ins-close" aria-label="Close" title="Close (Esc)">${icon("close")}</button></div>
       <h2 class="vg-ins-title">${esc(bodyName(b))}</h2><div class="vg-muted vg-ins-path">${esc(BODY[b.type].hint)}</div>
       ${hp != null ? `${VGParts.cards([{ value: got.length, label: "in orbit" }, { value: `${hp}%`, label: "healthy" }, { value: got.filter(i => inMoc(i) === false).length, label: "not in a map" }], { small: true })}<div class="vg-muted vg-lens-note">Healthy averages three things across its notes: being on a map, having at least two links, and being edited recently.</div>` : ""}
-      <div class="vg-ins-actions vg-wrap"><button class="vg-btn" data-b="light">${icon("target", 14)} Light up</button><button class="vg-btn vg-btn-ghost" data-b="del">Remove body</button></div>
+      <div class="vg-ins-actions vg-wrap"><button class="vg-btn" data-b="light">${icon("target", 14)} Highlight</button><button class="vg-btn vg-btn-ghost" data-b="del">Remove body</button></div>
       ${VGParts.more({ label: "Settings and orbit", open: unfolded || !got.length, body: `
       <div class="vg-field"><span class="vg-flabel">Name</span><input class="vg-input" data-b="name" value="${esc(b.name || "")}" placeholder="${esc(bodyName(b))}"></div>
       ${cfg}

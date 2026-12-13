@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The 2026-12-10 persona proposals, built 2026-12-12.
 // Projects: one card leads with the thing to unblock (the most recently moved project that waits or has no next step),
-// documents are not live projects, and a waiting row says who it waits on.
+// documents are not open projects, and a waiting row says who it waits on.
 // Finished: a long day shows a handful and folds the rest, one line of work is grouped with its latest result first,
 // "A year ago, All n" lists that date instead of a year of days, Copy standup defaults to since the last standup, and
 // the arrow keys move through the day strip (a day, or a row of 14). The controls under the title sit on one row.
@@ -40,10 +40,10 @@ const PROJECTS = [
     const text = sel => ev(`document.querySelector(${JSON.stringify(sel)})?.textContent || ""`);
 
     // ---- Projects
-    check(!/User Stories - Inventory|User Stories — Inventory/.test(await text(".vg-hq-main")), "Projects: a collection of user stories is listed as a live project");
-    check(/^3 live projects/.test(await text(".vg-hq-title p")), `Projects: the count includes a document: ${await text(".vg-hq-title p")}`);
+    check(!/User Stories - Inventory|User Stories — Inventory/.test(await text(".vg-hq-main")), "Projects: a collection of user stories is listed as an open project");
+    check(/^3 open projects/.test(await text(".vg-hq-title p")), `Projects: the count includes a document: ${await text(".vg-hq-title p")}`);
     const lead = await text(".vg-hq-unblock");
-    check(/Unblock first/.test(lead) && /Move the tunnel/.test(lead), `Projects: no lead card for the most recently moved blocked project: "${lead.slice(0, 120)}"`);
+    check(/Blocked/.test(lead) && /Move the tunnel/.test(lead), `Projects: no lead card for the most recently moved blocked project: "${lead.slice(0, 120)}"`);
     check(await ev(`document.querySelector(".vg-hq-unblock .vg-hq-acts .vg-hq-btn")?.textContent === "Write next step"`), "Projects: the lead card's action is not the one that unblocks it");
     check(await ev(`document.querySelectorAll(".vg-hq-unblock").length === 1 && !!document.querySelector(".vg-hq-unblock ~ .vg-hq-stage")`), "Projects: the lead item is not above the stages");
     check(/Waiting on Brian/.test(await text('.vg-hq-stage[data-stage="approval"]')), "Projects: a waiting row does not say who it waits on");

@@ -93,7 +93,7 @@
     const earlier = onThisDay(), top = node('<div class="vg-hq-pasttop"><div></div><div class="vg-hq-pastside"></div></div>'), column = top.firstElementChild;
     if (earlier) top.lastElementChild.append(earlier); else { top.lastElementChild.remove(); top.classList.add("is-alone"); }
     // what the strip and the list show (how many days, routine or not) sits with them, not with the controls under the title
-    column.append(tools(filters(PERIODS.map(([n, label]) => [label, period === n, () => { period = n; render(); }])), button("Show routine", () => { routine = !routine; render(); }, { on: routine, link: true, key: "routine" })), chartNote(`Each day shows how many you finished; press one to list it${narrow() ? "" : ", or use the arrow keys"}.`), strip);
+    column.append(tools(filters(PERIODS.map(([n, label]) => [label, period === n, () => { period = n; render(); }])), button("Show routine", () => { routine = !routine; render(); }, { on: routine, link: true, key: "routine" })), chartNote(`Each day shows how many tasks were finished; press one to list them${narrow() ? "" : ", or use the arrow keys"}.`), strip);
     column.append(items.length ? daySection(listed, items) : listed ? empty(`Nothing finished on ${longDate(listed)}. `, ["Show the latest day", () => { dayOnly = ""; render(); }]) : empty("Nothing finished in this time. ", period < 31 ? ["Look back a month", () => { period = 31; render(); }] : [`Go to ${NAME.today}`, () => setScreen("today")]));
     main.append(top);
   };

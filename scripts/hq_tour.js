@@ -26,7 +26,7 @@ const OPTS = `api: ${API}, layout: ${JSON.stringify(layout)}, paper: ${JSON.stri
 const OPENED = [
   ["panel-task", `document.querySelector(".vg-hq-also .vg-hq-item, .vg-hq-leadrow")?.click()`],
   ["panel-news", `document.querySelector(".vg-hq-news .vg-hq-item")?.click()`],
-  ["dialog-focus", `press("Focus")`], ["dialog-plan", `press("Plan my day")`], ["dialog-wrap", `press("Wrap up")`],
+  ["dialog-focus", `press("Focus")`], ["dialog-plan", `press("Plan my day")`], ["dialog-wrap", `press("End of day")`],
   ["dialog-feeds", `press("Choose feeds")`], ["dialog-weather", `document.querySelector(".vg-hq-weather")?.click()`],
   ["menu-customise", `document.querySelectorAll(".vg-hq-custom").forEach(d => { d.open = true; })`],
   ["menu-search", `(() => { const s = document.querySelector(".vg-hq-search"); s.focus(); s.value = "a"; s.dispatchEvent(new Event("input")); })()`],

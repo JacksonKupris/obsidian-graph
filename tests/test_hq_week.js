@@ -20,7 +20,7 @@ const FILES = [
       window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { openNote: () => {}, hqFocus: async () => {}, hqMark: async () => {}, capture: async () => {}, setTaskStatus: async () => true }, layout: "front", paper: "night", now: new Date("2026-12-08T11:00") }); window.vaultHQ.setScreen("today"); })()`);
     await sleep(400);
     check(await ev(`document.querySelectorAll(".vg-hq-week .vg-hq-chart button").length === 7`), "the week section does not show seven days");
-    check(await ev(`/usual weekday is [0-9]+/.test((document.querySelector(".vg-hq-week .vg-hq-rest") || {}).textContent || "")`), "the week section does not say what a usual weekday is");
+    check(await ev(`/Weekday average over the last 4 weeks: [0-9]+/.test((document.querySelector(".vg-hq-week .vg-hq-rest") || {}).textContent || "")`), "the week section does not give the weekday average");
     check(await ev(`(document.querySelector(".vg-hq-week .vg-hq-kick") || { textContent: "" }).textContent.includes("2 today")`), "the section does not count today's two");
     const counts = await ev(`[...document.querySelectorAll(".vg-hq-week .vg-hq-chart button")].map(b => +b.querySelector("small").textContent)`);
     check(JSON.stringify(counts) === JSON.stringify([0, 1, 0, 0, 0, 3, 2]), `the bars show ${JSON.stringify(counts)}, not the days' real counts`);
@@ -30,5 +30,5 @@ const FILES = [
     check(await ev(`(document.querySelector(".vg-hq-daylist .vg-hq-h2 small") || { textContent: "" }).textContent.trim() === "3"`), "the day opened on Finished does not list the three the bar showed");
   } catch (e) { fails.push("crashed: " + e.message); }
   await tab.close();
-  finish(fails, "Done this week: seven bars with real counts, a usual weekday, and each bar opens its day", "week");
+  finish(fails, "Done this week: seven bars with real counts, the weekday average, and each bar opens its day", "week");
 })();

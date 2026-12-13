@@ -96,7 +96,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
     }
     await ev(`(() => { const s = document.querySelector(".vg-hq-picker"); s.value = "todo"; s.onchange(); })()`);
 
-    // Jump back in opens the note itself, and an approval says how long and offers the request
+    // Recently opened opens the note itself, and an approval says how long and offers the request
     await ev(`window.vaultHQ.setScreen("today"); DATA.hq.recent = [{ path: "Notes/Printer Fault.md", title: "Printer Fault" }]; window.vaultHQ.update(DATA)`);
     check(await ev(`(() => { const b = [...document.querySelectorAll(".vg-hq-recent button, .vg-hq-waitbox button, .vg-hq-panel button")].find(x => x.textContent === "Printer Fault"); if (!b) return false; window.__log && (window.__log.length = 0); b.click(); return true; })()`), "no Jump back in list");
     check(await ev(`!!window.__log && window.__log.some(x => x[0] === "open" && x[1] === "Notes/Printer Fault.md")`), "a recent note does not open in one press");

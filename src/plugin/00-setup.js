@@ -55,7 +55,7 @@ const RULE_FIELDS = [
   [["folders", "people"], "People folder", "One note per person"],
   [["folders", "archive"], "Archive folder", "Where Archive moves a note (it keeps its folder inside)"],
   [["folders", "reports"], "Reports folder", "Self-tests and other reports"],
-  [["stale_days"], "Days until stale", "A note not edited for this long asks whether it's still current"],
+  [["stale_days"], "Days until stale", "Notes not edited for this many days are listed for review"],
 ];
 // Always live: links, tasks, tags, maps, new and deleted notes merge in at once (liveMerge); the slower parts
 // (topics, gaps, influence) are re-analysed in the background after this many seconds without an edit (desktop).

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// 2026-12-12 layout overhaul, Phase B: To do is the default screen. One reading column (Do this first, Today, Needs you,
-// Later) with the week chart, the news and Jump back in beside it; on a phone the side column falls below. Waiting on
+// 2026-12-12 layout overhaul, Phase B: To do is the default screen. One reading column (Next task, Today, To review,
+// Later) with the week chart, the news and Recently opened beside it; on a phone the side column falls below. Waiting on
 // approval lives on Projects, not here. List, Board and One at a time are retired: a saved one opens To do, and the
 // Customise picker offers only To do and Front page.
 const { openPage, sleep, checks, finish } = require("./kit");
@@ -30,16 +30,16 @@ const API = `{ openNote: () => {}, hqFocus: async () => {}, hqMark: async () => 
     check(await ev(`document.querySelector(".vg-hq").dataset.layout`) === "todo", `with nothing saved the layout is "${await ev(`document.querySelector(".vg-hq").dataset.layout`)}", not To do`);
     check(await ev(`document.querySelectorAll(".vg-hq-front > .vg-hq-column").length`) === 2, "To do is not two columns");
     const main = await sections(1);
-    check(JSON.stringify(main) === JSON.stringify(["Do this first", "Today", "Needs you", "Later"]), `the reading column is ${JSON.stringify(main)}, not Do this first, Today, Needs you, Later`);
-    check(await ev(`document.querySelectorAll(".vg-hq-main .vg-hq-lead").length === 1 && !!document.querySelector(".vg-hq-front > .vg-hq-column:first-child > .vg-hq-lead")`), "Do this first is not the one lead block at the top of the reading column");
+    check(JSON.stringify(main) === JSON.stringify(["Next task", "Today", "To review", "Later"]), `the reading column is ${JSON.stringify(main)}, not Next task, Today, To review, Later`);
+    check(await ev(`document.querySelectorAll(".vg-hq-main .vg-hq-lead").length === 1 && !!document.querySelector(".vg-hq-front > .vg-hq-column:first-child > .vg-hq-lead")`), "Next task is not the one lead block at the top of the reading column");
     check(await ev(`!!document.querySelector('.vg-hq-front > .vg-hq-column:first-child > [data-zone="today"]')`), "Today is not a drop zone");
     check(await ev(`!document.querySelector(".vg-hq-main").textContent.includes("Waiting on approval")`), "To do shows Waiting on approval (it lives on Projects)");
     const side = await sections(2);
-    check(side.includes("Done this week") && side.includes("News") && side.includes("Jump back in"), `the side column is ${JSON.stringify(side)}: the week, the news and Jump back in belong there`);
+    check(side.includes("Done this week") && side.includes("News") && side.includes("Recently opened"), `the side column is ${JSON.stringify(side)}: the week, the news and Recently opened belong there`);
     check(await ev(`!!document.querySelector(".vg-hq-front > .vg-hq-column:nth-child(2) .vg-hq-chart") && !!document.querySelector(".vg-hq-front > .vg-hq-column:nth-child(2) .vg-hq-news")`), "the week chart and the news are not in the side column");
     check(await ev(`(() => { const [a, b] = document.querySelectorAll(".vg-hq-front > .vg-hq-column"); return b.getBoundingClientRect().left >= a.getBoundingClientRect().right - 1; })()`), "on a wide pane the side column is not beside the reading column");
     check(await ev(`(() => { const a = document.querySelector(".vg-hq-front > .vg-hq-column").getBoundingClientRect().width; return a <= 740; })()`), "the reading column is wider than a reading width");
-    check(await ev(`[...document.querySelectorAll('[data-key^="recent|"]')].some(b => b.textContent === "Printer Fault")`), "Jump back in does not list the recent note");
+    check(await ev(`[...document.querySelectorAll('[data-key^="recent|"]')].some(b => b.textContent === "Printer Fault")`), "Recently opened does not list the recent note");
     // every row keeps the panel's actions: a Later pick offers + Today
     check(await ev(`[...document.querySelectorAll(".vg-hq-later .vg-hq-item button")].some(b => b.textContent === "+ Today")`), "a pick under Later has no + Today");
 
@@ -55,7 +55,7 @@ const API = `{ openNote: () => {}, hqFocus: async () => {}, hqMark: async () => 
     const ONE = [{ path: `${env.rules.folders.daily}/2026/12-December/Journal/2026-12-08.md`, text: ["## Today's Tasks", "- [ ] The only task"].join(String.fromCharCode(10)) }];
     await ev(`(() => { window.vaultHQ.destroy(); const d = Object.assign({}, DATA, { hq: VGRules.hqGather(${JSON.stringify(ONE)}, { today: "2026-12-08" }) }); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), d, { api: ${API}, paper: "night", now: new Date("2026-12-08T11:00") }); window.vaultHQ.setScreen("today"); })()`); await sleep(300);
     const quiet = await sections(1);
-    check(JSON.stringify(quiet) === JSON.stringify(["Do this first", "Today"]), `a day with one task shows ${JSON.stringify(quiet)}, not Do this first and Today (an empty section is not shown)`);
+    check(JSON.stringify(quiet) === JSON.stringify(["Next task", "Today"]), `a day with one task shows ${JSON.stringify(quiet)}, not Next task and Today (an empty section is not shown)`);
     check(await ev(`[...document.querySelectorAll('[data-zone="today"] .vg-hq-rest')].map(p => p.textContent).join() === "Nothing else today."`), "an empty Today is not the one muted line");
 
     // retired layouts open To do
@@ -67,5 +67,5 @@ const API = `{ openNote: () => {}, hqFocus: async () => {}, hqMark: async () => 
     check(offered === "todo=To do,front=Front page", `the layout picker offers ${offered}, not To do and Front page`);
   } catch (e) { fails.push("crashed: " + e.message); }
   await tab.close();
-  finish(fails, "To do: lead, Today, Needs you, Later; the week, news and recent notes beside it; retired layouts open it", "to do");
+  finish(fails, "To do: Next task, Today, To review, Later; the week, news and recent notes beside it; retired layouts open it", "to do");
 })();

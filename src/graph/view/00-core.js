@@ -335,7 +335,7 @@ function mountVaultGraph(root, DATA, opts) {
         <div class="vg-picker-tabs" role="tablist" aria-label="Kinds of view"></div>
         <div class="vg-picker-body"><div class="vg-picker-tiles"></div>
         <section class="vg-ppanel" data-ppanel="health" hidden>
-            <p class="vg-muted vg-lead">Turn one on to light up the notes it matches.</p>
+            <p class="vg-muted vg-lead">Turn one on to highlight the notes it matches.</p>
             <div class="vg-overlays"></div><div class="vg-ovlist vg-list"></div>
             <div class="vg-series"></div>
           </section>
@@ -358,7 +358,7 @@ function mountVaultGraph(root, DATA, opts) {
             ${switchRow("vg-leaves", "Collapse leaf notes", "Fold short notes into the note they hang from, as a +N badge")}
             ${switchRow("vg-cohesion", "Topic gravity", "Pull each topic's notes toward its centre", true)}
             ${switchRow("vg-isolated", "Show unlinked notes", "Notes with no links to other knowledge notes")}
-            <div class="vg-field"><label class="vg-flabel" for="vg-hide">Hide the <b class="vg-hideN">0</b> most influential notes</label>
+            <div class="vg-field"><label class="vg-flabel" for="vg-hide">Hide the <b class="vg-hideN">0</b> most connecting notes</label>
               <input id="vg-hide" type="range" class="vg-range vg-hide" min="0" max="25" value="0">
               <div class="vg-muted vg-hidestat">Removing the biggest hubs shows which topics only connect through them.</div></div>
             <div class="vg-flabel">Saved views</div>

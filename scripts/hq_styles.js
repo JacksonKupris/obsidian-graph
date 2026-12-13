@@ -15,7 +15,7 @@ const DUMP = `(() => { const props = ${JSON.stringify(PROPS)}, lines = [];
     lines.push(i + " " + e.tagName + "." + (typeof e.className === "string" ? e.className : "") + (pseudo || "") + " " + props.map(p => p + "=" + s.getPropertyValue(p)).join(";")); } });
   return lines.join("\\n"); })()`;
 const STATES = [["", ""], ["panel", `document.querySelector(".vg-hq-main .vg-hq-item")?.click()`], ["review", `[...document.querySelectorAll(".vg-hq button")].find(b => b.textContent.startsWith("Review ") && b.offsetWidth)?.click()`],
-  ["wrap", `[...document.querySelectorAll(".vg-hq button")].find(b => b.textContent === "Wrap up")?.click()`], ["feeds", `[...document.querySelectorAll(".vg-hq button")].find(b => b.textContent === "Choose feeds")?.click()`]];
+  ["wrap", `[...document.querySelectorAll(".vg-hq button")].find(b => b.textContent === "End of day")?.click()`], ["feeds", `[...document.querySelectorAll(".vg-hq button")].find(b => b.textContent === "Choose feeds")?.click()`]];
 
 (async () => {
   const tab = await kit.openPage({ html: env.hqPage("") });

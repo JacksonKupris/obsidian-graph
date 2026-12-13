@@ -3,7 +3,7 @@
   "name": "Vault Graph",
   "version": "0.6.371",
   "minAppVersion": "1.4.0",
-  "description": "Your vault's home screen and map: capture, focus, what your notes know about any task, search that finds what you half remember, and views of your notes.",
+  "description": "Vault HQ, your vault's home screen (tasks, projects and what got done), and a graph of how your notes link, with views and suggestions.",
   "author": "Jackson",
   "isDesktopOnly": false
 }

@@ -309,7 +309,7 @@ class VaultGraphSuggestView extends ItemView {
     }
     const sec = (t) => el.createDiv({ cls: "vg-s-sec", text: t });
     if (items.length) {
-      sec("Suggested next step");
+      sec("Next step");
       items.forEach((it, i) => {
         const card = el.createDiv({ cls: "vg-s-card" + (i === 0 ? " is-top" : "") });
         const top = card.createDiv({ cls: "vg-s-row" });
@@ -337,7 +337,7 @@ class VaultGraphSuggestView extends ItemView {
           });
         }
       });
-    } else if (n) { sec("Suggested next step"); el.createDiv({ cls: "vg-s-card", text: "Nothing to do for this note." }); }
+    } else if (n) { sec("Next step"); el.createDiv({ cls: "vg-s-card", text: "Nothing to do for this note." }); }
     // Today: the same list as the graph (VGRules.todayList), its three picks first. The picks are the graph's saved
     // ones for today; before a graph has opened today, the same rule picks them from this list.
     const sh = await this.plugin.loadShared(), cos = (sh && sh.cosmos) || {};
@@ -357,7 +357,7 @@ class VaultGraphSuggestView extends ItemView {
     const row = (it, pick) => {
       const done = pick && liveDone(it), noteId = it.id || (it.ids || [])[0], tn = noteId && byId.get(noteId);
       const c = el.createDiv({ cls: "vg-s-card vg-s-questcard" + (done ? " is-done" : "") });
-      const x = c.createEl("button", { cls: "vg-s-hide clickable-icon", attr: { "aria-label": done ? "Clear it" : "Not for me — hide it", title: done ? "Clear it" : "Not for me — hide it" } });
+      const x = c.createEl("button", { cls: "vg-s-hide clickable-icon", attr: { "aria-label": done ? "Clear it" : "Hide", title: done ? "Clear it" : "Hide" } });
       require("obsidian").setIcon(x, "x");
       x.onclick = async () => { this.hidden.add(it.key); c.remove(); await this.plugin.hideGameItem(it.key); this.renderSoon(); };
       const t = c.createDiv({ cls: "vg-s-txt" });
@@ -375,7 +375,7 @@ class VaultGraphSuggestView extends ItemView {
     };
     picks.forEach(q => row(q, true));
     const rest = list.filter(it => !pickKeys.has(it.key));
-    if (rest.length) { sec(`Next up · ${rest.length}`); rest.slice(0, 3).forEach(it => row(it, false)); }
+    if (rest.length) { sec(`Later · ${rest.length}`); rest.slice(0, 3).forEach(it => row(it, false)); }
     if (!picks.length && !rest.length) el.createDiv({ cls: "vg-s-card", text: "Nothing to do today." });
     const open = el.createEl("button", { text: "Open Vault Graph", cls: "vg-s-open" }); open.onclick = () => this.plugin.open();
     el.scrollTop = scroll;

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A collection note ("User Stories - Inventory", "Scopes of Work - Inventory") is a document, not a live project, and
+// A collection note ("User Stories - Inventory", "Scopes of Work - Inventory") is a document, not a open project, and
 // an approval that names no approver waits on the rules file's default_approver. Both come from the rules file.
 const build = require("../build"), env = require("./env");
 const { checks, finish } = require("./kit");
@@ -25,4 +25,4 @@ try {
   check(plain.filter(x => x.approver).map(x => x.approver).join() === "Chuck", "with no default_approver, a note is still given an approver");
   check(plain.filter(x => x.document).length === 0, "an empty project_documents rule still marks documents");
 } catch (e) { fails.push("crashed: " + e.message); }
-finish(fails, "Collection notes are documents, not live projects; approvals wait on the default approver", "documents");
+finish(fails, "Collection notes are documents, not open projects; approvals wait on the default approver", "documents");

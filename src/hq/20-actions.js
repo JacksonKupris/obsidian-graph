@@ -81,17 +81,17 @@
       };
       const stage = async (status, words) => { goOn = true; d.close(); await projectStatus(p, status, words); };
       // a stage typed as a step means the stage
-      const STAGE_WORDS = [[/^(done|finished|complete[d]?)\.?$/i, "done", "Finished"], [/^(cancel+ed|dropped|drop it)\.?$/i, "cancelled", "Dropped"], [/^(parked|on hold)\.?$/i, "on-hold", "Parked"]];
+      const STAGE_WORDS = [[/^(done|finished|complete[d]?)\.?$/i, "done", "Finished"], [/^(cancel+ed|dropped|drop it)\.?$/i, "cancelled", "Dropped"], [/^(parked|on hold)\.?$/i, "on-hold", "On hold"]];
       const typed = said => { const s = api.setProjectStatus && STAGE_WORDS.find(x => x[0].test(said)); return s ? stage(s[1], s[2]) : save(said); };
       const choices = node('<div class="vg-hq-steps"></div>');
       STEPS.forEach(s => choices.append(button(s, () => save(s), { on: p.next === s })));
-      const stopped = api.setProjectStatus ? tools(button("It's finished", () => stage("done", "Finished")), button("Put on hold", () => stage("on-hold", "On hold")), button("Drop it", () => stage("cancelled", "Dropped"))) : null;
-      const own = field("Or write your own (Done, Dropped or Parked changes the project's stage)", STEPS.includes(p.next) ? "" : p.next);
+      const stopped = api.setProjectStatus ? tools(button("Finished", () => stage("done", "Finished")), button("Put on hold", () => stage("on-hold", "On hold")), button("Drop", () => stage("cancelled", "Dropped"))) : null;
+      const own = field("Or write your own (Done, Dropped or On hold changes the project's stage)", STEPS.includes(p.next) ? "" : p.next);
       own.onkeydown = e => { if (e.key === "Enter" && own.value.trim()) { e.preventDefault(); typed(own.value.trim()); } };
       const keepIt = button("Save", () => typed(own.value.trim()), { primary: true });
       keepIt.disabled = !own.value.trim(); own.oninput = () => { keepIt.disabled = !own.value.trim(); };
       const body = [node(`<p><b>${esc(p.title)}</b><small>${esc(edited)}</small></p>`), node('<p class="vg-hq-rest">What has to happen next? It shows on the project\'s card.</p>'), choices, own,
-        ...(stopped ? [node('<p class="vg-hq-rest">Not moving any more?</p>'), stopped] : []),
+        ...(stopped ? [node('<p class="vg-hq-rest">Or change its stage:</p>'), stopped] : []),
         footer(...[keepIt, then && button("Skip", () => { goOn = true; d.close(); }), button("Cancel", () => d.close())].filter(Boolean))];
       const d = openDialog(then ? `Next step ${then.at} of ${then.of}` : "Next step", body, own);
       d.box.onclosed = () => resolve(goOn);
@@ -99,7 +99,7 @@
   }
   async function nextSteps(list) { for (let i = 0; i < list.length; i++) if (!await nextStep(list[i], { at: i + 1, of: list.length })) return; }
   function copyText(text, words) { (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error("no clipboard"))).then(() => toast(words || "Copied"), () => toast("Couldn't copy", null, true)); }
-  const newsActions = it => [["Read it on the site", "", () => readIt(it)], ...(api.capture ? [["Add as task", "", () => readLater(it)]] : [])];
+  const newsActions = it => [["Open article", "", () => readIt(it)], ...(api.capture ? [["Add as task", "", () => readLater(it)]] : [])];
   function projectActions(p) {
     const can = !!api.setProjectStatus;
     if (waitingOn(p)) return [
@@ -126,7 +126,7 @@
     const body = node('<div aria-live="polite"></div>'), d = openDialog(label, [body]);
     const step = () => {
       const it = items[i];
-      if (!it) { body.replaceChildren(empty("All looked at.", [`Go to ${NAME.work}`, () => { d.close(); setScreen("work"); }]), footer(button("Close", d.close, { primary: true }))); body.querySelector("button").focus(); return; }
+      if (!it) { body.replaceChildren(empty("No more to review.", [`Go to ${NAME.work}`, () => { d.close(); setScreen("work"); }]), footer(button("Close", d.close, { primary: true }))); body.querySelector("button").focus(); return; }
       const [head, rest] = split(it.title), acts = splitActions(it, ["o"])[0];   // opening the note would leave the dialog
       // an action that failed or was dismissed leaves this task in front of the person; only a finished one (or Skip) moves on
       const next = go => async () => { if (go) { if (await go() === false) return; } else skipped.add(it.key); i++; step(); };

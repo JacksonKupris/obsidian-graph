@@ -13,7 +13,7 @@
     const lead = line(p, true), bar = node('<div class="vg-hq-acts"></div>');
     lead.classList.add("vg-hq-leadrow");
     if (act) bar.append(button(act[0], act[1], { primary: true, key: "unblock|main" }));
-    return sheet([kick("Unblock first", node(`<small>${esc(why)}</small>`)), lead, ...(act ? [bar] : [])], "vg-hq-lead vg-hq-unblock");
+    return sheet([kick("Blocked", node(`<small>${esc(why)}</small>`)), lead, ...(act ? [bar] : [])], "vg-hq-lead vg-hq-unblock");
   }
   // a plain section: a small heading with its count and at most one action, then rows on hairlines (Finished uses it too)
   const section = (name, count, action, kids, cls) => { const h = heading(name, count); h.classList.add("vg-hq-kick"); if (action) h.append(action); return sheet([h, ...kids], cls); };
@@ -29,7 +29,7 @@
   SCREEN.work = main => {
     const all = live(), age = p => daysAgo(p.updated), quietDays = p => !waitingOn(p) && age(p) > 21;
     const moved = all.filter(p => age(p) !== null && age(p) <= 7).length, missing = all.filter(p => !waitingOn(p) && !p.next).sort((a, b) => (age(a) ?? 999) - (age(b) ?? 999));
-    main.append(title(NAME.work, `${plural(all.length, "live project")} · ${moved ? plural(moved, "project note") : "no project note"} edited in the last 7 days`));
+    main.append(title(NAME.work, `${plural(all.length, "open project")} · ${moved ? plural(moved, "project note") : "no project note"} edited in the last 7 days`));
     // the stage filter lists the stages that hold something, and the one chosen
     const kinds = [["", "All stages", () => true], ...STAGES, ["stale", "Not edited in 3 weeks", quietDays]];
     if (!kinds.some(k => k[0] === workOnly)) workOnly = "";
@@ -47,7 +47,7 @@
         action: lead ? undefined : rowAction(p),
       });
     };
-    if (!shown.length) return main.append(empty(all.length ? "No projects in this stage." : "No live projects.", workOnly || systemOnly ? ["Show all stages", () => { workOnly = ""; systemOnly = ""; render(); }] : [`Go to ${NAME.today}`, () => setScreen("today")]));
+    if (!shown.length) return main.append(empty(all.length ? "No projects in this stage." : "No open projects.", workOnly || systemOnly ? ["Show all stages", () => { workOnly = ""; systemOnly = ""; render(); }] : [`Go to ${NAME.today}`, () => setScreen("today")]));
     // the project to unblock leads, and is not listed again in its stage
     const lead = workOnly ? null : unblockFirst(shown);
     if (lead) main.append(unblockSheet(lead, line));

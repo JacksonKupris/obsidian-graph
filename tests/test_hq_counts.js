@@ -29,15 +29,15 @@ const draft = (name, day) => ({ path: `Inbox/For Review/${name}.md`, name, title
     await sleep(150);
     const heads = await ev(`[...document.querySelectorAll(".vg-hq-main details > summary")].map(s => { const m = s.textContent.split(String.fromCharCode(10)).map(x => x.trim()).filter(Boolean).join(" ").trim().match(/^(.*?) [(]([0-9]+)[)]$/); if (!m) return null; const rows = [...s.parentElement.querySelectorAll(".vg-hq-item")].filter(r => !r.closest("[data-older]") || s.parentElement.hasAttribute("data-older")); return [m[1], +m[2], rows.length]; }).filter(Boolean)`);
     check(heads.some(h => h[0] === "Drafts to accept"), `the lists under test are missing: ${JSON.stringify(heads)}`);
-    // 2026-12-12: Needs you is a card; its number is the sum of its groups' numbers
+    // 2026-12-12: To review is a card; its number is the sum of its groups' numbers
     const needs = await ev(`(() => { const c = document.querySelector(".vg-hq-needsbox"); if (!c) return null; const n = +(c.querySelector(".vg-hq-kick")?.textContent.match(/[0-9]+/) || [])[0]; const parts = [...c.querySelectorAll(":scope > details > summary")].map(s => +(s.textContent.match(/[(]([0-9]+)[)]/) || [])[1] || 0); return [n, parts.reduce((a, b) => a + b, 0)]; })()`);
-    check(needs && needs[0] === needs[1], `Needs you says ${needs && needs[0]} but its groups hold ${needs && needs[1]}`);
+    check(needs && needs[0] === needs[1], `To review says ${needs && needs[0]} but its groups hold ${needs && needs[1]}`);
     for (const [name, said, shown] of heads) check(said === shown, `"${name}" says ${said} and lists ${shown}`);
     const drafts = heads.find(h => h[0] === "Drafts to accept") || [];
     check(drafts[1] === 2, `a dated series is counted once for each copy: ${drafts[1]}`);
     check(await ev(`document.querySelectorAll(".vg-hq-main [data-older] .vg-hq-item").length === 2`), "the older copies of a series cannot be reached");
     const today = await ev(`document.querySelector(".vg-hq-main").textContent`);
-    check(/See what's done/.test(today) && !/See \d+ done/.test(today), "the done count is said twice");
+    check(/Show what's done/.test(today) && !/Show \d+ done/.test(today), "the done count is said twice");
     check(/1 from the last 30 days, 2 older/.test(today), "the old-task numbers do not add up in words");
     await ev(`document.querySelector(".vg-hq-also .vg-hq-item").click()`); await sleep(200);
     check(await ev(`["Someday"].every(l => [...document.querySelectorAll(".vg-hq-panel button")].some(b => b.textContent.trim().startsWith(l) && !b.closest("details")))`), "the panel hides actions the task card shows");

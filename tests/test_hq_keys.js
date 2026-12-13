@@ -15,12 +15,12 @@ const FILES = [{ path: `${D}/2026/12-December/Journal/2026-12-08.md`, text: "## 
     await tab.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     await ev(`DATA.hq = VGRules.hqGather(${JSON.stringify(FILES)}, { today: "2026-12-08" }); 1`);
     await mount("today");
-    // a ring on every row and tick of "Also today": reached by Tab so the browser counts it as keyboard focus
+    // a ring on every row and tick of "Today": reached by Tab so the browser counts it as keyboard focus
     await ev(`document.querySelector(".vg-hq-lead .vg-hq-acts button:last-child").focus()`);
     let seen = false;
     for (let i = 0; i < 20 && !seen; i++) { await key("Tab", "Tab", 9); seen = await ev(`!!document.activeElement.closest(".vg-hq-also .vg-hq-item")`); }
-    check(seen, "Tab never reaches Also today");
-    check(await ev(`(() => { const s = getComputedStyle(document.activeElement); return s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0 || s.boxShadow !== "none"; })()`), "no focus ring in Also today");
+    check(seen, "Tab never reaches Today");
+    check(await ev(`(() => { const s = getComputedStyle(document.activeElement); return s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0 || s.boxShadow !== "none"; })()`), "no focus ring in Today");
     check(await ev(`(() => { const t = document.querySelector(".vg-hq-also .vg-hq-tick"), r = t.getBoundingClientRect(); return r.width >= 24 && r.height >= 24; })()`), "the tick's target is under 24px");
     // finishing from the panel keeps the keyboard in the list
     await ev(`document.querySelector(".vg-hq-also .vg-hq-item").click()`); await sleep(200);

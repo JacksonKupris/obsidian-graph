@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The Biggest gap line shows its whole sentence without a tap, on a phone and on a desktop: it used to be cut after the pair's names
+// The Gap line shows its whole sentence without a tap, on a phone and on a desktop: it used to be cut after the pair's names
 // ("Rental App ↔ Infrastruct…") so the evidence ("named together in 7 daily notes") never showed (three personas, two rounds).
 const assert = require("assert");
 const { sleep, openPage } = require("./kit");
@@ -17,10 +17,10 @@ const env = require("./env");
         await tab.ev(`window.vaultGraph._debug.openView(${JSON.stringify(view)})`); await sleep(1200);
         const r = await tab.ev(`(() => { const t = document.querySelector(".vg-today-text"); if (!t || t.closest("[hidden]")) return null; t.closest(".vg-today").classList.remove("is-open");
           return { full: t.textContent, clippedX: t.scrollWidth > t.clientWidth + 1, clippedY: t.scrollHeight > t.clientHeight + 1 }; })()`);
-        assert.ok(r && /Biggest gap/.test(r.full), w + " " + view + ": the strip is showing");
+        assert.ok(r && /^Gap: /.test(r.full), w + " " + view + ": the strip is showing");
         assert.ok(!r.clippedX && !r.clippedY, w + " " + view + ": the whole sentence shows without a tap: " + JSON.stringify(r));
       }
     } finally { await tab.close(); }
   }
-  console.log("PASS: the Biggest gap sentence shows whole at phone and desktop width");
+  console.log("PASS: the Gap sentence shows whole at phone and desktop width");
 })().catch(e => { console.error("FAIL: " + e.message); process.exit(1); });

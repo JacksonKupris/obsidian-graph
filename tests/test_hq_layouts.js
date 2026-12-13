@@ -33,7 +33,7 @@ const env = require("./env");
     }
     await mount("todo"); await sleep(250);
     check(await ev(`[...document.querySelectorAll('.vg-hq-later > .vg-hq-item')].length > 0 && [...document.querySelectorAll('.vg-hq-later > .vg-hq-item')].every(r => [...r.querySelectorAll(".vg-hq-btn")].some(b => b.textContent === "+ Today"))`), "To do: a pick under Later has no + Today");
-    check(await ev(`!!document.querySelector(".vg-hq-needsbox > .vg-hq-kick .vg-hq-badge")`), "Needs you is not a card like the others");
+    check(await ev(`!!document.querySelector(".vg-hq-needsbox > .vg-hq-kick .vg-hq-badge")`), "To review is not a card like the others");
     check(await ev(`(() => { const s = document.querySelector(".vg-hq-picker"); return [...s.options].map(o => o.value).join() === "todo,front"; })()`), "the layout menu lists something other than To do and Front page");
   } catch (e) { fails.push("crashed: " + e.message); }
   await tab.close();
