@@ -129,7 +129,7 @@
     main.append(title(hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening", front ? [date, ...(p.done.length ? [`${p.done.length} done today`] : []), ...(p.mine.length ? [`${p.mine.length} to go`] : [])].join(" · ") :`${date} · ${plural(p.done.length, "thing")} done so far`));
     if (front) {
       const w = weatherCard(), sub = main.lastElementChild.querySelector("p");
-      if (w) sub.append(" · ", w);
+      if (w) sub.append(w);   // its " · " is drawn by hq.css, so a wrapped line never ends in a stray dot
       const meter = workday(); if (meter) main.lastElementChild.append(meter);
     }
     if (front) {
