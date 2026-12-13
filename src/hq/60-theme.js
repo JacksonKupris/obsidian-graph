@@ -4,7 +4,8 @@
   const paletteNow = () => VGShared.paletteOf(hqPalette);
   // The front page has its own page colour, for HQ only; "theme" follows the shared colour theme like the other layouts
   const PAPERS = [["warm", "Warm"], ["white", "Grey"], ["stone", "Stone"], ["night", "Night"], ["theme", "My colour theme"]];
-  let paper = PAPERS.some(p => p[0] === opts.paper) ? opts.paper : "night";
+  // with no paper chosen yet, someone who has their own colour theme keeps it
+  let paper = PAPERS.some(p => p[0] === opts.paper) ? opts.paper : opts.palette ? "theme" : "night";
   function setPaper(p) { paper = p; if (opts.onPaper) opts.onPaper(p); render(); }
   const applyPalette = () => {
     const own = paper !== "theme";
