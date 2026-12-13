@@ -18,6 +18,14 @@ const env = require("./env");
     // 2026-12-12: the line under the greeting names only counts that are there ("2 done today · 3 to go"), never "0 to go" or "(0 work)"
     const sub = await ev(`document.querySelector(".vg-hq-title p")?.textContent || "none"`);
     check(/ done today/.test(sub) && !/(^|[^0-9])0 (to go|done|work)|work\)/.test(sub), `the line under the greeting shows an empty count: ${sub}`);
+    // 2026-12-12: the weather keeps its " · " with it, so a wrapped line never ends in a dot; on a phone it is a line of its own
+    const weather = () => ev(`(() => { const p = document.querySelector(".vg-hq-title p"), w = p && p.querySelector(".vg-hq-weather"); if (!w) return "no weather"; const before = [...p.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(""); return [/·\\s*$/.test(before) ? "dot" : "", getComputedStyle(w).display, getComputedStyle(w).paddingLeft].join("|"); })()`);
+    check(/^\|inline(-block)?\|0px$/.test(await weather()), `on a wide screen the weather is not inline after the date: ${await weather()}`);
+    await tab.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await ev(`window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { fetchText: async () => "" }, layout: "list" })`); await sleep(250);
+    check(await weather() === "|block|0px", `on a phone the weather is not a line of its own, or leaves a dot behind: ${await weather()}`);
+    await tab.send("Emulation.setDeviceMetricsOverride", { width: 1300, height: 900, deviceScaleFactor: 1, mobile: false });
+    await ev(`window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { hqFocus: async () => {}, hqMark: async () => {}, openNote: () => {}, fetchText: async () => "" }, layout: "list" })`); await sleep(250);
     // the panel
     await ev(`document.querySelector(".vg-hq-main .vg-hq-item").click()`); await sleep(200);
     const close = await ev(`(() => { const p = document.querySelector(".vg-hq-panel").getBoundingClientRect(), c = document.querySelector(".vg-hq-panel > .vg-hq-close")?.getBoundingClientRect(), h = document.querySelector(".vg-hq-panel h3").getBoundingClientRect(); return c ? [Math.round(p.right - c.right), Math.round(c.top - p.top), Math.round(h.top - c.top)] : null; })()`);
