@@ -72,20 +72,13 @@
 
   async saveSettings() { await this.saveData(this.settings); }
   setPalette(p) { if (this.settings.hqPalette === p) return; this.settings.hqPalette = p; this.syncAppTheme(); return this.saveSettings(); }   // the one colour theme, for HQ and the graph
-  // HQ's colour on all of Obsidian, only while the setting is on: an HQ paper (Night, Warm ...) with Obsidian's light or dark mode to match,
-  // or the colour theme when the paper is "My colour theme". Off hands Obsidian its own colours and mode back.
-  syncAppTheme() { if (this.servesHQ === false) return; const on = this.settings.themeObsidian === true, paper = on ? VGShared.paperOf(this.settings.hqPaper, this.settings.hqPalette) : null;
+  // HQ's look is the app's look (one Colour menu): an HQ paper (Night, Glass ...) with Obsidian's light or dark mode to match, the colour
+  // theme when the paper is "My colour theme", or Obsidian's own theme when that colour theme is "obsidian".
+  syncAppTheme() { if (this.servesHQ === false) return; const s = this.settings, paper = s.hqPaper || s.hqPalette ? VGShared.paperOf(s.hqPaper, s.hqPalette) : null;   // nothing chosen yet: Obsidian's own
     VGShared.applyPaper(document.body, paper); VGShared.applyPalette(document.body, paper === "theme" ? this.settings.hqPalette : "obsidian"); }
-  setThemeObsidian(v) { this.settings.themeObsidian = v === true; this.syncAppTheme(); return this.saveSettings(); }   // the one switch: Settings and HQ's Customise
-  setPaper(p) { this.settings.hqPaper = p; this.syncAppTheme(); return this.saveSettings(); }   // the same theme on all of Obsidian, only when the setting is on
-  // Obsidian's own theme (HQ's "Obsidian theme" menu): the installed themes, plus Vault Modern (VG_THEME, built from the design
-  // tokens) while "Use for all of Obsidian" is on. Picking Vault Modern copies it into the vault's themes folder first; the
-  // person's theme changes only when they pick one here.
-  appThemes() { const have = Object.keys((this.app.customCss && this.app.customCss.themes) || {});
-    return [...new Set(this.settings.themeObsidian === true ? [...have, VG_THEME.name] : have)].sort(); }
-  async chooseAppTheme(t) { const css = this.app.customCss; if (!css) return;
-    if (t === VG_THEME.name) { await this.writeAppTheme(); if (css.readThemes) await css.readThemes(); }
-    css.setTheme(t); }
+  setPaper(p) { this.settings.hqPaper = p; this.syncAppTheme(); return this.saveSettings(); }   // the same look on all of Obsidian
+  // Vault Modern (VG_THEME, built from the design tokens) is kept in the vault's themes folder, so it is in Obsidian's own
+  // Appearance list for anyone who wants the look without the plugin. Obsidian's theme changes only when the person picks it there.
   appThemeDir() { return `${this.app.vault.configDir}/themes/${VG_THEME.name}`; }
   async writeAppTheme() { const a = this.app.vault.adapter, dir = this.appThemeDir();
     if (!(await a.exists(dir))) await a.mkdir(dir);
@@ -93,8 +86,8 @@
       const file = `${dir}/${f}`; let was = null; try { was = await a.read(file); } catch (e) { /* new file */ }
       if (was !== text) await a.write(file, text);   // an unchanged file isn't written, so Sync has nothing to upload
     } }
-  // on start: a Vault Modern already in the vault is brought up to this version's; one that isn't is left out
-  async refreshAppTheme() { try { if (await this.app.vault.adapter.exists(`${this.appThemeDir()}/theme.css`)) await this.writeAppTheme(); }
+  // on start: Vault Modern is written or brought up to this version's (an unchanged file is not rewritten)
+  async refreshAppTheme() { try { await this.writeAppTheme(); }
     catch (e) { console.warn("Vault Graph: couldn't update the Vault Modern theme", e); } }
 
   // Notes written from the graph (hub, bridge, map, wanted). mode "create": never overwrite -- pick a

@@ -72,7 +72,7 @@ async function start(which, hqEnabled, data, running, own) {
     check(Rules.cancelLine("- [ ] call the bank") === "- [-] call the bank" && Rules.cancelLine("\t- [/] half done") === "\t- [-] half done", "an open task line becomes cancelled");
     check(Rules.cancelLine("- [x] done ✅ 2026-01-01") === null && Rules.cancelLine("- [-] already") === null && Rules.cancelLine("just words") === null, "anything else is left alone");
     let themed = 0;
-    const apply = both.plugin.settings; apply.themeObsidian = true;
+    const apply = both.plugin.settings;
     document.body.style.setProperty = () => { themed++; };
     both.plugin.syncAppTheme(); both.plugin.onunload();
     check(themed === 0, "with Vault HQ enabled, Vault Graph leaves Obsidian's colours to it");

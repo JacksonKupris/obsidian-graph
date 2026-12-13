@@ -43,20 +43,17 @@ const env = require("./env");
     const gap = await ev(`(() => { const b = document.querySelector('.vg-hq-custom [aria-pressed="true"]'); return b ? parseFloat(getComputedStyle(b, "::before").marginRight) : -1; })()`);
     check(gap > 0, `a tick in Customise touches its word (gap ${gap})`);
     await ev(`document.querySelector('.vg-hq-custom summary').click()`); await sleep(100);
-    // 2026-12-12: Customise offers Obsidian's installed themes and HQ's colour on all of Obsidian, through the host's one switch
-    await ev(`(() => { window.__app = { on: false, chose: "" }; window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { fetchText: async () => "" }, layout: "list",
-      appTheme: { on: () => window.__app.on, setOn: v => { window.__app.on = v; }, themes: () => ["Flexoki", "Minimal"], current: () => "Flexoki", choose: t => { window.__app.chose = t; } } }); })()`); await sleep(250);
+    // 2026-12-12 (Jackson): one Colour menu sets the look everywhere: Obsidian's installed themes are a group in it, with no separate switch or menu
+    await ev(`(() => { window.__app = { chose: "" }; window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { fetchText: async () => "" }, layout: "list",
+ }); })()`); await sleep(250);
     await ev(`document.querySelector('.vg-hq-custom summary').click()`); await sleep(150);
-    const wide = await ev(`(() => { const b = document.querySelector('.vg-hq-custom [data-key="appwide"]'); if (!b) return "no switch"; b.click(); return window.__app.on && document.querySelector('.vg-hq-custom [data-key="appwide"]').getAttribute("aria-pressed"); })()`);
-    check(wide === "true", `Customise has no working "Use for all of Obsidian" switch: ${wide}`);
-    const chose = await ev(`(() => { const s = [...document.querySelectorAll(".vg-hq-custom select")].find(x => [...x.options].some(o => o.value === "Minimal")); if (!s) return "no menu"; s.value = "Minimal"; s.onchange ? s.onchange() : s.dispatchEvent(new Event("change")); return window.__app.chose; })()`);
-    check(chose === "Minimal", `Customise's Obsidian theme menu does not switch the theme: ${chose}`);
-    check(await ev(`(() => { const s = [...document.querySelectorAll(".vg-hq-custom .vg-hq-labelled select")].map(x => Math.round(x.getBoundingClientRect().left)); return s.length === 3 && new Set(s).size === 1; })()`), "Customise's three menus do not line up");
+    check(await ev(`(() => { const s = document.querySelector('.vg-hq-custom select[data-key="Theme"]'); return !!s && !s.querySelector("optgroup") && s.options[0].textContent === "Obsidian's own" && [...s.options].some(o => o.value === "glass") && !document.querySelector('.vg-hq-custom [data-key="appwide"]') && !document.querySelector('.vg-hq-custom select[data-key="Obsidian theme"]'); })()`), "Customise's Theme is not one plain list (Obsidian's own first, Glass in it, no groups, no separate switch or theme menu)");
+    check(await ev(`(() => { const s = [...document.querySelectorAll(".vg-hq-custom .vg-hq-labelled select")].map(x => Math.round(x.getBoundingClientRect().left)); return s.length === 2 && new Set(s).size === 1; })()`), "Customise's two menus (Layout and Theme) do not line up");
     await ev(`document.querySelector('.vg-hq-custom summary').click()`); await sleep(100);
     // 2026-12-12: one Colour menu; a paper colour and a colour theme are both picked there, and Edit colours shows only with a theme
     await ev(`window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: {}, layout: "list", paper: "night" })`); await sleep(200);
     await ev(`document.querySelector('.vg-hq-custom summary').click()`); await sleep(100);
-    const pick = k => ev(`(() => { const s = document.querySelector('.vg-hq-custom select[data-key="Colour"]'); s.value = ${JSON.stringify(k)}; s.onchange(); })()`).then(() => sleep(150));
+    const pick = k => ev(`(() => { const s = document.querySelector('.vg-hq-custom select[data-key="Theme"]'); s.value = ${JSON.stringify(k)}; s.onchange(); })()`).then(() => sleep(150));
     check(await ev(`document.querySelectorAll(".vg-hq-custom select").length === 2 && !document.querySelector("[data-editcolors]")`), "Customise has more than Layout and Colour menus, or Edit colours, on a paper colour");
     await pick("ocean");
     check(await ev(`(() => { const r = document.querySelector(".vg-hq"); return !r.dataset.paper && r.dataset.vgPalette === "ocean" && !!document.querySelector("[data-editcolors]"); })()`), "picking Ocean from the Colour menu does not put the Ocean theme on");

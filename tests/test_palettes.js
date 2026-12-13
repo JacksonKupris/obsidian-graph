@@ -40,8 +40,8 @@ const read = f => fs.readFileSync(path.join(build.ROOT, f), "utf8");
     await mount("not-a-palette");
     check(await tab.ev(`document.querySelector(".vg-hq").dataset.vgPalette || "obsidian"`) === "obsidian", "an unknown palette falls back to following Obsidian");
     const opts = await tab.ev(`[...document.querySelectorAll("select[data-palette] option")].map(o => o.value)`);
-    // 2026-12-12: one Colour menu, the paper colours first and then every colour theme once
-    check(JSON.stringify(opts) === JSON.stringify([...S.PAPERS.filter(p => p[0] !== "theme"), ...list].map(p => p[0])), `the Colour menu does not offer each paper and each theme once: ${JSON.stringify(opts)}`);
+    // 2026-12-12: one Theme menu: Obsidian's own first, then the page colours (Glass among them), then every other colour theme once
+    check(JSON.stringify(opts) === JSON.stringify(["obsidian", ...S.PAPERS.filter(p => p[0] !== "theme").map(p => p[0]), ...list.map(p => p[0]).filter(k => k !== "obsidian")]), `the Theme menu does not offer each look once: ${JSON.stringify(opts)}`);
     await tab.ev(`(() => { const s = document.querySelector("select[data-palette]"); s.value = "forest"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
     await sleep(250);
     check(await tab.ev(`document.querySelector(".vg-hq").dataset.vgPalette`) === "forest", "picking a palette puts it on the root");
