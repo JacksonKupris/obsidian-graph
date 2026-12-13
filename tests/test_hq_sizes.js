@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+// 2026-12-12: a row that scrolls sideways on purpose (filters on a phone) keeps what is past its edge, as long as the row itself fits.
 // The front page at many sizes, scrolled and with its lists open: nothing leaves its card, nothing runs on for ever.
 const { openPage, sleep, checks, finish } = require("./kit");
 const env = require("./env");
@@ -17,7 +18,7 @@ const MOUNT = `(() => { if (window.vaultHQ) window.vaultHQ.destroy(); DATA.hq.re
       for (let i = 0; i < 3; i++) await ev(`document.querySelectorAll(".vg-hq-main details").forEach(d => { d.open = true; })`);
       await sleep(150);
       check(await ev(`!!document.querySelector('[data-key="recent|a.md"]')`), `${w}: the long recent note is not there to check`);
-      const out = await ev(`[...document.querySelectorAll(".vg-hq-sheet")].flatMap(s => { const box = s.getBoundingClientRect(); return [...s.querySelectorAll("*")].filter(x => x.offsetWidth && x.getBoundingClientRect().right > box.right + 1).slice(0, 2).map(x => x.className || x.tagName); })`);
+      const out = await ev(`[...document.querySelectorAll(".vg-hq-sheet")].flatMap(s => { const box = s.getBoundingClientRect(); return [...s.querySelectorAll("*")].filter(x => x.offsetWidth && x.getBoundingClientRect().right > box.right + 1 && !(x.parentElement && ["auto", "scroll"].includes(getComputedStyle(x.parentElement).overflowX) && x.parentElement.getBoundingClientRect().right <= box.right + 1)).slice(0, 2).map(x => x.className || x.tagName); })`);
       check(!out.length, `${w}: something leaves its card: ${out.join(", ")}`);
       const tall = await ev(`[...document.querySelectorAll(".vg-hq-sheet > .vg-hq-fold > .ds-more-body, .vg-hq-plan > .vg-hq-fold > .ds-more-body")].map(b => b.clientHeight).filter(h => h > 440)`);
       check(w <= 640 || !tall.length, `${w}: an opened list runs on: ${tall.join(", ")}`);
