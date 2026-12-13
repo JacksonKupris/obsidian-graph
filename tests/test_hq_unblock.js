@@ -3,8 +3,8 @@
 // Projects: one card leads with the thing to unblock (the most recently moved project that waits or has no next step),
 // documents are not live projects, and a waiting row says who it waits on.
 // Finished: a long day shows a handful and folds the rest, one line of work is grouped with its latest result first,
-// "A year ago, All n" lists that date instead of a year-long calendar, Copy defaults to since the last standup, and
-// the arrow keys move through the calendar. The controls under the title sit on one row.
+// "A year ago, All n" lists that date instead of a year of days, Copy standup defaults to since the last standup, and
+// the arrow keys move through the day strip (a day, or a row of 14). The controls under the title sit on one row.
 const { openPage, sleep, checks, finish } = require("./kit");
 const env = require("./env");
 const D = env.rules.folders.daily;
@@ -45,36 +45,39 @@ const PROJECTS = [
     const lead = await text(".vg-hq-unblock");
     check(/Unblock first/.test(lead) && /Move the tunnel/.test(lead), `Projects: no lead card for the most recently moved blocked project: "${lead.slice(0, 120)}"`);
     check(await ev(`document.querySelector(".vg-hq-unblock .vg-hq-acts .vg-hq-btn")?.textContent === "Write next step"`), "Projects: the lead card's action is not the one that unblocks it");
-    check(await ev(`document.querySelectorAll(".vg-hq-unblock").length === 1 && !!document.querySelector(".vg-hq-unblock + .vg-hq-columns, .vg-hq-unblock ~ .vg-hq-columns")`), "Projects: the lead card is not above the stage cards");
-    check(/Waiting on Brian/.test(await text(".vg-hq-columns > .vg-hq-sheet:first-child")), "Projects: a waiting row does not say who it waits on");
+    check(await ev(`document.querySelectorAll(".vg-hq-unblock").length === 1 && !!document.querySelector(".vg-hq-unblock ~ .vg-hq-stage")`), "Projects: the lead item is not above the stages");
+    check(/Waiting on Brian/.test(await text('.vg-hq-stage[data-stage="approval"]')), "Projects: a waiting row does not say who it waits on");
     check(await ev(`(() => { const t = document.querySelector(".vg-hq-title"), bars = []; for (let n = t.nextElementSibling; n && n.matches(".vg-hq-controls, .vg-hq-filters, .vg-hq-tools"); n = n.nextElementSibling) bars.push(n); return bars.length === 1 && bars[0].matches(".vg-hq-controls") && bars[0].querySelectorAll(".vg-hq-filters").length === 2; })()`), "Projects: the switch and the stage filter are not one row of controls");
 
     // ---- Finished
     await ev(`window.vaultHQ.setScreen("past")`); await sleep(300);
     const list = ".vg-hq-daylist";
-    check(await ev(`[...document.querySelector("${list}").children].filter(n => n.matches(".vg-hq-item, details:not([data-more])")).length <= 5`), "Finished: a long day lists every line");
+    check(await ev(`[...document.querySelector("${list}").children].filter(n => n.matches(".vg-hq-item, .vg-hq-dgroup, details:not([data-more])")).length <= 5`), "Finished: a long day lists every line");
     check(await ev(`!!document.querySelector("${list} details[data-more]") && /^4 more/.test(document.querySelector("${list} details[data-more] summary").textContent)`), `Finished: the rest of a long day is not behind "n more": ${await text(list + " details[data-more] summary")}`);
-    const group = await ev(`(() => { const f = [...document.querySelectorAll("${list} details")].find(d => /^Cloudflare Scope \\(3\\)/.test(d.querySelector("summary").textContent)); return f ? [...f.querySelectorAll(".vg-hq-a")].map(a => a.textContent.split(" ")[0]).join(",") : ""; })()`);
+    // a line of work is its name over plain rows, not a fold
+    const group = await ev(`(() => { const f = [...document.querySelectorAll("${list} > .vg-hq-dgroup")].find(d => /^Cloudflare Scope ?3$/.test(d.querySelector(".vg-hq-group").textContent)); return f ? [...f.querySelectorAll(".vg-hq-a")].map(a => a.textContent.split(" ")[0]).join(",") : ""; })()`);
     check(group === "Ran,Wrote,Mapped", `Finished: one line of work is not grouped latest first: "${group}"`);
-    check(await ev(`![...document.querySelectorAll("${list} details .vg-hq-a")].some(a => /Cloudflare Scope$/.test(a.textContent))`), "Finished: a row in a group ends with the group's name again");
-    check(await ev(`[...document.querySelectorAll(".vg-hq-cal [data-key^='day|']")].filter(b => b.tabIndex === 0).length === 1`), "Finished: Tab stops on every day of the calendar");
+    check(await ev(`![...document.querySelectorAll("${list} .vg-hq-dgroup .vg-hq-a")].some(a => /Cloudflare Scope$/.test(a.textContent))`), "Finished: a row in a group ends with the group's name again");
+    check(await ev(`[...document.querySelectorAll(".vg-hq-strip [data-key^='day|']")].filter(b => b.tabIndex === 0).length === 1`), "Finished: Tab stops on every day of the strip");
     const copy = await text('[data-key="copy"]');
-    check(/since the Dec 5 standup \(11\)/.test(copy), `Finished: Copy is not since the last standup: "${copy}"`);
+    check(/^Copy standup: since Dec 5 \(11\)$/.test(copy), `Finished: Copy standup is not since the last standup: "${copy}"`);
     await ev(`document.querySelector('[data-key="copy"]').click()`); await sleep(150);
     check(await ev(`(window.__copied.match(/^- /gm) || []).length === 11`), "Finished: Copy since the standup copies something else");
-    // arrow keys walk the calendar a day or a week at a time
-    await ev(`document.querySelector('.vg-hq-cal [data-key="day|${back(1)}"]').focus()`);
+    // arrow keys walk the strip a day or a row at a time: a row is 14 days, so Up needs a month of days
+    await ev(`document.querySelector('.vg-hq-main [data-key="filter|Month"]').click()`); await sleep(250);
+    await ev(`document.querySelector('.vg-hq-strip [data-key="day|${back(1)}"]').focus()`);
     await key("ArrowLeft");
     check(await ev(`document.activeElement?.dataset.key === "day|${back(2)}"`), `Finished: Left does not move to the day before (${await ev("document.activeElement?.dataset.key")})`);
     await key("ArrowUp");
-    check(await ev(`document.activeElement?.dataset.key === "day|${back(9)}"`), `Finished: Up does not move a week back (${await ev("document.activeElement?.dataset.key")})`);
+    check(await ev(`document.activeElement?.dataset.key === "day|${back(16)}"`), `Finished: Up does not move a row (14 days) back (${await ev("document.activeElement?.dataset.key")})`);
+    await ev(`document.querySelector('.vg-hq-main [data-key="filter|14 days"]').click()`); await sleep(250);
     check(await ev(`(() => { const t = document.querySelector(".vg-hq-title"), bars = []; for (let n = t.nextElementSibling; n && n.matches(".vg-hq-controls, .vg-hq-filters, .vg-hq-tools"); n = n.nextElementSibling) bars.push(n); return bars.length === 1; })()`), "Finished: the controls under the title take more than one row");
     // nothing since the standup: Copy offers the latest day, never the whole month
     await ev(`(() => { DATA.hq.standups = [{ path: "s.md", date: "${back(1)}", plan: [] }]; window.vaultHQ.update(DATA); })()`); await sleep(250);
-    check(/^Copy Dec 7 \(11\)$/.test(await text('[data-key="copy"]')), `Finished: with nothing since the standup Copy says "${await text('[data-key="copy"]')}"`);
+    check(/^Copy standup: Dec 7 \(11\)$/.test(await text('[data-key="copy"]')), `Finished: with nothing since the standup Copy says "${await text('[data-key="copy"]')}"`);
     // a year ago: that date, not 365 days of calendar
     await ev(`document.querySelector('.vg-hq-then [data-key="then|${back(364)}"]').click()`); await sleep(300);
-    const cal = await ev(`document.querySelectorAll(".vg-hq-cal [data-key^='day|']").length`);
+    const cal = await ev(`document.querySelectorAll(".vg-hq-strip [data-key^='day|']").length`);
     check(cal <= 31, `Finished: All n from a year ago draws ${cal} days`);
     check(/Wrote the first kiosk guide/.test(await text(".vg-hq-main")) && !/Mapped the tunnels/.test(await text(".vg-hq-main")), "Finished: All n from a year ago does not list that day alone");
     check(await ev(`!!document.querySelector('[data-key="backtodays"]')`), "Finished: no way back from a day a year ago");

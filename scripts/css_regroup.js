@@ -15,7 +15,7 @@ const GROUPS = [
   ["The lead item (Do this first, Unblock first, One at a time)", /vg-hq-(lead|leadrow|focus|unblock)\b/],
   ["The task panel", /vg-hq-(panel|src|close|rest)\b/],
   ["Dialogs, Focus, Wrap up and the colour editor", /vg-hq-(dialog|card|colour\w*|session|end|focusmode|clock|wraplist|steps|choices|keys)\b/],
-  ["Finished: calendar, day list, week chart", /vg-hq-(cal|daylist|chart|week|past\w*|day\w*)\b/],
+  ["Projects and Finished: stages, day strip, day list, week chart", /vg-hq-(stage|quiet|strip|dgroup|group|daylist|chart|week|past\w*|day\w*)\b/],
   ["News", /vg-hq-news\b/],
   ["Sections: headings, cards, columns, folds, empty states", /vg-hq-(sheet|h2|kick|badge|columns|cards|fold|empty|waitbox|needsbox|planbox|also|plan|then|zone)\b|ds-more/],
   ["Rows and buttons", /vg-hq-(item|a|b|text|tick|pill|chip|cancel|btn|link|acts|ic)\b|\.is-on\b/],

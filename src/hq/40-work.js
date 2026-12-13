@@ -1,4 +1,5 @@
-  // ---- Work: every live project, what is waiting for a yes, and what happens next
+  // ---- Work: every live project as one list by stage. The project to unblock leads; every other row says its system,
+  // its next step or who it waits on, and its age, and carries one action. Everything else about a project is in its panel.
   const asItem = p => Object.assign(p, { key: `project|${p.path}`, kind: "project", state: p.status.replace(/-/g, " ") });
   const everyLive = () => projects().filter(p => (p.group === "active" || p.group === "waiting") && bySystem(p)).map(asItem);
   const live = () => everyLive().filter(inScope);
@@ -9,50 +10,57 @@
     const ask = waitingOn(p) && actionsFor(p).find(a => a[0] === "Copy approval request");
     const act = ask ? [`Copy request${p.approver ? ` for ${p.approver}` : ""}`, ask[2]] : !waitingOn(p) && api.setProjectNext ? ["Write next step", () => nextSteps([p])] : null;
     const why = waitingOn(p) ? "waiting on approval" : "no next step";   // who it waits on is in the row
-    const lead = line(p), bar = node('<div class="vg-hq-acts"></div>');
+    const lead = line(p, true), bar = node('<div class="vg-hq-acts"></div>');
     lead.classList.add("vg-hq-leadrow");
     if (act) bar.append(button(act[0], act[1], { primary: true, key: "unblock|main" }));
     return sheet([kick("Unblock first", node(`<small>${esc(why)}</small>`)), lead, ...(act ? [bar] : [])], "vg-hq-lead vg-hq-unblock");
+  }
+  // a plain section: a small heading with its count and at most one action, then rows on hairlines (Finished uses it too)
+  const section = (name, count, action, kids, cls) => { const h = heading(name, count); h.classList.add("vg-hq-kick"); if (action) h.append(action); return sheet([h, ...kids], cls); };
+  // the stages, in the order work moves through them. A project in investigation is being worked on, so it is in progress.
+  const testing = p => /test/.test(p.status);
+  const STAGES = [["approval", "Waiting on approval", waitingOn], ["active", "In progress", p => !waitingOn(p) && !testing(p)], ["testing", "Testing", p => !waitingOn(p) && testing(p)]];
+  // the one action a row offers, from the project's own actions: a waiting project asks for the yes, any other gets its next step
+  function rowAction(p) {
+    const all = actionsFor(p), ask = all.find(a => a[0] === "Copy approval request");
+    const a = waitingOn(p) ? ask : all.find(x => /next step$/.test(x[0])) || all[0];
+    return a ? [a === ask ? "Copy request" : a[0], a[2]] : undefined;
   }
   SCREEN.work = main => {
     const all = live(), age = p => daysAgo(p.updated), quietDays = p => !waitingOn(p) && age(p) > 21;
     const moved = all.filter(p => age(p) !== null && age(p) <= 7).length, missing = all.filter(p => !waitingOn(p) && !p.next).sort((a, b) => (age(a) ?? 999) - (age(b) ?? 999));
     main.append(title(NAME.work, `${plural(all.length, "live project")} · ${moved ? plural(moved, "project note") : "no project note"} edited in the last 7 days`));
-    const kinds = [["", "Any stage", () => true], ["approval", "Waiting on approval", waitingOn], ["stale", "Not edited in 3 weeks", quietDays]];
-    const bar = filters(kinds.map(([k, label, test]) => [`${label} ${all.filter(test).length}`, workOnly === k, () => { workOnly = k; render(); }]));
-    main.append(bar);
-    const board = !workOnly;
-    // on the board each stage card offers its own; elsewhere there is one button for all of them
-    if (!board && missing.length && api.setProjectNext) main.append(tools(button(`Write next steps for ${plural(missing.length, "project")}`, () => nextSteps(missing), { key: "nextsteps" })));
+    // the stage filter lists the stages that hold something, and the one chosen
+    const kinds = [["", "All stages", () => true], ...STAGES, ["stale", "Not edited in 3 weeks", quietDays]];
+    if (!kinds.some(k => k[0] === workOnly)) workOnly = "";
+    main.append(filters(kinds.filter(([k, , test]) => !k || k === workOnly || all.some(test)).map(([k, label, test]) => [`${label} ${all.filter(test).length}`, workOnly === k, () => { workOnly = k; render(); }])));
     const shown = all.filter(kinds.find(k => k[0] === workOnly)[2]);
-    // a row under "Waiting on approval" or in a stage card does not say its stage again
-    const lanePill = p => (waitingOn(p) || board && /^(in progress|testing)$/.test(p.state) ? "" : p.state);
-    const who = p => (waitingOn(p) && p.approver ? `Waiting on ${p.approver}` : "");
-    const line = p => row(p, { pill: lanePill(p), sub: [who(p), areaOf(p), p.next && `Next: ${p.next}`].filter(Boolean).join(" · "), right: waitingOn(p) ? waitedWords(p) || "no date" : age(p) === null ? "no date" : `edited ${agoWords(age(p))}` });
-    if (!shown.length) main.append(empty("Nothing here. ", workOnly || systemOnly ? ["Show all", () => { workOnly = ""; systemOnly = ""; render(); }] : ["Go to Today", () => setScreen("today")]));
-    // on the board one card leads with the project to unblock, and it is not listed again in its stage
-    const lead = board ? unblockFirst(shown) : null;
-    if (lead) main.append(unblockSheet(lead, line));
-    const waiting = shown.filter(p => waitingOn(p) && p !== lead), rest = shown.filter(p => !waitingOn(p) && p !== lead), quiet = workOnly ? [] : rest.filter(p => age(p) > 90);
-    if (waiting.length && !board) main.append(heading("Waiting on approval", waiting.length), ...waiting.map(line));
-    const going = rest.filter(p => !quiet.includes(p));
-    if (board) {
-      // by stage instead of by system: what waits, what is being built, what is being checked
-      const testing = p => /test/.test(p.status), recent = list => list.sort((a, b) => (age(a) ?? 999) - (age(b) ?? 999));
-      const lanes = [["Waiting on approval", waiting], ["In progress", going.filter(p => !testing(p))], ["Testing", going.filter(testing)]];
-      const cards = columns(lanes.map(([name, list], n) => [name, list.length ? (n ? recent(list) : longestFirst(list)).map(line) : [node('<p class="vg-hq-rest">Nothing here.</p>')]]));
-      const steps = (list, name) => { const lack = missing.filter(p => list.includes(p)); return lack.length && api.setProjectNext ? button(`Write next steps (${lack.length})`, () => nextSteps(lack), { key: `nextsteps|${name}` }) : null; };
-      [...cards.children].forEach((c, n) => {
-        const [name, list] = lanes[n];
-        c.classList.add("vg-hq-sheet");
-        dress(c.firstElementChild, ["?", "→", "✓"][n], n ? "plain" : "warn", n ? steps(list, name) : reviewAll(longestFirst(list), name));
+    // a row says what its section does not: the system, the next step or who it waits on, and how old it is
+    const who = p => (p.approver ? `Waiting on ${p.approver}` : "Waiting on approval");
+    // on a narrow pane the age joins the line under the title, so the title keeps the width beside the action
+    const line = (p, lead) => {
+      const when = waitingOn(p) ? waitedWords(p) || "no date" : age(p) === null ? "no date" : `edited ${agoWords(age(p))}`, under = narrow() && !lead;
+      return row(p, {
+        pill: /investigation/.test(p.status) ? p.state : "",
+        sub: [areaOf(p), waitingOn(p) ? who(p) : p.next ? `Next: ${p.next}` : "No next step", under && when].filter(Boolean).join(" · "),
+        right: under ? "" : when,
+        action: lead ? undefined : rowAction(p),
       });
-      main.append(cards);
-    }
-    else group(going).forEach(([area, items]) => main.append(heading(area || "Other", items.length), ...items.sort((a, b) => (age(a) ?? 999) - (age(b) ?? 999)).map(line)));
-    if (quiet.length) {
-      const box = fold("quiet", `Not edited for 3 months (${quiet.length})`, quiet.map(line));
-      box.classList.add("vg-hq-sheet");
+    };
+    if (!shown.length) return main.append(empty(all.length ? "No projects in this stage." : "No live projects.", workOnly || systemOnly ? ["Show all stages", () => { workOnly = ""; systemOnly = ""; render(); }] : [`Go to ${NAME.today}`, () => setScreen("today")]));
+    // the project to unblock leads, and is not listed again in its stage
+    const lead = workOnly ? null : unblockFirst(shown);
+    if (lead) main.append(unblockSheet(lead, line));
+    const rest = shown.filter(p => p !== lead), quiet = workOnly ? [] : rest.filter(p => !waitingOn(p) && age(p) > 90);
+    const recent = list => [...list].sort((a, b) => (age(a) ?? 999) - (age(b) ?? 999));
+    // each stage that holds something: what waits, oldest first; the rest, most recently edited first. An empty stage is not drawn.
+    STAGES.forEach(([k, name, test], n) => {
+      const list = rest.filter(p => test(p) && !quiet.includes(p)); if (!list.length) return;
+      const lack = missing.filter(p => list.includes(p));
+      const action = n ? (lack.length && api.setProjectNext ? button(`Write next steps (${lack.length})`, () => nextSteps(lack), { key: `nextsteps|${name}` }) : null) : reviewAll(longestFirst(list), name);
+      const box = section(name, list.length, action, (n ? recent(list) : longestFirst(list)).map(p => line(p)), "vg-hq-stage");
+      box.dataset.stage = k;
       main.append(box);
-    }
+    });
+    if (quiet.length) { const q = fold("quiet", `Not edited for 3 months (${quiet.length})`, recent(quiet).map(p => line(p))); q.classList.add("vg-hq-quiet"); main.append(q); }
   };
