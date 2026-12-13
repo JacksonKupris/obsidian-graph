@@ -6,15 +6,16 @@ const { openPage, sleep, checks, finish } = require("./kit");
 const env = require("./env");
 (async () => {
   const { fails, ok: check } = checks();
-  const css = fs.readFileSync(path.join(env.ROOT, "dist", "styles.css"), "utf8");
+  const build = require("../build"), css = build.buildPlugin(build.loadRules())["styles.css"];
   const glassRules = css.split("}").filter(r => r.includes('data-vg-paper="glass"'));
   check(glassRules.length > 0, "no CSS for body[data-vg-paper=\"glass\"]");
-  for (const part of [".workspace-split", ".modal", ".menu", ".prompt", ".workspace-tab-header-container"])
-    check(glassRules.some(r => r.includes(part) && /backdrop-filter|background/.test(r)), `Glass leaves Obsidian's ${part} solid`);
+  for (const part of [".vg-root", ".inline-title", ".status-bar", ".workspace-split", ".modal", ".menu", ".prompt", ".workspace-tab-header-container"])
+    check(glassRules.some(r => r.includes(part) && /backdrop-filter|background|--vg-panel/.test(r)), `Glass leaves Obsidian's ${part} solid`);
   // the theme file on its own (plugin off): dark mode is Glass unless HQ sets a paper
-  const theme = fs.readFileSync(path.join(env.ROOT, "dist", "theme", "theme.css"), "utf8");
-  check(/\.theme-dark:not\(\[data-vg-paper\]\) \{[^}]*--vg-glow: radial-gradient/.test(theme) && /\.theme-dark:not\(\[data-vg-paper\]\) \.app-container \{[^}]*var\(--vg-glow\)/.test(theme), "the Vault Modern theme file has no Glass for dark mode");
-  check(/\.theme-dark:not\(\[data-vg-paper\]\) \.modal[^{]*\{[^}]*backdrop-filter/.test(theme), "the theme file's dialogs are not frosted");
+  const theme = build.buildTheme()["theme.css"];
+  check(/\.theme-dark:not\(\[data-vg-paper\]\):not\(\[data-vg-palette\]\) \{[^}]*--vg-glow: radial-gradient/.test(theme) && /\.theme-dark:not\(\[data-vg-paper\]\):not\(\[data-vg-palette\]\) \.app-container \{[^}]*var\(--vg-glow\)/.test(theme), "the Vault Modern theme file has no Glass for dark mode");
+  check(/\.theme-dark:not\(\[data-vg-paper\]\):not\(\[data-vg-palette\]\) \.modal[^{]*\{[^}]*backdrop-filter/.test(theme), "the theme file's dialogs are not frosted");
+  check(!/\.theme-dark:not\(\[data-vg-paper\]\) [.{]/.test(theme), "the theme file's Glass covers a colour theme picked in HQ");
   const tab = await openPage({ html: env.hqPage("") });
   const ev = js => tab.ev(js);
   try {
