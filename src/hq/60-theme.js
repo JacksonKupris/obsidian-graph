@@ -7,14 +7,14 @@
   let paper = PAPERS.some(p => p[0] === opts.paper) ? opts.paper : "night";
   function setPaper(p) { paper = p; if (opts.onPaper) opts.onPaper(p); render(); }
   const applyPalette = () => {
-    const own = layout === "front" && paper !== "theme";
+    const own = paper !== "theme";
     if (own) el.dataset.paper = paper; else delete el.dataset.paper;
     VGShared.applyPalette(el, own ? "obsidian" : hqPalette);
   };
   function customise() {
     const theme = picker("Theme", VGShared.PALETTES, VGShared.PALETTES.find(p => VGShared.paletteIs(paletteNow(), p[0]))[0], setPalette); theme.dataset.palette = ""; theme.title = "Colour theme";
     const edit = button("Edit colours", openColourEditor, { link: true, key: "editcolors" }); edit.dataset.editcolors = "";
-    const box = fold("custom", "Customise", [...(cur === "today" ? [labelled(picker("Layout", LAYOUTS, layout, setLayout))] : []), ...(layout === "front" ? [labelled(picker("Colour", PAPERS, paper, setPaper))] : []), ...(layout !== "front" || paper === "theme" ? [theme, edit] : []), ...(layout === "front" ? worldSwitches() : [])]);
+    const box = fold("custom", "Customise", [...(cur === "today" ? [labelled(picker("Layout", LAYOUTS, layout, setLayout))] : []), labelled(picker("Colour", PAPERS, paper, setPaper)), ...(paper === "theme" ? [theme, edit] : []), ...worldSwitches()]);
     box.classList.add("vg-hq-custom");
     // a menu you have tabbed or clicked away from closes
     box.addEventListener("focusout", e => { if (e.relatedTarget && !box.contains(e.relatedTarget)) { box.open = false; folds.delete("custom"); } });

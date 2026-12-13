@@ -47,7 +47,7 @@ const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open
         assert.strictEqual(await ev(`!!document.querySelector(".vg-hq-panel.is-open")`), false, `${where}: ${screen}: Escape did not close the panel`);
         assert.strictEqual(await ev(`document.activeElement.classList.contains("vg-hq-item")`), true, `${where}: ${screen}: closing the panel lost the keyboard`);
       }
-      for (const layout of ["list", "day", "one", "board", "compact", "systems"]) {
+      for (const layout of ["list", "one", "board"]) {   // 2026-12-12: Day, Compact and By system merged into List
         await ev(`window.vaultHQ.setScreen("today"); (() => { const s = document.querySelector(".vg-hq-picker"); s.value = "${layout}"; s.onchange(); })()`);
         assert.strictEqual(await ev(`document.querySelector(".vg-hq").dataset.layout`), layout, `${where}: the ${layout} layout did not apply`);
         assert((await ev(`document.querySelectorAll(".vg-hq-main .vg-hq-item").length`)) > 0, `${where}: ${layout} shows no work`);
@@ -73,12 +73,12 @@ const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open
       // drag with a real mouse: a card from "To choose" onto "Today" on the board
       if (!mobile) {
         await ev(`window.__log.length = 0; (() => { const s = document.querySelector(".vg-hq-picker"); s.value = "board"; s.onchange(); })()`);
-        const spot = sel => ev(`(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return [r.left + 40, r.top + Math.min(20, r.height / 2)]; })()`);
-        const from = await spot(`[data-zone="choose"] .vg-hq-item`), to = await spot(`[data-zone="today"]`);
+        const spot = sel => ev(`(() => { const e = document.querySelector('${sel}'); e.scrollIntoView({ block: "center" }); const r = e.getBoundingClientRect(); return [r.left + 40, r.top + Math.min(20, r.height / 2)]; })()`);
+        const from = await spot(`[data-zone="choose"] .vg-hq-item .vg-hq-a`), to = await ev(`(() => { const r = document.querySelector('[data-zone="today"]').getBoundingClientRect(); return [r.left + 40, r.top + Math.min(20, r.height / 2)]; })()`);
         const mouse = (type, [x, y], buttons) => tab.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons, clickCount: 1 });
         await mouse("mousePressed", from, 1);
         for (let i = 1; i <= 6; i++) await mouse("mouseMoved", [from[0] + (to[0] - from[0]) * i / 6, from[1] + (to[1] - from[1]) * i / 6], 1);
-        assert(await ev(`!!document.querySelector(".vg-hq-ghost") && !!document.querySelector('[data-zone="today"].is-over')`), "dragging showed no card and no target");
+        assert(await ev(`!!document.querySelector(".vg-hq-ghost") && !!document.querySelector('[data-zone="today"].is-over')`), `dragging showed no card and no target (width ${await ev("document.querySelector('.vg-hq').clientWidth")}, at the target: ${await ev(`document.elementFromPoint(${to[0]}, ${to[1]})?.className`)}, panel: ${await ev("!!document.querySelector('.vg-hq-panel h3')")}, ghost: ${await ev("!!document.querySelector('.vg-hq-ghost')")}, from: ${await ev(`document.elementFromPoint(${from[0]}, ${from[1]})?.className`)}, layout: ${await ev("document.querySelector('.vg-hq').dataset.layout")})`);
         await mouse("mouseReleased", to, 0);
         assert(await tab.waitFor(`window.__log.some(x => x[0] === "focus" && x[1].length === 1) ? 1 : 0`, 4000), "dropping on Today wrote nothing");
         assert.strictEqual(await ev(`!!document.querySelector(".vg-hq-ghost") || !!document.querySelector(".vg-hq-panel.is-open")`), false, "the drop left the card behind or opened the row");
@@ -98,7 +98,7 @@ const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open
       assert.strictEqual(await counts(), `Waiting on approval ${n - 1}`, `${where}: the approved project went back to waiting`);
       await ev(`document.querySelector(".vg-hq-toast [data-undo]").click()`); await sleep(150);
       assert.strictEqual(await counts(), before, `${where}: Undo did not put it back`);
-      await ev(`[...document.querySelectorAll(".vg-hq-main .vg-hq-pill.is-in")][0].closest(".vg-hq-item").click()`);
+      await ev(`(document.querySelector(".vg-hq-columns > section:nth-child(2) .vg-hq-item") || document.querySelector(".vg-hq-unblock .vg-hq-item")).click()`);   // a project in progress: its card on the board
       assert(await act("Add next step") || await act("Change next step"), `${where}: no next step action`);
       await ev(`(() => { const i = document.querySelector(".vg-hq-dialog input"); i.value = "zebra step"; i.focus(); })()`);
       await key("Enter");

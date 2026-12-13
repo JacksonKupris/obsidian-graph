@@ -177,6 +177,8 @@
 @media (prefers-reduced-motion: reduce) { .vg-hq-flyer { display: none; } }
 /* in a slim column a row's name takes the whole line and its pill, date and button sit under it */
 .vg-hq.is-front .vg-hq-cards .vg-hq-item, .vg-hq.is-front .vg-hq-also .vg-hq-item, .vg-hq.is-front .vg-hq-columns .vg-hq-item { flex-wrap: wrap; row-gap: var(--ds-space-2); }
+/* a wrapping row keeps its tick beside the words; the date and the button go under them */
+.vg-hq.is-front .vg-hq-item > .vg-hq-tick + .vg-hq-text { flex: 1 1 calc(100% - 48px); min-width: 0; }
 .vg-hq.is-front .vg-hq-cards .vg-hq-text, .vg-hq.is-front .vg-hq-also .vg-hq-text, .vg-hq.is-front .vg-hq-columns .vg-hq-text { flex: 1 1 100%; }
 .vg-hq.is-front .vg-hq-title .vg-hq-dayline { margin-top: calc(-1 * var(--ds-space-2)); }
 .vg-hq .vg-hq-cal .vg-hq-link[data-size="1"] b { font-size: var(--ds-fs-base); }

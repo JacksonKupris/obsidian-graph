@@ -8,7 +8,7 @@
     await api.hqFocus(keys); relist(); render();
   }
   const orderable = (r, it) => (api.hqFocus ? zone(r, from => putBefore(from, it)) : r);
-  const orderAction = it => (layout === "front" && api.hqFocus && WORK.has(it.kind) ? [["Do this first", "", async () => { await putBefore(it, todays()[0]); toast("Moved to the top"); }]] : []);
+  const orderAction = it => (api.hqFocus && WORK.has(it.kind) ? [["Do this first", "", async () => { await putBefore(it, todays()[0]); toast("Moved to the top"); }]] : []);
 
   // one task and a clock, nothing else
   const FOCUS_MINUTES = 25;
