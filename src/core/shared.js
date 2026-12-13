@@ -12,11 +12,16 @@ const VGSharedMake = () => {
   const baseOf = p => String(p == null ? "" : p).split("/").pop();
   const nameOf = p => baseOf(p).replace(/\.md$/i, "");
   const plural = (n, word, words) => `${n} ${n === 1 ? word : words || word + "s"}`;
-  // why two topics are a gap, in words (one rule for the bar, the sidebar, the matrix and the reports). "only" when the links really are fewer than
-  // the co-mentions; a pair with no co-mentions is there for its shared tags and says so, never "only".
-  // what ranks a gap, said once: the analysis orders gaps by how unusually often two topics are named together (and shared tags), less when they already link
-  const GAP_RANK = "Ranked by how unusually often the topics are named together, less when they already link; the daily-note count alone doesn't set the order.";
-  const gapWhy = g => g.comentions ? `named together in ${plural(g.comentions, "daily note")}, ${g.links === 0 ? "no links between them yet" : (g.links < g.comentions ? "only " : "") + plural(g.links, "link")}` : `related by shared tags, ${plural(g.links, "link")}`;
+  // why two topics are a gap, in words (one rule for the bar, the sidebar, the matrix and the reports). With the links two topics
+  // that size usually have (the analysis's g.usual), the links are given next to it, so a reader can tell 23 from few; without
+  // it (an older data file), "only" when the links really are fewer than the co-mentions. A pair with no co-mentions is there
+  // for its shared tags and says so.
+  // what ranks a gap, said once (VGEngine.rankGaps): named together and tags few other topics carry, lowered by links
+  const GAP_RANK = "Ranked by how often the two topics are named together in daily notes, and the tags only they share, lowered by the links they already have compared with two topics their size.";
+  const gapWhy = g => { const why = g.comentions ? `named together in ${plural(g.comentions, "daily note")}` : "related by shared tags";
+    if (!g.links && g.comentions) return `${why}, no links between them yet`;
+    if (g.usual > 0) return `${why}, ${plural(g.links, "link")} where two topics this size usually have about ${g.usual}`;
+    return `${why}, ${g.links < g.comentions ? "only " : ""}${plural(g.links, "link")}`; };
   // note text with each [[link|alias]] as its alias and each [[link]] as its name, and without its frontmatter
   const plainLinks = s => String(s).replace(/\[\[([^\]|]*\|)?([^\]]*)\]\]/g, (all, alias, shown) => (alias ? shown : shown.split("#")[0] || shown.slice(1)));
   const stripFrontmatter = s => String(s).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, "");
