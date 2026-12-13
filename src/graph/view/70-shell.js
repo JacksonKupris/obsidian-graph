@@ -191,7 +191,7 @@
     explore: { name: "Explore", hint: "Topics, most connecting notes and gaps", apply: () => ({ sizeBy: "bc", colorBy: "cluster", gaps: true, overlays: [] }) },
     attention: { name: "Attention map", hint: "Large and grey: most connecting, but not mentioned lately",
       apply: () => ({ sizeBy: "bc", colorBy: "recent", gaps: false, overlays: [] }) },
-    recent: { name: "Recent work", hint: `What your dailies talked about in the last ${DATA.recent_days} days`, apply: () => ({ sizeBy: "recent", colorBy: "recent", gaps: false, overlays: [] }) },
+    recent: { name: "Recent work", hint: `What your daily notes talked about in the last ${DATA.recent_days} days`, apply: () => ({ sizeBy: "recent", colorBy: "recent", gaps: false, overlays: [] }) },
     gaps: { name: "Gaps", hint: "Highlights the notes that have suggested links", apply: () => ({ sizeBy: "bc", colorBy: "cluster", gaps: true, overlays: [], highlight: "gaps" }) },
     health: { name: "Link health", hint: "Notes nothing links to, dead ends and broken links", apply: () => ({ sizeBy: "bc", colorBy: "cluster", gaps: false, overlays: ["orphans", "deadends", "broken"] }) },
     writing: { name: "Writing list", hint: "Notes to write, stubs and open tasks", apply: () => ({ sizeBy: "bc", colorBy: "cluster", gaps: false, overlays: ["stubs"], layers: { wanted: true, tasks: true } }) },

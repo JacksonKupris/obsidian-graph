@@ -701,7 +701,7 @@
     const pairs = links.filter(l => VGRules.isSuggestion(l) && ((l.s.cluster === a && l.t.cluster === b) || (l.s.cluster === b && l.t.cluster === a)));
     const g = DATA.gaps.find(x => (x.a === a && x.b === b) || (x.a === b && x.b === a));
     const md = `---\ncreated: ${today()}\n---\n# Bridge — ${A} ↔ ${B}\n\n` +
-      `> Drafted by Vault Graph on ${today()}. These topics come up together in your dailies${g ? ` (${g.comentions} co-mentions)` : ""} but barely link` +
+      `> Drafted by Vault Graph on ${today()}. These topics come up together in your daily notes${g ? ` (${g.comentions} co-mentions)` : ""} but barely link` +
       `${g ? ` (${plural(g.links, "link")})` : ""}. Fill this in, then link it from both sides.\n\n` +
       `## ${A}\n${ma.map(n => `- ${mdLink(n.id)}`).join("\n")}\n\n## ${B}\n${mb.map(n => `- ${mdLink(n.id)}`).join("\n")}\n\n` +
       (pairs.length ? `## Where they already meet\n${pairs.slice(0, 6).map(l => `- ${mdLink(l.s.id)} ↔ ${mdLink(l.t.id)} — ${l.why}` +

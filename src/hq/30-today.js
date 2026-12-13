@@ -19,7 +19,6 @@
   const LAYOUTS = [["todo", "To do"], ["front", "Front page"]];
   const layoutName = k => (LAYOUTS.some(l => l[0] === k) ? k : "todo");
   let layout = layoutName(opts.layout);
-  period = 31;   // a month reads as a calendar
   function setLayout(k) { layout = layoutName(k); sel = null; if (opts.onLayout) opts.onLayout(k); render(); }
   const parts = () => ({ mine: todays().filter(inSystem), done: doneRows().filter(x => x.day === day()), pile: carried(), picks: suggestions() });
   const pickRows = p => p.picks.map(({ it, why }, n) => taskRow(it, { sub: why, first: !n && !p.quiet, action: api.hqFocus ? ["+ Today", () => choose(it, true)] : undefined }));

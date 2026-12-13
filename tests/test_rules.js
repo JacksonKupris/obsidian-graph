@@ -57,8 +57,8 @@ check("custom days", VGRules.isStale({ ...old, age: 40 }, 30), true);
   check("unmentioned: the unmentioned notes, most-linked first", out, ["Many", "Few"]);
   check("unmentioned: none left", VGRules.unmentioned([n("a/Said.md", { mentions: 1 })]).length, 0);
   const lenses = srcOf("view.js");
-  check("the Missing from dailies lens is listed and uses the shared rule", /missing: \{ menu: "notes", name: "Missing from dailies"/.test(lenses) && lenses.includes("VGRules.unmentioned(nodes)"), true);
-  check("FEATURES.md lists the lens", /Missing from dailies/.test(fs.readFileSync(path.join(env.ROOT, "FEATURES.md"), "utf8")), true); }
+  check("the Missing from daily notes lens is listed and uses the shared rule", /missing: \{ menu: "notes", name: "Missing from daily notes"/.test(lenses) && lenses.includes("VGRules.unmentioned(nodes)"), true);
+  check("FEATURES.md lists the lens", /Missing from daily notes/.test(fs.readFileSync(path.join(env.ROOT, "FEATURES.md"), "utf8")), true); }
 // a map candidate: a tagged map in a topic folder, never in the archive (the rules file's folder, at any depth)
 const moc = { tags: ["meta/moc"] }, A = R.folders.archive;
 check("a tagged map is a map", VGRules.isMapCandidate("02-Systems/Kiosk/Kiosk.md", moc), true);
