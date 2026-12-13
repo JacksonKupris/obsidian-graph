@@ -14,9 +14,10 @@ const read = f => fs.readFileSync(path.join(build.ROOT, f), "utf8");
     const css = read("src/core/tokens.css") + read("src/hq/hq.css");
     const need = ["--background-primary", "--background-secondary", "--background-modifier-border", "--text-normal", "--text-muted", "--text-faint", "--interactive-accent", "--text-on-accent", "--text-accent"];
     for (const [key] of list.slice(1).filter(p => p[0] !== "custom")) {   // custom is built from four colours in shared.js, checked in test_palette_editor
-      const m = css.match(new RegExp(`\\.vg-hq\\[data-vg-palette="${key}"\\][^{]*\\{([^}]*)\\}`));
-      if (!m) { check(false, `no CSS block for palette ${key}`); continue; }
-      const v = {}; for (const [, k, val] of m[1].matchAll(/(--[a-z-]+):\s*(#[0-9a-fA-F]{6})/g)) v[k] = val;
+      const set = S.PRESET_SETS && S.PRESET_SETS[key], m = set ? null : css.match(new RegExp(`\\.vg-hq\\[data-vg-palette="${key}"\\][^{]*\\{([^}]*)\\}`));
+      if (!set && !m) { check(false, `no CSS block or colour set for palette ${key}`); continue; }
+      const v = set ? Object.assign({ "--background-primary": set[0], "--background-secondary": set[1] }, S.customVars(set)) : {};
+      if (m) for (const [, k, val] of m[1].matchAll(/(--[a-z-]+):\s*(#[0-9a-fA-F]{6})/g)) v[k] = val;
       for (const k of need) check(v[k], `${key} doesn't set ${k}`);
       if (need.every(k => v[k])) {
         const pair = (a, b, min, what) => { const c = S.contrast(v[a], v[b]); check(c >= min, `${key}: ${what} is ${c.toFixed(2)}:1, needs ${min}`); };

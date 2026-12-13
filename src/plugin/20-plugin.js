@@ -28,7 +28,7 @@ function undoNotice(msg, undo) {
 }
 
 module.exports = class VaultGraphPlugin extends Plugin {
-  onunload() { this.turnedOff = true; if (this.servesHQ !== false) VGShared.applyPalette(document.body, "obsidian"); }   // hands Obsidian its own colours back
+  onunload() { this.turnedOff = true; if (this.servesHQ !== false) { VGShared.applyPalette(document.body, "obsidian"); VGShared.applyPaper(document.body, null); } }   // hands Obsidian its own colours and mode back
   // The plugin can be turned off while onload is still reading files (a quick off and on, an update). Obsidian never
   // takes back what an unloaded plugin registers, so after every read: stop if turnedOff.
   async onload() {
@@ -54,6 +54,8 @@ module.exports = class VaultGraphPlugin extends Plugin {
     await this.loadRules();   // before anything reads a folder name or threshold
     if (this.turnedOff) return;
     this.syncAppTheme();
+    // Obsidian puts its own light or dark mode back when its theme changes; the paper's mode goes on again
+    if (this.app.workspace && this.app.workspace.on) this.registerEvent(this.app.workspace.on("css-change", () => this.syncAppTheme()));
     this.updater = new VaultGraphUpdater(this); this.updater.start();   // src/plugin/85-update.js
     // For notes and other plugins (the Hearth "Second Brain Brief"): read app.plugins.plugins["jk-vault-graph"].graphData()
     // and .rules, the same live state and rules the graph uses, never the data file or a rule of their own

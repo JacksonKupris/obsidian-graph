@@ -24,7 +24,7 @@ const VGSharedMake = () => {
   // Days are "YYYY-MM-DD" text. Noon, so a clock change or time zone can't move a date to the day next to it. noon is
   // local, for showing a date; utcNoon is the same instant on every device, for counting days.
   // colour palettes for Vault HQ: [key, name]. "obsidian" follows the vault's own theme (the select reads "Obsidian"); the others carry their colours in tokens.css.
-  const PALETTES = [["obsidian", "Obsidian"], ["midnight", "Midnight"], ["paper", "Paper"], ["forest", "Forest"], ["dusk", "Dusk"], ["custom", "Custom"]];
+  const PALETTES = [["obsidian", "Obsidian"], ["midnight", "Midnight"], ["paper", "Paper"], ["forest", "Forest"], ["dusk", "Dusk"], ["ocean", "Ocean"], ["rose", "Rose"], ["arctic", "Arctic"], ["contrast", "High contrast"], ["sepia", "Sepia"], ["lavender", "Lavender"], ["daylight", "Daylight"], ["custom", "Custom"]];
   // the one place a remembered choice becomes a theme on a root (HQ and the graph): a value from a newer build falls back to following Obsidian
   // Custom: four colours the person picks (page, panel, text, accent) held in the one remembered value "custom:#page,#panel,#text,#accent";
   // every other colour is derived from them here, so the editor, HQ, the graph and the whole-Obsidian setting all read one rule
@@ -34,6 +34,17 @@ const VGSharedMake = () => {
   // a saved value may list only the first four (older saves); the rest come from the defaults
   const customOf = key => { const m = /^custom:(#[0-9a-f]{6}(?:,#[0-9a-f]{6}){3}|#[0-9a-f]{6}(?:,#[0-9a-f]{6}){7})$/i.exec(String(key)); return m ? m[1].toLowerCase().split(",").concat(CUSTOM_DEFAULT.slice(m[1].split(",").length)) : String(key) === "custom" ? CUSTOM_DEFAULT.slice() : null; };
   const customKey = cols => "custom:" + cols.join(",");
+  // themes made from eight colours (Page, Panel, Text, Accent, Good, Warning, Error, Link, as CUSTOM_NAMES): every other colour follows from
+  // customVars, the same rule a custom theme uses, so a new theme is one line here and passes the same readability checks (test_palettes)
+  const PRESET_SETS = {
+    ocean: ["#0c1a24", "#132532", "#dcebf2", "#3fb5c9", "#6cc28a", "#e3b448", "#f07c6c", "#7fb2f0"],
+    rose: ["#1c1217", "#281a21", "#f3e3ea", "#e07a9f", "#7cc48e", "#e6b74f", "#f2806f", "#8fb3f2"],
+    arctic: ["#2b303b", "#353b48", "#eceff4", "#88c0d0", "#a3be8c", "#ebcb8b", "#e8888f", "#9cbce0"],
+    contrast: ["#000000", "#121212", "#ffffff", "#ffd400", "#3ddc84", "#ffc14d", "#ff7070", "#7cc4ff"],
+    sepia: ["#e3d8c3", "#d8ccb4", "#2a2219", "#7a3f12", "#355c18", "#6b4e00", "#962a22", "#1f4f8a"],
+    lavender: ["#e4dff0", "#d9d2ea", "#221d2c", "#5a32a3", "#2a6a35", "#6b5000", "#9e2a24", "#244f9e"],
+    daylight: ["#e2e5e8", "#d6dade", "#16191c", "#1d55a8", "#2a6a2a", "#6e5000", "#a0271f", "#1d55a8"],
+  };
   const hexOf = rgb => "#" + rgb.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("");
   const blend = (a, b, t) => { const x = rgbOf(a), y = rgbOf(b); return hexOf(x.map((v, i) => v + (y[i] - v) * t)); };
   const customVars = ([bg, panel, text, accent, good, warn, bad, link]) => ({ "--background-primary": bg, "--background-secondary": panel, "--background-modifier-border": blend(panel, text, 0.2), "--background-modifier-hover": blend(panel, text, 0.1),
@@ -49,7 +60,8 @@ const VGSharedMake = () => {
   // (green, amber, red) at the same saturation. The same seed gives the same set; dark says whether the page is dark. Every set passes customChecks.
   const hsl = (h, s, l) => { const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return hexOf([f(0), f(8), f(4)].map(v => v * 255)); };
   const seeded = seed => { let a = (Number(seed) || 1) >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
-  const HARMONIES = [[180, 150], [30, -30], [120, 240], [150, 210]];   // [accent offset, link offset] in degrees from the page hue
+  // [accent offset, link offset] in degrees from the page hue: complementary, analogous, triad, split-complementary, square, monochrome, tetradic
+  const HARMONIES = [[180, 150], [30, -30], [120, 240], [150, 210], [90, 270], [0, 180], [60, 240]];
   // hue (0-360, optional): a colour the person chose. The page tint and the accent take it, and the link colour takes the harmony's partner hue.
   const hueOfHex = hex => { const [r, g, b] = [1, 3, 5].map(i => parseInt(String(hex).slice(i, i + 2), 16) / 255), mx = Math.max(r, g, b), d = mx - Math.min(r, g, b); if (!d) return 0; const h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return (h * 60 + 360) % 360; };
   function suggestPalette(seed, dark = true, hue) {
@@ -76,10 +88,23 @@ const VGSharedMake = () => {
   // a menu entry for a theme is on when it is the current one ("custom" stands for any custom colours); choosing "custom" while custom is on keeps the saved colours
   const paletteIs = (current, k) => current === k || (k === "custom" && !!customOf(current));
   const paletteChoice = (current, k) => k === "custom" && customOf(current) ? current : k;
-  const applyPalette = (el, key) => { const p = paletteOf(key), c = customOf(p);
+  const applyPalette = (el, key) => { const p = paletteOf(key), c = customOf(p) || PRESET_SETS[p];
     for (const k of Object.keys(customVars(CUSTOM_DEFAULT))) el.style.removeProperty(k);
-    if (c) { el.dataset.vgPalette = "custom"; for (const [k, v] of Object.entries(customVars(c))) el.style.setProperty(k, v); } else if (p === "obsidian") delete el.dataset.vgPalette; else el.dataset.vgPalette = p;
+    if (p === "obsidian") delete el.dataset.vgPalette; else el.dataset.vgPalette = customOf(p) ? "custom" : p;
+    if (c) for (const [k, v] of Object.entries(customVars(c))) el.style.setProperty(k, v);
     return p; };
+  // HQ's own page colours (tokens.css: .vg-hq[data-paper], and body[data-vg-paper] when they go on all of Obsidian); "theme" follows the colour theme
+  const PAPERS = [["warm", "Warm"], ["white", "Grey"], ["stone", "Stone"], ["night", "Night"], ["theme", "My colour theme"]], DARK_PAPERS = ["night"];
+  // with no paper chosen yet, someone who has their own colour theme keeps it
+  const paperOf = (paper, palette) => (PAPERS.some(p => p[0] === paper) ? paper : palette && palette !== "obsidian" ? "theme" : "night");
+  // a paper on all of Obsidian: its colours on <body>, and Obsidian's light or dark mode to match it. Anything else hands both back.
+  // Obsidian's themes key their colours off the theme-dark / theme-light class, so the mode has to follow the paper too.
+  const applyPaper = (body, paper) => {
+    const own = !!paper && paper !== "theme" && PAPERS.some(p => p[0] === paper), was = body.dataset.vgMode;
+    if (!own) { delete body.dataset.vgPaper; if (was) { delete body.dataset.vgMode; body.classList.toggle("theme-dark", was === "dark"); body.classList.toggle("theme-light", was !== "dark"); } return null; }
+    if (!was) body.dataset.vgMode = body.classList.contains("theme-dark") ? "dark" : "light";
+    const dark = DARK_PAPERS.includes(paper); body.dataset.vgPaper = paper; body.classList.toggle("theme-dark", dark); body.classList.toggle("theme-light", !dark);
+    return paper; };
   const DAY_MS = 864e5;
   const noon = day => new Date(day + "T12:00:00");
   const utcNoon = day => Date.parse(day + "T12:00:00Z");
@@ -124,6 +149,6 @@ const VGSharedMake = () => {
     const to = lum(b) > 0.4 ? 0 : 255;   // toward black on a light page, white on a dark one
     for (let t = 0.05; t <= 1.0001; t += 0.05) { const out = "#" + c.map(v => hex2(v + (to - v) * t)).join(""); if (contrast(out, bg) >= min) return out; }
     return to ? "#ffffff" : "#000000"; };
-  return { hueOfHex, longDate, liveColours, suggestPalette, GAP_RANK, PALETTES, CUSTOM_NAMES, CUSTOM_DEFAULT, customOf, customKey, customVars, customChecks, paletteIs, paletteChoice, paletteOf, applyPalette, inkOn, contrast, scopeOf, scopeHas, escapeHtml, escapeRegex, baseOf, nameOf, plural, gapWhy, plainLinks, stripFrontmatter, DAY_MS, noon, utcNoon, shiftDay, daysBetween, pad2, shortDate, canUseWorker, inWorker, offThread };
+  return { hueOfHex, longDate, liveColours, suggestPalette, GAP_RANK, PALETTES, PRESET_SETS, CUSTOM_NAMES, CUSTOM_DEFAULT, customOf, customKey, customVars, customChecks, paletteIs, paletteChoice, paletteOf, applyPalette, PAPERS, DARK_PAPERS, paperOf, applyPaper, inkOn, contrast, scopeOf, scopeHas, escapeHtml, escapeRegex, baseOf, nameOf, plural, gapWhy, plainLinks, stripFrontmatter, DAY_MS, noon, utcNoon, shiftDay, daysBetween, pad2, shortDate, canUseWorker, inWorker, offThread };
 };
 const VGShared = VGSharedMake();
