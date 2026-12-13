@@ -26,7 +26,7 @@
   function appSwitches() {
     const a = opts.appTheme; if (!a) return [];
     const themes = a.themes(), out = [];
-    if (themes.length) out.push(labelled(picker("Obsidian theme", [["", "Default"], ...themes.map(t => [t, t])], a.current(), t => { a.choose(t); render(); })));
+    if (themes.length) out.push(labelled(picker("Obsidian theme", [["", "Default"], ...themes.map(t => [t, t])], a.current(), t => Promise.resolve(a.choose(t)).then(render))));
     out.push(button("Use for all of Obsidian", () => { a.setOn(!a.on()); render(); }, { on: a.on(), key: "appwide" }));
     return out;
   }

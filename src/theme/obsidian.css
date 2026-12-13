@@ -1,0 +1,201 @@
+/* ---- Vault Modern: Obsidian's own variables, from the design tokens ----
+   build.js puts the --ds-* tokens and the page, text and accent colours on <body> above this; everything here reads them, so this
+   file holds no colour of its own (tests/test_obsidian_theme.js). Variables rather than selectors wherever Obsidian has one, so other
+   plugins that read Obsidian's variables follow the theme too. ".theme-light, .theme-dark" is the same weight as Obsidian's own
+   rules and comes after them; HQ's papers and colour themes (body[data-vg-...]) are heavier, so they still win. */
+.theme-light, .theme-dark {
+  /* the grey ramp most of Obsidian is drawn with: steps from the page colour towards the text colour */
+  --color-base-00: var(--background-primary);
+  --color-base-05: color-mix(in srgb, var(--text-normal) 2%, var(--background-primary));
+  --color-base-10: color-mix(in srgb, var(--text-normal) 3%, var(--background-primary));
+  --color-base-20: var(--background-secondary);
+  --color-base-25: color-mix(in srgb, var(--text-normal) 9%, var(--background-primary));
+  --color-base-30: var(--background-modifier-border);
+  --color-base-35: color-mix(in srgb, var(--text-normal) 16%, var(--background-primary));
+  --color-base-40: color-mix(in srgb, var(--text-normal) 25%, var(--background-primary));
+  --color-base-50: color-mix(in srgb, var(--text-normal) 38%, var(--background-primary));
+  --color-base-60: color-mix(in srgb, var(--text-normal) 55%, var(--background-primary));
+  --color-base-70: color-mix(in srgb, var(--text-normal) 70%, var(--background-primary));
+  --color-base-100: var(--text-normal);
+  --background-primary-alt: var(--color-base-10);
+  --background-secondary-alt: var(--color-base-25);
+  --background-modifier-hover: var(--ds-hover);
+  --background-modifier-active-hover: var(--ds-accent-soft);
+  --background-modifier-border-hover: var(--color-base-35);
+  --background-modifier-border-focus: var(--interactive-accent);
+  --background-modifier-form-field: var(--background-primary);
+  --background-modifier-cover: var(--ds-scrim);
+
+  /* accent: one colour, a step darker or lighter on hover */
+  --color-accent: var(--interactive-accent);
+  --color-accent-1: color-mix(in srgb, var(--interactive-accent) 86%, var(--text-normal));
+  --color-accent-2: color-mix(in srgb, var(--interactive-accent) 72%, var(--text-normal));
+  --interactive-accent-hover: var(--color-accent-1);
+  --text-accent-hover: var(--color-accent-1);
+  --interactive-normal: color-mix(in srgb, var(--text-normal) 8%, var(--background-primary));
+  --interactive-hover: color-mix(in srgb, var(--text-normal) 14%, var(--background-primary));
+  --text-selection: color-mix(in srgb, var(--interactive-accent) 24%, transparent);
+  --text-highlight-bg: color-mix(in srgb, var(--color-yellow) 32%, transparent);
+  --link-color: var(--ds-accent-text);
+  --link-external-color: var(--ds-accent-text);
+  --link-decoration: none;
+  --link-decoration-hover: underline;
+  --link-external-decoration: none;
+
+  /* type: each computer's own interface font, the token sizes, room between lines, a readable column */
+  --font-interface-theme: var(--ds-sans);
+  --font-text-theme: var(--ds-sans);
+  --font-monospace-theme: var(--ds-mono);
+  --font-ui-smaller: var(--ds-fs-xs);
+  --font-ui-small: var(--ds-fs-md);
+  --font-ui-medium: var(--ds-fs-base);
+  --font-ui-large: var(--ds-fs-xl);
+  --line-height-normal: 1.65;
+  --line-height-tight: 1.3;
+  --file-line-width: var(--ds-read-width);
+  --bold-weight: var(--ds-w-semi);
+  --h1-size: var(--ds-fs-hero); --h1-weight: var(--ds-w-bold); --h1-line-height: 1.2; --h1-letter-spacing: -0.02em;
+  --h2-size: var(--ds-fs-2xl); --h2-weight: var(--ds-w-bold); --h2-line-height: 1.25; --h2-letter-spacing: -0.015em;
+  --h3-size: var(--ds-fs-xl); --h3-weight: var(--ds-w-semi); --h3-line-height: 1.3; --h3-letter-spacing: -0.01em;
+  --h4-size: var(--ds-fs-lg); --h4-weight: var(--ds-w-semi); --h4-line-height: 1.4;
+  --h5-size: var(--ds-fs-base); --h5-weight: var(--ds-w-semi);
+  --h6-size: var(--ds-fs-md); --h6-weight: var(--ds-w-semi); --h6-color: var(--text-muted);
+  --inline-title-size: var(--ds-fs-hero); --inline-title-weight: var(--ds-w-bold); --inline-title-line-height: 1.2;
+  --heading-spacing: calc(var(--p-spacing) * 2);
+  --hr-color: var(--background-modifier-border);
+  --blockquote-border-thickness: 3px;
+  --blockquote-border-color: var(--ds-accent-soft);
+  --blockquote-color: var(--text-muted);
+  --list-marker-color: var(--text-faint);
+
+  /* shape and depth */
+  --radius-s: var(--ds-r-xs);
+  --radius-m: var(--ds-r-md);
+  --radius-l: var(--ds-r-lg);
+  --radius-xl: var(--ds-r-xl);
+  --shadow-s: var(--ds-shadow-1);
+  --shadow-l: var(--ds-shadow-2);
+
+  /* the frame: sidebars, title bar and ribbon one calm surface, dividers faint */
+  --divider-color: color-mix(in srgb, var(--background-modifier-border) 55%, transparent);
+  --divider-color-hover: var(--interactive-accent);
+  --titlebar-background: var(--background-secondary);
+  --titlebar-background-focused: var(--background-secondary);
+  --titlebar-border-width: 0;
+  --ribbon-background: var(--background-secondary);
+  --ribbon-background-collapsed: var(--background-secondary);
+
+  /* tabs: flat, the open one the page colour with normal text, the rest faint */
+  --tab-container-background: var(--background-secondary);
+  --tab-curve: 0px;
+  --tab-radius: var(--ds-r-md);
+  --tab-radius-active: var(--ds-r-md) var(--ds-r-md) 0 0;
+  --tab-outline-color: transparent;
+  --tab-outline-width: 0px;
+  --tab-divider-color: transparent;
+  --tab-background-active: var(--background-primary);
+  --tab-text-color: var(--text-faint);
+  --tab-text-color-active: var(--text-muted);
+  --tab-text-color-focused: var(--text-muted);
+  --tab-text-color-focused-active: var(--text-normal);
+  --tab-text-color-focused-active-current: var(--text-normal);
+  --tab-font-size: var(--ds-fs-md);
+
+  /* file explorer and other lists: comfortable rows, a soft hover, the open note in the accent's tint */
+  --nav-item-size: var(--ds-fs-md);
+  --nav-item-padding: var(--ds-space-3) var(--ds-space-4) var(--ds-space-3) var(--ds-space-7);
+  --nav-item-parent-padding: var(--ds-space-3) var(--ds-space-4) var(--ds-space-3) var(--ds-space-7);
+  --nav-item-radius: var(--ds-r-sm);
+  --nav-item-margin-bottom: var(--ds-space-1);
+  --nav-item-color: var(--text-muted);
+  --nav-item-color-hover: var(--text-normal);
+  --nav-item-color-active: var(--text-normal);
+  --nav-item-background-hover: var(--ds-hover);
+  --nav-item-background-active: var(--ds-accent-soft);
+  --nav-item-weight-active: var(--ds-w-medium);
+  --nav-indentation-guide-color: color-mix(in srgb, var(--background-modifier-border) 70%, transparent);
+
+  /* code: a soft panel, no border */
+  --code-background: color-mix(in srgb, var(--text-normal) 4%, var(--background-primary));
+  --code-border-width: 0px;
+  --code-radius: var(--ds-r-md);
+  --code-size: 0.875em;
+  --code-normal: var(--text-normal);
+
+  /* properties: no box, faint labels, a hover tint */
+  --metadata-background: transparent;
+  --metadata-border-width: 0px;
+  --metadata-divider-width: 0px;
+  --metadata-padding: var(--ds-space-4) 0;
+  --metadata-label-text-color: var(--text-faint);
+  --metadata-label-font-size: var(--ds-fs-md);
+  --metadata-input-font-size: var(--ds-fs-md);
+  --metadata-property-radius: var(--ds-r-sm);
+  --metadata-property-radius-hover: var(--ds-r-sm);
+  --metadata-property-radius-focus: var(--ds-r-sm);
+  --metadata-property-background-hover: var(--ds-hover);
+
+  /* callouts: a tinted card, no edge line */
+  --callout-radius: var(--ds-r-lg);
+  --callout-border-width: 0px;
+  --callout-padding: var(--ds-space-5) var(--ds-space-6);
+  --callout-title-weight: var(--ds-w-semi);
+
+  /* tags and tables */
+  --tag-radius: var(--ds-r-pill);
+  --tag-background: var(--ds-accent-soft);
+  --tag-background-hover: color-mix(in srgb, var(--interactive-accent) 22%, transparent);
+  --tag-color: var(--ds-accent-text);
+  --tag-border-width: 0px;
+  --tag-padding-x: var(--ds-space-4);
+  --table-border-color: var(--background-modifier-border);
+  --table-header-background: var(--background-secondary);
+  --table-header-weight: var(--ds-w-semi);
+
+  /* dialogs, the command palette and menus: rounder, one hairline, a deep shadow */
+  --modal-radius: var(--ds-r-xl);
+  --modal-border-width: 1px;
+  --modal-border-color: var(--background-modifier-border);
+  --modal-shadow: var(--ds-shadow-3);
+  --prompt-border-width: 1px;
+  --prompt-border-color: var(--background-modifier-border);
+  --menu-radius: var(--ds-r-lg);
+  --menu-border-color: var(--background-modifier-border);
+  --menu-shadow: var(--ds-shadow-2);
+  --menu-background: var(--background-primary);
+
+  /* buttons and inputs: flat fills, no drop shadow, a clear focus ring */
+  --input-shadow: none;
+  --input-shadow-hover: none;
+  --input-radius: var(--ds-r-md);
+  --button-radius: var(--ds-r-md);
+  --input-height: 32px;
+  --checkbox-radius: var(--ds-r-xs);
+  --toggle-thumb-color: var(--background-primary);
+
+  /* scrollbars thin and quiet; the status bar flat */
+  --scrollbar-bg: transparent;
+  --scrollbar-thumb-bg: color-mix(in srgb, var(--text-normal) 16%, transparent);
+  --scrollbar-active-thumb-bg: color-mix(in srgb, var(--text-normal) 28%, transparent);
+  --scrollbar-radius: var(--ds-r-pill);
+  --status-bar-background: var(--background-secondary);
+  --status-bar-border-color: transparent;
+  --status-bar-border-width: 0px;
+  --status-bar-text-color: var(--text-faint);
+  --status-bar-font-size: var(--ds-fs-xs);
+  --status-bar-radius: var(--ds-r-md) 0 0 0;
+}
+
+/* ---- the few things Obsidian has no variable for ---- */
+/* the chosen row in the command palette and suggestion lists: the accent's tint, like the open note in the file list */
+.suggestion-item.is-selected { background-color: var(--ds-accent-soft); }
+.suggestion-item { border-radius: var(--ds-r-md); }
+/* fields: a hairline instead of the drop shadow, and a soft ring when typing. Buttons stay flat fills (--interactive-normal), so
+   plugins' own toolbars (Excalidraw) keep their look */
+input[type="text"], input[type="search"], input[type="email"], input[type="password"], input[type="number"], textarea { border-color: var(--background-modifier-border); }
+input[type="text"]:not(.prompt-input):focus, input[type="search"]:focus, input[type="email"]:focus, input[type="password"]:focus, input[type="number"]:focus, textarea:focus { border-color: var(--interactive-accent); box-shadow: 0 0 0 2px var(--ds-accent-soft); }
+/* the open tab's name a touch heavier, so it reads as chosen without a coloured bar */
+.workspace-tab-header.is-active .workspace-tab-header-inner-title { font-weight: var(--ds-w-medium); }
+/* headings in the file and in reading view keep the same tight look */
+.markdown-rendered h1, .markdown-rendered h2, .markdown-source-view .cm-header-1, .markdown-source-view .cm-header-2 { text-wrap: balance; }
+@media (prefers-reduced-motion: reduce) { .theme-light, .theme-dark { --ds-fast: 0s; --ds-base: 0s; --ds-slow: 0s; } }
