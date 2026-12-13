@@ -161,6 +161,9 @@ void main() { vec3 N = normalize(v_n); N = normalize(vec3(N.xy, -abs(N.z))); /* 
   function drawGraphGL(litSet, fd, accent) {
     const bgC = glColor(css("--vg-bg")), R = rot(), dark = isDarkBg(bgC), light = worldLight(R), scale = glScale(), fg = glColor(css("--vg-fg")), edge = glColor(css("--vg-edge")), gapC = glColor(css("--vg-gap")), simC = glColor(css("--vg-sim")), mut = glColor(css("--vg-muted"));
     GL.begin(bgC, scale); glSn = glGn = glLn = 0;
+    // Glass: the same two glows as the 2D graph (glassGlows), as light added to the background before anything else is drawn
+    const glass = glassOn(), many = active.length > GLASS_HALOS, glassEdge = glass ? glColor(css("--vg-graph-edge")) : null, glassHot = glass ? glColor(css("--vg-graph-edge-hot")) : null;
+    if (glass) { for (const [col, x, y, r] of glassGlows()) putGlow(x, y, 0.3, r, glColor(col), alphaOf(col), false); GL.sprites("glow", glG, glGn, { add: true }); glGn = 0; }
     let rad = 0, bottom = -Infinity; for (const n of active) { rad = Math.max(rad, Math.hypot(n.x - cam.cx, n.y - cam.cy, n.z - cam.cz)); bottom = Math.max(bottom, n.y); } rad = Math.max(120, rad); floorY = bottom + rad * 0.18;
     // the floor: a grid that fades with distance. From underneath it would hide nothing and explain nothing, so it goes.
     const above = proj(cam.cx, floorY, cam.cz, R), below = proj(cam.cx, floorY - 40, cam.cz, R), showFloor = above && below && above.y > below.y && Math.sin(-cam.pitch) > -0.02 && floorY > cam.cy;
@@ -178,13 +181,15 @@ void main() { vec3 N = normalize(v_n); N = normalize(vec3(N.xy, -abs(N.z))); /* 
     for (const q of dustField(rad)) { const p = proj(cam.cx + q[0], cam.cy + q[1], cam.cz + q[2], R); if (p) putGlow(p.x, p.y, depth01(p.depth), (1 + q[3] * 1.8) * Math.min(2.2, p.s / cam.k * 1.2), dark ? fg : mut, dark ? 0.22 + q[3] * 0.25 : 0.2, true); }
     GL.sprites("glow", glG, glGn, { add: dark }); glGn = 0;
     // links, depth-tested against nothing yet: they go under the notes that are drawn next, and fade with distance
-    for (const l of visLinks) { const a = P.get(l.s.id), b = P.get(l.t.id); if (!a || !b) continue; const off = litSet && !(litSet.has(l.s.id) && litSet.has(l.t.id)), k = l.kind, c = k === "gap" ? gapC : k === "similar" ? simC : k === "link" ? edge : mut, al = off ? 0.05 : k === "link" ? 0.6 : VGRules.SUGGESTION_KINDS.has(k) ? (litSet ? 0.8 : 0.4) : k === "person" ? 0.2 : k === "moc" ? 0.14 : 0.35; putLine(a, b, c, al, k === "link" ? 1.2 : 1, VGRules.SUGGESTION_KINDS.has(k) ? 10 : k === "wanted" || k === "moc" ? 6 : 0); }
+    for (const l of visLinks) { const a = P.get(l.s.id), b = P.get(l.t.id); if (!a || !b) continue; const off = litSet && !(litSet.has(l.s.id) && litSet.has(l.t.id)), k = l.kind, hot = glass && litSet && !off && k === "link", c = hot ? glassHot : k === "gap" ? gapC : k === "similar" ? simC : k === "link" ? (glass ? glassEdge : edge) : mut, al = off ? 0.05 : hot ? 0.85 : k === "link" ? (glass ? 0.3 : 0.6) : VGRules.SUGGESTION_KINDS.has(k) ? (litSet ? 0.8 : 0.4) : k === "person" ? 0.2 : k === "moc" ? 0.14 : 0.35; putLine(a, b, c, al, k === "link" ? 1.2 : 1, VGRules.SUGGESTION_KINDS.has(k) ? 10 : k === "wanted" || k === "moc" ? 6 : 0); }
     GL.lines(glL, glLn, {}); glLn = 0;
     const order = active.filter(n => P.has(n.id)).sort((a, b) => P.get(b.id).depth - P.get(a.id).depth), badges = [];
     for (const n of order) { const p = P.get(n.id), { r, a } = glLook(n, p, litSet, fd); p.r = r; p.a = a; if (a < 0.02) continue; putSprite(p.x, p.y, depth01(p.depth), r, glColor(fillOf(n)), a, n.ghost ? 1 : n.person ? 2 : n.moc ? 3 : 0, r / Math.max(0.01, p.s) / (2 * DEPTH_RANGE));
+      const h = glass && a >= 0.2 && glassHalo(n, many, litSet); if (h) putGlow(p.x, p.y, depth01(p.depth), r * h[0], glColor(fillOf(n)), a * h[1], false);
       if (st.layers.tasks && n.tasks > 0 && a > 0.3) { if (cam.k > 1.6 || st.selected === n.id || st.hover === n.id) badges.push([p.x + r * 0.8, p.y - r * 0.8, n.tasks]); else { ctx.globalAlpha = 0.9; ctx.fillStyle = css("--vg-task"); ctx.beginPath(); ctx.arc(p.x + r * 0.75, p.y - r * 0.75, 2.2, 0, 2 * Math.PI); ctx.fill(); ctx.globalAlpha = 1; } }
       if (st.selected === n.id || (st.multi && st.multi.has(n.id))) { ctx.beginPath(); ctx.arc(p.x, p.y, r + 1, 0, 2 * Math.PI); ctx.lineWidth = 2.5; ctx.strokeStyle = accent; ctx.stroke(); ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.arc(p.x, p.y, r + 6, 0, 2 * Math.PI); ctx.lineWidth = 4; ctx.stroke(); ctx.globalAlpha = 1; }
       else if (overlayHit(n) && a > 0.5) { ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 2 * Math.PI); ctx.lineWidth = 2; ctx.strokeStyle = css("--vg-fg"); ctx.stroke(); } }
+    GL.sprites("glow", glG, glGn, { add: true }); glGn = 0;   // Glass halos: under the notes, which are drawn next and cover their own
     GL.sprites("lit", glS, glSn, { light, dark }); glSn = 0;
     return { order, badges };
   }
