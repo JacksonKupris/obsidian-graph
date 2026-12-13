@@ -36,7 +36,7 @@ const FILES = [
     check(!/Set aside/.test(today), "Set aside and Someday are the same thing under two names");
     check(await ev(`(() => { const h = document.querySelector(".vg-hq-also .vg-hq-kick"), b = document.querySelector(".vg-hq-lead .vg-hq-btn.is-primary, .vg-hq-lead .vg-hq-acts button"); return !!h && !!b && getComputedStyle(h).color !== getComputedStyle(b).backgroundColor; })()`), "a heading wears the colour of the main button");
     await ev(`window.vaultHQ.setScreen("work")`); await sleep(200);
-    const card = await ev(`[...document.querySelectorAll(".vg-hq-columns .vg-hq-item")].map(x => x.textContent).find(t => t.includes("Printer Rollout")) || ""`);
+    const card = await ev(`[...document.querySelectorAll(".vg-hq-stage .vg-hq-item, .vg-hq-unblock .vg-hq-item")].map(x => x.textContent).find(t => t.includes("Printer Rollout")) || ""`);
     check(/Kiosk/.test(card), `a project card does not name its system: ${card}`);
     check(!/As a warehouse manager/.test(card), "a project card shows the note's opening sentence");
     // the loop's first round
