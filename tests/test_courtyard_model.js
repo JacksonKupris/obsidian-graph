@@ -22,7 +22,10 @@ const rng = seed => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = M
     for (const s of systems) assert.strictEqual(m.buildings.filter(b => b.system && b.name === s).length, 1, at(`system ${s} has exactly one building`));
     // every note is exactly one window, front door or notice-board paper
     const seen = new Map(), put = id => seen.set(id, (seen.get(id) || 0) + 1);
-    m.buildings.forEach(b => { b.windows.forEach(w => put(w.id)); if (b.door) put(b.door.id); });
+    // (a door may be a navigation map, which the data keeps out of its notes)
+    const ids = new Set(data.nodes.map(n => n.id));
+    m.buildings.forEach(b => { b.windows.forEach(w => put(w.id)); if (b.door && ids.has(b.door.id)) put(b.door.id); });
+    m.buildings.forEach(b => { if (b.door && !ids.has(b.door.id)) assert.ok((data.mocs || []).some(x => x.id === b.door.id), at(`${b.name}'s door ${b.door.id} is a note or a map`)); });
     m.board.forEach(p => put(p.id));
     const notes = data.nodes.filter(n => !n.ghost && !n.person);
     for (const n of notes) assert.strictEqual(seen.get(n.id), 1, at(`${n.id} is in the courtyard once (found ${seen.get(n.id) || 0})`));
@@ -69,6 +72,7 @@ const rng = seed => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = M
       note("Systems/Alpha/Reference/Codes.md", { tags: ["project/alpha"], age: 20, cluster: 0 }),
       note("Systems/Alpha/Logs/Old Log 2024-01-01.md", { age: 400, inlinks: 0, outlinks: 0, isolated: true, cluster: 0 }),
       note("Systems/Beta/Hub Note.md", { tags: ["project/beta"], cluster: 1, outlinks: 2 }),
+      note("Systems/Beta/Beta.md", { tags: ["project/beta"] }),   // Beta's map by the folder-name rule, not a topic map in the data
       note("Resources/Loose MySQL.md", { tags: ["project/beta"], age: 40, cluster: 1 }),
       note("Systems/Gamma/Thing.md", { tags: ["project/gamma"], broken: 2, age: 500 }),
       note("Systems/Gamma/Gamma.md", { moc: true }),
@@ -80,12 +84,14 @@ const rng = seed => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = M
       { source: "Systems/Beta/Hub Note.md", target: "Systems/Alpha/Guides/Printer Setup.md", kind: "link" },
       { source: "Systems/Beta/Hub Note.md", target: "Systems/Gamma/Thing.md", kind: "link" },
       { source: "Systems/Alpha/Reference/Codes.md", target: "Systems/Alpha/Guides/Printer Setup.md", kind: "link" },
+      { source: "Systems/Alpha/Alpha.md", target: "Systems/Alpha/Guides/Printer Setup.md", kind: "link" },
+      { source: "Systems/Beta/Beta.md", target: "Systems/Beta/Hub Note.md", kind: "link" },
       { source: "People/Ana.md", target: "Systems/Alpha/Guides/Printer Setup.md", kind: "person" },
       { source: "People/Ana.md", target: "Systems/Beta/Hub Note.md", kind: "person" },
       { source: "People/Ana.md", target: "Systems/Alpha/Reference/Codes.md", kind: "person" },
     ],
     clusters: [], wanted: [], said_unlinked: [], quality: { stale_days: 365, stub_words: 0 },
-    mocs: [{ id: "Systems/Alpha/Alpha.md", title: "Alpha", nav: false, clusters: [], members: [], missing: {} }, { id: "Systems/Gamma/Gamma.md", title: "Gamma", nav: true, clusters: [], members: [], missing: { 3: ["Systems/Gamma/Thing.md"] } }],
+    mocs: [{ id: "Systems/Alpha/Alpha.md", title: "Alpha", nav: false, clusters: [], members: ["Systems/Alpha/Reference/Codes.md"], missing: {} }, { id: "Systems/Gamma/Gamma.md", title: "Gamma", nav: true, clusters: [], members: [], missing: { 3: ["Systems/Gamma/Thing.md"] } }],
     gaps: [{ a: 0, b: 1, links: 1, usual: 3, comentions: 4, suggest: [] }, { a: 0, b: 0, links: 0, comentions: 9 }],
     near_dupes: [["Systems/Alpha/Reference/Codes.md", "Systems/Gamma/Thing.md", 0.9, "text"]],
   };
@@ -96,18 +102,28 @@ const rng = seed => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = M
   assert.deepStrictEqual(m.buildings.map(b => b.name), ["Alpha", "Beta", "Gamma", M.OTHER], "systems in rules order, then the notes no system holds");
   assert.deepStrictEqual(B("Alpha").door, { id: "Systems/Alpha/Alpha.md", name: "Alpha", lit: true }, "the map is the front door, lit when nothing is missing from it");
   assert.deepStrictEqual(B("Gamma").door, { id: "Systems/Gamma/Gamma.md", name: "Gamma", lit: false }, "a navigation map named like the building is its door, dark while a note is missing from it");
-  assert.strictEqual(B("Beta").door, null, "no map, no door");
+  assert.deepStrictEqual(B("Beta").door, { id: "Systems/Beta/Beta.md", name: "Beta", lit: false }, "the note named like the system's folder is its door, even when the analysis didn't make it a topic map; dark while it misses a note");
+  assert.ok(!B("Beta").windows.some(w => w.id === "Systems/Beta/Beta.md"), "the door is not also a window");
+  assert.strictEqual(B(M.OTHER).door, null, "no map, no door");
+  // a navigation map is not a note in the data; named like the system's folder, it is still the door
+  const navOnly = { ...small, nodes: small.nodes.filter(n => n.id !== "Systems/Gamma/Gamma.md") };
+  assert.deepStrictEqual(courtyardModel({ data: navOnly, rules: smallRules, host: smallHost }).buildings.find(b => b.name === "Gamma").door, { id: "Systems/Gamma/Gamma.md", name: "Gamma", lit: false }, "a navigation map kept out of the notes is still the front door");
   assert.deepStrictEqual(B("Alpha").windows.map(w => [w.group, w.interior, w.state, w.kind]), [["Guides", "bookshelf", "week", "Printers"], ["Logs", "desk-lamp", "year", null], ["Reference", "filing-cabinet", "month", null]], "windows in folder order, interior by folder, state by age");
   assert.deepStrictEqual(B("Beta").windows.map(w => w.id).sort(), ["Resources/Loose MySQL.md", "Systems/Beta/Hub Note.md"], "a note outside the folder joins its system by tag");
   assert.strictEqual(B("Beta").look.from, "rules"); assert.strictEqual(B("Beta").look.ground, "loading-bay"); assert.deepStrictEqual(B("Beta").look.props, ["crates"]);
   assert.ok(m.missing.includes("part:no-such-part"), "a part the art kit doesn't have is listed in missing");
   assert.strictEqual(B("Gamma").look.from, "office", "no words to match: the plain office");
   assert.strictEqual(B("Alpha").look.roof, "flat-roof");
-  // care: Alpha's three notes: linked both ways 2/3, filed 3/3, tagged 2/3, not stale 3/3 (the old log is a dated record)
-  assert.deepStrictEqual(B("Alpha").careParts, { linked: 2 / 3, filed: 1, tagged: 2 / 3, recent: 1 });
-  assert.ok(Math.abs(B("Alpha").care - (2 / 3 + 1 + 2 / 3 + 1) / 4) < 1e-9, `Alpha care ${B("Alpha").care}`);
+  // care: Alpha's three notes: linked both ways 2/3, filed 3/3, tagged 2/3, not stale 3/3 (the old log is a dated record),
+  // on its map 2/3 (the map links Printer Setup, its topic list has Codes; the old log is on neither)
+  assert.deepStrictEqual(B("Alpha").careParts, { linked: 2 / 3, filed: 1, tagged: 2 / 3, recent: 1, mapped: 2 / 3 });
+  assert.ok(Math.abs(B("Alpha").care - (2 / 3 + 1 + 2 / 3 + 1 + 2 / 3) / 5) < 1e-9, `Alpha care ${B("Alpha").care}`);
   assert.strictEqual(B("Alpha").careStep, 4);
-  assert.deepStrictEqual(B("Beta").careParts, { linked: 1, filed: 0.5, tagged: 1, recent: 1 }, "Beta: one of its two notes is filed in its folder");
+  assert.deepStrictEqual(B("Beta").careParts, { linked: 1, filed: 0.5, tagged: 1, recent: 1, mapped: 0.5 }, "Beta: one of its two notes is filed in its folder, one is on its map");
+  assert.strictEqual(B("Gamma").careParts.mapped, 0, "Gamma's map lists nothing: off the map lowers care");
+  assert.strictEqual(B(M.OTHER).careParts.mapped, 0, "no map: no note is on it");
+  // onMap from the host decides a topic map's list when given (VGRules.onMap also counts a same-name copy)
+  assert.strictEqual(courtyardModel({ data: small, rules: smallRules, host: { ...smallHost, onMap: () => false } }).buildings.find(b => b.name === "Alpha").careParts.mapped, 1 / 3, "the host's onMap is the one rule for a topic map's list");
   assert.strictEqual(B("Gamma").careParts.recent, 0, "Gamma's only note is 500 days old: stale by VGRules.isStale");
   // litter: the analysis's problems, then untagged, the Inbox and the duplicates
   const keys = m.litter.map(l => `${l.key}:${path.basename(l.note, ".md")}:${l.sprite}:${l.fix}`).sort();
@@ -146,6 +162,12 @@ const rng = seed => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = M
     assert.notStrictEqual(b.look.accent, drone.look.accent, `${b.name} and the new system share an accent`);
     assert.notStrictEqual(sig(b), sig(drone), `${b.name} looks the same as the new system`);
   }
+  // the one courtyard.parts table gives a look by building name; a system's own entry wins over it
+  const tabled = JSON.parse(JSON.stringify(smallRules)); tabled.courtyard = { parts: { Gamma: ["antenna", "clock"], Beta: ["camera"], [M.OTHER]: ["roof-garden"] } };
+  const tb = courtyardModel({ data: small, rules: tabled, host: smallHost }), T = name => tb.buildings.find(b => b.name === name).look;
+  assert.deepStrictEqual([T("Gamma").from, T("Gamma").roof, T("Gamma").props], ["rules", "antenna", ["clock"]], "the table gives Gamma its look");
+  assert.deepStrictEqual(T("Beta").props, ["crates"], "Beta's own entry in systems wins over the table");
+  assert.strictEqual(T(M.OTHER).roof, "roof-garden", "a building that isn't a system takes its look from the table too");
   // a system with no notes at all still gets a (vacant) building
   const bare = JSON.parse(JSON.stringify(smallRules)); bare.systems.Empty = { tags: [] };
   const e = courtyardModel({ data: small, rules: bare, host: smallHost });
