@@ -1,0 +1,43 @@
+#!/usr/bin/env node
+// The View box in the toolbar names the open view in full, for every view, and the toolbar still fits its pane:
+//   desktop, 1100 px wide with the side panel open ("What a wrong note…" was cut off and Tools and Zoom ran past the pane)
+//   phone, 360 and 390 px (picture views such as City, Slime mould and Genome fold were cut to "Slime m"; persona round 2 found
+//   the same for reports: "Attenti", "Topic r").
+// The box's tooltip names the view in full as well. A wide font stands in for CI's wider Linux fonts.
+//   node tests/test_view_box_fit.js        exit 0 = pass
+const { sleep, checks, finish, openPage } = require("./kit"), env = require("./env");
+const { fails, ok } = checks();
+const D = "window.vaultGraph._debug";
+const measure = `(() => { const s = document.querySelector(".vg-viewsel"), cs = getComputedStyle(s), c = document.createElement("canvas").getContext("2d"); c.font = cs.fontSize + " " + cs.fontFamily;
+  const o = s.options[s.selectedIndex], label = o ? o.text : "", need = c.measureText(label).width + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 18;
+  const bar = document.querySelector(".vg-toolbar"), br = bar.getBoundingClientRect(), W = document.querySelector(".vg-root").getBoundingClientRect().right;
+  const past = [...bar.children].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > Math.min(br.right, W) + 1); }).map(e => String(e.className).split(" ").slice(0, 2).join("."));
+  return { label, title: s.title, need: Math.round(need), have: Math.round(s.getBoundingClientRect().width), past, over: bar.scrollWidth > bar.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth }; })()`;
+async function run(name, mobile, widths) {
+  const tab = await openPage({ html: env.pageWith(mobile ? "mobile: true," : "", env.data()), mobile });
+  try {
+    if (!await tab.waitFor(`window.vaultGraph && ${D} ? 1 : 0`, 30000)) throw new Error("the graph didn't mount");
+    await tab.ev(`(() => { const st = document.createElement("style"); st.textContent = "* { font-family: Verdana, 'DejaVu Sans', sans-serif !important; }"; document.head.appendChild(st); })()`);
+    const views = await tab.ev(`${D}.allViews().filter(v => !v.hidden).map(v => ({ key: v.key, name: v.name }))`);
+    ok(views.length > 30, `${name}: the graph lists its views (${views.length})`);
+    for (const width of widths) {
+      await tab.send("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile }); await sleep(500);
+      await tab.ev(`document.querySelectorAll(".vg-tour, .vg-tour-card").forEach(e => e.remove())`);
+      // the real vault shows the Next pill; the sample page doesn't, so show it as it is there
+      await tab.ev(`(() => { const n = document.querySelector(".vg-nextbtn"); n.hidden = false; n.querySelector("b").textContent = "3"; })()`);
+      for (const v of views) {
+        await tab.ev(`${D}.openView(${JSON.stringify(v.key)})`); await sleep(v.key.startsWith("lens:") ? 250 : 700);
+        const r = await tab.ev(measure);
+        ok(r.have >= r.need, `${name} ${width}px, ${v.key}: the View box is ${r.have}px but "${r.label}" needs ${r.need}px`);
+        ok(r.title.includes(v.name), `${name} ${width}px, ${v.key}: the View box's tooltip names "${v.name}" (it says "${r.title}")`);
+        ok(!r.over && !r.past.length, `${name} ${width}px, ${v.key}: the toolbar runs past its pane (${JSON.stringify(r)})`);
+      }
+    }
+  } catch (e) { fails.push(`${name} crashed: ${e.message}`); }
+  await tab.close();
+}
+(async () => {
+  await run("desktop", false, [1100, 1300]);
+  await run("phone", true, [360, 390]);
+  finish(fails, "the View box names every view in full, and the toolbar fits, on desktop and phone");
+})();

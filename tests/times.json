@@ -185,7 +185,7 @@
  "test_phone_dock_clears.js": 4.1,
  "test_phone_legend.js": 81.7,
  "test_phone_overlays.js": 10,
- "test_phone_picker.js": 5.2,
+ "test_view_box_fit.js": 120,
  "test_phone_selects.js": 17.7,
  "test_phone_server.js": 1.2,
  "test_phone_text_size.js": 26.9,

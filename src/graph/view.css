@@ -1054,8 +1054,18 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
 .vg-item-tag { display: inline-block; margin: 0 0 var(--ds-space-1); padding: 0 var(--ds-space-3); border: 1px solid var(--vg-line, currentColor); border-radius: var(--ds-r-pill); font-style: normal; font-size: 0.72em; opacity: 0.8; }
 
 /* toolbar select boxes: View, Display, Tools */
-.vg-sels { display: inline-flex; gap: var(--ds-space-3); min-width: 0; }
-.vg-sel { height: 32px; max-width: 150px; min-width: 0; padding: 0 var(--ds-space-4); border-radius: var(--ds-r-md); border: 1px solid var(--vg-line, var(--background-modifier-border)); background: var(--background-secondary); color: var(--text-normal); font: inherit; font-size: var(--ds-fs-sm, 13px); cursor: pointer; }
+/* Each box is as wide as the name it shows (field-sizing), not as wide as its longest option, so Display and Tools stay small and
+   the View box can name the open view in full ("What a wrong note affects"). On a narrow toolbar the boxes are the one part that
+   gives way (flex-shrink), so the toolbar never runs past its pane; the phone shows each view's short name so it doesn't have to. */
+.vg-toolbar > .vg-sels { display: inline-flex; gap: var(--ds-space-3); min-width: 0; flex: 0 1 auto; }
+.vg-sel { height: 32px; max-width: 150px; min-width: 0; field-sizing: content; padding: 0 var(--ds-space-4); border-radius: var(--ds-r-md); border: 1px solid var(--vg-line, var(--background-modifier-border)); background: var(--background-secondary); color: var(--text-normal); font: inherit; font-size: var(--ds-fs-sm, 13px); cursor: pointer; }
+.vg-viewsel { max-width: 260px; flex: 0 1 auto; min-width: 48px; }
+.vg-displaysel { flex: none; }
+/* A narrower toolbar (a 1100px window with the side panel open is 780px) gives its room to the View box in two steps, so the
+   longest name still fits: under 960px Search keeps only its icon; under 820px the 2D/3D toggle and Undo/Redo go too (the View
+   box names 2D and 3D itself, and the Tools menu holds Undo and Redo) */
+@container vgtb (max-width: 959px) { .vg-root .vg-searchbtn { min-width: 0; } .vg-searchbtn span, .vg-searchbtn kbd { display: none; } }
+@container vgtb (max-width: 819px) { .vg-toolbar > .vg-dimseg, .vg-toolbar > .vg-toolhist { display: none; } }
 .vg-sel:hover { background: var(--background-modifier-hover); }
 .vg-root.is-mobile .vg-sel { height: 44px; font-size: var(--ds-fs-lg); }
 .vg-picker .vg-picker-q { display: none; }
@@ -1063,13 +1073,12 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
 .vg-root.is-mobile .vg-sel { padding: 0 var(--ds-space-1); font-size: var(--ds-fs-md); }
 .vg-root.is-mobile .vg-displaysel { display: none; }
 @container vg (max-width: 760px) { .vg-displaysel { display: none; } }
-.vg-root.is-mobile .vg-viewsel { max-width: 17cqw; field-sizing: content; flex: 0 1 auto; min-width: 48px; font-size: var(--ds-fs-sm); }
-.vg-root.is-mobile.has-lens .vg-viewsel { max-width: 112px; }   /* a report names itself in full: the toolbar has room while it is open */   /* wide enough for the longest view name ("Topic river") */
+.vg-root.is-mobile .vg-viewsel { max-width: 40cqw; font-size: var(--ds-fs-sm); }   /* one rule for pictures and reports: the box takes the room the spacer would */
 .vg-root.is-mobile .vg-toolsel { max-width: 36px; text-align: center; }
 @container vg (max-width: 460px) {   /* a narrow pane on a computer is not flagged mobile; it gets the same compact selects */
   .vg-sels { gap: var(--ds-space-2); }
   .vg-sel { padding: 0 var(--ds-space-1); font-size: var(--ds-fs-md); }
-  .vg-viewsel { max-width: 17cqw; field-sizing: content; flex: 0 1 auto; min-width: 48px; font-size: var(--ds-fs-sm); }
+  .vg-viewsel { max-width: 40cqw; font-size: var(--ds-fs-sm); }
   .vg-toolsel { max-width: 36px; text-align: center; }
 }
 /* chart labels: the unit size fitChartText sets per chart keeps them at 11 px on screen */
