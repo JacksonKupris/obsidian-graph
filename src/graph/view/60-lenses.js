@@ -50,7 +50,7 @@
     flowlens: { menu: "tasks", name: "Work in progress", short: "Open work", icon: "waves", field: "Lean manufacturing, queueing", hint: "How many tasks in your daily notes are open, whether that number is growing, and how long a task takes to finish", render: () => "", load: loadFlow },
     control: { menu: "tasks", name: "Unusual weeks", icon: "pulse", field: "Manufacturing", hint: "Tasks finished each week against your normal range, worked out from your daily notes the way factories check a process", render: () => "", load: loadControl },
     survival: { menu: "tasks", name: "How long tasks stay open", short: "Task time", icon: "curve", field: "Clinical trials", hint: "Days from a task being written in a daily note to being ticked, counting unfinished ones the way clinical trials count patients still in a study", render: () => "", load: loadSurvival },
-    follow: { menu: "tasks", name: "Planned vs done", icon: "flag", hint: "Each standup's Work Expected Tomorrow, checked against what the next standups list as finished", render: lensFollow },
+    follow: { menu: "tasks", name: "Planned vs done", short: "Plan vs done", icon: "flag", hint: "Each standup's Work Expected Tomorrow, checked against what the next standups list as finished", render: lensFollow },
     stale: { menu: "notes", name: "Stale notes", icon: "hourglass", field: "Finance", hint: "Which old notes would cost most if they've gone out of date, and what to do with each", render: lensStale },
     twoway: { menu: "notes", name: "Two-way links", icon: "swap", field: "Ecology", hint: "Pairs of notes that link to each other, so neither reads as the one the other depends on, and notes that link to nothing above them", render: () => "", load: loadTwoWay },
     drift: { menu: "notes", name: "Old version numbers", short: "Old versions", icon: "ripple", hint: "Notes and doc links that name a version other than the one you run, read from your notes against the rules file", render: () => "", load: loadDrift },
@@ -62,7 +62,7 @@
     blast: { menu: "notes", name: "What a wrong note affects", short: "Wrong note", icon: "target", field: "Epidemiology", hint: "If one note is wrong, how many notes that link to it could pick up the mistake, modelled the way epidemiologists follow an outbreak", render: lensBlast },
     spof: { menu: "notes", name: "Single points of failure", icon: "anchor", field: "Reliability engineering", hint: "The notes that hold the vault together, and how it breaks when they go", render: lensSpof },
     attention: { menu: "topics", name: "Where your week went", short: "Your week", icon: "star", field: "Ecology", hint: "How many topics your daily notes named each week, and whether a few or many took most of it, counted the way ecologists count species", render: lensAttention },
-    river: { menu: "topics", name: "Topics over time", icon: "waves", hint: "How often your daily notes name each topic, as bands that widen and narrow week by week, and each month's top topics", render: lensRiver },
+    river: { menu: "topics", name: "Topics over time", short: "Topic trends", icon: "waves", hint: "How often your daily notes name each topic, as bands that widen and narrow week by week, and each month's top topics", render: lensRiver },
     timeline: { menu: "topics", name: "Timeline", icon: "timeline", hint: `What your daily notes talked about, week by week (${(DATA.timeline || { weeks: [] }).weeks.length} weeks)`, render: lensTimeline },
     matrix: { menu: "topics", name: "Topic pairs", icon: "grid", hint: "A grid of every two topics: links between their notes against daily notes that name both. Red: named together, rarely linked", render: lensMatrix },
     folders: { menu: "topics", name: "Folders vs topics", icon: "folder", hint: "Where folder structure disagrees with what notes are about", render: lensFolders },
@@ -73,7 +73,7 @@
     people: { menu: "topics", name: "People by topic", icon: "people", hint: "Who you work with on which topics", render: lensPeople },
     ...((DATA.code && (DATA.code.repos || []).length) ? { code: { menu: "topics", name: "Code ↔ docs", icon: "code", hint: "Code that changes often with no note, and notes that have fallen behind their code", render: lensCode } } : {}),   // only where work repos exist
     path: { menu: "topics", name: "Reading path", icon: "bridge", hint: "An ordered reading list for getting up to speed on a topic", render: lensPath },
-    adjacent: { menu: "topics", name: "One step further", icon: "lasso", field: "Complexity science", hint: "Notes two links away from what you edited lately, and topics no note joins yet, worth combining", render: lensAdjacent },
+    adjacent: { menu: "topics", name: "One step further", short: "Step further", icon: "lasso", field: "Complexity science", hint: "Notes two links away from what you edited lately, and topics no note joins yet, worth combining", render: lensAdjacent },
     netlens: { menu: "topics", name: "As a neural net", icon: "hub", field: "Reservoir computing", hint: "Wire a recurrent network the way your notes link, and measure what it can do against random wiring", render: () => "", load: loadNetLens },
   };
   Object.keys(LENSES).forEach(k => { LENSES[k] = view("lens:" + k, { kind: "lens", lens: k, ...LENSES[k] }); });
