@@ -122,7 +122,9 @@ const VGSharedMake = () => {
     const hexOfCss = (v, fallback) => { if (!ctx || !v) return fallback; ctx.fillStyle = "#010203"; ctx.fillStyle = v; const h = ctx.fillStyle;   // a colour the canvas can't read leaves the sentinel
       if (isHex(h) && (h !== "#010203" || v === "#010203")) return h; const rgb = rgbOf(h); return rgb ? hexOf(rgb) : fallback; };
     const read = v => (style ? style.getPropertyValue(v).trim() : "");
+    // a colour the page doesn't set starts from the default, made readable on this page (the defaults are for a dark page)
     const cols = set ? set.slice() : VAR_OF.map((v, i) => hexOfCss(read(v), CUSTOM_DEFAULT[i]));
+    if (!set) for (let i = 4; i < 8; i++) if (!read(VAR_OF[i])) cols[i] = inkOn(CUSTOM_DEFAULT[i], cols[0]);
     const glowA = read(GLOW_VARS[0]); if (!glowA || set) return { cols };
     cols.push(...GLOW_VARS.map((v, i) => hexOfCss(read(v), CUSTOM_DEFAULT[i]))); const ends = read("--vg-glass-accent").match(/#[0-9a-f]{6}/gi);
     return { cols, glow: [alphaOf(glowA), alphaOf(read(GLOW_VARS[1]))], end: ends ? ends[ends.length - 1].toLowerCase() : cols[3] }; }
