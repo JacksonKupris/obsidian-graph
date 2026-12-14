@@ -9,6 +9,7 @@ export function vaultGraphHost({ VGRules, VGActions, data, review, today } = {})
   const toReview = VGRules.todayList(data, { review: review || {}, today, groups: ["today", "needs"] });
   return {
     isStale: n => VGRules.isStale(n, ((data && data.quality) || {}).stale_days),
+    onMap: (m, id) => VGRules.onMap(m, id),
     // the problems that flag a note in every view (VGActions.attention), each with the action the inspector offers for it
     problems: n => VGActions.attention(n, c).map(p => ({ key: p.key, fix: fixOf.get(p.key) || null })),
     toReview,

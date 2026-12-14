@@ -7,12 +7,14 @@
 //   rules  the vault's rules file: "systems" (one building each), "kinds" (what a note is about), "folders"
 //   host   the analysis the host already does, so no rule is copied here (host.js makes it from VGRules and VGActions):
 //            isStale(note)   true when the note counts as stale (VGRules.isStale)
+//            onMap(map, id)  optional: true when a topic map (data.mocs entry) lists the note (VGRules.onMap); else its members
 //            problems(note)  [{ key, fix }] the problems the inspector shows for a note, with the action that fixes it
 //            toReview        optional: HQ's ranked list (VGRules.todayList), best first
 //            people          optional: VGRules.hqPeople(data, toReview): each person and the items that name them
 //
 // Nothing here names a system, kind or person. Systems come from the rules file; with none, each map's folder is one.
-// A system's look comes from systems[name].courtyard.parts when the rules file gives it, else from matching its words
+// A building's look comes from the rules file's part list for it (systems[name].courtyard.parts, else the one table
+// courtyard.parts[name], which also serves a building that isn't a system), else from matching its words
 // (name, tags, the technology tags and kinds of its notes) against the part tags below, else the plain office.
 
 // ---- the tables: what each thing can look like. A new part, interior or litter is one line here. --------------------
@@ -38,12 +40,15 @@ export const PARTS = [
   { id: "cables", slot: "props", tags: ["infrastructure", "network", "cabling", "hardware"] },
   { id: "flower-pots", slot: "props", tags: ["personal", "garden", "ideas"] },
   { id: "bookstand", slot: "props", tags: ["development", "resources", "tools", "guides", "docs"] },
+  { id: "screens", slot: "props", tags: ["screen", "screens", "display", "touchscreen", "signage"] },
+  { id: "forklift", slot: "props", tags: ["warehouse", "forklift", "pallet", "shipping", "receiving"] },
 ];
 // What a building with no matching words gets, slot by slot
 export const OFFICE = { ground: "lobby", front: null, roof: "flat-roof", props: ["potted-plant"] };
 export const PROPS_MAX = 2;
 const SLOTS = ["ground", "front", "roof", "props"];
-const MATERIALS = ["brick", "plaster", "concrete", "timber"];
+export const MATERIALS = ["brick", "plaster", "concrete", "timber"];
+export const ROOF_SHAPES = ["flat", "gable", "sawtooth", "mansard"];
 
 // A window's interior, by the folder its note is filed in (singular, lower case), then by its kind; a new folder or kind gets the default.
 // rules.courtyard.interiors adds to or replaces these.
@@ -109,7 +114,8 @@ export function accentOf(name) {
 export const floorUnit = most => Math.max(1, Math.ceil(most / (MAX_FLOORS * (MAX_FLOORS + 1) / 2)));
 export function floorsFor(count, unit) { let f = 1; while (f < MAX_FLOORS && unit * f * (f + 1) / 2 < count) f++; return f; }
 export const ageState = age => AGES.find(a => (age || 0) <= a.days).state;
-export const careStep = care => Math.min(CARE_STEPS - 1, Math.floor(care * CARE_STEPS));
+// (a hair of slack, so an average that lands on a step by arithmetic, 4/5 as 0.7999..., is on it)
+export const careStep = care => Math.min(CARE_STEPS - 1, Math.floor(care * CARE_STEPS + 1e-9));
 
 // A note's kinds from the rules file's "kinds": one of its tags, or a whole word of its title (any case)
 function kindMatcher(rules) {
@@ -152,7 +158,7 @@ function plan(data, rules) {
 
 // ---- the look of one building ------------------------------------------------------------------------------------------
 function lookOf(b, missing) {
-  const accent = accentOf(b.name), material = pick(MATERIALS, b.name + "|material"), roofShape = pick(["flat", "gable", "sawtooth", "mansard"], b.name + "|roof");
+  const accent = accentOf(b.name), material = pick(MATERIALS, b.name + "|material"), roofShape = pick(ROOF_SHAPES, b.name + "|roof");
   const given = b.courtyard && Array.isArray(b.courtyard.parts) ? b.courtyard.parts : null;
   if (given) {
     const known = given.filter(id => PARTS.some(p => p.id === id));
@@ -181,7 +187,8 @@ export function courtyardModel({ data, rules = {}, host = {} } = {}) {
   const kindsOf = kindMatcher(rules);
 
   // buildings: one per system, then one per larger top folder outside every system, then one for the rest
-  const buildings = systems.map(s => ({ id: "system:" + s.name, name: s.name, system: true, folder: s.folder, tags: s.tags, courtyard: s.courtyard, notes: [] }));
+  const table = own((rules.courtyard || {}).parts), lookFor = name => { const hit = table.find(([k]) => k === name); return hit && Array.isArray(hit[1]) ? { parts: hit[1] } : null; };
+  const buildings = systems.map(s => ({ id: "system:" + s.name, name: s.name, system: true, folder: s.folder, tags: s.tags, courtyard: s.courtyard || lookFor(s.name), notes: [] }));
   const bySystem = new Map(systems.map((s, i) => [s, buildings[i]]));
   const housed = nodes.filter(n => !n.ghost && !n.person && !isInbox(n));
   const board = nodes.filter(n => !n.ghost && !n.person && isInbox(n)).map(n => ({ id: n.id, name: n.name }));
@@ -191,19 +198,27 @@ export function courtyardModel({ data, rules = {}, host = {} } = {}) {
   for (const n of loose) { const f = n.id.split("/")[0]; const top = n.id.includes("/") && !roots.has(f) ? f : null; if (!tops.has(top)) tops.set(top, []); tops.get(top).push(n); }
   const rest = [];
   for (const [top, list] of [...tops].sort((a, b) => String(a[0]).localeCompare(String(b[0])))) {
-    if (top && list.length >= ANNEX_MIN && !buildings.some(b => b.name === top)) buildings.push({ id: "annex:" + top, name: top, system: false, folder: top, tags: [], courtyard: null, notes: list });
+    if (top && list.length >= ANNEX_MIN && !buildings.some(b => b.name === top)) buildings.push({ id: "annex:" + top, name: top, system: false, folder: top, tags: [], courtyard: lookFor(top), notes: list });
     else rest.push(...list);
   }
-  if (rest.length) buildings.push({ id: "other", name: OTHER, system: false, folder: null, tags: [], courtyard: null, notes: rest });
+  if (rest.length) buildings.push({ id: "other", name: OTHER, system: false, folder: null, tags: [], courtyard: lookFor(OTHER), notes: rest });
   const buildingOf = new Map();
   buildings.forEach(b => b.notes.forEach(n => buildingOf.set(n.id, b)));
 
-  // the front door: the building's map named like it in its folder (a navigation map too), else a topic map loose in its
-  // folder; lit when nothing is missing from it
-  const allMaps = data.mocs || [], mocs = allMaps.filter(m => !m.nav);
+  // the front door: the building's map. For a system, the note named like its folder in that folder (the rule
+  // _scripts/system_maps.py writes maps by), whether or not the analysis made it a topic map; else a topic map loose in
+  // its folder. A navigation map is not a note in the data (the graph leaves it out), so it is found in data.mocs.
+  // What is on the map: what the map note links to, and the map's own list when the analysis keeps one.
+  const allMaps = data.mocs || [], mocs = allMaps.filter(m => !m.nav), mapEntry = new Map(allMaps.map(m => [m.id, m]));
+  const linksFrom = new Map();
+  for (const l of data.links || []) if (l.kind === "link") { if (!linksFrom.has(l.source)) linksFrom.set(l.source, new Set()); linksFrom.get(l.source).add(l.target); }
   for (const b of buildings) {
-    const m = b.folder ? (allMaps.find(x => x.id === `${b.folder}/${b.name}.md`) || mocs.find(x => folderOf(x.id) === b.folder)) : null;
-    b.door = m && buildingOf.get(m.id) === b ? { id: m.id, name: m.title || byId.get(m.id)?.name || m.id, lit: !Object.values(m.missing || {}).some(l => (l || []).length) } : null;
+    const named = b.folder ? `${b.folder}/${b.name}.md` : null;
+    const id = named && (byId.has(named) || mapEntry.has(named)) ? named : b.folder ? (mocs.find(x => folderOf(x.id) === b.folder) || {}).id : null;
+    if (!id || (byId.has(id) ? buildingOf.get(id) !== b : !b.system)) { b.door = null; b.listed = () => false; continue; }
+    const entry = mapEntry.get(id), links = linksFrom.get(id) || new Set();
+    b.listed = n => links.has(n.id) || (!!entry && (typeof host.onMap === "function" ? host.onMap(entry, n.id) : (entry.members || []).includes(n.id)));
+    b.door = { id, name: (entry && entry.title) || byId.get(id)?.name || id, entry };
   }
 
   // windows, floors and width
@@ -211,6 +226,9 @@ export function courtyardModel({ data, rules = {}, host = {} } = {}) {
   const unit = floorUnit(Math.max(1, ...counts));
   const interiors = { ...INTERIORS, ...((rules.courtyard || {}).interiors || {}) };
   for (const b of buildings) {
+    // the door is lit when its map is up to date: the topic map has nothing missing, or (not a topic map) it lists every note
+    if (b.door) { const { entry } = b.door; delete b.door.entry;
+      b.door.lit = entry ? !Object.values(entry.missing || {}).some(l => (l || []).length) : b.notes.every(n => n.id === b.door.id || n.moc || b.listed(n)); }
     const rel = n => (b.folder && under(n.id, b.folder) ? n.id.slice(b.folder.length + 1) : n.id);
     const list = b.notes.filter(n => !b.door || n.id !== b.door.id).map(n => {
       const r = rel(n), group = r.includes("/") ? r.split("/")[0] : "", type = group ? words(group).map(single).join(" ") : "", kinds = kindsOf(n);
@@ -228,10 +246,12 @@ export function courtyardModel({ data, rules = {}, host = {} } = {}) {
     b.words = [...words(b.name), ...b.tags.flatMap(t => words(String(t).replace(/^[^/]*\//, ""))), ...[...tally].filter(([, c]) => c >= 2).sort((x, y) => y[1] - x[1]).slice(0, 8).map(([w]) => w)];
     b.look = lookOf(b, missing);
     // care: the share of its notes that are linked (both ways: something links to it and it links on), filed in the
-    // building's folder, tagged and not stale, averaged (VGRules.isStale decides stale)
-    const ns = b.notes.filter(n => !n.moc), share = f => (ns.length ? ns.filter(f).length / ns.length : 0);
-    b.careParts = { linked: share(n => (n.inlinks || 0) > 0 && (n.outlinks || 0) > 0), filed: share(n => !!b.folder && under(n.id, b.folder)), tagged: share(n => (n.tags || []).length > 0), recent: share(n => !host.isStale(n)) };
-    b.care = ns.length ? (b.careParts.linked + b.careParts.filed + b.careParts.tagged + b.careParts.recent) / 4 : 0;
+    // building's folder, tagged, not stale (VGRules.isStale decides) and on its map (the front door lists it; no map, none
+    // are), averaged
+    const ns = b.notes.filter(n => !n.moc && (!b.door || n.id !== b.door.id)), share = f => (ns.length ? ns.filter(f).length / ns.length : 0);
+    b.careParts = { linked: share(n => (n.inlinks || 0) > 0 && (n.outlinks || 0) > 0), filed: share(n => !!b.folder && under(n.id, b.folder)), tagged: share(n => (n.tags || []).length > 0), recent: share(n => !host.isStale(n)), mapped: share(n => b.listed(n)) };
+    const parts = Object.values(b.careParts);
+    b.care = ns.length ? parts.reduce((s, v) => s + v, 0) / parts.length : 0;
     b.careStep = careStep(b.care);
   }
 
@@ -301,7 +321,7 @@ export function courtyardModel({ data, rules = {}, host = {} } = {}) {
   const care = notes ? buildings.reduce((s, b) => s + b.care * b.notes.filter(n => !n.moc).length, 0) / notes : 0;
   const lit = buildings.reduce((s, b) => s + b.windows.filter(w => w.state === "week" || w.state === "month").length, 0);
   const out = {
-    buildings: buildings.map(({ notes: _n, words: w, courtyard: _c, ...b }) => ({ ...b, words: w })),
+    buildings: buildings.map(({ notes: _n, words: w, courtyard: _c, listed: _l, ...b }) => ({ ...b, words: w })),
     yards, features, featuresMore: Math.max(0, joining.length - features.length), paths, gaps, litter, board, residents, requests,
     missing: [...missing].sort(), care, floorUnit: unit,
     stat: `${plural(buildings.length, "building")} · ${lit} lit windows · ${litter.length} litter · care ${Math.round(care * 100)}%`,

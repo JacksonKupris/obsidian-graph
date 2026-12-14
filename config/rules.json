@@ -443,5 +443,20 @@
       }
     ],
     "run_log": "_System/Agents/Run Log"
+  },
+  "courtyard": {
+    "_about": "The courtyard scene (views/src/courtyard). parts: each building's look by its name (a system, a top folder, or Other notes), as part ids from views/src/courtyard/model.js PARTS; a building with no entry is matched by its words, else it is the plain office. A system's own systems entry (courtyard.parts) wins. interiors (optional): what a window shows, by folder or kind, added to model.js INTERIORS.",
+    "parts": {
+      "Kiosk": ["glass-front", "canopy", "screens"],
+      "Kiosk Server": ["server-lights", "satellite-dish", "cables"],
+      "Dispatch Console": ["radio-mast", "wall-map", "screens"],
+      "Odoo & Inventory": ["loading-bay", "crates", "forklift"],
+      "Infrastructure & AWS": ["rooftop-units", "cables", "server-lights"],
+      "Communications": ["mailbox-wall", "antenna"],
+      "Reporting": ["chart-posters", "clock"],
+      "Security": ["gate-keypad", "camera"],
+      "Work": ["bookstand", "clock"],
+      "Resources": ["garden-door", "roof-garden", "bookstand"]
+    }
   }
 }
