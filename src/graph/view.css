@@ -503,7 +503,7 @@
 .vg-legend, .is-neural .vg-vision { bottom: calc(10px + var(--vg-bottom, 0px)); }
 .vg-hud .bl, .vg-hud .br { bottom: calc(10px + var(--vg-bottom, 0px)); }
 .vg-hud-tele { bottom: calc(22px + var(--vg-bottom, 0px)); }
-.vg-toasts { bottom: calc(48px + var(--vg-bottom, 0px)); }
+.vg-toasts { bottom: max(calc(48px + var(--vg-bottom, 0px)), var(--vg-toast-lift, 0px)); }   /* above any button row (toast() measures it) */
 .is-neural .vg-status { bottom: calc(48px + var(--vg-bottom, 0px)); }
 .vg-inspector, .vg-panels { padding-bottom: calc(var(--ds-space-7) + var(--vg-bottom, 0px)); }
 @container vg (max-width: 760px) {
@@ -714,7 +714,7 @@
 .vg-root .vg-dockbtn:hover { background: rgba(125, 211, 252, .12); }
 .vg-root .vg-dockbtn[aria-pressed="true"] { background: var(--vg-hud-gold); color: var(--vg-hud-gold-ink); }
 .vg-root.is-cosmos:not(.is-mobile) .vg-dock { flex-wrap: wrap; justify-content: center; width: max-content; }   /* with a mouse there's no swipe: wrap instead of cutting Pause off */
-.is-cosmos .vg-toasts { bottom: calc(var(--vg-dock-h, 54px) + 20px + var(--vg-bottom, 0px)); }
+.is-cosmos .vg-toasts { bottom: max(calc(var(--vg-dock-h, 54px) + 20px + var(--vg-bottom, 0px)), var(--vg-toast-lift, 0px)); }
 .vg-docksep { width: 1px; align-self: stretch; background: rgba(125, 211, 252, .2); margin: var(--ds-space-2) var(--ds-space-2); }
 .vg-root .vg-autobtn { padding: var(--ds-space-3) var(--ds-space-4); font: 600 var(--ds-fs-2xs)/1.2 var(--vg-mono); color: rgba(207, 233, 255, .55); border-radius: var(--ds-r-md); white-space: nowrap; display: inline-flex; }
 .vg-root .vg-autobtn[aria-pressed="true"] { color: var(--vg-hud-text); background: rgba(125, 211, 252, .14); }
