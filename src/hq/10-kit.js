@@ -27,7 +27,7 @@
       const fn = handlerOf(x, e.type); if (fn) { fn(e, x); if (e.cancelBubble) break; }
     }
   }
-  ["click", "keydown", "change", "pointerdown", "mouseover", "focusout"].forEach(t => el.addEventListener(t, dispatch));
+  ["click", "keydown", "change", "input", "pointerdown", "mouseover", "focusin", "focusout"].forEach(t => el.addEventListener(t, dispatch));
   el.addEventListener("toggle", dispatch, true);
   // handlers of elements no longer in HQ are let go after each redraw (render), so the list stays the size of the screen
   function forgetHandlers(before) {

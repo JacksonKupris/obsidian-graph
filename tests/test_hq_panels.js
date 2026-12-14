@@ -50,15 +50,15 @@ const env = require("./env");
     check(await ev(`(() => { const s = document.querySelector('.vg-hq-custom select[data-key="Theme"]'); return !!s && !s.querySelector("optgroup") && s.options[0].textContent === "Obsidian's own" && [...s.options].some(o => o.value === "glass") && !document.querySelector('.vg-hq-custom [data-key="appwide"]') && !document.querySelector('.vg-hq-custom select[data-key="Obsidian theme"]'); })()`), "Customise's Theme is not one plain list (Obsidian's own first, Glass in it, no groups, no separate switch or theme menu)");
     check(await ev(`(() => { const s = [...document.querySelectorAll(".vg-hq-custom .vg-hq-labelled select")].map(x => Math.round(x.getBoundingClientRect().left)); return s.length === 2 && new Set(s).size === 1; })()`), "Customise's two menus (Layout and Theme) do not line up");
     await ev(`document.querySelector('.vg-hq-custom summary').click()`); await sleep(100);
-    // 2026-12-12: one Colour menu; a paper colour and a colour theme are both picked there, and Edit colours shows only with a theme
+    // 2026-12-12: one Colour menu; a paper colour and a colour theme are both picked there. 2026-12-13: Edit colours works on every theme
     await ev(`window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: {}, layout: "todo", paper: "night" })`); await sleep(200);
     await ev(`document.querySelector('.vg-hq-custom summary').click()`); await sleep(100);
     const pick = k => ev(`(() => { const s = document.querySelector('.vg-hq-custom select[data-key="Theme"]'); s.value = ${JSON.stringify(k)}; s.dispatchEvent(new Event("change", { bubbles: true })); })()`).then(() => sleep(150));
-    check(await ev(`document.querySelectorAll(".vg-hq-custom select").length === 2 && !document.querySelector("[data-editcolors]")`), "Customise has more than Layout and Colour menus, or Edit colours, on a paper colour");
+    check(await ev(`document.querySelectorAll(".vg-hq-custom select").length === 2 && !!document.querySelector("[data-editcolors]")`), "Customise has more than Layout and Colour menus, or no Edit colours, on a paper colour");
     await pick("ocean");
     check(await ev(`(() => { const r = document.querySelector(".vg-hq"); return !r.dataset.paper && r.dataset.vgPalette === "ocean" && !!document.querySelector("[data-editcolors]"); })()`), "picking Ocean from the Colour menu does not put the Ocean theme on");
     await pick("warm");
-    check(await ev(`document.querySelector(".vg-hq").dataset.paper === "warm" && !document.querySelector("[data-editcolors]")`), "picking Warm from the Colour menu does not put the Warm paper on");
+    check(await ev(`document.querySelector(".vg-hq").dataset.paper === "warm"`), "picking Warm from the Colour menu does not put the Warm paper on");
     await ev(`document.querySelector('.vg-hq-custom summary').click()`); await sleep(100);
     // a dialog's choices: an even grid
     await ev(`[...document.querySelectorAll(".vg-hq-main button")].find(b => b.textContent.trim() === "Plan my day").click()`); await sleep(250);

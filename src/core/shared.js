@@ -57,9 +57,13 @@ const VGSharedMake = () => {
     "--text-on-accent": contrast("#ffffff", accent) >= contrast("#000000", accent) ? "#ffffff" : "#000000", "--text-accent": inkOn(accent, bg),
     "--color-green": good, "--color-yellow": warn, "--color-red": bad, "--text-error": bad, "--color-blue": link });
   // the pairings that must be readable (WCAG AA, 4.5:1); the editor lists them and will not save a custom theme that fails one
-  const customChecks = cols => { const v = customVars(cols), pair = (what, a, b) => { const ratio = contrast(a, b); return { what, ratio, ok: ratio >= 4.5 }; };
-    return [pair("Text on the page", v["--text-normal"], cols[0]), pair("Text on a panel", v["--text-normal"], cols[1]), pair("Muted text on a panel", v["--text-muted"], cols[1]), pair("Button text on the accent", v["--text-on-accent"], v["--interactive-accent"]),
-      ...[4, 5, 6, 7].map(i => pair(CUSTOM_NAMES[i] + " colour on the page", cols[i], cols[0]))]; };
+  // Each row names the colour that fixes it (slot, an index into cols) and every colour it is made of (uses). With Glass's three more colours (cols[8..10]: the two glows and the
+  // backdrop) and their strength (glow: [top, bottom], 0-1), text is also checked where it sits over the glow at its strongest.
+  const customChecks = (cols, glow) => { const v = customVars(cols), pair = (what, a, b, slot, uses) => { const ratio = contrast(a, b); return { what, ratio, ok: ratio >= 4.5, slot, uses }; };
+    const rows = [pair("Text on the page", v["--text-normal"], cols[0], 2, [0, 2]), pair("Text on a panel", v["--text-normal"], cols[1], 2, [1, 2]), pair("Muted text on a panel", v["--text-muted"], cols[1], 2, [0, 1, 2]), pair("Button text on the accent", v["--text-on-accent"], v["--interactive-accent"], 3, [3]),
+      ...[4, 5, 6, 7].map(i => pair(CUSTOM_NAMES[i] + " colour on the page", cols[i], cols[0], i, [0, i]))];
+    if (cols.length > 10 && glow) rows.push(pair("Text on the backdrop", cols[2], cols[10], 10, [2, 10]), pair("Text over the top glow", cols[2], blend(cols[10], cols[8], glow[0]), 8, [2, 8, 10]), pair("Text over the bottom glow", cols[2], blend(cols[10], cols[9], glow[1]), 9, [2, 9, 10]));
+    return rows; };
   // A suggested set of eight colours, the way a palette generator picks them: one hue sets the page and panel tint, a harmony (complementary,
   // analogous, triad or split-complementary) gives the accent and the link colour their hues, and the status colours keep their meaning
   // (green, amber, red) at the same saturation. The same seed gives the same set; dark says whether the page is dark. Every set passes customChecks.
@@ -93,10 +97,77 @@ const VGSharedMake = () => {
   // a menu entry for a theme is on when it is the current one ("custom" stands for any custom colours); choosing "custom" while custom is on keeps the saved colours
   const paletteIs = (current, k) => current === k || (k === "custom" && !!customOf(current));
   const paletteChoice = (current, k) => k === "custom" && customOf(current) ? current : k;
-  const applyPalette = (el, key) => { const p = paletteOf(key), c = customOf(p) || PRESET_SETS[p];
-    for (const k of Object.keys(customVars(CUSTOM_DEFAULT))) el.style.removeProperty(k);
+
+  // ---- edits on top of any theme (Jackson, 2026-12-13). One saved map, { glass: { accent: "#8b6cff" }, warm: { text: "#000000" } }, keyed by
+  // the Theme menu's entry. Only the colours a person changed are kept, so a later update to a theme still reaches every colour they left alone.
+  // Custom is the exception: its colours are all the person's, in its own "custom:..." value, so it has no edits.
+  // The editable colours: [key, name, what it colours]. The first eight are every theme's (CUSTOM_NAMES's order); Glass adds its glow and backdrop.
+  const EDIT_SLOTS = [["page", "Page", "behind notes and HQ"], ["panel", "Panels", "sidebars, cards and menus"], ["text", "Text", "words"], ["accent", "Accent", "buttons and highlights"],
+    ["good", "Good", "done and healthy marks"], ["warn", "Warning", "things to watch"], ["bad", "Error", "problems"], ["link", "Link", "links"],
+    ["glowA", "Top glow", "the light at the top left"], ["glowB", "Bottom glow", "the light at the bottom right"], ["base", "Backdrop", "the deep colour behind the glow"]];
+  const GLOW_VARS = ["--vg-glow-a", "--vg-glow-b", "--vg-base"];
+  // the Theme menu's entry for a look: the paper, or the colour theme when the paper is "My colour theme"
+  const themeOf = (paper, palette) => (paper && paper !== "theme" ? paper : customOf(palette) ? "custom" : paletteOf(palette));
+  const isHex = c => /^#[0-9a-f]{6}$/i.test(String(c));
+  // a theme's saved edits, cleaned: known colours, as lowercase hex
+  const editsOf = (map, theme) => { const e = (map && theme !== "custom" && map[theme]) || {}, out = {};
+    for (const [k] of EDIT_SLOTS) if (isHex(e[k])) out[k] = e[k].toLowerCase(); return out; };
+  const isEdited = (map, theme) => Object.keys(editsOf(map, theme)).length > 0;
+  // the colours a theme shows before any edit, as { cols: 8 or 11 hex, glow: [top, bottom] strengths, end: the accent gradient's second colour }.
+  // A theme made of eight colours knows them; a paper's come from its CSS, read off the element (after its edits are taken off).
+  const alphaOf = s => { const m = /rgba?\([^)]*?[,/]\s*([\d.]+)\s*\)/.exec(String(s)); return m ? +m[1] : 1; };
+  function themeBase(el, palette) {
+    const set = customOf(palette) || PRESET_SETS[paletteOf(palette)];
+    const style = typeof getComputedStyle === "function" && el && el.nodeType === 1 ? getComputedStyle(el) : null, ctx = style && typeof document !== "undefined" && document.createElement("canvas").getContext("2d");
+    const hexOfCss = (v, fallback) => { if (!ctx || !v) return fallback; ctx.fillStyle = "#010203"; ctx.fillStyle = v; const h = ctx.fillStyle;   // a colour the canvas can't read leaves the sentinel
+      if (isHex(h) && (h !== "#010203" || v === "#010203")) return h; const rgb = rgbOf(h); return rgb ? hexOf(rgb) : fallback; };
+    const read = v => (style ? style.getPropertyValue(v).trim() : "");
+    // a colour the page doesn't set starts from the default, made readable on this page (the defaults are for a dark page)
+    const cols = set ? set.slice() : VAR_OF.map((v, i) => hexOfCss(read(v), CUSTOM_DEFAULT[i]));
+    if (!set) for (let i = 4; i < 8; i++) if (!read(VAR_OF[i])) cols[i] = inkOn(CUSTOM_DEFAULT[i], cols[0]);
+    const glowA = read(GLOW_VARS[0]); if (!glowA || set) return { cols };
+    cols.push(...GLOW_VARS.map((v, i) => hexOfCss(read(v), CUSTOM_DEFAULT[i]))); const ends = read("--vg-glass-accent").match(/#[0-9a-f]{6}/gi);
+    return { cols, glow: [alphaOf(glowA), alphaOf(read(GLOW_VARS[1]))], end: ends ? ends[ends.length - 1].toLowerCase() : cols[3] }; }
+  const withEdits = (base, edits) => base.cols.map((c, i) => edits[EDIT_SLOTS[i][0]] || c);
+  const rgba = (hex, a) => `rgba(${rgbOf(hex).join(", ")}, ${a})`;
+  // the CSS variables the edits change: only those the edited colours feed (customVars on the theme's colours, then on the edited ones), and
+  // on Glass the glow, backdrop and the accent's gradient, halo and tags
+  function editVars(base, edits) {
+    const cols = withEdits(base, edits), a = customVars(base.cols), b = customVars(cols), out = {};
+    for (const k of Object.keys(b)) if (a[k] !== b[k]) out[k] = b[k];
+    if (base.glow) {
+      if (edits.glowA) out["--vg-glow-a"] = rgba(cols[8], base.glow[0]); if (edits.glowB) out["--vg-glow-b"] = rgba(cols[9], base.glow[1]); if (edits.base) out["--vg-base"] = cols[10];
+      if (edits.accent) Object.assign(out, { "--vg-glass-accent": `linear-gradient(135deg, ${cols[3]}, ${base.end})`, "--vg-glass-halo": rgba(cols[3], 0.45), "--vg-glass-tag": rgba(cols[3], 0.18), "--vg-glass-tag-edge": rgba(cols[3], 0.3), "--vg-glass-tag-text": b["--text-accent"] }); }
+    return out; }
+  // the colours that differ from the theme's own, as edits ({ accent: "#..." })
+  const editsFrom = (base, cols) => { const out = {}; cols.forEach((c, i) => { if (i < base.cols.length && isHex(c) && c.toLowerCase() !== base.cols[i]) out[EDIT_SLOTS[i][0]] = c.toLowerCase(); }); return out; };
+  // the pairings that stop a save: hard to read and made with a colour the person changed. A pairing the theme itself ships hard to read is
+  // shown, with its fix, but doesn't stop an edit elsewhere (the light papers leave Obsidian's own status colours in place, for one).
+  const blocking = (base, cols) => { const e = editsFrom(base, cols), changed = new Set(EDIT_SLOTS.map(([k], i) => (k in e ? i : -1))); return customChecks(cols, base.glow).filter(r => !r.ok && r.uses.some(i => changed.has(i))); };
+  // a theme's new edits: the colours that differ from the theme's own, or null (refused) while blocking() lists a pairing. No edits left removes the theme.
+  function saveEdits(map, theme, base, cols) {
+    if (theme === "custom" || blocking(base, cols).length) return null;
+    const next = { ...(map || {}) }, edits = editsFrom(base, cols);
+    if (Object.keys(edits).length) next[theme] = edits; else delete next[theme];
+    return next; }
+  // the one-step fix for a failing pairing: its colour moved toward white or black (away from the colour it sits with) only as far as it takes
+  // for every pairing that colour fixes (text is on the page and on panels) to read.
+  // { slot, colour, lighter } or null when neither way reaches 4.5:1.
+  function fixFor(cols, glow, what) {
+    const row = customChecks(cols, glow).find(r => r.what === what); if (!row || row.ok) return null;
+    const i = row.slot, c = cols[i], partner = i === 2 ? cols[0] : i === 3 ? customVars(cols)["--text-on-accent"] : i >= 8 ? cols[2] : cols[0];
+    const ways = lum(rgbOf(c)) >= lum(rgbOf(partner)) ? ["#ffffff", "#000000"] : ["#000000", "#ffffff"];
+    for (const to of ways) for (let t = 0.05; t <= 1.0001; t += 0.05) { const next = cols.slice(); next[i] = blend(c, to, t);
+      if (customChecks(next, glow).every(r => r.ok || r.slot !== i)) return { slot: i, colour: next[i], lighter: to === "#ffffff" }; }
+    return null; }
+
+  const applyPalette = (el, key, edits) => { const p = paletteOf(key), c = customOf(p) || PRESET_SETS[p];
+    for (const k of [...Object.keys(customVars(CUSTOM_DEFAULT)), ...String(el.dataset.vgEdited || "").split(",").filter(Boolean)]) el.style.removeProperty(k);
+    delete el.dataset.vgEdited;
     if (p === "obsidian") delete el.dataset.vgPalette; else el.dataset.vgPalette = customOf(p) ? "custom" : p;
     if (c) for (const [k, v] of Object.entries(customVars(c))) el.style.setProperty(k, v);
+    // edits (one theme's, from editsOf) go on last, over the theme's own colours
+    if (edits && Object.keys(edits).length) { const vars = editVars(themeBase(el, p), edits); for (const [k, v] of Object.entries(vars)) el.style.setProperty(k, v); el.dataset.vgEdited = Object.keys(vars).join(","); }
     return p; };
   // HQ's own page colours (tokens.css: .vg-hq[data-paper], and body[data-vg-paper] when they go on all of Obsidian); "theme" follows the colour theme
   const PAPERS = [["warm", "Warm"], ["white", "Grey"], ["stone", "Stone"], ["night", "Night"], ["glass", "Glass"], ["theme", "My colour theme"]], DARK_PAPERS = ["night"], MODE_PAPERS = ["glass"];   // Glass follows Obsidian's light or dark mode
@@ -166,6 +237,6 @@ const VGSharedMake = () => {
     }
     return out;
   };
-  return { mergeSettings, hueOfHex, longDate, liveColours, suggestPalette, GAP_RANK, PALETTES, PRESET_SETS, CUSTOM_NAMES, CUSTOM_DEFAULT, customOf, customKey, customVars, customChecks, paletteIs, paletteChoice, paletteOf, applyPalette, PAPERS, DARK_PAPERS, MODE_PAPERS, paperOf, applyPaper, inkOn, contrast, scopeOf, scopeHas, escapeHtml, escapeRegex, baseOf, nameOf, plural, gapWhy, plainLinks, stripFrontmatter, DAY_MS, noon, utcNoon, shiftDay, daysBetween, pad2, shortDate, canUseWorker, inWorker, offThread };
+  return { mergeSettings, EDIT_SLOTS, SLOT_VARS: VAR_OF, themeOf, editsOf, isEdited, themeBase, withEdits, editsFrom, editVars, blocking, saveEdits, fixFor, hueOfHex, longDate, liveColours, suggestPalette, GAP_RANK, PALETTES, PRESET_SETS, CUSTOM_NAMES, CUSTOM_DEFAULT, customOf, customKey, customVars, customChecks, paletteIs, paletteChoice, paletteOf, applyPalette, PAPERS, DARK_PAPERS, MODE_PAPERS, paperOf, applyPaper, inkOn, contrast, scopeOf, scopeHas, escapeHtml, escapeRegex, baseOf, nameOf, plural, gapWhy, plainLinks, stripFrontmatter, DAY_MS, noon, utcNoon, shiftDay, daysBetween, pad2, shortDate, canUseWorker, inWorker, offThread };
 };
 const VGShared = VGSharedMake();
