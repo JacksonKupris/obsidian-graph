@@ -161,11 +161,16 @@ class VaultHQView extends ItemView {
   renderSoon() { clearTimeout(this.t); this.t = setTimeout(() => this.render(), 150); }
   async render() {
     const token = this.renderToken = (this.renderToken || 0) + 1;   // only the newest overlapping render draws
-    const data = await this.plugin.graphData(), sh = await this.plugin.loadShared();
+    // HQ draws as soon as the notes are read. The shared marks (reviewed, hidden) come from every device's ledger, which
+    // can take seconds after a restart: the last ones read are used meanwhile, and the screen updates when they arrive.
+    const data = await this.plugin.graphData();
     if (token !== this.renderToken) return;
-    const state = { review: (sh && sh.review) || {}, hidden: ((sh && sh.cosmos) || {}).hidden || [] };
+    const stateOf = sh => ({ review: (sh && sh.review) || {}, hidden: ((sh && sh.cosmos) || {}).hidden || [] });
     const d = data || { nodes: [], links: [], hq: await this.plugin.hqData() };
-    if (this.handle) { this.handle.update(d, state); return; }
+    const shared = this.plugin.loadShared().then(sh => { this.plugin.lastShared = sh; return sh; });
+    const fresh = () => shared.then(sh => { if (token === this.renderToken && this.handle) this.handle.update(d, stateOf(sh)); });
+    const state = stateOf(this.plugin.lastShared);
+    if (this.handle) { this.handle.update(d, state); return fresh(); }
     const el = this.contentEl; el.empty(); el.addClass("vg-hq-host");
     const api = this.plugin.viewActions(this), open = api.openNote;
     api.openNote = notePath => open(notePath, true);   // a note opens in its own tab: HQ stays where it is
@@ -181,6 +186,7 @@ class VaultHQView extends ItemView {
       input: (title, text, placeholder, ok, check) => inputModal(this.app, title, text, placeholder, ok, check),
       onDone: msg => this.plugin.recordAction(msg),
     });
+    return fresh();
   }
 }
 
