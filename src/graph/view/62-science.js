@@ -55,7 +55,7 @@
   let blastT = null, blastSeed = null, blastSweep = null, blastSweepFor = null;
   const BLAST_MAX = 0.6, BLAST_SEEDS = 60, BLAST_RUNS = 150;
   function lensBlast() {
-    const g = spreadGraph(), oneWay = !!g.directed; if (g.n < 3 || !g.edges.length) return emptyNext("Blast radius needs notes that link to each other.", "search");
+    const g = spreadGraph(), oneWay = !!g.directed; if (g.n < 3 || !g.edges.length) return emptyNext(`${LENSES.blast.name} needs notes that link to each other.`, "search");
     const E = VGScience.epidemic(g); if (blastT == null) blastT = Math.min(BLAST_MAX, +(Math.max(E.Tc, 0.05) * 1.2).toFixed(2));
     if (blastSweepFor !== g) { blastSweepFor = g; blastSweep = VGScience.sweep(g, Array.from({ length: 25 }, (_, i) => BLAST_MAX * i / 24), 80); }
     const T = blastT, R0 = E.R0(T), byDeg = g.adj.map((a, i) => [i, a.length]).sort((a, b) => b[1] - a[1] || (g.ids[a[0]] > g.ids[b[0]] ? 1 : -1));
@@ -72,7 +72,7 @@
       <p class="vg-sci-key"><i class="is-a"></i>share of notes reached <i class="is-b"></i>chance of a large outbreak (10%+ of notes)</p>
       ${sciRead("The solid line is how much of the vault one mistake reaches as T rises. It stays low, then climbs at the threshold, where each wrong note starts passing the mistake to more than one other. The dashed line is how likely a large outbreak is. Move T to match how much your notes copy from each other.")}
       ${lensAbout(`Method: SIR as bond percolation, ${BLAST_RUNS} runs per note, seeded so the answer repeats. T is your judgement of how far a mistake gets copied, not something the vault can measure. ${oneWay ? "A mistake travels from a note to the notes that link to it, since those are the ones leaning on it. Links in Related sections and similar-meaning lines don't count: only links written into a note do." : "This page has no link direction, so a mistake travels both ways here."} R₀ assumes a network with no tight groups.`)}
-      ${lensSec(`Largest blast radius, of the ${BLAST_SEEDS} most linked`, res.map(r => `<div class="vg-sugg${r === sel ? " is-on" : ""}">${noteRow(g.ids[r.i], `reaches ${r.mean.toFixed(1)} notes on average · 1 in 10 runs ${r.p90}+ · ${plural(r.deg, "link")}${hidden(r) ? " · more than its links suggest" : ""}`)}<span class="vg-sugg-acts"><button class="vg-btn vg-btn-sm" data-blast-seed="${esc(g.ids[r.i])}">Trace</button></span></div>`), { word: "notes" })}
+      ${lensSec(`Reach most notes, of the ${BLAST_SEEDS} most linked`, res.map(r => `<div class="vg-sugg${r === sel ? " is-on" : ""}">${noteRow(g.ids[r.i], `reaches ${r.mean.toFixed(1)} notes on average · 1 in 10 runs ${r.p90}+ · ${plural(r.deg, "link")}${hidden(r) ? " · more than its links suggest" : ""}`)}<span class="vg-sugg-acts"><button class="vg-btn vg-btn-sm" data-blast-seed="${esc(g.ids[r.i])}">Trace</button></span></div>`), { word: "notes" })}
       ${lensSec(`If ${byId[g.ids[sel.i]].name} is wrong, check these first`, recheck.slice(0, 40).map(x => noteLine(g.ids[x[0]], `${pct(x[1])} chance · ${x[2] < 1.5 ? "direct link" : `about ${Math.round(x[2])} links away`}`)), { count: recheck.length, word: "notes", empty: "At this T the mistake stays in the note. Raise T to see where it would go.", lead: `<div class="vg-row"><button class="vg-btn vg-btn-sm" data-blast-show="${esc(g.ids[sel.i])}">Show them on the graph</button></div>` })}`;
   }
   function blastShow(id) { const g = spreadGraph(), s = VGScience.outbreakStats(g, g.at.get(id), blastT, BLAST_RUNS), set = new Set([id]); s.hit.forEach((p, i) => { if (p >= 0.05) set.add(g.ids[i]); }); setHighlight(set, `${byId[id].name}: ${plural(set.size - 1, "note")} at risk`); if (!lensBeside()) closeLens(); fit(n => set.has(n.id), 500); }
@@ -100,7 +100,7 @@
   }
   function renderSurvival() {
     const { rows, skipped } = survivalLives || { rows: [], skipped: {} };
-    if (rows.length < 5) return emptyNext(fewTasks("Task survival"), "daily", "search");
+    if (rows.length < 5) return emptyNext(fewTasks(LENSES.survival.name), "daily", "search");
     const S = VGScience, km = S.kaplanMeier(rows), events = km.events, median = S.medianOf(km), last = km.steps[km.steps.length - 1].t, horizon = Math.max(14, Math.min(last, 365));
     const [word, test] = taskSplits[survivalSplit], a = rows.filter(test), b = rows.filter(r => !test(r)), kmA = a.length ? S.kaplanMeier(a) : null, kmB = b.length ? S.kaplanMeier(b) : null;
     // every split is tested, so the bar for calling one real is corrected for how many were tried (Bonferroni)
@@ -181,7 +181,7 @@
   let flowDays = 90;
   async function loadFlow() { if (!survivalLives) { const journals = await taskJournals(); survivalLives = VGScience.taskLives(journals, DATA.date || today()); } return renderFlow(); }
   function renderFlow() {
-    const rows = (survivalLives || { rows: [] }).rows.map(r => ({ born: r.born, done: r.event ? r.done : null })); if (rows.length < 5) return emptyNext(fewTasks("Flow"), "daily", "search");
+    const rows = (survivalLives || { rows: [] }).rows.map(r => ({ born: r.born, done: r.event ? r.done : null })); if (rows.length < 5) return emptyNext(fewTasks(LENSES.flowlens.name), "daily", "search");
     const F = VGScience.flow(rows, DATA.date || today(), flowDays), top = Math.max(1, F.cumIn[F.days], F.cumOut[F.days]), span = Math.ceil(top / 10) * 10 || 10, line = a => a.map((v, i) => [i, v]);
     const growing = F.net > 0, weeks = F.throughput > 0 ? F.openNow / F.throughput / 7 : null, lives = (survivalLives || { rows: [] }).rows, end = VGShared.utcNoon(DATA.date || today()), inWindow = d => d && end - VGShared.utcNoon(d) <= F.days * VGShared.DAY_MS;
     lensCards = { open: () => ({ title: "Open now", body: taskList(lives.filter(r => !r.event).sort((a, b) => b.t - a.t)) }), came: () => ({ title: `Written down in the last ${F.days} days`, body: taskList(lives.filter(r => inWindow(r.born)).sort((a, b) => b.born.localeCompare(a.born))) }), done: () => ({ title: `Finished in the last ${F.days} days`, body: taskList(lives.filter(r => r.event && inWindow(r.done)).sort((a, b) => b.done.localeCompare(a.done))) }) };
@@ -198,7 +198,7 @@
   // note keeps its link up to the note more others link to. Obsidian's backlinks still show a dropped link's return.
   const twDropped = new Set(), upDone = new Set(); let twRows = [], upRows = [];
   async function loadTwoWay() {
-    const g = directedNotes(), S = VGScience; if (!g) return emptyNext("Hierarchy needs Obsidian's link directions, which this page doesn't have.", "search");
+    const g = directedNotes(), S = VGScience; if (!g) return emptyNext(`${LENSES.twoway.name} needs Obsidian's link directions, which this page doesn't have.`, "search");
     // notes with no written link at all: a dated record and the inbox don't need one
     const written = linkOut() || {}, names = new Set(nodes.filter(n => !n.ghost).map(n => n.name)), noUp = sciNotes().filter(n => !VGRules.isRecord(n) && !n.id.startsWith(`${FOLDERS.inbox}/`) && !Object.keys(written[n.id] || {}).length && !upDone.has(n.id)), hasNote = nm => names.has(nm) || (opts.noteExists ? opts.noteExists(nm) : false);
     upRows = noUp.map(n => ({ n, up: VGRules.wayUp(n, hasNote) })).filter(r => r.up);
@@ -242,8 +242,8 @@
     if (!rows.length) return { rows, known, facts: "", read: "", about: "" };
     const total = rows.reduce((s, r) => s + r.cost, 0), c = VGScience.concentration(rows.map(r => r.cost)), five = rows.slice(0, 5).reduce((s, r) => s + r.cost, 0) / total;
     const costLine = r => noteLine(r.n.id, `${Math.round(r.cost)} note-years · ${(r.age / 365).toFixed(1)} years since an edit`);
-    lensCards = { debt: rowsDetail("Notes in debt", () => rows.map(costLine), "notes"), top5: rowsDetail("The five worst", () => rows.slice(0, 5).map(costLine), "notes") };
-    return { rows, known, facts: `${sciFacts([[String(rows.length), "notes in debt", `Stale notes (${Q.stale_days}+ days without an edit) that other notes rest on.`, "debt"], [Math.round(total).toLocaleString(), "note-years owed", "For each one, how much rests on it times the years it's been left, added up. The notes are listed, worst first.", "debt"], [pct(five), "held by the top 5", "How much of the debt the five worst notes hold. High means a few reviews would clear most of it.", "top5"], [c.effective.toFixed(0), "effective notes", "As concentrated as if this many notes held the debt equally. The notes are listed, worst first.", "debt"]])}`, read: "Debt here is a way of ranking, not a measure of money or of error: a note isn't wrong for being old. It says which old notes would cost most if they had gone out of date. Reviewing one clears all of its debt, so start at the top.", about: `Cost = how much rests on it × years since it was edited. A note linking to it directly counts 1, two links away a half, three a quarter, since through enough links nearly everything reaches everything. ${known ? "Resting on means linking to it. Links in Related sections and similar-meaning lines don't count: only links written into a note do." : "This page has no link direction, so links count both ways."}` };
+    lensCards = { debt: rowsDetail("Stale notes others rest on", () => rows.map(costLine), "notes"), top5: rowsDetail("The five worst", () => rows.slice(0, 5).map(costLine), "notes") };
+    return { rows, known, facts: `${sciFacts([[String(rows.length), "stale notes others rest on", `Stale notes (${Q.stale_days}+ days without an edit) that other notes rest on.`, "debt"], [Math.round(total).toLocaleString(), "note-years owed", "For each one, how much rests on it times the years it's been left, added up. The notes are listed, worst first.", "debt"], [pct(five), "held by the top 5", "How much of the debt the five worst notes hold. High means a few reviews would clear most of it.", "top5"], [c.effective.toFixed(0), "effective notes", "As concentrated as if this many notes held the debt equally. The notes are listed, worst first.", "debt"]])}`, read: "Debt here is a way of ranking, not a measure of money or of error: a note isn't wrong for being old. It says which old notes would cost most if they had gone out of date. Reviewing one clears all of its debt, so start at the top.", about: `Cost = how much rests on it × years since it was edited. A note linking to it directly counts 1, two links away a half, three a quarter, since through enough links nearly everything reaches everything. ${known ? "Resting on means linking to it. Links in Related sections and similar-meaning lines don't count: only links written into a note do." : "This page has no link direction, so links count both ways."}` };
   }
   // ---- Control chart: Shewhart's question. What's the normal range of your work, and has anything moved outside it?
   let controlKind = "finished";
@@ -251,7 +251,7 @@
   function renderControl() {
     const rows = (survivalLives || { rows: [] }).rows, end = VGShared.utcNoon(DATA.date || today()), WEEKS = 16, bucket = d => { const w = Math.floor((end - VGShared.utcNoon(d)) / (7 * VGShared.DAY_MS)); return w >= 0 && w < WEEKS ? WEEKS - 1 - w : -1; }, v = new Array(WEEKS).fill(0);
     rows.forEach(r => { const d = controlKind === "finished" ? (r.event ? r.done : null) : r.born; if (!d) return; const b = bucket(d); if (b >= 0) v[b]++; });
-    const first = v.findIndex(x => x > 0), vals = first < 0 ? [] : v.slice(first); if (vals.length < 6) return emptyNext("A control chart needs at least six weeks of tasks with dates.", "daily", "search");
+    const first = v.findIndex(x => x > 0), vals = first < 0 ? [] : v.slice(first); if (vals.length < 6) return emptyNext(`${LENSES.control.name} needs at least six weeks of tasks with dates.`, "daily", "search");
     const X = VGScience.xmr(vals), n = vals.length, last = vals[n - 1], ymax = Math.ceil(Math.max(X.ucl, ...vals) / 10) * 10 || 10, line = y => vals.map((_, i) => [i, y]), label = i => (i === n - 1 ? "this week" : `${n - 1 - i}w ago`);
     const word = controlKind === "finished" ? "finished" : "came in", out = X.signals.filter(s => s.rule === "above" || s.rule === "below"), runs = X.signals.filter(s => s.rule.startsWith("run")), sig = X.signals.find(s => s.i === n - 1);
     const verdict = X.signals.length ? `${plural(X.signals.length, "real signal")}: ${[...out.map(s => `${label(s.i)} was ${s.rule} the limits`), ...runs.map(s => `eight weeks in a row ${s.rule === "run-high" ? "above" : "below"} average, ending ${label(s.i)}`)].join("; ")}.` : `Every week is inside the limits, so none of this says your work changed: the ups and downs are its normal variation.`;
@@ -267,9 +267,9 @@
   }
   // ---- Attention: Hill numbers on where your dailies went, week by week
   function lensAttention() {
-    const T = DATA.timeline; if (!T || T.weeks.length < 4) return needsAnalysis("Attention") || emptyNext("Attention needs four weeks of daily notes that link or name your notes.", "daily", "lens:river");
+    const T = DATA.timeline; if (!T || T.weeks.length < 4) return needsAnalysis(LENSES.attention.name) || emptyNext(`${LENSES.attention.name} needs four weeks of daily notes that link or name your notes.`, "daily", "lens:river");
     const cs = Object.entries(T.clusters).filter(([c]) => clusterById[c]), todayD = VGShared.utcNoon(DATA.date || today()), full = T.weeks.map((w, i) => i).filter(i => todayD - VGShared.utcNoon(T.weeks[i]) >= 6 * VGShared.DAY_MS), idx = full.slice(-26);
-    const H = idx.map(i => ({ i, ...VGScience.hill(cs.map(([, v]) => v[i] || 0)), total: cs.reduce((s, [, v]) => s + (v[i] || 0), 0) })).filter(w => w.total >= 3); if (H.length < 4) return emptyNext("Attention needs four weeks of daily notes that link or name your notes.", "daily", "lens:river");
+    const H = idx.map(i => ({ i, ...VGScience.hill(cs.map(([, v]) => v[i] || 0)), total: cs.reduce((s, [, v]) => s + (v[i] || 0), 0) })).filter(w => w.total >= 3); if (H.length < 4) return emptyNext(`${LENSES.attention.name} needs four weeks of daily notes that link or name your notes.`, "daily", "lens:river");
     const now = H[H.length - 1], recent = H.slice(-4), past = H.slice(0, -4), avg = (a, k) => a.reduce((s, x) => s + x[k], 0) / (a.length || 1), top = cs.map(([c, v]) => [c, recent.reduce((s, w) => s + (v[w.i] || 0), 0)]).sort((a, b) => b[1] - a[1]), rT = top.reduce((s, x) => s + x[1], 0), ymax = Math.ceil(Math.max(...H.map(w => w.q1))) + 1;
     const shift = past.length ? avg(recent, "q1") - avg(past, "q1") : 0;
     lensCards = { topics: rowsDetail("Topics last week", () => cs.map(([c, v]) => [+c, v[now.i] || 0]).filter(x => x[1]).sort((a, b) => b[1] - a[1]).map(([c, k]) => topicLine(c, plural(k, "daily note"))), "topics"), top: rowsDetail("The last 4 weeks, by topic", () => top.filter(x => x[1]).map(([c, k]) => topicLine(+c, plural(k, "daily note"))), "topics") };
@@ -282,7 +282,7 @@
   }
   // ---- Version drift: what your notes say against what you run (the rules file's drift list)
   async function loadDrift() {
-    if (!opts.driftScan) return emptyNext("Version drift reads your notes, which this page can't.", "search"); const rows = await opts.driftScan();
+    if (!opts.driftScan) return emptyNext(`${LENSES.drift.name} reads your notes, which this page can't.`, "search"); const rows = await opts.driftScan();
     if (!rows.length) return `<div class="vg-empty">Every version your notes name matches what you run.</div>`;
     const by = new Map(); rows.forEach(r => { if (!by.has(r.name)) by.set(r.name, []); by.get(r.name).push(r); });
     return `${sciRead("Notes that name a version other than the one you run. Some are right: history, or an upgrade's starting point. The rest quietly send someone to the wrong instructions. Dated records aren't checked, since they're meant to stay as written.")}
@@ -324,7 +324,7 @@
     return lensSec("Past repairs", L.slice(0, 50).map((r, i) => `<div class="vg-sugg"><span class="vg-item-main"><span>“${esc(r.guide.seq)}”: ${r.to ? `replaced with “${esc(r.to)}”` : "taken out"}</span><span class="vg-item-sub">${esc(r.date)} · ${esc(guideScopeText(r.scope || {}))} · ${plural(r.cuts, "line")} in ${plural(r.notes, "note")}</span></span><span class="vg-sugg-acts"><button class="vg-btn vg-btn-sm" data-guide-again="${i}">Scan again</button>${r.report ? hostOpen(r.report) : ""}</span></div>`), { count: L.length, word: "runs", first: 4 });
   }
   function lensGuide() {
-    if (!opts.guideScan) return emptyNext("Guide scan reads your notes, which this page can't.", "search");
+    if (!opts.guideScan) return emptyNext(`${LENSES.guide.name} reads your notes, which this page can't.`, "search");
     const G = guideNow, R = G.result, presets = guidePresets();
     const form = `<form class="vg-guide">
       <label class="vg-field"><span class="vg-flabel">Guide</span><input class="vg-input" data-guide="seq" value="${esc(G.seq)}" placeholder="A tag, word, link or line to find" autocomplete="off" spellcheck="false"></label>
@@ -360,7 +360,7 @@
     if (G.error || G.busy) { redraw(); return; }
     G.busy = true; redraw();
     const guide = { seq: G.seq, after: G.after, mismatches: G.mismatches, word: G.word, where: [...G.where] }, scope = guideScopeOf(G);
-    try { G.result = { ...await opts.guideScan(guide, scope), guide, scope }; dirty = true; kick(); /* the Cas9 scene draws this result */ } catch (e) { console.error("Vault Graph: the guide scan failed", e); G.error = `The scan stopped: ${e.message}`; }
+    try { G.result = { ...await opts.guideScan(guide, scope), guide, scope }; dirty = true; kick(); /* the Cas9 scene draws this result */ } catch (e) { console.error("Vault Graph: find and replace failed", e); G.error = `The scan stopped: ${e.message}`; }
     G.busy = false; if (lensKey === "guide") redraw();
   }
   function wireGuide(body, redraw) {

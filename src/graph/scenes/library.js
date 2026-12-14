@@ -85,8 +85,8 @@
 
   // Light cones: a view that lives only in the library, so it is in the menu under its own name.
   scene("cones", {
-    name: "Light cones", icon: "ripple", menu: "see", space: true, lib: true, hint: "What a note rested on and what it touched, with time upward",
-    toast: "Light cones — time runs upward and every note sits at the day it was written. Pick a note: blue below it is what it rested on, amber above it is what it could have touched.",
+    name: "Before and after a note", icon: "ripple", menu: "see", space: true, lib: true, field: "Physics", hint: "Notes stacked by the date they were written: below a note, the older notes it links to; above it, the later notes that could have used it",
+    toast: "Before and after a note — time runs upward and every note sits at the day it was written. Pick a note: blue below it is what it rested on, amber above it is what it could have touched.",
     layout: () => ({ pos: new Map(), bounds: [] }),
     draw: () => libDraw("cones", "cones", () => ({})),
     legend: item => item(`<i class="vg-lg-line" style="border-color:#60a5fa;opacity:1"></i>`, "its past: notes it rested on") + item(`<i class="vg-lg-line" style="border-color:#f59e0b;opacity:1"></i>`, "its future: notes it could have touched"),
@@ -115,8 +115,8 @@
 
   // Normal modes: the vault as a drum skin that rings; also only in the library.
   scene("modes", {
-    name: "Normal modes", icon: "waves", menu: "see", space: true, lib: true, hint: "How the vault would ring: its natural cuts into halves",
-    toast: "Normal modes — notes are masses on a sheet and links are springs, so the sheet rings in the shapes the links allow. Amber swings up, blue swings down, the dark line between is still. Mode 1 is the cleanest cut of the vault into two halves; step to faster modes with the arrows.",
+    name: "Natural splits", icon: "waves", menu: "see", space: true, lib: true, field: "Physics", hint: "Where the vault divides most cleanly into halves, found by treating links as springs and shaking the notes the way a drum skin moves",
+    toast: "Natural splits — notes are masses on a sheet and links are springs, so the sheet rings in the shapes the links allow. Amber swings up, blue swings down, the dark line between is still. Mode 1 is the cleanest cut of the vault into two halves; step to faster modes with the arrows.",
     layout: () => ({ pos: new Map(), bounds: [] }),
     draw: () => libDraw("modes", "modes", () => ({})),
     legend: item => item(`<i class="vg-lg-line" style="border-color:#f59e0b;opacity:1"></i>`, "swings up") + item(`<i class="vg-lg-line" style="border-color:#38bdf8;opacity:1"></i>`, "swings down"),

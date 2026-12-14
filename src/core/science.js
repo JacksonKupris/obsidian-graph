@@ -604,7 +604,7 @@ const VGScienceMake = () => {
   // the report note of one applied run: run is the log's entry, notes are [{ path, cuts, left }] with the cuts written
   function guideReport(run, notes) {
     const code = s => (s.includes("`") ? "`` " + s + " ``" : "`" + s + "`"), sc = run.scope || {};
-    const head = [`# Guide Scan ${run.id}`, "", `- Guide: ${code(run.guide.seq)}${run.guide.after ? `, only when followed by ${code(run.guide.after)}` : ""}`, `- Repair: ${run.to ? `replaced with ${code(run.to)}` : "taken out"}`,
+    const head = [`# Find and Replace ${run.id}`, "", `- Guide: ${code(run.guide.seq)}${run.guide.after ? `, only when followed by ${code(run.guide.after)}` : ""}`, `- Repair: ${run.to ? `replaced with ${code(run.to)}` : "taken out"}`,
       `- Where: ${sc.folder ? `folder ${sc.folder}` : sc.tag ? `tag #${sc.tag}` : "the whole vault"}`, `- Written: ${run.cuts} ${run.cuts === 1 ? "line" : "lines"} in ${run.notes} ${run.notes === 1 ? "note" : "notes"}${run.left ? `; ${run.left} left because the line had changed` : ""}`, `- Originals: ${run.kept}`, ""];
     const body = notes.map(n => [`## [[${n.path.replace(/\.md$/, "")}]]`, ...n.cuts.filter(c => !n.left.includes(c.line)).flatMap(c => [`- Line ${c.line}`, `  - Before: ${code(c.before)}`, `  - After: ${c.after == null ? "line removed" : code(c.after)}`]), ...(n.left.length ? [`- Left as it was: line ${n.left.join(", ")}`] : []), ""]);
     return [...head, ...body.flat()].join("\n");

@@ -39,7 +39,7 @@ const look = async mobile => {
     assert.strictEqual(had, "function", "the Version drift lens must have a load() to hold open");
     await tab.ev(`window.vaultGraph._debug.openView("lens:drift")`); await sleep(500);
     const state = await tab.ev(`(() => { const e = document.querySelector(".vg-lens-body .vg-empty"), b = document.querySelector(".vg-lens-body .vg-empty-next button"); return e && { text: e.textContent, btn: b ? b.textContent.trim() : null }; })()`);
-    assert.ok(state && /Loading Version drift/.test(state.text), "the loading state names the lens: " + JSON.stringify(state));
+    assert.ok(state && /Loading Old version numbers/.test(state.text), "the loading state names the lens: " + JSON.stringify(state));
     assert.ok(state.btn, "the loading state has a button");
     await tab.ev(`document.querySelector(".vg-lens-body .vg-empty-next button").click()`); await sleep(400);
     assert.strictEqual(await tab.ev(`document.querySelector(".vg-lens").hidden`), true, "its button goes back to the graph");

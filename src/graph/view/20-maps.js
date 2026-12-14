@@ -51,7 +51,7 @@
     legend: item => item(`<i class="vg-lg-line" style="height:4px;background:${colorOf(0)}"></i>`, "line = topic") + item(`<i class="vg-lg-stn"></i>`, "note") + (mapCache.subway && [...mapCache.subway.stations.values()].some(interchange) ? item(`<i class="vg-lg-stn is-x"></i>`, "connects topics") : ""),
     today() { if (!mapCache.subway) return null; const sum = l => l.stops.reduce((a, id) => a + (byId[id].recent || 0), 0), L = topBy(mapCache.subway.lines, sum);
       return L ? { text: `Busiest line: ${clusterName(L.c)} · ${sum(L)} mentions in daily notes, last 30 days`, label: "Show it", run: () => focusClusters([L.c]) } : null; } });
-  scene("weather", { realGround: true, name: "Weather", icon: "cloud", menu: "see", hint: "Which topics are heating up (L, storms) or going quiet (H)",
+  scene("weather", { realGround: true, name: "Weather", icon: "cloud", menu: "see", hint: "Topics your daily notes name more than usual (L, storms) or less (H) this week",
     toast: "Weather — L is a topic busier than usual in your daily notes, H a quiet one; storms are this week's bursts, fronts join topics that come up together",
     layout: geo => weatherLayout(geo), draw: now => drawWeather(now),
     legend: item => item("<b style='color:#b91c1c'>L</b>", "busier than usual") + item("<b style='color:#1d4ed8'>H</b>", "quieter") + item("⛈", "burst this week") + item("<i class='vg-lg-line' style='border-color:#dc2626'></i>", "front = come up together"),

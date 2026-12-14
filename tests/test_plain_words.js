@@ -66,6 +66,27 @@ for (const s of hits(x => SHOUT.test(x.replace(/<[^>]*>/g, " ")), prose)) check(
 const DAILY_NOUN = /\bdailies\b|\b(a|any|each|every|the|your|recent) daily\b(?! (notes?|standups?|journals?|mentions?|hunt|folder|plan)\b)/;
 check(strings.some(s => s.includes("daily notes")), `"daily notes" isn't in main.js (the test can't fail without it)`);
 for (const s of hits(x => DAILY_NOUN.test(x.replace(/<[^>]*>/g, " ")), prose)) check(false, `"${DAILY_NOUN.exec(s.replace(/<[^>]*>/g, " "))[0]}" reads "daily notes" now: ${JSON.stringify(s).slice(0, 140)}`);
+// Graph views are named for what they show (2026-12-13): the themed names a colleague couldn't read stay gone as labels.
+// Ids and saved keys ("blast", "adjacent", "modes") are unchanged, so only the words people read are checked.
+const VIEW_RENAMED = [
+  ["Blast radius", "What a wrong note affects"], ["Adjacent possible", "One step further"], ["Notes in debt", "Stale notes others rest on"],
+  ["Blind spots", "Missing links"], ["Topic river", "Topics over time"], ["Topic matrix", "Topic pairs"], ["Folder ring", "Links between folders"],
+  ["Map tree", "What each map lists"], ["Write these next", "Notes to write"], ["Task survival", "How long tasks stay open"],
+  ["Control chart", "Unusual weeks"], ["Version drift", "Old version numbers"], ["Guide scan", "Find and replace"],
+  ["Standup follow-through", "Planned vs done"], ["Light cones", "Before and after a note"], ["Normal modes", "Natural splits"],
+];
+// one-word names are ordinary words elsewhere, so only a whole label equal to them counts
+const VIEW_RENAMED_EXACT = [["Flow", "Work in progress"], ["Attention", "Where your week went"], ["Hierarchy", "Two-way links"]];
+for (const [, now] of [...VIEW_RENAMED, ...VIEW_RENAMED_EXACT])
+  check(strings.some(s => s === now), `the view name "${now}" isn't in main.js (the test can't fail without it)`);
+// in any case ("Largest blast radius" in a heading counts); a method named in italics, as its source cites it, does not
+const unCited = s => s.replace(/<i>[^<]*<\/i>/g, "").toLowerCase();
+for (const [old, now] of VIEW_RENAMED) {
+  const found = hits(s => unCited(s).includes(old.toLowerCase()));
+  if (found.length) check(false, `the view name "${old}" is back (it reads "${now}" now): ${JSON.stringify(found[0]).slice(0, 140)}`);
+}
+for (const [old, now] of VIEW_RENAMED_EXACT)
+  if (strings.some(s => s === old)) check(false, `"${old}" is a label again (the view reads "${now}" now)`);
 const desc = JSON.parse(out["manifest.json"]).description;
 check(!HYPE.test(desc) && !SHOUT.test(desc) && !REPLACED.some(([old]) => desc.includes(old)), `the plugin's description: ${desc}`);
 finish(fails, "the legend, tooltip and every interface string use plain words", "interface words");

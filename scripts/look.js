@@ -17,7 +17,7 @@ const args = process.argv.slice(2), want3d = args.includes("--3d");
 if (want3d) args.splice(args.indexOf("--3d"), 1);
 const outAt = args.indexOf("--out");
 const out = path.resolve(outAt >= 0 ? args.splice(outAt, 2)[1] : "look-shots");
-const views = args.length ? args : ["Light cones", "Load paths", "Slime mould", "Normal modes", "Genome fold", "Cas9"];
+const views = args.length ? args : ["Before and after a note", "Load paths", "Slime mould", "Natural splits", "Genome fold", "Cas9"];
 const WIN_DEFAULT = "D:\\Obsidian\\Obsidian.com";
 const bin = process.env.OBSIDIAN_CLI || (process.platform === "win32" && fs.existsSync(WIN_DEFAULT) ? WIN_DEFAULT : "obsidian");
 
