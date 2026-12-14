@@ -9,10 +9,39 @@
   };
   const icon = k => `<svg class="vg-hq-ic" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k] || ""}</svg>`;
   const node = html => { const d = document.createElement("div"); d.innerHTML = html; return d.firstElementChild; };
+  // ---- events: one listener per kind, on HQ itself. on(x, type, fn) keeps fn under a number written in x's data-on, not on
+  // x: a redraw is morphed into the screen already showing (render in 70-frame.js), which copies attributes but not
+  // handlers. So the row that stays on screen answers with the newest handler, once. fn(event, the element it is on);
+  // the walk goes from the target out to HQ, like bubbling, and stops where a handler stops the event.
+  const handlers = new Map(); let handlerN = 0;
+  function on(x, type, fn) {
+    let n = x.getAttribute("data-on");
+    if (!n || !handlers.has(n)) { n = String(++handlerN); x.setAttribute("data-on", n); handlers.set(n, {}); }
+    handlers.get(n)[type] = fn; return x;
+  }
+  const handlerOf = (x, type) => { const h = x && handlers.get(x.getAttribute("data-on")); return h && h[type]; };
+  function dispatch(e) {
+    const first = e.target && e.target.closest ? e.target.closest("[data-on]") : null;
+    // toggle does not bubble: only the fold that opened answers it
+    for (let x = first; x && el.contains(x); x = e.type === "toggle" ? null : x.parentElement && x.parentElement.closest("[data-on]")) {
+      const fn = handlerOf(x, e.type); if (fn) { fn(e, x); if (e.cancelBubble) break; }
+    }
+  }
+  ["click", "keydown", "change", "pointerdown", "mouseover", "focusout"].forEach(t => el.addEventListener(t, dispatch));
+  el.addEventListener("toggle", dispatch, true);
+  // handlers of elements no longer in HQ are let go after each redraw (render), so the list stays the size of the screen
+  function forgetHandlers(before) {
+    const live = new Set([...el.querySelectorAll("[data-on]")].map(x => x.getAttribute("data-on"))); live.add(el.getAttribute("data-on"));
+    for (const n of handlers.keys()) if ((isNaN(+n) || +n <= before) && !live.has(n)) handlers.delete(n);
+  }
+  // an element with a key keeps the same data-on from one redraw to the next (its id), so a redraw rewrites no attribute
+  function rename(x, name) {
+    const n = x.getAttribute("data-on"); if (!n || n === name || !handlers.has(n)) return;
+    handlers.set(name, handlers.get(n)); handlers.delete(n); x.setAttribute("data-on", name);
+  }
   function button(label, run, o = {}) {
     const b = node(`<button type="button" class="${o.link ? "vg-hq-link" : "vg-hq-btn"}${o.primary ? " is-primary" : ""}${o.on ? " is-on" : ""}"${o.on !== undefined ? ` aria-pressed="${!!o.on}"` : ""}${o.key ? ` data-key="${esc(o.key)}"` : ""}>${esc(label)}</button>`);
-    b.onclick = e => { e.stopPropagation(); run(e); };
-    return b;
+    return on(b, "click", e => { e.stopPropagation(); run(e); });
   }
   const heading = (text, count) => node(`<h2 class="vg-hq-h2">${esc(text)}${count === undefined ? "" : ` <small>${count}</small>`}</h2>`);
   // a small coloured circle with one character centred in it. tone: plain, warn, danger
@@ -44,21 +73,21 @@
   function fold(key, label, rows) {
     const d = node(VGParts.more({ label, body: "", open: folds.has(key), cls: "vg-hq-fold" }));
     d.querySelector("summary").dataset.key = key;
-    d.ontoggle = () => (d.open ? folds.add(key) : folds.delete(key));
+    on(d, "toggle", (e, me) => (me.open ? folds.add(key) : folds.delete(key)));
     d.lastElementChild.append(...rows);
     return d;
   }
   // a grid of buttons the arrow keys walk: left and right one step, up and down one row. keys: the buttons' data-key in order
   // current: the one button Tab stops on, so Tab moves past the grid instead of through every button
   function arrowGrid(box, keys, across, current) {
-    const all = () => [...box.querySelectorAll("[data-key]")].filter(x => keys.includes(x.dataset.key));
-    if (current) all().forEach(b => { b.tabIndex = b.dataset.key === current ? 0 : -1; });
-    box.addEventListener("keydown", e => {
+    const all = at => [...at.querySelectorAll("[data-key]")].filter(x => keys.includes(x.dataset.key));
+    if (current) all(box).forEach(b => { b.tabIndex = b.dataset.key === current ? 0 : -1; });
+    on(box, "keydown", (e, box) => {
       const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -across, ArrowDown: across }[e.key], at = e.target.closest("[data-key]");
       if (!step || !at || !keys.includes(at.dataset.key)) return;
       e.preventDefault(); e.stopPropagation();
       const to = keys[keys.indexOf(at.dataset.key) + step], b = to && [...box.querySelectorAll("[data-key]")].find(x => x.dataset.key === to);
-      if (b) { all().forEach(x => { x.tabIndex = x === b ? 0 : -1; }); b.focus(); }
+      if (b) { all(box).forEach(x => { x.tabIndex = x === b ? 0 : -1; }); b.focus(); }
     });
     return box;
   }
@@ -72,15 +101,15 @@
   function picker(label, options, value, pick) {
     const opt = ([k, name]) => `<option value="${k}"${k === value ? " selected" : ""}>${esc(name)}</option>`;
     const s = node(`<select class="vg-hq-input vg-hq-picker" data-key="${esc(label)}" aria-label="${esc(label)}">${options.map(o => (Array.isArray(o[1]) ? `<optgroup label="${esc(o[0])}">${o[1].map(opt).join("")}</optgroup>` : opt(o))).join("")}</select>`);
-    s.onchange = () => pick(s.value);
+    on(s, "change", e => pick(e.target.value));
     return s;
   }
   const labelled = s => { const l = node(`<label class="vg-hq-labelled"><small>${esc(s.dataset.key)}</small></label>`); l.append(s); return l; };
   // ---- drag a row onto a place, with a mouse. Pointer events, not the browser's drag and drop. Nothing shows until a
   // drag starts; a finger scrolls as usual and uses the row's actions instead.
-  const zone = (box, drop) => { box.classList.add("vg-hq-zone"); box.vgDrop = drop; return box; };
+  const zone = (box, drop) => { box.classList.add("vg-hq-zone"); return on(box, "vgdrop", drop); };
   function movable(r, item) {
-    r.addEventListener("pointerdown", down => {
+    return on(r, "pointerdown", (down, r) => {
       if (down.button || down.pointerType !== "mouse" || down.target.closest("button") || !el.querySelector(".vg-hq-zone")) return;
       let ghost = null, over = null;
       const aim = z => { if (over) over.classList.remove("is-over"); over = z; if (z) z.classList.add("is-over"); };
@@ -98,11 +127,10 @@
         const eat = e => { e.stopPropagation(); e.preventDefault(); };   // the release is not also a click on the row
         window.addEventListener("click", eat, true); setTimeout(() => window.removeEventListener("click", eat, true), 0);
       };
-      const up = () => { const to = over; stop(); if (to && !to.contains(r)) to.vgDrop(item); };
+      const up = () => { const to = over; stop(); if (to && !to.contains(r)) handlerOf(to, "vgdrop")(item); };
       const esc_ = e => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); stop(); } };
       window.addEventListener("pointermove", move); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", stop); window.addEventListener("keydown", esc_, true);
     });
-    return r;
   }
   // one row for everything. o: sub, right, pill, tick (a task's circle), action [label, run], chip, whole (the line unsplit)
   function row(item, o = {}) {
@@ -113,14 +141,13 @@
       ${o.pill ? `<span class="vg-hq-pill is-${esc(o.pill.split(/[ -]/)[0])}">${esc(o.pill)}</span>` : ""}${o.chip ? chip(areaOf(item)) : ""}${o.right ? `<em>${esc(o.right)}</em>` : ""}</div>`);
     // the row says what it is to a screen reader; without this Obsidian also pops that text up over the next rows.
     // The buttons inside it keep their tooltips
-    r.addEventListener("mouseover", e => { if (e.target.closest("[aria-label]") === r) e.stopPropagation(); });
-    if (o.tick) r.querySelector(".vg-hq-tick").onclick = e => { e.stopPropagation(); o.tick(); };
+    on(r, "mouseover", (e, r) => { if (e.target.closest("[aria-label]") === r) e.stopPropagation(); });
+    if (o.tick) on(r.querySelector(".vg-hq-tick"), "click", e => { e.stopPropagation(); o.tick(); });
     if (o.action) r.append(button(o.action[0], o.action[1], { primary: o.first, key: `${item.key}|${o.action[0]}` }));
     const cancel = cancelFor(item);
-    if (cancel) { const x = button("✕", cancel, { key: `${item.key}|cancel` }); x.classList.add("vg-hq-cancel"); x.title = "Cancel task"; x.setAttribute("aria-label", `Cancel: ${head}`);
-      x.addEventListener("click", e => e.stopPropagation()); r.append(x); }
-    r.onclick = () => select(sel && sel.key === item.key ? null : item);
-    r.onkeydown = e => { if (e.target === r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); r.click(); } };
+    if (cancel) { const x = button("✕", cancel, { key: `${item.key}|cancel` }); x.classList.add("vg-hq-cancel"); x.title = "Cancel task"; x.setAttribute("aria-label", `Cancel: ${head}`); r.append(x); }
+    on(r, "click", () => select(sel && sel.key === item.key ? null : item));
+    on(r, "keydown", (e, r) => { if (e.target === r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); r.click(); } });
     return r;
   }
   // every dialog: modal, Tab stays inside, Escape closes, and the focus goes back where it was
@@ -129,7 +156,7 @@
     const box = node(`<div class="vg-hq-dialog" role="dialog" aria-modal="true" aria-label="${esc(label)}"><div class="vg-hq-card"><b></b></div></div>`);
     box.querySelector("b").textContent = label; box.firstElementChild.append(...body);
     const close = () => { box.remove(); refocus(back); if (box.onclosed) box.onclosed(); };
-    box.addEventListener("keydown", e => {
+    on(box, "keydown", e => {
       e.stopPropagation();
       if (e.key === "Escape") { e.preventDefault(); close(); }
       if (e.key === "z" && !e.target.matches("input, textarea")) { const u = toastEl.querySelector("[data-undo]"); if (u && !toastEl.hidden) { e.preventDefault(); u.click(); } }

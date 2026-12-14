@@ -62,7 +62,7 @@
     const pick = label => all.find(a => a[0] === label);
     const main = tickFor(it) ? all[0] : pick("Do today") || all[0];
     if (main) {
-      const b = button(main[0], () => (tickFor(it) ? fly(lead.querySelector(".vg-hq-a"), main[2]) : main[2]()), { primary: true, key: "lead|main" });
+      const b = button(main[0], () => (tickFor(it) ? fly(el.querySelector(".vg-hq-leadrow .vg-hq-a"), main[2]) : main[2]()), { primary: true, key: "lead|main" });
       b.setAttribute("aria-label", `${main[0]}: ${split(it.title)[0]}`); bar.append(b);
     }
     if (pick("Focus")) bar.append(button("Focus", pick("Focus")[2], { key: "lead|focus" }));

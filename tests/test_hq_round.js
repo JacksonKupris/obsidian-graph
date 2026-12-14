@@ -90,11 +90,11 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
 
     // nothing is on Today twice, in any layout
     for (const layout of ["todo", "front"]) {
-      await ev(`window.vaultHQ.setScreen("today"); (() => { const s = document.querySelector(".vg-hq-picker"); s.value = "${layout}"; s.onchange(); })()`);
+      await ev(`window.vaultHQ.setScreen("today"); (() => { const s = document.querySelector(".vg-hq-picker"); s.value = "${layout}"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
       const twice = await ev(`(() => { const k = [...document.querySelectorAll(".vg-hq-main .vg-hq-item, .vg-hq-panel .vg-hq-item")].filter(r => !r.closest("details:not([open])")).map(r => r.dataset.key); return k.filter((x, i) => k.indexOf(x) !== i); })()`);
       check(twice.length === 0, `${layout}: shown twice: ${twice.slice(0, 3).join(", ")}`);
     }
-    await ev(`(() => { const s = document.querySelector(".vg-hq-picker"); s.value = "todo"; s.onchange(); })()`);
+    await ev(`(() => { const s = document.querySelector(".vg-hq-picker"); s.value = "todo"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
 
     // Recently opened opens the note itself, and an approval says how long and offers the request
     await ev(`window.vaultHQ.setScreen("today"); DATA.hq.recent = [{ path: "Notes/Printer Fault.md", title: "Printer Fault" }]; window.vaultHQ.update(DATA)`);
