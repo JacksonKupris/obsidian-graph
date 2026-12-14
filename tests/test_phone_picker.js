@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// On a phone the View box shows the whole name of the open view (persona round 2: "Attenti", "Topic r", "Timelir") and the toolbar still fits.
+// On a phone the View box shows the whole name of the open view (persona round 2: "Attenti", "Topic r", "Timelir") and the toolbar still fits. The views renamed to plain words (2026-12-13) are checked too.
 const { sleep, checks, finish, openPage } = require("./kit"), env = require("./env");
 const { fails, ok: check } = checks();
 const D = "window.vaultGraph._debug";
@@ -10,7 +10,7 @@ const D = "window.vaultGraph._debug";
     for (const width of [360, 390]) {
       await tab.send("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: true }); await sleep(500);
       await tab.ev(`document.querySelectorAll(".vg-tour, .vg-tour-card").forEach(e => e.remove())`);
-      for (const v of ["lens:attention", "lens:river", "lens:maptree", "lens:timeline"]) {
+      for (const v of ["lens:attention", "lens:river", "lens:maptree", "lens:timeline", "lens:blast", "lens:survival", "lens:drift", "lens:ring", "lens:twoway", "lens:adjacent", "lens:follow", "lens:matrix", "lens:flowlens", "lens:control", "lens:guide", "lens:blind", "lens:write"]) {
         await tab.ev(`${D}.openView(${JSON.stringify(v)})`); await sleep(300);
         const r = await tab.ev(`(() => { const s = document.querySelector(".vg-viewsel"), cs = getComputedStyle(s), c = document.createElement("canvas").getContext("2d"); c.font = cs.fontSize + " " + cs.fontFamily;
           const label = s.options[s.selectedIndex].text, need = c.measureText(label).width + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 18;

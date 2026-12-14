@@ -30,7 +30,7 @@ export function cas9Body(A, geometry, material) {
 }
 
 export const cas9 = {
-  id: "cas9", name: "Cas9", hint: "Notes as DNA, the Guide scan's matches as cut sites",
+  id: "cas9", name: "Cas9", hint: "Notes as DNA, the Find and replace matches as cut sites",
   // opens on the side where the guide RNA and both DNA arms show (checked by eye on the dev page)
   home: { yaw: 0, pitch: 0.2, dist: 44, min: 14, max: 240, minPitch: -1.4 }, stage: { light: "camera", fog: [70, 260], ambient: 0.5, whole: true },
   actions: ["guide-scan"],
@@ -82,16 +82,16 @@ export const cas9 = {
       const head = `“${scan.guide}”${scan.where ? " " + scan.where : ""}`, near = [...L.hits.values()].filter(h => h === "near").length;
       return L.sites.length ? `${head}: exact in ${plural(L.sites.length, "note")} of ${L.all.length}${near ? ` · look-alikes in ${near}` : ""}` : `${head}: no match in ${plural(L.all.length, "note")}`;
     };
-    const scanButton = { label: "Open Guide scan", title: "Open Guide scan", run: () => onAction("guide-scan") };
+    const scanButton = { label: "Open Find and replace", title: "Open Find and replace", run: () => onAction("guide-scan") };
     const siteIndex = () => L.sites.findIndex(n => n.id === L.site);
     function step(d) { const n = L.sites.length; if (!n) return; siteId = L.sites[(siteIndex() + d + n) % n].id; relayout(); invalidate(); }
     function go(id) { if (L.hits.get(id) === "hit") { siteId = id; relayout(); invalidate(); } }
     function words() {
       frame.stat(stat());
       const labels = [
-        { text: "Cas9 protein", at: world(A.labels.protein), dy: -16, run: () => onAction("guide-scan"), title: "Cas9 protein. Open Guide scan" },
-        { text: scan ? `RNA · ${clip(scan.guide, 24)}` : "RNA", at: world(A.labels.rna), color: "#f2764a", dy: -14, run: () => onAction("guide-scan"), title: "The guide. Open Guide scan" },
-        { text: "DNA", at: world(A.M.tails.near.o), color: "#8fbcfb", dy: 16, title: L.sites.length ? "DNA. Show the exact matches" : "DNA. Open Guide scan",
+        { text: "Cas9 protein", at: world(A.labels.protein), dy: -16, run: () => onAction("guide-scan"), title: "Cas9 protein. Open Find and replace" },
+        { text: scan ? `RNA · ${clip(scan.guide, 24)}` : "RNA", at: world(A.labels.rna), color: "#f2764a", dy: -14, run: () => onAction("guide-scan"), title: "The guide. Open Find and replace" },
+        { text: "DNA", at: world(A.M.tails.near.o), color: "#8fbcfb", dy: 16, title: L.sites.length ? "DNA. Show the exact matches" : "DNA. Open Find and replace",
           run: () => { if (!L.sites.length) return onAction("guide-scan"); highlight = new Set(L.sites.map(n => n.id)); repaint(); invalidate(); } },
       ];
       const focus = L.site || (selected && L.pos.has(selected) ? selected : null);

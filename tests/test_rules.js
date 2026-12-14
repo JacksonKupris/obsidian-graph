@@ -496,7 +496,7 @@ for (const f of ["view.js", "plugin.js", "hq"]) {
     {
       const all = build.viewParts().map(([, t]) => t).join("\n"), have = new Set([...all.matchAll(/^\s{4}([a-z0-9]+): '</gm)].map(m => m[1])), seen = {};
       if (have.size < 40) fails.push("the icon set wasn't read (" + have.size + ")");
-      for (const m of all.matchAll(/^\s{4}([a-z0-9]+): \{ menu: "(\w+)", name: "([^"]+)",( icon: "([a-z0-9]+)",)?/gm)) {
+      for (const m of all.matchAll(/^\s{4}([a-z0-9]+): \{ menu: "(\w+)", name: "([^"]+)",(?: short: "[^"]+",)?( icon: "([a-z0-9]+)",)?/gm)) {
         const key = m[1], menu = m[2], name = m[3], ic = m[5];
         if (!ic) { fails.push(`view ${key} (${name}) has no icon`); continue; }
         if (!have.has(ic)) fails.push(`view ${key}: icon "${ic}" isn't in the icon set`);

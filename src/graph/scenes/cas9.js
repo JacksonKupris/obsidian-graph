@@ -106,17 +106,17 @@
     const lf = `700 15px ${font}`, label = (text, at, col, dy, fn, title) => { const p = at && proj(at[0] * U, at[1] * U, at[2] * U, R); if (!p) return; ctx.font = lf; const w = ctx.measureText(text).width, x = Math.max(8 + w / 2, Math.min(W - 8 - w / 2, p.x)), y = Math.max(70, Math.min(H - 110, p.y + dy));   // clear of the bar above and the buttons below
       if (!freeSpot(x - w / 2 - 4, y - 11, w + 8, 22)) return; haloText(text, x, y, c9Css(col), C9.INK, lf, "center"); spot(x - w / 2 - 4, y - 11, w + 8, 22, fn, title); };
     const guide = c9Guide(L);
-    label("Cas9 protein", A.labels.protein, C9.PROTEIN, -22, () => openLens("guide"), "Open Guide scan");
-    label(guide ? `RNA · ${clip(guide, 24)}` : "RNA", A.labels.rna, C9.RNA, 24, () => openLens("guide"), guide ? `The guide: ${guide}. Open Guide scan` : "The guide. Open Guide scan");
-    label("DNA", A.flankAt[A.flankAt.length - 1], C9.OTHER, 30, () => c9ShowSites(L), L.sites.length ? `${plural(L.all.length, "note")}, a base pair each. Show the ${plural(L.sites.length, "note")} the guide matches` : `${plural(L.all.length, "note")}, a base pair each. Open Guide scan`);
+    label("Cas9 protein", A.labels.protein, C9.PROTEIN, -22, () => openLens("guide"), "Open Find and replace");
+    label(guide ? `RNA · ${clip(guide, 24)}` : "RNA", A.labels.rna, C9.RNA, 24, () => openLens("guide"), guide ? `The guide: ${guide}. Open Find and replace` : "The guide. Open Find and replace");
+    label("DNA", A.flankAt[A.flankAt.length - 1], C9.OTHER, 30, () => c9ShowSites(L), L.sites.length ? `${plural(L.all.length, "note")}, a base pair each. Show the ${plural(L.sites.length, "note")} the guide matches` : `${plural(L.all.length, "note")}, a base pair each. Open Find and replace`);
     // the note in hand, named where it sits
     const focus = st.hover || st.selected, fp = focus && P.get(focus);
     if (fp && byId[focus]) { ctx.strokeStyle = C9.TEXT; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(fp.x, fp.y, fp.r + 2, 0, 2 * Math.PI); ctx.stroke();
       const nf = `600 12px ${font}`, t = clip(byId[focus].name, 34); ctx.font = nf; const w = ctx.measureText(t).width; if (freeSpot(fp.x - w / 2, fp.y - fp.r - 22, w, 16)) haloText(t, fp.x, fp.y - fp.r - 13, C9.TEXT, C9.INK, nf, "center"); }
     // ---- what to do next, along the bottom
     const by = H - (opts.compact ? 26 : 58), sf = `13px ${font}`;
-    if (!L.result) { haloText(`${plural(L.all.length, "note")}, a base pair each. No guide yet.`, W / 2, by - 30, C9.MUTED, C9.INK, sf, "center"); sceneButton("Open Guide scan", W / 2, by, () => openLens("guide")); }
-    else if (!L.sites.length) { haloText(`No ${guide} in these ${plural(L.all.length, "note")}.`, W / 2, by - 30, C9.MUTED, C9.INK, sf, "center"); sceneButton("Open Guide scan", W / 2, by, () => openLens("guide")); }
+    if (!L.result) { haloText(`${plural(L.all.length, "note")}, a base pair each. No guide yet.`, W / 2, by - 30, C9.MUTED, C9.INK, sf, "center"); sceneButton("Open Find and replace", W / 2, by, () => openLens("guide")); }
+    else if (!L.sites.length) { haloText(`No ${guide} in these ${plural(L.all.length, "note")}.`, W / 2, by - 30, C9.MUTED, C9.INK, sf, "center"); sceneButton("Open Find and replace", W / 2, by, () => openLens("guide")); }
     else { const s = byId[L.site], i = L.sites.findIndex(n => n.id === L.site), one = L.sites.length < 2, name = clip(s.name, W < 520 ? 18 : 36);
       ctx.font = `600 13px ${font}`; const w = ctx.measureText(name).width + 28;
       sceneButton(name, W / 2, by, () => select(s.id), `Cas9 is on ${s.name}: open it`);
@@ -127,7 +127,7 @@
   }
   scene("cas9", {
     name: "Cas9", icon: "cas9", menu: "see", space: true, gl: true, home: { yaw: 2.95, pitch: 0.3 }, polish: { pulses: false, wave: false },
-    hint: "The Guide scan as the molecule: Cas9 and its guide RNA on a DNA strand where every base pair is a note",
+    hint: "Find and replace drawn as the gene-editing molecule it is named after: every base pair on the DNA strand is a note, and the matches are cut sites",
     toast: "Cas9 — the white protein holds the orange guide RNA against the blue DNA. Every base pair is a note; gold ones are where the guide matches. Drag to turn it",
     layout: () => cas9Layout(), draw: () => drawCas9(), fit: n => !!(mapCache.cas9 && mapCache.cas9.home.has(n.id)),
     legend: item => item(`<b style="color:${c9Css(C9.PROTEIN)}">●</b>`, "Cas9 protein") + item(`<b style="color:${c9Css(C9.RNA)}">●</b>`, "guide RNA") + item(`<b style="color:${c9Css(C9.OTHER)}">●</b>`, "DNA: a base pair is a note") + item(`<b style="color:${c9Css(C9.HIT)}">●</b>`, "the guide matches") + item(`<b style="color:${c9Css(C9.NEAR)}">●</b>`, "look-alike"),

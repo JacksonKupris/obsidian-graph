@@ -153,7 +153,7 @@ try {
   const few = { ...(await ev("window.__DATA")), nodes: (await ev("window.__DATA")).nodes.slice(0, 1), links: [], clusters: (await ev("window.__DATA")).clusters };
   same("one dated note mounts", await page.mount("cones", undefined, few), null);
   const said = await text(".vgv-controls");
-  ok(said.includes("Light cones needs notes with a date and links between them."), `it says what it needs: ${said}`);
+  ok(said.includes("Before and after a note needs notes with a date and links between them."), `it says what it needs: ${said}`);
   ok(await page.press("Open the graph"), "its button is there to press");
   same("and asks the host for the graph", await ev("window.__actions"), ["graph"]);
   same("no errors in the page", await page.errors(), []);

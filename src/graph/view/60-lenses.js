@@ -47,33 +47,33 @@
   // The reports beside the picture. Each is a view like any other (VIEWS, in 20-maps.js): menu says which group of the picker
   // it's in, and the order here is the order within that group.
   const LENSES = {
-    flowlens: { menu: "tasks", name: "Flow", icon: "waves", field: "Lean manufacturing, queueing", hint: "How much work is open, whether it's growing, and how long it takes", render: () => "", load: loadFlow },
-    control: { menu: "tasks", name: "Control chart", icon: "pulse", field: "Manufacturing", hint: "Is this week really different, or the normal up and down of your work?", render: () => "", load: loadControl },
-    survival: { menu: "tasks", name: "Task survival", icon: "curve", field: "Clinical trials", hint: "How long tasks stay open, counting the ones still open, and what makes them finish", render: () => "", load: loadSurvival },
-    follow: { menu: "tasks", name: "Standup follow-through", icon: "flag", hint: "What you planned for tomorrow vs. what the next standups say got done", render: lensFollow },
+    flowlens: { menu: "tasks", name: "Work in progress", short: "Open work", icon: "waves", field: "Lean manufacturing, queueing", hint: "How many tasks in your daily notes are open, whether that number is growing, and how long a task takes to finish", render: () => "", load: loadFlow },
+    control: { menu: "tasks", name: "Unusual weeks", icon: "pulse", field: "Manufacturing", hint: "Tasks finished each week against your normal range, worked out from your daily notes the way factories check a process", render: () => "", load: loadControl },
+    survival: { menu: "tasks", name: "How long tasks stay open", short: "Task time", icon: "curve", field: "Clinical trials", hint: "Days from a task being written in a daily note to being ticked, counting unfinished ones the way clinical trials count patients still in a study", render: () => "", load: loadSurvival },
+    follow: { menu: "tasks", name: "Planned vs done", short: "Plan vs done", icon: "flag", hint: "Each standup's Work Expected Tomorrow, checked against what the next standups list as finished", render: lensFollow },
     stale: { menu: "notes", name: "Stale notes", icon: "hourglass", field: "Finance", hint: "Which old notes would cost most if they've gone out of date, and what to do with each", render: lensStale },
-    twoway: { menu: "notes", name: "Hierarchy", icon: "swap", field: "Ecology", hint: "What blurs which way your notes lean, and the notes with no way up", render: () => "", load: loadTwoWay },
-    drift: { menu: "notes", name: "Version drift", icon: "ripple", hint: "Notes and doc links that name a version other than the one you run", render: () => "", load: loadDrift },
-    guide: { menu: "notes", name: "Guide scan", icon: "search", field: "Gene editing", hint: "One tag, word or line everywhere it occurs, with look-alikes kept apart", render: lensGuide },
+    twoway: { menu: "notes", name: "Two-way links", icon: "swap", field: "Ecology", hint: "Pairs of notes that link to each other, so neither reads as the one the other depends on, and notes that link to nothing above them", render: () => "", load: loadTwoWay },
+    drift: { menu: "notes", name: "Old version numbers", short: "Old versions", icon: "ripple", hint: "Notes and doc links that name a version other than the one you run, read from your notes against the rules file", render: () => "", load: loadDrift },
+    guide: { menu: "notes", name: "Find and replace", short: "Find text", icon: "search", field: "Gene editing", hint: "Every note holding a tag, word or line, with near matches listed apart, and one change for all of them", render: lensGuide },
     dupes: { menu: "notes", name: "Duplicates", icon: "copy", hint: "Likely duplicate notes side by side, with the links each one has", render: lensDupes },
-    blind: { menu: "notes", name: "Blind spots", icon: "eye", hint: "Notes you name but do not link, topics not mentioned lately, unlinked notes, and notes nothing links to", render: lensBlind },
-    write: { menu: "notes", name: "Write these next", icon: "file", hint: "Links to notes that don't exist yet, and short notes many others rely on", render: lensWrite },
+    blind: { menu: "notes", name: "Missing links", icon: "eye", hint: "Notes your daily notes name without a link, topics not mentioned lately, notes with no links, and notes nothing points to", render: lensBlind },
+    write: { menu: "notes", name: "Notes to write", icon: "file", hint: "Links that point at notes that don't exist yet, and short notes many others link to", render: lensWrite },
     missing: { menu: "notes", name: "Missing from daily notes", icon: "gap", hint: "Notes no standup or journal mentions, most-linked first", render: lensMissing },
-    blast: { menu: "notes", name: "Blast radius", icon: "target", field: "Epidemiology", hint: "If a note is wrong, how far does the mistake travel, and where's the tipping point?", render: lensBlast },
+    blast: { menu: "notes", name: "What a wrong note affects", short: "Wrong note", icon: "target", field: "Epidemiology", hint: "If one note is wrong, how many notes that link to it could pick up the mistake, modelled the way epidemiologists follow an outbreak", render: lensBlast },
     spof: { menu: "notes", name: "Single points of failure", icon: "anchor", field: "Reliability engineering", hint: "The notes that hold the vault together, and how it breaks when they go", render: lensSpof },
-    attention: { menu: "topics", name: "Attention", icon: "star", field: "Ecology", hint: "How many topics your week really went to, and whether you're focused or spread", render: lensAttention },
-    river: { menu: "topics", name: "Topic river", icon: "waves", hint: "Topics in your daily notes as a stream over time, and each month's top topics", render: lensRiver },
+    attention: { menu: "topics", name: "Where your week went", short: "Your week", icon: "star", field: "Ecology", hint: "How many topics your daily notes named each week, and whether a few or many took most of it, counted the way ecologists count species", render: lensAttention },
+    river: { menu: "topics", name: "Topics over time", short: "Topic trends", icon: "waves", hint: "How often your daily notes name each topic, as bands that widen and narrow week by week, and each month's top topics", render: lensRiver },
     timeline: { menu: "topics", name: "Timeline", icon: "timeline", hint: `What your daily notes talked about, week by week (${(DATA.timeline || { weeks: [] }).weeks.length} weeks)`, render: lensTimeline },
-    matrix: { menu: "topics", name: "Topic matrix", icon: "grid", hint: "Every pair of topics: links vs. co-mentions — red cells are gaps", render: lensMatrix },
+    matrix: { menu: "topics", name: "Topic pairs", icon: "grid", hint: "A grid of every two topics: links between their notes against daily notes that name both. Red: named together, rarely linked", render: lensMatrix },
     folders: { menu: "topics", name: "Folders vs topics", icon: "folder", hint: "Where folder structure disagrees with what notes are about", render: lensFolders },
-    ring: { menu: "topics", name: "Folder ring", icon: "ring", hint: "Links between folders — thin chords are knowledge that doesn't connect", render: lensRing },
-    maptree: { menu: "topics", name: "Map tree", icon: "branch", hint: "Each map's topics: what it lists, what it's missing — add in place", render: lensMapTree },
+    ring: { menu: "topics", name: "Links between folders", short: "Folder links", icon: "ring", hint: "Folders around a circle with a band for the notes that link across each two; a thin band means little joins them", render: lensRing },
+    maptree: { menu: "topics", name: "What each map lists", short: "Map lists", icon: "branch", hint: "Each map note's topics, the notes it links and the ones it leaves out, with a button to add them", render: lensMapTree },
     ...(opts.mocReport ? { mocalign: { menu: "topics", name: "Map alignment", hint: "Tick the report's rows here; apply when ready", render: () => "", load: lensMocAlign } } : {}),
     projects: { menu: "topics", name: "Context notes", icon: "truss", hint: "Each Context note as a card: activity, tasks, staleness", render: lensProjects },
     people: { menu: "topics", name: "People by topic", icon: "people", hint: "Who you work with on which topics", render: lensPeople },
     ...((DATA.code && (DATA.code.repos || []).length) ? { code: { menu: "topics", name: "Code ↔ docs", icon: "code", hint: "Code that changes often with no note, and notes that have fallen behind their code", render: lensCode } } : {}),   // only where work repos exist
     path: { menu: "topics", name: "Reading path", icon: "bridge", hint: "An ordered reading list for getting up to speed on a topic", render: lensPath },
-    adjacent: { menu: "topics", name: "Adjacent possible", icon: "lasso", hint: "Notes one step past what you're working on, and strange pairs to combine", render: lensAdjacent },
+    adjacent: { menu: "topics", name: "One step further", short: "Step further", icon: "lasso", field: "Complexity science", hint: "Notes two links away from what you edited lately, and topics no note joins yet, worth combining", render: lensAdjacent },
     netlens: { menu: "topics", name: "As a neural net", icon: "hub", field: "Reservoir computing", hint: "Wire a recurrent network the way your notes link, and measure what it can do against random wiring", render: () => "", load: loadNetLens },
   };
   Object.keys(LENSES).forEach(k => { LENSES[k] = view("lens:" + k, { kind: "lens", lens: k, ...LENSES[k] }); });
@@ -294,7 +294,7 @@
   // daily notes naming it that week), plus each month's top topics for quarterly write-ups.
   let riverSkipTop = false;
   function lensRiver() {
-    const T = DATA.timeline; if (!T || T.weeks.length < 3) return needsAnalysis("Topic river") || emptyNext("Fewer than 3 weeks of daily notes link or name your notes.", "daily", "lens:timeline");
+    const T = DATA.timeline; if (!T || T.weeks.length < 3) return needsAnalysis(LENSES.river.name) || emptyNext("Fewer than 3 weeks of daily notes link or name your notes.", "daily", "lens:timeline");
     const N = T.weeks.length, sum = v => v.reduce((s, x) => s + x, 0);
     const all = Object.entries(T.clusters).filter(([c]) => clusterById[c]).sort((a, b) => sum(b[1]) - sum(a[1]));
     const biggest = all[0] && +all[0][0], shown = riverSkipTop ? all.slice(1) : all;   // a hub topic can dwarf the rest
@@ -328,7 +328,7 @@
         `<button class="vg-rv-chip" data-cl="${c}"><span class="vg-dot" style="background:${colorOf(+c)}"></span>${esc(clusterName(+c))} <span class="vg-muted">${k}</span></button>`).join("")}</div>`;
     });
     return `${biggest != null && all.length > 2 ? `<label class="vg-rv-opt"><input type="checkbox" data-rvskip ${riverSkipTop ? "checked" : ""}> Leave out the biggest topic (${esc(clusterName(biggest))})</label>` : ""}
-      <svg class="vg-rv" viewBox="0 0 ${VW} ${VH}" role="img" aria-label="Topic river">${paths}<g class="vg-rv-labels">${labels}</g>${ticks}</svg>
+      <svg class="vg-rv" viewBox="0 0 ${VW} ${VH}" role="img" aria-label="${esc(LENSES.river.name)}">${paths}<g class="vg-rv-labels">${labels}</g>${ticks}</svg>
       ${sciRead(`Band thickness = daily notes (journals and standups) linking or naming that topic each week, on a square-root scale so quieter topics stay visible. Hover a band for its total; click it to focus the topic. Top ${TOP} topics; the rest are grey.`)}
       ${lensSec("Top topics by month", rows, { count: null, first: 6, word: "months" })}`;
   }
@@ -400,7 +400,7 @@
     // folders of 6+ notes; in a small vault (none that big), every folder on the ring
     const rows = folders.map((f, i) => ({ f, i, n: count[f], ratio: out[i] / Math.max(1, out[i] + inside[i]) })), big = rows.filter(x => x.n >= 6);
     const insular = (big.length ? big : rows).sort((a, b) => a.ratio - b.ratio).slice(0, 6);
-    return `<svg class="vg-rg" viewBox="-60 -10 520 420" role="img" aria-label="Folder ring">${svg}</svg><div class="vg-rg-detail"></div>
+    return `<svg class="vg-rg" viewBox="-60 -10 520 420" role="img" aria-label="${esc(LENSES.ring.name)}">${svg}</svg><div class="vg-rg-detail"></div>
       ${sciRead(`Arcs are folders (two levels deep, the ${F} biggest), sized by links to other folders; chords are those links. Click a chord for the notes behind it, or an arc to highlight that folder in the graph.`)}
       ${lensSec("Most inward-looking folders", insular.map(x => `<div class="vg-fd-row"><button class="vg-fd-name vg-linkish" data-fold="${esc(x.f)}">${esc(x.f)}</button>
         <span class="vg-fd-bar"><i style="flex:${Math.round(100 * x.ratio)};background:var(--vg-ok)"></i><i style="flex:${100 - Math.round(100 * x.ratio)};background:var(--vg-hover)"></i></span><span class="vg-count">${Math.round(100 * x.ratio)}% out</span></div>`), { count: null, first: 6 })}`;
@@ -449,7 +449,7 @@
       ${lensSec("Short notes that others rely on", stubs.slice(0, 100).map(n => noteLine(n.id, `${n.words || 0} words · ${n.inlinks} links in${n.mentions ? ` · ${n.mentions} mentions` : ""}`, opts.openNote ? actBtn("data-open", n.id, `${icon("open", 12)} Open`) : "")), { count: stubs.length, word: "notes", empty: "No thin notes with several links in." })}`;
   }
 
-  // Notes no daily mentions. They feed none of Timeline, Topic river, Attention or Weather, so a note listed here is invisible to them.
+  // Notes no daily mentions. They feed none of Timeline, Topics over time, Where your week went or Weather, so a note listed here is invisible to them.
   function lensMissing() {
     if (DATA.dailies_used == null) return needsAnalysis("Finding notes missing from daily notes") || emptyNext("No daily notes have been read yet.", "daily");
     const miss = VGRules.unmentioned(nodes);
@@ -465,7 +465,7 @@
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const standupPath = d => { const [y, m] = d.split("-"); return `${FOLDERS.daily}/${y}/${m}-${MONTHS[+m - 1]}/Standups/Daily Standup ${d}.md`; };
   function lensFollow() {
-    const F = DATA.followthrough; if (!F || !F.items.length) return needsAnalysis("Standup follow-through") || emptyNext(`No standups with a "Work Expected Tomorrow" section${F && F.days ? ` in the last ${F.days} days` : ""}.`, "daily");
+    const F = DATA.followthrough; if (!F || !F.items.length) return needsAnalysis(LENSES.follow.name) || emptyNext(`No standups with a "Work Expected Tomorrow" section${F && F.days ? ` in the last ${F.days} days` : ""}.`, "daily");
     const items = F.items, judged = items.filter(i => i.s !== "pending");
     const since = new Date(Date.now() - 30 * VGShared.DAY_MS).toISOString().slice(0, 10), recent = judged.filter(i => i.d >= since);
     const rate = xs => xs.length ? Math.round(100 * xs.filter(i => i.s === "next" || i.s === "later").length / xs.length) : 0;
@@ -587,7 +587,7 @@
         quiet.map(x => topicLine(x.c.id, `${x.size} notes · newest edit ${x.age}d ago`)), "Every topic came up recently.") +
       sec("Topics no map covers", unmapped.length, "No map links to these topics, so search is the only way to them.",
         unmapped.map(c => topicLine(c.id, `${c.size} notes`, opts.writeNote ? `<button class="vg-btn vg-btn-sm" data-draftmap="${c.id}">${icon("plus", 12)} Draft a map</button>` : "")), "Every sizeable topic has a map.") +
-      sec(VGRules.LINK_WORDS.unlinked, islands.length, "Notes with no links in or out, longest first. Hierarchy suggests a parent for each.",
+      sec(VGRules.LINK_WORDS.unlinked, islands.length, "Notes with no links in or out, longest first. The Two-way links view suggests a parent for each.",
         islands.slice(0, 100).map(n => `<div class="vg-sugg">${noteRow(n.id, `${n.words} words${n.words < Q.stub_words ? " (short)" : ""} · ${n.age}d since edit`)}${fixSlot(n.id, "orphan")}</div>`), "No unconnected notes.") +
       sec(VGRules.LINK_WORDS.oneWay, deadEnds.length, "Notes that link to others, but no note links to them.",
         deadEnds.slice(0, 100).map(n => `<div class="vg-sugg">${noteRow(n.id, `${n.outlinks} links out · 0 in`)}${fixSlot(n.id, "orphan")}</div>`), "Everything that links out is linked to.");

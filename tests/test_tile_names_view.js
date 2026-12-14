@@ -11,7 +11,7 @@ const D = "window.vaultGraph._debug";
     await sleep(2000);
     const t = await tab.ev(`(() => { const o = {}; document.querySelectorAll("[data-stat]").forEach(b => o[b.dataset.stat] = b.getAttribute("title") || ""); return o; })()`);
     check(t.gaps !== undefined && t.unlinked !== undefined, "the gaps and unlinked tiles exist (the test can't fail without them): " + JSON.stringify(t));
-    check(/matrix/i.test(t.gaps || ""), "the gaps tile says it opens the topic matrix: " + JSON.stringify(t.gaps));
+    check(/Topic pairs/.test(t.gaps || ""), "the gaps tile says it opens Topic pairs: " + JSON.stringify(t.gaps));
     check(/list/i.test(t.unlinked || ""), "the unlinked tile says it opens a list: " + JSON.stringify(t.unlinked));
   } finally { await tab.close(); }
   finish(fails, "tiles that open a view name it");

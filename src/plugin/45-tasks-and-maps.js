@@ -190,7 +190,7 @@
     const inScope = new Set(this.guideFiles(run.scope).map(f => f.path)), notes = (run.notes || []).filter(n => n && n.cuts && n.cuts.length && inScope.has(n.path));
     if (!notes.length) throw new Error("none of the ticked notes are there to write");
     this.vitalsMemo = null;
-    const d = new Date(), p2 = VGShared.pad2, id = `${today()} ${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`, kept = `${GUIDE_KEPT}/Guide Scan ${id}`;
+    const d = new Date(), p2 = VGShared.pad2, id = `${today()} ${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`, kept = `${GUIDE_KEPT}/Find and Replace ${id}`;
     for (const n of notes) { const to = normalizePath(`${kept}/${n.path}`); await this.mkdirs(to.slice(0, to.lastIndexOf("/"))); await this.ioData(to, await this.app.vault.read(this.fileAt(n.path))); }   // every original first
     const done = []; let cuts = 0, left = 0;
     for (const n of notes) { let r = null; await this.ioProcess(this.fileAt(n.path), data => { r = VGScience.guideApply(data, n.cuts); return r.text; });
@@ -198,7 +198,7 @@
     const G = run.guide || {}, S = run.scope || {}, entry = { id, date: today(), guide: { seq: G.seq, after: G.after || "", word: G.word !== false, where: G.where || [] }, to: String((run.repair || {}).to || ""),
       scope: { folder: String(S.folder || "").trim(), tag: String(S.tag || "").trim(), path: String(S.path || "").trim() }, notes: done.filter(n => n.done).length, cuts, left, kept };
     if (!cuts) return entry;
-    entry.report = await this.writeReport(`Guide Scan ${id}`, VGScience.guideReport(entry, done));
+    entry.report = await this.writeReport(`Find and Replace ${id}`, VGScience.guideReport(entry, done));
     await this.updateShared(sh => { sh.guideLog = [...(sh.guideLog || []), entry].slice(-VGRules.GUIDE_LOG_KEEP); return sh; });
     return entry;
   }

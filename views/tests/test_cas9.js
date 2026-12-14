@@ -33,9 +33,9 @@ try {
   same("no gold with no guide", pic.gold, 0);
   same("the three parts are named on the page", await ev(`["Cas9 protein", "RNA", "DNA"].map(t => [...document.querySelectorAll(".vgv-frame button")].some(b => b.textContent === t && b.style.display !== "none"))`), [true, true, true]);
   await page.shot("cas9-no-guide");
-  ok(await page.press("Open Guide scan"), "the Open Guide scan button is there to press");
+  ok(await page.press("Open Find and replace"), "the Open Guide scan button is there to press");
   same("it asks the host for Guide scan", await ev("window.__actions"), ["guide-scan"]);
-  ok(await page.press("Cas9 protein. Open Guide scan"), "the protein's name can be pressed");
+  ok(await page.press("Cas9 protein. Open Find and replace"), "the protein's name can be pressed");
   same("it asks for Guide scan too", await ev("window.__actions"), ["guide-scan", "guide-scan"]);
   same("nothing was opened", await ev("window.__opened"), null);
 
@@ -124,7 +124,7 @@ try {
   same("no site", (await layout()).site, null);
   ok((await text(".vgv-controls")).includes("No “zzqqxx”"), "the controls say there is no match");
   await ev("window.__actions.length = 0");
-  ok(await page.press("Open Guide scan"), "the way back to Guide scan is offered");
+  ok(await page.press("Open Find and replace"), "the way back to Guide scan is offered");
   same("and reaches the host", await ev("window.__actions"), ["guide-scan"]);
   await page.shot("cas9-no-match");
 

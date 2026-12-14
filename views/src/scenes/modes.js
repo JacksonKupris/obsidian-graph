@@ -12,7 +12,7 @@ import { vaultModes, halves, sideOf } from "../modes.js";
 export const UP = "#f59e0b", DOWN = "#38bdf8", RISE = 6, SWING = 0.18, GRID = 44;
 
 export const modes = {
-  id: "modes", name: "Normal modes", hint: "How the vault would ring: its natural cuts into halves",
+  id: "modes", name: "Natural splits", hint: "Where the vault divides most cleanly into halves, with links as springs shaken like a drum skin",
   home: { yaw: 0.7, pitch: 0.8, dist: 50, min: 14, max: 110 }, stage: { light: "camera", fog: [70, 170], ambient: 0.6, glow: { strength: 0.55, radius: 0.5, threshold: 0.8 } },
   actions: ["graph"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
@@ -20,7 +20,7 @@ export const modes = {
     if (!V.modes.length) {
       const stat = () => plural(n, "linked note");
       frame.stat(stat());
-      frame.controls({ at: "centre", lines: ["Normal modes needs a set of notes joined by written links.", `${plural(n, "note")} joined so far.`], buttons: [{ label: "Open the graph", title: "Open the graph", run: () => onAction("graph") }] });
+      frame.controls({ at: "centre", lines: ["Natural splits needs a set of notes joined by written links.", `${plural(n, "note")} joined so far.`], buttons: [{ label: "Open the graph", title: "Open the graph", run: () => onAction("graph") }] });
       return { targets: () => [], click() {}, update() {}, stat, today: () => null, api: { empty: true } };
     }
     const byId = new Map(data.nodes.map(x => [x.id, x])), name = i => byId.get(V.ids[i]).name, at = new Map(V.ids.map((id, i) => [id, i]));

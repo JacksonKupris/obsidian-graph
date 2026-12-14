@@ -57,9 +57,9 @@ async function repairOnDisk(check) {
   check(a === A2.replace("  - tech/python", "  - technology/python").replace("Use tech/python here.", "Use technology/python here."), `what was written isn't the preview's cuts: ${JSON.stringify(a)}`);
   check(a.includes("`tech/python` stays") && a.includes("teck/python is a look-alike") && a.includes("And tech/python again, edited since."), "code, a look-alike or an edited line was cut");
   check(read("Work/b.md") === "- [ ] retag technology/python\n" && read("Other/c.md") === C, "the task wasn't written, or the note outside was");
-  check(run.kept === `.trash/Guide Scan ${run.id}` && read(`${run.kept}/Work/a.md`) === A2 && read(`${run.kept}/Work/b.md`) === B, "the originals weren't kept first");
+  check(run.kept === `.trash/Find and Replace ${run.id}` && read(`${run.kept}/Work/a.md`) === A2 && read(`${run.kept}/Work/b.md`) === B, "the originals weren't kept first");
   const report = run.report && fs.existsSync(P(run.report)) ? read(run.report) : "";
-  check(run.report === `${R.folders.reports}/Guide Scan ${run.id}.md` && /Work\/a/.test(report) && /Work\/b/.test(report) && /technology\/python/.test(report) && /Left as it was/.test(report), `the report: ${run.report} ${report.slice(0, 200)}`);
+  check(run.report === `${R.folders.reports}/Find and Replace ${run.id}.md` && /Work\/a/.test(report) && /Work\/b/.test(report) && /technology\/python/.test(report) && /Left as it was/.test(report), `the report: ${run.report} ${report.slice(0, 200)}`);
   const log = await p.guideLog(), onDisk = JSON.parse(read("shared.json"));
   check(log.length === 1 && log[0].id === run.id && log[0].cuts === 3 && log[0].report === run.report && log[0].scope.folder === "Work" && onDisk.guideLog.length === 1, `the run isn't in the shared log: ${JSON.stringify(log)}`);
   check((await p.guidePreview(guide, repair, scope)).cuts === 1, "a second preview doesn't show only the line left");

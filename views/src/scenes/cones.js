@@ -117,7 +117,7 @@ export function periodsOf(from, to) {
 const isoOf = day => new Date(day * DAY).toISOString().slice(0, 10);
 
 export const cones = {
-  id: "cones", name: "Light cones", hint: "What a note rested on and what it touched",
+  id: "cones", name: "Before and after a note", hint: "Notes stacked by date: below a note, the older notes it links to; above it, the later notes that could have used it",
   home: { yaw: 0.7, pitch: 0.32, dist: 52, fill: 0.88, min: 14, max: 120 }, stage: { light: "camera", fog: [70, 170], ambient: 0.6, glow: { strength: 0.5, radius: 0.4, threshold: 0.85 } },
   actions: ["graph"],
   build({ stage, frame, orbit, lift, data, inputs, motion, onOpen, onAction, theme, invalidate }) {
@@ -125,7 +125,7 @@ export const cones = {
     if (ids.length < 2) {
       const stat = () => plural(ids.length, "dated note");
       frame.stat(stat());
-      frame.controls({ at: "centre", lines: ["Light cones needs notes with a date and links between them.", `${plural(ids.length, "dated note")} so far.`], buttons: [{ label: "Open the graph", title: "Open the graph", run: () => onAction("graph") }] });
+      frame.controls({ at: "centre", lines: ["Before and after a note needs notes with a date and links between them.", `${plural(ids.length, "dated note")} so far.`], buttons: [{ label: "Open the graph", title: "Open the graph", run: () => onAction("graph") }] });
       return { targets: () => [], click() {}, update() {}, stat, today: () => null, api: { empty: true } };
     }
     const byId = new Map(data.nodes.map(n => [n.id, n])), importance = importanceOf(data.nodes), name = id => byId.get(id).name;

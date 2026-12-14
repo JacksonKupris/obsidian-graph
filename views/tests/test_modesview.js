@@ -93,7 +93,7 @@ try {
 
   const all = await ev("window.__DATA");
   same("two notes mount", await page.mount("modes", undefined, { ...all, nodes: all.nodes.slice(0, 2), links: [] }), null);
-  ok((await text(".vgv-controls")).includes("Normal modes needs a set of notes joined by written links."), `it says what it needs: ${await text(".vgv-controls")}`);
+  ok((await text(".vgv-controls")).includes("Natural splits needs a set of notes joined by written links."), `it says what it needs: ${await text(".vgv-controls")}`);
   ok(await page.press("Open the graph"), "its button is there to press");
   same("and asks the host for the graph", await ev("window.__actions"), ["graph"]);
   same("no errors in the page", await page.errors(), []);
