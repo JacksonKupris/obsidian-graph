@@ -46,3 +46,6 @@ export function mountViews(el, { view = "city", data, inputs, onOpen, onAction, 
 }
 export { check, checkInputs, withTheme as hostTheme };
 export { bench } from "./bench.js";
+// The courtyard scene's rules, as data (no view yet): courtyard/model.js; host.js makes its host from VGRules and VGActions
+export { courtyardModel } from "./courtyard/model.js";
+export { vaultGraphHost } from "./courtyard/host.js";

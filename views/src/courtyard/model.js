@@ -1,0 +1,357 @@
+// The courtyard, as data: turns the vault's graph data and rules file into buildings, windows, a yard, litter and
+// residents. No drawing here (that is the art kit and the scene); this is the one place that decides what the scene shows,
+// so every later phase reads the same answers.
+//
+//   courtyardModel({ data, rules, host }) -> { buildings, yards, features, paths, gaps, litter, board, residents, requests, missing, care, stat }
+//   data   the graph data (contract.js): nodes, links, mocs, gaps, near_dupes, quality
+//   rules  the vault's rules file: "systems" (one building each), "kinds" (what a note is about), "folders"
+//   host   the analysis the host already does, so no rule is copied here (host.js makes it from VGRules and VGActions):
+//            isStale(note)   true when the note counts as stale (VGRules.isStale)
+//            problems(note)  [{ key, fix }] the problems the inspector shows for a note, with the action that fixes it
+//            toReview        optional: HQ's ranked list (VGRules.todayList), best first
+//            people          optional: VGRules.hqPeople(data, toReview): each person and the items that name them
+//
+// Nothing here names a system, kind or person. Systems come from the rules file; with none, each map's folder is one.
+// A system's look comes from systems[name].courtyard.parts when the rules file gives it, else from matching its words
+// (name, tags, the technology tags and kinds of its notes) against the part tags below, else the plain office.
+
+// ---- the tables: what each thing can look like. A new part, interior or litter is one line here. --------------------
+// Each part fills one slot of a building and carries the words that call for it.
+export const PARTS = [
+  { id: "glass-front", slot: "ground", tags: ["kiosk", "screen", "touchscreen", "retail", "customer", "hardware", "device"] },
+  { id: "loading-bay", slot: "ground", tags: ["inventory", "warehouse", "stock", "erp", "odoo", "shipping", "sticker"] },
+  { id: "gate-keypad", slot: "ground", tags: ["security", "access", "firewall", "vpn", "auth", "password"] },
+  { id: "mailbox-wall", slot: "ground", tags: ["communications", "email", "mail", "sms", "message", "notification"] },
+  { id: "garden-door", slot: "ground", tags: ["personal", "garden", "fitness", "home", "games"] },
+  { id: "canopy", slot: "front", tags: ["kiosk", "retail", "shop", "customer"] },
+  { id: "radio-mast", slot: "roof", tags: ["dispatch", "radio", "console", "route"] },
+  { id: "rooftop-units", slot: "roof", tags: ["infrastructure", "aws", "cloud", "hosting", "ec2", "server"] },
+  { id: "satellite-dish", slot: "roof", tags: ["network", "cloudflare", "dns", "networking", "internet"] },
+  { id: "antenna", slot: "roof", tags: ["communications", "phone", "sms", "broadcast"] },
+  { id: "roof-garden", slot: "roof", tags: ["personal", "garden", "fitness", "ideas"] },
+  { id: "server-lights", slot: "props", tags: ["server", "database", "databases", "mysql", "sql", "backend", "api"] },
+  { id: "chart-posters", slot: "props", tags: ["reporting", "analytics", "kpi", "dashboard", "cvr", "metrics"] },
+  { id: "camera", slot: "props", tags: ["security", "monitoring", "audit", "camera"] },
+  { id: "crates", slot: "props", tags: ["inventory", "odoo", "sticker", "stock", "printers", "printer"] },
+  { id: "wall-map", slot: "props", tags: ["dispatch", "map", "route", "console"] },
+  { id: "clock", slot: "props", tags: ["reporting", "schedule", "time", "work", "timeline"] },
+  { id: "cables", slot: "props", tags: ["infrastructure", "network", "cabling", "hardware"] },
+  { id: "flower-pots", slot: "props", tags: ["personal", "garden", "ideas"] },
+  { id: "bookstand", slot: "props", tags: ["development", "resources", "tools", "guides", "docs"] },
+];
+// What a building with no matching words gets, slot by slot
+export const OFFICE = { ground: "lobby", front: null, roof: "flat-roof", props: ["potted-plant"] };
+export const PROPS_MAX = 2;
+const SLOTS = ["ground", "front", "roof", "props"];
+const MATERIALS = ["brick", "plaster", "concrete", "timber"];
+
+// A window's interior, by the folder its note is filed in (singular, lower case), then by its kind; a new folder or kind gets the default.
+// rules.courtyard.interiors adds to or replaces these.
+export const INTERIORS = { guide: "bookshelf", reference: "filing-cabinet", log: "desk-lamp", "user story": "meeting-table", task: "sticky-notes", release: "gift-box", context: "pinboard" };
+export const INTERIOR_DEFAULT = "desk";
+
+// How old a note's last edit is: the window's state. days is the most the state allows.
+export const AGES = [{ state: "week", days: 7 }, { state: "month", days: 30 }, { state: "older", days: 364 }, { state: "year", days: Infinity }];
+
+// Litter: one entry per problem the analysis reports. sprite is what it looks like; action is its fix when the host's problem
+// doesn't name one (the host's own fix wins, so the inspector and the yard never disagree). A problem the table doesn't
+// know becomes LITTER_DEFAULT and is listed in model.missing, so a new vault check never goes missing silently.
+export const LITTER = {
+  orphan: { sprite: "crumpled-paper" },
+  deadend: { sprite: "torn-ticket" },
+  broken: { sprite: "broken-bottle" },
+  "unlinked-mentions": { sprite: "loose-flyer" },
+  unmapped: { sprite: "lost-sign" },
+  stale: { sprite: "cobweb" },
+  duplicate: { sprite: "twin-bins", action: "compare" },
+  untagged: { sprite: "unlabelled-box", action: "tag" },
+  inbox: { sprite: "pinned-paper", action: "file" },
+};
+export const LITTER_DEFAULT = "litter";
+
+// Yard features by how many buildings a note joins: 2 a bench, 3 a tree ... the last one for anything bigger.
+export const FEATURES = ["bench", "tree", "fountain", "stall", "notice-board", "bandstand"];
+
+// A resident's look, picked from their name
+export const LOOKS = { hair: ["short", "long", "curly", "bun", "cap", "bald"], coat: ["jacket", "hoodie", "coat", "vest", "overalls", "sweater"], colour: ["#c0504d", "#4f81bd", "#9bbb59", "#8064a2", "#4bacc6", "#f79646", "#7f6000", "#2c4d75"] };
+
+export const CARE_STEPS = 5;
+export const MAX_FLOORS = 8, MIN_WIDTH = 2, MAX_WIDTH = 6;
+export const YARD_MAX = 8;        // buildings around one yard; more open another
+export const REQUESTS_MAX = 3;    // speech bubbles at once
+export const ANNEX_MIN = 5;       // notes a top folder outside every system needs for a building of its own
+export const OTHER = "Other notes";
+// layout, in yard units: a bay of a facade, a building's depth, the space between things, a yard's least inner size
+export const BAY = 2, DEPTH = 3, GAP = 1, YARD_MIN = 6;
+
+// ---- small helpers -----------------------------------------------------------------------------------------------------
+const own = o => Object.entries(o || {}).filter(([k]) => !k.startsWith("_"));
+export const hash = s => { let h = 2166136261; for (const ch of String(s)) h = Math.imul(h ^ ch.codePointAt(0), 16777619); return h >>> 0; };
+const pick = (list, s) => list[hash(s) % list.length];
+const words = s => (String(s).toLowerCase().match(/[\p{L}\p{N}]+/gu) || []);
+const single = w => (w.length > 3 && w.endsWith("ies") ? w.slice(0, -3) + "y" : w.length > 3 && w.endsWith("s") && !w.endsWith("ss") ? w.slice(0, -1) : w);
+const folderOf = id => (id.includes("/") ? id.slice(0, id.lastIndexOf("/")) : "");
+const under = (id, folder) => !!folder && id.startsWith(folder + "/");
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const esc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+// An accent colour from a name: the same name gets the same colour on every device, every time.
+export function accentOf(name) {
+  const h = hash(name), hue = h % 360, s = 0.42 + ((h >>> 9) % 20) / 100, l = 0.5 + ((h >>> 17) % 12) / 100;
+  const k = n => (n + hue / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))));
+  return "#" + [f(0), f(8), f(4)].map(v => v.toString(16).padStart(2, "0")).join("");
+}
+
+// Floors for a note count: the first `unit` notes give one floor, the next 2 x unit a second, and so on, up to MAX_FLOORS.
+// unit grows with the biggest system, so the biggest building reaches the top floor in a 50-note vault and a 5,000-note one.
+export const floorUnit = most => Math.max(1, Math.ceil(most / (MAX_FLOORS * (MAX_FLOORS + 1) / 2)));
+export function floorsFor(count, unit) { let f = 1; while (f < MAX_FLOORS && unit * f * (f + 1) / 2 < count) f++; return f; }
+export const ageState = age => AGES.find(a => (age || 0) <= a.days).state;
+export const careStep = care => Math.min(CARE_STEPS - 1, Math.floor(care * CARE_STEPS));
+
+// A note's kinds from the rules file's "kinds": one of its tags, or a whole word of its title (any case)
+function kindMatcher(rules) {
+  const list = own((rules.kinds || {}).kinds).map(([name, k]) => ({ name, tags: new Set((k.tags || []).map(t => String(t).toLowerCase())),
+    rx: (k.words || []).length ? new RegExp(`(?:^|[^\\p{L}\\p{N}])(?:${k.words.map(esc).join("|")})(?![\\p{L}\\p{N}])`, "iu") : null }));
+  return n => list.filter(k => (n.tags || []).some(t => k.tags.has(String(t).toLowerCase())) || (k.rx && k.rx.test(n.name || ""))).map(k => k.name);
+}
+
+// ---- systems: which buildings there are, and where each note lives -----------------------------------------------------
+// The folder a system's notes are filed in: the path (in the data) whose last folder is the system's name, the most used one.
+function systemFolders(names, nodes) {
+  const count = new Map();
+  for (const n of nodes) { const parts = (n.folder || folderOf(n.id)).split("/"); for (let i = 0; i < parts.length; i++) if (names.has(parts[i])) { const f = parts.slice(0, i + 1).join("/"); count.set(f, (count.get(f) || 0) + 1); } }
+  const best = new Map();
+  for (const [f, c] of count) { const name = f.split("/").pop(); if (!best.has(name) || c > count.get(best.get(name))) best.set(name, f); }
+  return best;
+}
+
+function plan(data, rules) {
+  const nodes = data.nodes || [], F = rules.folders || {};
+  const named = own(rules.systems);
+  let systems;
+  if (named.length) {
+    const folders = systemFolders(new Set(named.map(([n]) => n)), nodes);
+    systems = named.map(([name, s]) => ({ name, folder: folders.get(name) || null, tags: (s && s.tags) || [], courtyard: (s && s.courtyard) || null }));
+  } else {
+    // no systems in the rules file: each map's folder is one (the map is its front door)
+    const seen = new Set();
+    systems = (data.mocs || []).filter(m => !m.nav).map(m => folderOf(m.id)).filter(f => f && !seen.has(f) && seen.add(f)).map(f => ({ name: f.split("/").pop(), folder: f, tags: [], courtyard: null }));
+  }
+  const byTag = new Map(); systems.forEach(s => s.tags.forEach(t => { if (!byTag.has(t)) byTag.set(t, s); }));
+  const deepest = systems.filter(s => s.folder).sort((a, b) => b.folder.length - a.folder.length);
+  // the folder that holds the system folders (a note loose in it belongs to no system)
+  const roots = new Set(systems.filter(s => s.folder).map(s => folderOf(s.folder)));
+  const inbox = F.inbox || null;
+  const isInbox = n => under(n.id, inbox);
+  const homeOf = n => { const f = deepest.find(s => under(n.id, s.folder)); if (f) return f; const t = (n.tags || []).find(x => byTag.has(x)); return t ? byTag.get(t) : null; };
+  return { systems, homeOf, isInbox, roots };
+}
+
+// ---- the look of one building ------------------------------------------------------------------------------------------
+function lookOf(b, missing) {
+  const accent = accentOf(b.name), material = pick(MATERIALS, b.name + "|material"), roofShape = pick(["flat", "gable", "sawtooth", "mansard"], b.name + "|roof");
+  const given = b.courtyard && Array.isArray(b.courtyard.parts) ? b.courtyard.parts : null;
+  if (given) {
+    const known = given.filter(id => PARTS.some(p => p.id === id));
+    given.filter(id => !PARTS.some(p => p.id === id)).forEach(id => missing.add(`part:${id}`));
+    const slot = s => known.filter(id => PARTS.find(p => p.id === id).slot === s);
+    return { accent, material, roofShape, from: "rules", words: [], ground: slot("ground")[0] || OFFICE.ground, front: slot("front")[0] || OFFICE.front, roof: slot("roof")[0] || OFFICE.roof, props: slot("props").slice(0, PROPS_MAX).length ? slot("props").slice(0, PROPS_MAX) : OFFICE.props.slice() };
+  }
+  const bag = new Set(b.words.map(single).concat(b.words));
+  const score = p => p.tags.reduce((s, t) => s + (bag.has(t) || bag.has(single(t)) ? 1 : 0), 0);
+  const ranked = s => PARTS.filter(p => p.slot === s).map(p => ({ p, s: score(p) })).filter(x => x.s > 0).sort((x, y) => y.s - x.s || PARTS.indexOf(x.p) - PARTS.indexOf(y.p)).map(x => x.p.id);
+  const out = { accent, material, roofShape, words: [...bag].slice(0, 12) };
+  let matched = 0;
+  for (const s of SLOTS) { const r = ranked(s); if (r.length) matched++;
+    out[s] = s === "props" ? (r.length ? r.slice(0, PROPS_MAX) : OFFICE.props.slice()) : (r[0] || OFFICE[s]); }
+  out.from = matched ? "words" : "office";
+  return out;
+}
+export const partsOf = look => [look.ground, look.front, look.roof, ...look.props].filter(Boolean);
+
+// ---- the model -----------------------------------------------------------------------------------------------------------
+export function courtyardModel({ data, rules = {}, host = {} } = {}) {
+  if (!data || !Array.isArray(data.nodes)) throw new Error("courtyardModel: data.nodes is required (the graph data)");
+  if (typeof host.isStale !== "function" || typeof host.problems !== "function") throw new Error("courtyardModel: host.isStale and host.problems are required (courtyard/host.js makes them from VGRules and VGActions)");
+  const missing = new Set(), nodes = data.nodes, byId = new Map(nodes.map(n => [n.id, n]));
+  const { systems, homeOf, isInbox, roots } = plan(data, rules);
+  const kindsOf = kindMatcher(rules);
+
+  // buildings: one per system, then one per larger top folder outside every system, then one for the rest
+  const buildings = systems.map(s => ({ id: "system:" + s.name, name: s.name, system: true, folder: s.folder, tags: s.tags, courtyard: s.courtyard, notes: [] }));
+  const bySystem = new Map(systems.map((s, i) => [s, buildings[i]]));
+  const housed = nodes.filter(n => !n.ghost && !n.person && !isInbox(n));
+  const board = nodes.filter(n => !n.ghost && !n.person && isInbox(n)).map(n => ({ id: n.id, name: n.name }));
+  const loose = [];
+  for (const n of housed) { const s = homeOf(n); if (s) bySystem.get(s).notes.push(n); else loose.push(n); }
+  const tops = new Map();
+  for (const n of loose) { const f = n.id.split("/")[0]; const top = n.id.includes("/") && !roots.has(f) ? f : null; if (!tops.has(top)) tops.set(top, []); tops.get(top).push(n); }
+  const rest = [];
+  for (const [top, list] of [...tops].sort((a, b) => String(a[0]).localeCompare(String(b[0])))) {
+    if (top && list.length >= ANNEX_MIN && !buildings.some(b => b.name === top)) buildings.push({ id: "annex:" + top, name: top, system: false, folder: top, tags: [], courtyard: null, notes: list });
+    else rest.push(...list);
+  }
+  if (rest.length) buildings.push({ id: "other", name: OTHER, system: false, folder: null, tags: [], courtyard: null, notes: rest });
+  const buildingOf = new Map();
+  buildings.forEach(b => b.notes.forEach(n => buildingOf.set(n.id, b)));
+
+  // the front door: the building's map named like it in its folder (a navigation map too), else a topic map loose in its
+  // folder; lit when nothing is missing from it
+  const allMaps = data.mocs || [], mocs = allMaps.filter(m => !m.nav);
+  for (const b of buildings) {
+    const m = b.folder ? (allMaps.find(x => x.id === `${b.folder}/${b.name}.md`) || mocs.find(x => folderOf(x.id) === b.folder)) : null;
+    b.door = m && buildingOf.get(m.id) === b ? { id: m.id, name: m.title || byId.get(m.id)?.name || m.id, lit: !Object.values(m.missing || {}).some(l => (l || []).length) } : null;
+  }
+
+  // windows, floors and width
+  const counts = buildings.map(b => b.notes.filter(n => !b.door || n.id !== b.door.id).length);
+  const unit = floorUnit(Math.max(1, ...counts));
+  const interiors = { ...INTERIORS, ...((rules.courtyard || {}).interiors || {}) };
+  for (const b of buildings) {
+    const rel = n => (b.folder && under(n.id, b.folder) ? n.id.slice(b.folder.length + 1) : n.id);
+    const list = b.notes.filter(n => !b.door || n.id !== b.door.id).map(n => {
+      const r = rel(n), group = r.includes("/") ? r.split("/")[0] : "", type = group ? words(group).map(single).join(" ") : "", kinds = kindsOf(n);
+      const interior = interiors[type] || kinds.map(k => interiors[k.toLowerCase()] || interiors[single(k.toLowerCase())]).find(Boolean) || INTERIOR_DEFAULT;
+      return { id: n.id, name: n.name, group, type, kind: kinds[0] || null, interior, age: n.age || 0, state: ageState(n.age) };
+    }).sort((x, y) => (x.group === y.group ? 0 : !x.group ? -1 : !y.group ? 1 : x.group.localeCompare(y.group)) || x.name.localeCompare(y.name));
+    b.floors = floorsFor(list.length, unit);
+    b.width = clamp(new Set(list.map(w => w.kind)).size, MIN_WIDTH, MAX_WIDTH);
+    const perFloor = Math.max(1, Math.ceil(list.length / b.floors));
+    list.forEach((w, i) => { w.floor = Math.floor(i / perFloor); w.bay = Math.floor((i % perFloor) * b.width / perFloor); });
+    b.windows = list;
+    // the words its look is matched on: its name, its tags, and the technology tags and kinds its notes carry most
+    const tally = new Map(), bump = k => tally.set(k, (tally.get(k) || 0) + 1);
+    b.notes.forEach(n => { (n.tags || []).filter(t => /^technology\//.test(t)).forEach(t => words(t.slice(11)).forEach(bump)); kindsOf(n).forEach(k => words(k).forEach(bump)); });
+    b.words = [...words(b.name), ...b.tags.flatMap(t => words(String(t).replace(/^[^/]*\//, ""))), ...[...tally].filter(([, c]) => c >= 2).sort((x, y) => y[1] - x[1]).slice(0, 8).map(([w]) => w)];
+    b.look = lookOf(b, missing);
+    // care: the share of its notes that are linked (both ways: something links to it and it links on), filed in the
+    // building's folder, tagged and not stale, averaged (VGRules.isStale decides stale)
+    const ns = b.notes.filter(n => !n.moc), share = f => (ns.length ? ns.filter(f).length / ns.length : 0);
+    b.careParts = { linked: share(n => (n.inlinks || 0) > 0 && (n.outlinks || 0) > 0), filed: share(n => !!b.folder && under(n.id, b.folder)), tagged: share(n => (n.tags || []).length > 0), recent: share(n => !host.isStale(n)) };
+    b.care = ns.length ? (b.careParts.linked + b.careParts.filed + b.careParts.tagged + b.careParts.recent) / 4 : 0;
+    b.careStep = careStep(b.care);
+  }
+
+  // links between buildings: paths, and the notes that join several buildings (yard features)
+  const reach = new Map(), pathCount = new Map();
+  for (const l of data.links || []) {
+    if (l.kind !== "link") continue;
+    const a = buildingOf.get(l.source), c = buildingOf.get(l.target);
+    if (!a || !c) continue;
+    for (const [n, other] of [[l.source, c], [l.target, a]]) { if (!reach.has(n)) reach.set(n, new Set([buildingOf.get(n).id])); reach.get(n).add(other.id); }
+    if (a !== c) { const k = [a.id, c.id].sort().join("|"); pathCount.set(k, (pathCount.get(k) || 0) + 1); }
+  }
+  const most = Math.max(1, ...pathCount.values());
+  const paths = [...pathCount].map(([k, links]) => { const [a, b] = k.split("|"); return { a, b, links, worn: links / most }; }).sort((x, y) => y.links - x.links || (x.a + x.b).localeCompare(y.a + y.b));
+  const featureMax = clamp(Math.round(Math.sqrt(housed.length)), 3, 24);
+  const joining = [...reach].filter(([, s]) => s.size >= 2).map(([id, s]) => ({ id, name: byId.get(id).name, joins: s.size, buildings: [...s].sort(), links: (byId.get(id).inlinks || 0) + (byId.get(id).outlinks || 0) }))
+    .sort((x, y) => y.joins - x.joins || y.links - x.links || x.name.localeCompare(y.name));
+  const features = joining.slice(0, featureMax).map((f, i) => ({ ...f, kind: FEATURES[Math.min(f.joins - 2, FEATURES.length - 1)], centre: i === 0 }));
+
+  // gaps: the analysis's ranked topic gaps (VGEngine.rankGaps), as the two buildings their topics live in, best first
+  const clusterHome = new Map();
+  { const votes = new Map(); for (const n of housed) { if (n.cluster == null || n.cluster < 0) continue; const b = buildingOf.get(n.id); if (!b) continue; const k = n.cluster; if (!votes.has(k)) votes.set(k, new Map()); votes.get(k).set(b.id, (votes.get(k).get(b.id) || 0) + 1); }
+    for (const [k, v] of votes) clusterHome.set(k, [...v].sort((x, y) => y[1] - x[1] || x[0].localeCompare(y[0]))[0][0]); }
+  const gapSeen = new Set(), gaps = [];
+  (data.gaps || []).forEach((g, rank) => { const a = clusterHome.get(g.a), b = clusterHome.get(g.b); if (!a || !b || a === b) return;
+    const k = [a, b].sort().join("|"); if (gapSeen.has(k)) return; gapSeen.add(k);
+    gaps.push({ a, b, rank, links: g.links || 0, comentions: g.comentions || 0, usual: g.usual || 0, suggest: g.suggest || [], path: pathCount.get(k) || 0 }); });
+
+  // litter: one per problem the analysis reports, at the building of the note it is about (the notice board for the Inbox)
+  const litter = [];
+  const drop = (key, note, b, fix, other) => {
+    const t = LITTER[key];
+    if (!t) missing.add(`litter:${key}`);
+    const action = fix || (t && t.action) || null;
+    if (!action) missing.add(`fix:${key}`);
+    litter.push({ id: `${key}|${note}${other ? "|" + other : ""}`, key, note, other: other || null, building: b ? b.id : null, sprite: t ? t.sprite : LITTER_DEFAULT, fix: action });
+  };
+  for (const b of buildings) for (const n of b.notes) {
+    if (b.door && n.id === b.door.id) continue;
+    for (const p of host.problems(n) || []) drop(p.key, n.id, b, p.fix);
+    if (!n.moc && !(n.tags || []).length) drop("untagged", n.id, b);
+  }
+  for (const p of board) drop("inbox", p.id, null);
+  for (const [a, c] of data.near_dupes || []) if (byId.has(a) && byId.has(c)) drop("duplicate", a, buildingOf.get(a) || null, null, c);
+
+  // residents: one per person note, spending time where the notes that name them live (more where they come up lately)
+  const haunt = new Map();
+  for (const l of data.links || []) { if (l.kind !== "person") continue; const p = byId.get(l.source), t = byId.get(l.target); if (!p || !p.person || !t) continue;
+    const b = buildingOf.get(t.id); if (!b) continue; if (!haunt.has(p.id)) haunt.set(p.id, new Map()); const m = haunt.get(p.id); m.set(b.id, (m.get(b.id) || 0) + 1 + (t.recent || 0)); }
+  const residents = nodes.filter(n => n.person).map(n => {
+    const m = haunt.get(n.id) || new Map(), total = [...m.values()].reduce((s, v) => s + v, 0);
+    const haunts = [...m].map(([building, w]) => ({ building, share: w / total })).sort((x, y) => y.share - x.share || x.building.localeCompare(y.building));
+    return { id: n.id, name: n.name, look: { hair: pick(LOOKS.hair, n.name + "|hair"), coat: pick(LOOKS.coat, n.name + "|coat"), colour: pick(LOOKS.colour, n.name + "|colour") }, haunts, home: haunts[0] ? haunts[0].building : null };
+  });
+  // requests: what a resident needs, best first by HQ's To review order; one bubble a resident, REQUESTS_MAX at most
+  const requests = [];
+  if (Array.isArray(host.toReview) && Array.isArray(host.people)) {
+    const rank = new Map(host.toReview.map((it, i) => [it.key, i])), here = new Set(residents.map(r => r.id));
+    const asks = host.people.filter(p => here.has(p.id)).flatMap(p => (p.items || []).filter(it => rank.has(it.key)).map(it => ({ resident: p.id, it, at: rank.get(it.key) }))).sort((x, y) => x.at - y.at);
+    const busy = new Set(), used = new Set();
+    for (const a of asks) { if (requests.length >= REQUESTS_MAX) break; if (busy.has(a.resident) || used.has(a.it.key)) continue; busy.add(a.resident); used.add(a.it.key);
+      requests.push({ resident: a.resident, key: a.it.key, kind: a.it.kind, title: a.it.title || a.it.text || "", action: a.it.kind, rank: a.at }); }
+  }
+
+  const yards = layout(buildings, pathCount);
+  const notes = buildings.reduce((s, b) => s + b.notes.filter(n => !n.moc).length, 0);
+  const care = notes ? buildings.reduce((s, b) => s + b.care * b.notes.filter(n => !n.moc).length, 0) / notes : 0;
+  const lit = buildings.reduce((s, b) => s + b.windows.filter(w => w.state === "week" || w.state === "month").length, 0);
+  const out = {
+    buildings: buildings.map(({ notes: _n, words: w, courtyard: _c, ...b }) => ({ ...b, words: w })),
+    yards, features, featuresMore: Math.max(0, joining.length - features.length), paths, gaps, litter, board, residents, requests,
+    missing: [...missing].sort(), care, floorUnit: unit,
+    stat: `${plural(buildings.length, "building")} · ${lit} lit windows · ${litter.length} litter · care ${Math.round(care * 100)}%`,
+  };
+  return out;
+}
+
+// ---- layout: which yard each building stands around, and where ----------------------------------------------------------
+// Up to YARD_MAX buildings share a yard. More split into yards of about equal size, joining first the buildings with the
+// most links between them. In a yard the biggest stand along the back, the rest down the left and right sides.
+function layout(buildings, pathCount) {
+  const n = buildings.length;
+  let groups = buildings.map(b => [b]);
+  if (n > YARD_MAX) {
+    const k = Math.ceil(n / YARD_MAX), cap = Math.max(3, Math.ceil(n / k));
+    const w = (a, b) => pathCount.get([a.id, b.id].sort().join("|")) || 0;
+    const between = (g, h) => g.reduce((s, a) => s + h.reduce((t, b) => t + w(a, b), 0), 0) / (g.length * h.length);
+    while (groups.length > k) {
+      let best = null;
+      for (let i = 0; i < groups.length; i++) for (let j = i + 1; j < groups.length; j++) {
+        if (groups[i].length + groups[j].length > cap) continue;
+        const s = between(groups[i], groups[j]); if (s > 0 && (!best || s > best.s)) best = { i, j, s };
+      }
+      if (!best) break;
+      groups[best.i] = groups[best.i].concat(groups[best.j]); groups.splice(best.j, 1);
+    }
+    // what links could not join: packed into yards, largest first, never past YARD_MAX
+    if (groups.length > k) {
+      const bins = [];
+      for (const g of groups.sort((a, b) => b.length - a.length)) { const bin = bins.filter(x => x.length + g.length <= cap).sort((a, b) => a.length - b.length)[0] || bins.find(x => x.length + g.length <= YARD_MAX);
+        if (bin) bin.push(...g); else bins.push(g.slice()); }
+      groups = bins;
+    }
+  } else groups = n ? [buildings.slice()] : [];
+  const size = b => b.windows.length;
+  let ox = 0;
+  return groups.sort((a, b) => b.length - a.length || a[0].id.localeCompare(b[0].id)).map((g, yi) => {
+    const list = g.slice().sort((a, b) => size(b) - size(a) || a.id.localeCompare(b.id));
+    const backN = list.length <= 2 ? list.length : Math.ceil(list.length / 3), back = list.slice(0, backN), sides = [[], []];
+    list.slice(backN).forEach((b, i) => sides[i % 2].push(b));
+    const len = b => b.width * BAY, inner = DEPTH + GAP;
+    let x = inner; for (const b of back) { b.rect = { x: ox + x, y: 0, w: len(b), h: DEPTH }; b.side = "back"; x += len(b) + GAP; }
+    const right = Math.max(x, inner + YARD_MIN + GAP);
+    let yl = inner, yr = inner;
+    for (const b of sides[0]) { b.rect = { x: ox, y: yl, w: DEPTH, h: len(b) }; b.side = "left"; yl += len(b) + GAP; }
+    for (const b of sides[1]) { b.rect = { x: ox + right, y: yr, w: DEPTH, h: len(b) }; b.side = "right"; yr += len(b) + GAP; }
+    g.forEach(b => { b.yard = yi; });
+    const w = right + DEPTH, h = Math.max(yl, yr, inner + YARD_MIN + GAP);
+    const yard = { id: yi, buildings: list.map(b => b.id), rect: { x: ox, y: 0, w, h }, floor: { x: ox + inner, y: inner, w: right - inner - GAP, h: h - inner - GAP } };
+    ox += w + 2 * GAP;
+    return yard;
+  });
+}
