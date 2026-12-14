@@ -26,8 +26,20 @@
   const CHART_PX = 11.5;
   function fitChartText() {
     for (const s of root.querySelectorAll("svg.vg-rv, svg.vg-st, svg.vg-sci-chart, svg.vg-rg")) {
-      const w = s.getBoundingClientRect().width, vb = s.viewBox.baseVal;
-      if (w > 20 && vb && vb.width) s.style.setProperty("--chart-fs", (CHART_PX * vb.width / w).toFixed(1) + "px");
+      const w = s.getBoundingClientRect().width, v0 = s.dataset.vb0 || (s.dataset.vb0 = s.getAttribute("viewBox") || "");
+      const [x0, y0, w0, h0] = v0.split(/[\s,]+/).map(Number); if (!(w > 20 && w0)) continue;
+      // in a narrow panel the text grows in the chart's units, so a label near an edge would be cut off: widen the drawing
+      // on that side until every label fits. Widening also grows the text (its size follows the drawing's width), so
+      // measure again, a few rounds, until nothing sticks out.
+      let x = x0, wd = w0;
+      for (let round = 0; round < 5; round++) {
+        s.setAttribute("viewBox", `${x} ${y0} ${wd} ${h0}`); s.style.setProperty("--chart-fs", (CHART_PX * wd / w).toFixed(1) + "px");
+        let lo = x, hi = x + wd;
+        for (const t of s.querySelectorAll("text")) { try { const b = t.getBBox(); if (b.width) { lo = Math.min(lo, b.x); hi = Math.max(hi, b.x + b.width); } } catch (e) { /* not drawn yet */ } }
+        if (lo >= x - 0.5 && hi <= x + wd + 0.5) break;
+        const l = Math.max(0, x - lo) * 1.1 + 2 * (lo < x), r = Math.max(0, hi - x - wd) * 1.1 + 2 * (hi > x + wd);
+        x -= l; wd += l + r;
+      }
     }
   }
   { let q = 0; const again = () => { cancelAnimationFrame(q); q = requestAnimationFrame(fitChartText); }; watch("MutationObserver", again, root, { childList: true, subtree: true }); watch("ResizeObserver", again, root); }
@@ -656,7 +668,7 @@
     setView, openLens,
     hasView: v => canvasView(VaultGraphViews.RETIRED[v] ? VaultGraphViews.RETIRED[v].view : v),   // a scene from a note exists once its block is in the state
     async snapshot() { return (await picture()).arrayBuffer(); },   // what is on screen as PNG (State of the vault)
-    _debug: { topicReadouts: () => DATA.clusters.map(c => topicReadout(c.id)).filter(Boolean), select: id => select(id), focusClusters: ids => focusClusters(ids), gl: {
+    _debug: { toast: (m, k) => toast(m, k), topicReadouts: () => DATA.clusters.map(c => topicReadout(c.id)).filter(Boolean), select: id => select(id), focusClusters: ids => focusClusters(ids), gl: {
         info: () => GL.info(),
         // two spheres at one spot, in both drawing orders: the depth buffer decides, so the near (red) one must show either way. Pixels are read in the same task, before the page composites.
         depthCheck() { if (!GL.ok()) return null; const put = (a, b) => { GL.begin([0, 0, 0], 1); glSn = 0; for (const [d, c] of [a, b]) putSprite(W / 2, H / 2, d, 60, c, 1, 0, 0); GL.sprites("lit", glS, glSn, { light: [0, 0, -1], dark: true }); glSn = 0; return GL.pixel(W / 2, H / 2); }, near = [0.3, [1, 0, 0]], far = [0.35, [0, 0, 1]], out = { nearLast: put(far, near), nearFirst: put(near, far) }; dirty = true; kick(); return out; },

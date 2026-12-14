@@ -690,6 +690,10 @@
     const stack = $(".vg-toasts"); [...stack.children].filter(t => t.textContent === el.textContent).forEach(t => t.remove());   // the same message twice is one
     while (stack.children.length >= 2) stack.firstChild.remove();   // at most two at once: a pile of them covers the graph
     stack.appendChild(el);
+    // a message never covers a button: it sits above the lowest button row showing (a scene's controls, the Cosmos dock)
+    const host = root.getBoundingClientRect(), rows = [...root.querySelectorAll(".vgv-controls, .vg-dock")].map(r => r.getBoundingClientRect()).filter(r => r.height && r.bottom > host.top);
+    const lift = rows.length ? Math.max(...rows.map(r => host.bottom - r.top)) + 8 : 0;
+    stack.style.setProperty("--vg-toast-lift", lift + "px");
     // text is the background colour, which a see-through host (Hearth cards) makes invisible: pick black or white instead
     const tbg = getComputedStyle(el).color.match(/[\d.]+/g) || [], tfg = (getComputedStyle(el).backgroundColor.match(/[\d.]+/g) || [0, 0, 0]).map(Number);
     if (tbg.length === 4 && +tbg[3] < 0.5) el.style.color = 0.299 * tfg[0] + 0.587 * tfg[1] + 0.114 * tfg[2] > 140 ? "#111" : "#fff";
