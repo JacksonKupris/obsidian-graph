@@ -93,7 +93,9 @@
     body.querySelectorAll("[data-cl]").forEach(d => d.onclick = () => { if (!lensBeside()) closeLens(); focusClusters(d.dataset.cl.split(",").map(Number)); });
     wireLens(body); if (keep) VGParts.reopen(body, keep);
     if (at) { const s = [...body.querySelectorAll("[data-sec]")].find(x => x.dataset.sec === at); if (s) { s.classList.add("is-landed"); body.scrollTop = s.getBoundingClientRect().top - body.getBoundingClientRect().top + body.scrollTop; } }
-    if (l.load && !none) { body.innerHTML = emptyNext(esc(`Loading ${l.name}…`), "back"); wireNext(body); l.load().then(html => { if (lensKey === k) { body.innerHTML = html; wireLens(body); if (keep) { VGParts.reopen(body, keep); body.scrollTop = keep.y || 0; } } }).catch(err => { console.error(`Vault Graph: ${l.name} didn't load`, err); if (lensKey === k) { body.innerHTML = emptyNext(esc(`${l.name} didn't load: ${(err && err.message) || err}.`), "lens:" + k); wireNext(body); } }); }
+    // aria-busy while a lens loads: a screen reader hears it, and chartsSettled() (70-shell.js) waits for it
+    body.removeAttribute("aria-busy"); const loaded = () => { if (lensKey === k) body.removeAttribute("aria-busy"); };
+    if (l.load && !none) { body.innerHTML = emptyNext(esc(`Loading ${l.name}…`), "back"); wireNext(body); body.setAttribute("aria-busy", "true"); l.load().then(html => { loaded(); if (lensKey === k) { body.innerHTML = html; wireLens(body); if (keep) { VGParts.reopen(body, keep); body.scrollTop = keep.y || 0; } } }).catch(err => { loaded(); console.error(`Vault Graph: ${l.name} didn't load`, err); if (lensKey === k) { body.innerHTML = emptyNext(esc(`${l.name} didn't load: ${(err && err.message) || err}.`), "lens:" + k); wireNext(body); } }); }
   }
   function wireLens(body) {
     // every note row in a lens gets the shared actions behind "⋯", whatever buttons the lens adds itself

@@ -23,26 +23,64 @@
   watch("ResizeObserver", () => { const h = $(".vg-dock").offsetHeight; if (h) root.style.setProperty("--vg-dock-h", h + "px"); }, $(".vg-dock"));
   watch("ResizeObserver", todayRoom, $(".vg-today"));
   // chart text is drawn in the chart's own units and scaled with the drawing, so each chart gets the unit size that comes out at 11 px on screen
-  const CHART_PX = 11.5;
+  const CHART_PX = 11.5, CHART_ROOM = 0.9, CHART_PAD = 2, LINE_EM = 1.2;
+  let fitCanvas = null;
+  // a line of chart text as wide as it shows on screen, in px: the same whatever the drawing's units
+  const chartTextPx = (t, str) => { const c = getComputedStyle(t), g = (fitCanvas || (fitCanvas = document.createElement("canvas"))).getContext("2d"); g.font = `${c.fontStyle} ${c.fontWeight} ${CHART_PX}px ${c.fontFamily}`; return g.measureText(str).width; };
+  // a label wider than the chart can't be made to fit by widening the drawing (its text grows just as fast), so it wraps
+  // onto lines no wider than room px. Its own words are kept in data-full; it is only rewritten when its lines change,
+  // and goes back to one line when the chart is wide enough again. A label its chart drew with its own tspans is left alone.
+  function wrapChartLabel(t, room) {
+    const mine = t.dataset.lines != null && t.textContent === t.dataset.lines.split("\n").join("");
+    if (!mine && t.childElementCount) return;
+    const full = mine ? t.dataset.full : t.textContent, x = (t.getAttribute("x") || "0").trim(); if (/[\s,]/.test(x)) return;
+    if (!mine && chartTextPx(t, full) <= room) return;   // most labels: one line that fits
+    const lines = [];
+    for (const word of full.split(" ")) { const n = lines.length - 1; if (n >= 0 && chartTextPx(t, lines[n] + " " + word) <= room) lines[n] += " " + word; else lines.push(word); }
+    if (lines.length < 2) { if (mine) { t.textContent = full; delete t.dataset.lines; delete t.dataset.full; } return; }
+    const key = lines.join("\n"); if (mine && key === t.dataset.lines) return;
+    t.textContent = ""; t.dataset.full = full; t.dataset.lines = key;
+    lines.forEach((ln, i) => { const sp = document.createElementNS("http://www.w3.org/2000/svg", "tspan"); sp.setAttribute("x", x); if (i) sp.setAttribute("dy", LINE_EM + "em"); sp.textContent = ln; t.appendChild(sp); });
+  }
+  // every label's box in the chart's units, with the text sized for a drawing wd units wide (null: not drawn)
+  function chartBoxes(s, texts, wd, w) {
+    s.style.setProperty("--chart-fs", (CHART_PX * wd / w).toFixed(3) + "px");
+    return texts.map(t => { try { const b = t.getBBox(); return b.width ? b : null; } catch (e) { return null; } });
+  }
+  // In a narrow panel the text grows in the chart's units, so a label near an edge would be cut off: the drawing is widened
+  // on that side. Widening grows the text too, so the width is worked out, not guessed in rounds: a label's size follows the
+  // drawing's width in a straight line, so its boxes at two widths give each edge as a line, and the narrowest width where
+  // every left edge and every right edge fit follows from those lines. Then the height grows for any label above or below
+  // (a wrapped label's lines). How wide this computer's fonts are no longer matters.
   function fitChartText() {
     for (const s of root.querySelectorAll("svg.vg-rv, svg.vg-st, svg.vg-sci-chart, svg.vg-rg")) {
       const w = s.getBoundingClientRect().width, v0 = s.dataset.vb0 || (s.dataset.vb0 = s.getAttribute("viewBox") || "");
       const [x0, y0, w0, h0] = v0.split(/[\s,]+/).map(Number); if (!(w > 20 && w0)) continue;
-      // in a narrow panel the text grows in the chart's units, so a label near an edge would be cut off: widen the drawing
-      // on that side until every label fits. Widening also grows the text (its size follows the drawing's width), so
-      // measure again, a few rounds, until nothing sticks out.
-      let x = x0, wd = w0;
-      for (let round = 0; round < 5; round++) {
-        s.setAttribute("viewBox", `${x} ${y0} ${wd} ${h0}`); s.style.setProperty("--chart-fs", (CHART_PX * wd / w).toFixed(1) + "px");
-        let lo = x, hi = x + wd;
-        for (const t of s.querySelectorAll("text")) { try { const b = t.getBBox(); if (b.width) { lo = Math.min(lo, b.x); hi = Math.max(hi, b.x + b.width); } } catch (e) { /* not drawn yet */ } }
-        if (lo >= x - 0.5 && hi <= x + wd + 0.5) break;
-        const l = Math.max(0, x - lo) * 1.1 + 2 * (lo < x), r = Math.max(0, hi - x - wd) * 1.1 + 2 * (hi > x + wd);
-        x -= l; wd += l + r;
+      const texts = [...s.querySelectorAll("text")];
+      for (const t of texts) wrapChartLabel(t, CHART_ROOM * w);
+      // each edge as [a, b]: at a drawing wd wide it sits at a + b * wd. The drawing's own edges are edges too; the padding is 2 px.
+      const A = chartBoxes(s, texts, w0, w);
+      let x = x0, wd = w0, C = A;   // C: the boxes at the width chosen
+      if (A.some(a => a && (a.x < x0 - 0.5 || a.x + a.width > x0 + w0 + 0.5))) {   // something sticks out at the drawing's own width
+        const B = chartBoxes(s, texts, 2 * w0, w), pad = CHART_PAD / w, left = [[x0, 0]], right = [[x0 + w0, 0]];
+        texts.forEach((t, i) => { const a = A[i], b = B[i]; if (!a || !b) return;
+          const sl = (b.x - a.x) / w0, sr = (b.x + b.width - a.x - a.width) / w0;
+          left.push([a.x - sl * w0, sl - pad]); right.push([a.x + a.width - sr * w0, sr + pad]); });
+        // a left edge l and a right edge r both fit when the drawing spans them: l(wd) + wd >= r(wd)
+        for (const [la, lb] of left) for (const [ra, rb] of right) { const k = lb + 1 - rb, c = la - ra; if (k > 0 && c + k * wd < 0) wd = -c / k; }
+        x = Math.min(...left.map(([a, b]) => a + b * wd)); C = chartBoxes(s, texts, wd, w);
       }
+      // the text size is now settled, so its boxes give every label's top and bottom
+      const pv = CHART_PAD * wd / w; let top = y0, bottom = y0 + h0;
+      for (const b of C) if (b) { top = Math.min(top, b.y - pv); bottom = Math.max(bottom, b.y + b.height + pv); }
+      const vb = `${x} ${top} ${wd} ${bottom - top}`; if (s.getAttribute("viewBox") !== vb) s.setAttribute("viewBox", vb);
     }
   }
-  { let q = 0; const again = () => { cancelAnimationFrame(q); q = requestAnimationFrame(fitChartText); }; watch("MutationObserver", again, root, { childList: true, subtree: true }); watch("ResizeObserver", again, root); }
+  // a fit is queued for the next frame after anything is drawn or resized; fitQueued says one is still to run
+  let fitQueued = false;
+  { let q = 0; const again = () => { cancelAnimationFrame(q); fitQueued = true; q = requestAnimationFrame(() => { fitQueued = false; fitChartText(); }); }; watch("MutationObserver", again, root, { childList: true, subtree: true }); watch("ResizeObserver", again, root); }
+  // the charts on screen are final: no lens is still loading and no fit is still to run (tests wait on this, not on a sleep)
+  const chartsSettled = () => !fitQueued && !root.querySelector(".vg-lens-body[aria-busy='true']");
   $(".vg-today-x").onclick = () => { todayHidden.add(st.view); renderToday(); };
 
   // ---------------------------------------------------------------- save the current view in one click
@@ -668,7 +706,7 @@
     setView, openLens,
     hasView: v => canvasView(VaultGraphViews.RETIRED[v] ? VaultGraphViews.RETIRED[v].view : v),   // a scene from a note exists once its block is in the state
     async snapshot() { return (await picture()).arrayBuffer(); },   // what is on screen as PNG (State of the vault)
-    _debug: { toast: (m, k) => toast(m, k), topicReadouts: () => DATA.clusters.map(c => topicReadout(c.id)).filter(Boolean), select: id => select(id), focusClusters: ids => focusClusters(ids), gl: {
+    _debug: { toast: (m, k) => toast(m, k), chartsSettled, topicReadouts: () => DATA.clusters.map(c => topicReadout(c.id)).filter(Boolean), select: id => select(id), focusClusters: ids => focusClusters(ids), gl: {
         info: () => GL.info(),
         // two spheres at one spot, in both drawing orders: the depth buffer decides, so the near (red) one must show either way. Pixels are read in the same task, before the page composites.
         depthCheck() { if (!GL.ok()) return null; const put = (a, b) => { GL.begin([0, 0, 0], 1); glSn = 0; for (const [d, c] of [a, b]) putSprite(W / 2, H / 2, d, 60, c, 1, 0, 0); GL.sprites("lit", glS, glSn, { light: [0, 0, -1], dark: true }); glSn = 0; return GL.pixel(W / 2, H / 2); }, near = [0.3, [1, 0, 0]], far = [0.35, [0, 0, 1]], out = { nearLast: put(far, near), nearFirst: put(near, far) }; dirty = true; kick(); return out; },

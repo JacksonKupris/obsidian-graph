@@ -40,15 +40,17 @@
   const taskRow = r => VGParts.row({ title: VGRules.plainTask(r.text), sub: `${r.event ? "done after" : "open"} ${dayWords(r.t)} · since ${VGShared.shortDate(r.born)}`, open: r.path && opts.openNote ? r.path : null });
   const taskList = (list, word = "tasks") => list.length ? VGParts.list(list.map(taskRow), { first: 8, word }) : `<p>None.</p>`;
   // one chart for all three: x and y in data units, series as lines (a stair for survival) with an optional band and tick marks
+  // the rows under the plot (tick numbers, then the axis name) are spaced in em: chart text grows in a narrow panel
+  // (fitChartText, 70-shell.js), and a gap in the chart's units would let the axis name sit on the numbers
   function sciChart(o) {
     const VW = 720, VH = 240, L = 44, R = 14, T = 12, B = 34, x0 = o.xmin || 0, x = v => L + (VW - L - R) * Math.min(1, (v - x0) / (o.xmax - x0)), y = v => VH - B - (VH - T - B) * Math.min(1, v / (o.ymax || 1));
     const path = (pts, step) => pts.map((p, i) => { const X = x(p[0]).toFixed(1), Y = y(p[1]).toFixed(1); if (!i) return `M${X} ${Y}`; return step ? `H${X}V${Y}` : `L${X} ${Y}`; }).join("");
     const band = s => { if (!s.band) return ""; const up = s.band.map((b, i) => `${i ? `H${x(b[0]).toFixed(1)}` : `M${x(b[0]).toFixed(1)}`}V${y(b[2]).toFixed(1)}`).join(""), dn = s.band.slice().reverse().map(b => `V${y(b[1]).toFixed(1)}H${x(b[0]).toFixed(1)}`).join(""); return `<path class="vg-sci-band ${s.cls || ""}" d="${up}H${x(s.band[s.band.length - 1][0]).toFixed(1)}${dn}Z"/>`; };
     const grid = (o.yticks || [0, 0.25, 0.5, 0.75, 1]).map(v => `<line class="vg-sci-grid" x1="${L}" x2="${VW - R}" y1="${y(v)}" y2="${y(v)}"/><text class="vg-rv-tick" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${esc(o.yfmt ? o.yfmt(v) : pct(v))}</text>`).join("");
-    const xt = (o.xticks || []).map(v => `<text class="vg-rv-tick" x="${x(v)}" y="${VH - B + 16}" text-anchor="middle">${esc(o.xfmt ? o.xfmt(v) : v)}</text>`).join("");
+    const xt = (o.xticks || []).map(v => `<text class="vg-rv-tick" x="${x(v)}" y="${VH - B}" dy="1.3em" text-anchor="middle">${esc(o.xfmt ? o.xfmt(v) : v)}</text>`).join("");
     const marks = (o.marks || []).map((m, i) => `<line class="vg-sci-mark ${m.cls || ""}" x1="${x(m.x)}" x2="${x(m.x)}" y1="${T}" y2="${VH - B}"/><text class="vg-rv-tick vg-sci-marktext" x="${Math.min(VW - R - 2, x(m.x) + 4)}" y="${T + 10 + i * 12}"${x(m.x) > VW * 0.75 ? ` text-anchor="end"` : ""}>${esc(m.label)}</text>`).join("");
     const lines = o.series.map(s => `${band(s)}<path class="vg-sci-line ${s.cls || ""}" d="${path(s.pts, s.step)}"/>${(s.ticks || []).map(t => `<line class="vg-sci-censor ${s.cls || ""}" x1="${x(t[0])}" x2="${x(t[0])}" y1="${y(t[1]) - 3}" y2="${y(t[1]) + 3}"/>`).join("")}`).join("");
-    return `<svg class="vg-sci-chart" viewBox="0 0 ${VW} ${VH}" role="img" aria-label="${esc(o.label)}">${grid}${xt}<text class="vg-rv-tick" x="${(L + VW - R) / 2}" y="${VH - 4}" text-anchor="middle">${esc(o.xlabel || "")}</text>${marks}${lines}</svg>`;
+    return `<svg class="vg-sci-chart" viewBox="0 0 ${VW} ${VH}" role="img" aria-label="${esc(o.label)}">${grid}${xt}<text class="vg-rv-tick" x="${(L + VW - R) / 2}" y="${VH - B}" dy="2.7em" text-anchor="middle">${esc(o.xlabel || "")}</text>${marks}${lines}</svg>`;
   }
 
   // ---- Blast radius: if this note is wrong, how far does the mistake travel? SIR on the link network
