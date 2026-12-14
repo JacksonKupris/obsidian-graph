@@ -70,7 +70,17 @@
     this.app.workspace.revealLeaf(leaf);
   }
 
-  async saveSettings() { await this.saveData(this.settings); }
+  // Sync shares this file between devices. A save reads it first and writes only what this device changed, so a phone
+  // saving its analysis doesn't put back an old theme chosen elsewhere; a newer file from Sync is read when it arrives.
+  async saveSettings() { const disk = (await this.loadData()) || {}; this.takeSettings(VGShared.mergeSettings(this.settings, this.savedSettings || {}, disk)); await this.saveData(this.settings); this.savedSettings = JSON.parse(JSON.stringify(this.settings)); }
+  async onExternalSettingsChange() { const disk = (await this.loadData()) || {}; this.takeSettings(Object.assign({}, DEFAULTS, VGShared.mergeSettings(this.settings, this.savedSettings || {}, disk))); this.savedSettings = JSON.parse(JSON.stringify(disk)); }
+  // the merged settings go into the same object every view holds; a changed look (theme, colours, layout) is applied at once
+  takeSettings(next) { const look = s => JSON.stringify([s.hqPaper, s.hqPalette, s.hqLayout]), was = look(this.settings);
+    for (const k of Object.keys(this.settings)) if (!(k in next)) delete this.settings[k];
+    Object.assign(this.settings, next);
+    if (look(this.settings) === was || this.turnedOff) return;
+    this.syncAppTheme();
+    for (const leaf of this.app.workspace.getLeavesOfType ? this.app.workspace.getLeavesOfType(HQ_TYPE) : []) { const v = leaf.view; if (v && v.handle) { v.handle.destroy(); v.handle = null; } if (v && v.render) v.render(); } }
   setPalette(p) { if (this.settings.hqPalette === p) return; this.settings.hqPalette = p; this.syncAppTheme(); return this.saveSettings(); }   // the one colour theme, for HQ and the graph
   // HQ's look is the app's look (one Colour menu): an HQ paper (Night, Glass ...) with Obsidian's light or dark mode to match, the colour
   // theme when the paper is "My colour theme", or Obsidian's own theme when that colour theme is "obsidian".

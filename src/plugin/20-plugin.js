@@ -48,6 +48,7 @@ module.exports = class VaultGraphPlugin extends Plugin {
       saved = await this.readJson(`${this.app.vault.configDir}/plugins/jk-vault-graph/data.json`);
     }
     this.settings = Object.assign({}, DEFAULTS, saved);
+    this.savedSettings = JSON.parse(JSON.stringify(own || {}));   // what the file held: a save writes only what changed since (VGShared.mergeSettings)
     // HQ now opens on To do (2026-12-12). Someone upgrading sees it once and can switch back; a copied or new setup keeps its own
     if (own && own.hqTodoShown !== true) this.settings.hqLayout = "todo";
     this.settings.hqTodoShown = true;
