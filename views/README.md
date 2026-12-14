@@ -60,7 +60,8 @@ The plugin owns the data shape. `fixtures/sample-graph.json` is a copy of the pl
 
 | Path | What it is |
 |---|---|
-| `src/index.js` | What a host can call: `mountViews`, `VIEWS`, `check`, `checkInputs`, `bench`. |
+| `src/index.js` | What a host can call: `mountViews`, `VIEWS`, `check`, `checkInputs`, `bench`, `courtyardModel`, `vaultGraphHost`. |
+| `src/courtyard/` | The courtyard scene's rules as data, no drawing yet. `model.js` turns the graph data and rules file into buildings (one per system), windows (one per note), care, yard features, paths, gaps, litter and residents; its part, interior and litter tables are at the top. `host.js` makes what it needs from the plugin's VGRules and VGActions. Tested by the plugin's `tests/test_courtyard_model.js`. |
 | `src/contract.js` | The data shape, the inputs' shapes and the theme tokens, one copy. |
 | `src/run.js` | Runs a scene: mounts it on the stage, wires turning, picking, the frame and the host's handle. Every view goes through it. |
 | `src/stage.js` | The one stage every scene draws on: renderer, camera, lights, fog, sizing, teardown. A scene never makes its own renderer. |
