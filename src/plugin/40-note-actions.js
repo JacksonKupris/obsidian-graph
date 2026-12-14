@@ -75,8 +75,10 @@
   // HQ's look is the app's look (one Colour menu): an HQ paper (Night, Glass ...) with Obsidian's light or dark mode to match, the colour
   // theme when the paper is "My colour theme", or Obsidian's own theme when that colour theme is "obsidian".
   syncAppTheme() { if (this.servesHQ === false) return; const s = this.settings, paper = s.hqPaper || s.hqPalette ? VGShared.paperOf(s.hqPaper, s.hqPalette) : null;   // nothing chosen yet: Obsidian's own
-    VGShared.applyPaper(document.body, paper); VGShared.applyPalette(document.body, paper === "theme" ? this.settings.hqPalette : "obsidian"); }
+    VGShared.applyPaper(document.body, paper); VGShared.applyPalette(document.body, paper === "theme" ? s.hqPalette : "obsidian", paper ? VGShared.editsOf(s.hqThemeEdits, VGShared.themeOf(paper, s.hqPalette)) : null); }
   setPaper(p) { this.settings.hqPaper = p; this.syncAppTheme(); return this.saveSettings(); }   // the same look on all of Obsidian
+  // the person's colour edits, one map for every theme ({ glass: { accent: "#..." } }, VGShared.saveEdits); they go on with the theme above
+  setThemeEdits(map) { this.settings.hqThemeEdits = map || {}; this.syncAppTheme(); return this.saveSettings(); }
   // Vault Modern (VG_THEME, built from the design tokens) is kept in the vault's themes folder, so it is in Obsidian's own
   // Appearance list for anyone who wants the look without the plugin. Obsidian's theme changes only when the person picks it there.
   appThemeDir() { return `${this.app.vault.configDir}/themes/${VG_THEME.name}`; }

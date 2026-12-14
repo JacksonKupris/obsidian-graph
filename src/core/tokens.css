@@ -63,14 +63,14 @@ body[data-vg-palette="midnight"], .vg-root[data-vg-palette="midnight"], .vg-hq[d
 .vg-hq.is-front[data-paper^="glass"] { --hq-card: var(--vg-glass-solid); }
 .vg-hq[data-paper^="glass"] .vg-hq-lead { background: var(--vg-glass-strong); backdrop-filter: var(--vg-glass-blur); border: 1px solid var(--vg-glass-edge); box-shadow: var(--vg-glass-shadow); }
 .vg-hq[data-paper^="glass"] .vg-hq-btn:not(.is-primary):not(.is-on) { background: var(--vg-glass); border-color: var(--vg-glass-edge); }
-.vg-hq[data-paper^="glass"] .vg-hq-btn.is-primary { background: var(--vg-glass-accent); border-color: transparent; color: #fff; }
+.vg-hq[data-paper^="glass"] .vg-hq-btn.is-primary { background: var(--vg-glass-accent); border-color: transparent; color: var(--text-on-accent); }
 .vg-hq[data-paper^="glass"] .vg-hq-panel, .vg-hq[data-paper^="glass"] .ds-more-body, .vg-hq[data-paper^="glass"] dialog { backdrop-filter: var(--vg-glass-blur); }
 /* Obsidian: the glow behind everything, panes see-through, sidebars, tab bar, dialogs and menus frosted */
 body[data-vg-paper^="glass"] .app-container { background: var(--vg-glow), var(--vg-base); }
 body[data-vg-paper^="glass"] .workspace, body[data-vg-paper^="glass"] .workspace-split.mod-root, body[data-vg-paper^="glass"] .workspace-tabs, body[data-vg-paper^="glass"] .workspace-leaf, body[data-vg-paper^="glass"] .workspace-leaf-content, body[data-vg-paper^="glass"] .view-header, body[data-vg-paper^="glass"] .view-content, body[data-vg-paper^="glass"] .workspace-tab-container, body[data-vg-paper^="glass"] .titlebar, body[data-vg-paper^="glass"] .status-bar { background: transparent; }
 body[data-vg-paper^="glass"] .workspace-split.mod-left-split, body[data-vg-paper^="glass"] .workspace-split.mod-right-split, body[data-vg-paper^="glass"] .workspace-tab-header-container, body[data-vg-paper^="glass"] .workspace-ribbon { background: var(--vg-glass); backdrop-filter: var(--vg-glass-blur); }
 body[data-vg-paper^="glass"] .modal, body[data-vg-paper^="glass"] .menu, body[data-vg-paper^="glass"] .prompt, body[data-vg-paper^="glass"] .suggestion-container, body[data-vg-paper^="glass"] .popover { background: var(--vg-glass-solid); backdrop-filter: var(--vg-glass-blur); border: 1px solid var(--vg-glass-edge); box-shadow: var(--vg-glass-shadow); }
-body[data-vg-paper^="glass"] .mod-cta { background: var(--vg-glass-accent); color: #fff; }
+body[data-vg-paper^="glass"] .mod-cta { background: var(--vg-glass-accent); color: var(--text-on-accent); }
 body[data-vg-paper^="glass"] .callout, body[data-vg-paper^="glass"] .metadata-container { background: var(--vg-glass); border: 1px solid var(--vg-glass-edge); }
 body[data-vg-paper^="glass"] .vg-root { --vg-panel: var(--vg-glass-solid); --vg-raised: var(--vg-glass-solid); --vg-border: var(--vg-glass-edge); }
 body[data-vg-paper^="glass"] .inline-title, body[data-vg-paper^="glass"] .markdown-rendered h1, body[data-vg-paper^="glass"] .HyperMD-header-1 { background: var(--vg-glass-title); -webkit-background-clip: text; background-clip: text; color: transparent; }

@@ -244,7 +244,7 @@
     ts.value = "";
   }
   $(".vg-viewsel").onchange = e => { const it = pickItems().find(i => i.tab === "views" && i.k === e.target.value); if (it) it.run(); syncSelects(); };
-  const chooseDisplay = v => { const [kind, k] = v.split(":"); if (kind === "palette") { if (!VGShared.paletteIs(palette, k) || (k === "custom" && !VGShared.customOf(palette))) { palette = VGShared.applyPalette(root, VGShared.paletteChoice(palette, k)); if (opts.onPalette) opts.onPalette(palette); } } else if (kind === "preset") applyPreset(k); else if (kind === "panel") openPicker(k); };
+  const chooseDisplay = v => { const [kind, k] = v.split(":"); if (kind === "palette") { if (!VGShared.paletteIs(palette, k) || (k === "custom" && !VGShared.customOf(palette))) { { const next = VGShared.paletteChoice(palette, k); palette = VGShared.applyPalette(root, next, editsFor(next)); } if (opts.onPalette) opts.onPalette(palette); } } else if (kind === "preset") applyPreset(k); else if (kind === "panel") openPicker(k); };
   $(".vg-displaysel").onchange = e => { const v = e.target.value; e.target.value = ""; chooseDisplay(v); syncSelects(); };
   $(".vg-toolsel").onchange = e => { const v = e.target.value; e.target.value = ""; if (v === "hprev" || v === "hundo" || v === "hredo") { const b = document.createElement("button"); b.setAttribute("data-" + v, ""); VGActions.history.press(b, showDecided); } else if (/^(preset|panel):/.test(v)) chooseDisplay(v); else if (v) runTool(v); syncSelects(); };
   const sheetMode = () => MOBILE || root.clientWidth < 760;

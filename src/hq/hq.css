@@ -212,11 +212,34 @@
 .vg-hq-card { width: min(600px, 100%); max-height: 100%; overflow: auto; padding: var(--ds-space-7); background: var(--hq-bg); border: 1px solid var(--hq-line); border-radius: var(--hq-radius); box-shadow: var(--hq-shadow); display: flex; flex-direction: column; gap: var(--ds-space-4); }
 .vg-hq-card h3 { font-size: var(--ds-fs-lg); margin: var(--ds-space-4) 0; }
 .vg-hq-choices { display: flex; flex-direction: column; }
-.vg-hq-colourbody { display: flex; flex-direction: column; gap: var(--ds-space-4); }
-.vg-hq-colourgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--ds-space-4); }
-.vg-hq-colourgrid label { display: flex; flex-direction: column; gap: var(--ds-space-2); font-size: var(--ds-fs-sm); }
-.vg-hq-colourchecks { margin: 0; padding: 0; list-style: none; font-size: var(--ds-fs-sm); }
+/* the colour editor: the theme's name, a small card in the colours, a swatch per colour, the readable pairings, ideas */
+.vg-hq-colours { color: var(--hq-text); }   /* the dialog keeps the saved colours (openColourEditor pins them), text included */
+.vg-hq-colours .vg-hq-card { width: min(720px, 100%); }
+.vg-hq-colours [data-colour-save]:disabled { opacity: 0.5; }
+.vg-hq-colourbody { display: flex; flex-direction: column; gap: var(--ds-space-5); }
+.vg-hq-colourfor { margin: 0; color: var(--text-muted); }
+.vg-hq-colourpreview { padding: var(--ds-space-5); background: var(--vg-glow, none), var(--vg-base, var(--background-primary)); border: 1px solid var(--background-modifier-border); border-radius: var(--hq-radius); }
+.vg-hq-colourpreview > div { display: grid; gap: var(--ds-space-2); padding: var(--ds-space-5); background: var(--background-secondary); color: var(--text-normal); border: 1px solid var(--background-modifier-border); border-radius: var(--hq-radius); }
+.vg-hq-colourpreview span { color: var(--text-muted); font-size: var(--ds-fs-sm); }
+.vg-hq-colourpreview p { display: flex; flex-wrap: wrap; gap: var(--ds-space-4); margin: 0; font-size: var(--ds-fs-sm); }
+.vg-hq-colourpreview i { font-style: normal; }
+.vg-hq .vg-hq-colourpreview .is-good { color: var(--color-green); } .vg-hq .vg-hq-colourpreview .is-warn { color: var(--color-yellow); } .vg-hq .vg-hq-colourpreview .is-bad { color: var(--color-red); }
+.vg-hq .vg-hq-colourpreview u { color: var(--color-blue); }
+.vg-hq-colourpreview em { justify-self: start; font-style: normal; padding: var(--ds-space-2) var(--ds-space-5); border-radius: var(--hq-radius); background: var(--vg-glass-accent, var(--interactive-accent)); color: var(--text-on-accent); }
+.vg-hq-colourgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--ds-space-4); }
+.vg-hq-swatch { display: flex; align-items: center; gap: var(--ds-space-4); font-size: var(--ds-fs-sm); cursor: pointer; }
+.vg-hq-swatch span { display: flex; flex-direction: column; min-width: 0; }
+.vg-hq-swatch small { color: var(--text-muted); }
+.vg-hq .vg-hq-swatch input[type="color"] { flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--background-modifier-border); border-radius: var(--hq-radius); background: none; cursor: pointer; }
+.vg-hq .vg-hq-swatch input[type="color"]::-webkit-color-swatch-wrapper { padding: var(--ds-space-1); }
+.vg-hq .vg-hq-swatch input[type="color"]::-webkit-color-swatch { border: 0; border-radius: var(--ds-r-sm); }
+.vg-hq-colourchecks { display: grid; gap: var(--ds-space-2); margin: 0; padding: 0; list-style: none; font-size: var(--ds-fs-sm); }
+.vg-hq-colourchecks li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; column-gap: var(--ds-space-3); }
+.vg-hq-colourchecks li > button { grid-column: 2; justify-self: start; }
+.vg-hq-colourchecks .is-note { display: block; }
+.vg-hq-colourchecks .is-ok b { color: var(--hq-ok); }
 .vg-hq-colourchecks .is-bad { color: var(--hq-bad); }
+.vg-hq-colourchecks .is-note { color: var(--text-muted); }
 .vg-hq-keys p { padding: var(--ds-space-2) var(--ds-space-4); }
 /* ---- focus mode, wrap up, on this day */
 .vg-hq .vg-hq-focusmode { background: var(--hq-bg); }
@@ -231,9 +254,15 @@
 .vg-hq .vg-hq-wraplist { padding-left: 0; list-style: none; }
 .vg-hq .vg-hq-wraplist li { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; max-height: none; }
 .vg-hq .vg-hq-focusmode .vg-hq-card { background: none; border: 0; box-shadow: none; text-align: center; align-items: center; width: min(900px, 100%); }
-.vg-hq-colourideas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ds-space-3); margin: var(--ds-space-4) 0; }
-.vg-hq .vg-hq-colourideas button { display: flex; gap: 0; padding: 0; height: 2.25rem; overflow: hidden; border-radius: var(--hq-radius); }
-.vg-hq-colourideas i { flex: 1; align-self: stretch; background: var(--c); }
+.vg-hq-colourideas { display: grid; gap: var(--ds-space-3); }
+.vg-hq-ideasets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ds-space-3); }
+.vg-hq .vg-hq-ideasets button { display: flex; flex-direction: column; align-items: stretch; gap: var(--ds-space-2); padding: var(--ds-space-2); min-height: 44px; border-radius: var(--hq-radius); }
+.vg-hq-ideadots { display: flex; height: 1.5rem; overflow: hidden; border-radius: var(--ds-r-sm); }
+.vg-hq-ideadots i { flex: 1; background: var(--c); }
+.vg-hq-ideasets small { font-size: var(--ds-fs-sm); text-align: center; }
+.vg-hq-ideatools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-5); }
+.vg-hq-colourbase { display: flex; align-items: center; gap: var(--ds-space-3); font-size: var(--ds-fs-sm); }
+.vg-hq.is-narrow .vg-hq-ideasets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .vg-hq .vg-hq-choices button[aria-pressed]::before { content: ""; display: inline-block; width: 13px; height: 13px; margin-right: var(--ds-space-4); border: 1px solid var(--hq-dim); border-radius: var(--ds-r-sm); vertical-align: -2px; }
 .vg-hq .vg-hq-choices button[aria-pressed="true"]::before { background: var(--hq-accent); border-color: var(--hq-accent); }
 .vg-hq .vg-hq-card .vg-hq-end button { white-space: normal; min-width: 0; }
