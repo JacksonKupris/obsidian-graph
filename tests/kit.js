@@ -78,4 +78,24 @@ async function steady(tab, expr, { still = 250, step = 50, limit = 30000 } = {})
 const noTour = tab => tab.ev(`(() => { const r = document.querySelector(".vg-root"), key = k => r.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true }));
   key("Shift"); if (document.querySelector(".vg-tour, .vg-tour-card")) key("Escape"); })()`);
 
-module.exports = { noTour, steady, noteOn, sleep, checks, finish, openPage, tools, a11yAudit, contrast, FLEXOKI };
+// A screenshot against its approved picture in tests/shots/<system>/<name> (pictures differ between Windows and Linux:
+// fonts). With approve it becomes the approved one. Otherwise -> "match", "missing" or "changed" (with the share of pixels
+// that differ); a missing or changed picture is left in tests/shots/actual/ to look at (CI uploads that folder).
+const SHOTS = path.join(__dirname, "shots");
+async function shotMatches(tab, name, b64, { approve = false, allowed = 0.001 } = {}) {
+  const file = path.join(SHOTS, process.platform, name);
+  if (approve) { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, Buffer.from(b64, "base64")); return { status: "approved" }; }
+  const keep = () => { fs.mkdirSync(path.join(SHOTS, "actual"), { recursive: true }); fs.writeFileSync(path.join(SHOTS, "actual", name), Buffer.from(b64, "base64")); };
+  if (!fs.existsSync(file)) { keep(); return { status: "missing" }; }
+  const share = await tab.ev(`(async () => {
+    const read = async b64 => { const img = new Image(); img.src = "data:image/png;base64," + b64; await img.decode(); const c = new OffscreenCanvas(img.width, img.height), g = c.getContext("2d"); g.drawImage(img, 0, 0); return g.getImageData(0, 0, img.width, img.height); };
+    const a = await read(${JSON.stringify(fs.readFileSync(file).toString("base64"))}), b = await read(${JSON.stringify(b64)});
+    if (a.width !== b.width || a.height !== b.height) return 1;
+    let n = 0; for (let i = 0; i < a.data.length; i += 4) if (Math.abs(a.data[i] - b.data[i]) > 24 || Math.abs(a.data[i + 1] - b.data[i + 1]) > 24 || Math.abs(a.data[i + 2] - b.data[i + 2]) > 24) n++;
+    return n / (a.width * a.height);
+  })()`);
+  if (share > allowed) { keep(); return { status: "changed", share }; }
+  return { status: "match", share };
+}
+
+module.exports = { noTour, steady, noteOn, sleep, checks, finish, openPage, tools, a11yAudit, contrast, FLEXOKI, shotMatches };

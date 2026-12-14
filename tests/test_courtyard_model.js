@@ -35,9 +35,11 @@ const rng = seed => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = M
     for (const b of m.buildings) {
       assert.ok(b.care >= 0 && b.care <= 1 && Number.isFinite(b.care), at(`${b.name} care ${b.care} is between 0 and 1`));
       assert.ok(b.careStep >= 0 && b.careStep < M.CARE_STEPS, at(`${b.name} care step ${b.careStep}`));
-      assert.ok(b.floors >= 1 && b.floors <= M.MAX_FLOORS, at(`${b.name} floors ${b.floors}`));
+      assert.ok(b.floors >= 1 && b.floors <= M.MAX_FLOORS && b.floors <= b.width + M.TALLER, at(`${b.name} floors ${b.floors}, ${b.width} bays: not a tower`));
       assert.ok(b.width >= M.MIN_WIDTH && b.width <= M.MAX_WIDTH, at(`${b.name} width ${b.width}`));
       assert.ok(b.windows.every(w => w.floor >= 0 && w.floor < b.floors && w.bay >= 0 && w.bay < b.width), at(`${b.name} windows sit on its floors and bays`));
+      // every bay of a floor that has windows is used: notes are shared out, not piled into a few bays
+      for (let f = 0; f < b.floors; f++) { const on = b.windows.filter(w => w.floor === f); if (on.length >= b.width) assert.strictEqual(new Set(on.map(w => w.bay)).size, b.width, at(`${b.name} floor ${f} uses every bay`)); }
       assert.ok(/^#[0-9a-f]{6}$/.test(b.look.accent), at(`${b.name} accent ${b.look.accent}`));
       assert.ok(M.partsOf(b.look).length >= 2, at(`${b.name} has a ground floor and a roof at least`));
     }
@@ -47,6 +49,9 @@ const rng = seed => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = M
     assert.strictEqual(inYards.length, m.buildings.length, at("every building stands in a yard"));
     assert.strictEqual(new Set(inYards).size, inYards.length, at("no building is in two yards"));
     for (const y of m.yards) assert.ok(y.buildings.length <= M.YARD_MAX, at(`yard ${y.id} has ${y.buildings.length} buildings`));
+    // a yard's buildings fit across the picture (YARD_BAYS, less its archways), or are all as narrow as they go
+    m.yards.forEach((y, i) => { const list = m.buildings.filter(b => b.yard === y.id), room = M.YARD_BAYS - M.ARCH_BAYS * ((i > 0) + (i < m.yards.length - 1));
+      assert.ok(list.reduce((s, b) => s + b.width + 1, 0) <= room || list.every(b => b.width === M.MIN_WIDTH), at(`yard ${i} fits in ${room} bays: ${list.map(b => b.width).join("+")}`)); });
     // buildings keep at least M.GAP between them (each grown by just under half of it)
     const apart = r => ({ x: r.x - M.GAP * 0.49, y: r.y - M.GAP * 0.49, w: r.w + M.GAP * 0.98, h: r.h + M.GAP * 0.98 });
     const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
@@ -215,16 +220,21 @@ const rng = seed => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = M
     if (rm.litter.some(l => l.key === unknownKey)) { unknownSeen++; assert.ok(rm.missing.includes(`litter:${unknownKey}`), `seed ${seed}: an unknown problem is listed`); }
     if ((o.notes || 0) >= 5000) {
       assert.ok(Date.now() - t < 3000, `seed ${seed}: ${o.notes} notes took ${Date.now() - t} ms`);
-      assert.strictEqual(Math.max(...rm.buildings.map(b => b.floors)), M.MAX_FLOORS, `seed ${seed}: the biggest building reaches the top floor`);
+      assert.strictEqual(Math.max(...rm.buildings.map(b => b.size)), M.MAX_SIZE, `seed ${seed}: the biggest building reaches the top size`);
       assert.ok(rm.features.length <= 24, `seed ${seed}: features are capped`);
     }
-    // more notes never means fewer floors
-    const byCount = rm.buildings.map(b => [b.windows.length, b.floors]).sort((x, y) => x[0] - y[0]);
-    for (let i = 1; i < byCount.length; i++) assert.ok(byCount[i][1] >= byCount[i - 1][1], `seed ${seed}: floors grow with notes ${JSON.stringify(byCount)}`);
+    // more notes never means a smaller building
+    const bySize = rm.buildings.map(b => [b.windows.length, b.size]).sort((x, y) => x[0] - y[0]);
+    for (let i = 1; i < bySize.length; i++) assert.ok(bySize[i][1] >= bySize[i - 1][1], `seed ${seed}: size grows with notes ${JSON.stringify(bySize)}`);
+    // (floors may not: a crowded yard narrows its widest buildings, and a narrowed building is lower, fitYard)
   }
   assert.ok(unknownSeen > 0, "the random vaults did produce an unknown problem (else the missing check proves nothing)");
   // the same rule fits a 50-note and a 5,000-note vault: the biggest building of each is near the top, never past it
-  for (const n of [50, 5000]) { const { rules, data, host } = randomVault(7, { systems: 4, notes: n }); const top = Math.max(...courtyardModel({ data, rules, host }).buildings.map(b => b.floors)); assert.ok(top >= 4 && top <= M.MAX_FLOORS, `${n} notes: tallest building ${top} floors`); }
+  for (const n of [50, 5000]) { const { rules, data, host } = randomVault(7, { systems: 4, notes: n }); const top = Math.max(...courtyardModel({ data, rules, host }).buildings.map(b => b.size)); assert.ok(top >= 4 && top <= M.MAX_SIZE, `${n} notes: biggest building size ${top}`); }
+  // a big building grows wide, not tall: past MAX_FLOORS each size step is a bay, and no building is a thin tower
+  for (let size = 1; size <= M.MAX_SIZE; size++) for (const kinds of [0, 1, 3, 6]) { const sh = M.shapeFor(size, kinds);
+    assert.ok(sh.floors <= M.MAX_FLOORS && sh.width >= sh.floors - M.TALLER && sh.width >= M.MIN_WIDTH && sh.width <= M.MAX_WIDTH, `size ${size}, ${kinds} kinds: ${JSON.stringify(sh)}`);
+    if (size > M.MAX_FLOORS) assert.ok(sh.width > M.shapeFor(size - 1, kinds).width || sh.width === M.MAX_WIDTH, `size ${size} is wider than size ${size - 1}`); }
   console.log(`ok - courtyard: ${cases.length} random vaults keep every rule`);
 
   // ---- the vault under test, through the real rulebook and actions -------------------------------------------------------

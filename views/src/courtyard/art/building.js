@@ -100,9 +100,15 @@ export function door(state = "plain") {
 }
 // the name plate over the door: the building's name on a plate in its accent; lit plates get two lamps
 export function sign(name, o = {}) {
-  const label = String(name || "").toUpperCase(), max = o.max || 60;
-  let t = label; while (t.length > 1 && textWidth(t) > max - 6) t = t.slice(0, -1);
-  if (t !== label) t = t.slice(0, -1) + ".";
+  const label = String(name || "").toUpperCase(), max = o.max || 60, fits = s => textWidth(s) <= max - 6;
+  // too long: the name before an "&" ("ODOO & INVENTORY" reads ODOO); else the first word and the others' initials
+  // ("KIOSK S.", so it is never mistaken for KIOSK); else the first word cut, with a full stop
+  let t = label;
+  if (!fits(t)) {
+    const words = label.split(/\s+/), before = label.split(" & ")[0].trim(), initials = words.length > 1 ? `${words[0]} ${words.slice(1).filter(w => /^[A-Z0-9]/.test(w)).map(w => w[0]).join("")}.` : "";
+    t = [label.includes(" & ") ? before : "", initials].find(s => s && fits(s)) || "";
+    if (!t) { t = words[0]; while (t.length > 1 && !fits(t + ".")) t = t.slice(0, -1); t += "."; }
+  }
   const w = textWidth(t) + 6, s = new Sprite(w + 1, 10), A = ramp(o.accent || "blue");
   s.box(0, 1, w, 8, A);
   s.hline(1, 2, w - 2, A[0]);

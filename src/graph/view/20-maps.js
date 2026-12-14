@@ -251,7 +251,7 @@
   }
   function layNeural() { st.three = st.angles.neural !== "flat"; if (!st.three) { cam.spin = null; animateTo({ yaw: 0, pitch: 0 }, 500); } cv.style.cursor = st.three ? "grab" : "default"; }
   function syncDim() {
-    const d = dimOf(), seg = $(".vg-dimseg"), status = $(".vg-status"); if (seg) seg.hidden = isGame();
+    const d = dimOf(), seg = $(".vg-dimseg"), status = $(".vg-status"); if (seg) seg.hidden = isGame() || !!(VIEWS[st.view] && VIEWS[st.view].flat);   // a view that is only flat (the courtyard) has no 3D to switch to
     if (status) status.style.display = isGame() ? "none" : "";   // a count of notes means nothing in a game, and it sits on the game's own text
     $$("[data-dim]").forEach(b => b.setAttribute("aria-pressed", b.dataset.dim === d));
     syncViewHelp();

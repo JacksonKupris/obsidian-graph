@@ -8,26 +8,18 @@
 import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
 import * as kit from "../src/courtyard/art/kit.js";
 import { Sprite, text, textWidth } from "../src/courtyard/art/sprite.js";
 import { PALETTE } from "../src/courtyard/art/palette.js";
+import { vaultModel, ROOT } from "./courtyard_vault.js";
 
 const require = createRequire(import.meta.url), { png } = require("./png.cjs");
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const arg = (name, d) => { const i = process.argv.indexOf(name); return i > 0 && process.argv[i + 1] && !process.argv[i + 1].startsWith("--") ? process.argv[i + 1] : d; };
 const OUT = path.resolve(arg("--out", path.join(ROOT, ".out", "courtyard-sheet.png"))), SCALE = Number(arg("--scale", 3));
 
 // the vault's buildings through the real model (the sample vault unless --vault), so the sheet shows what the scene will
 async function vaultBuildings() {
-  try {
-    const env = require(path.join(ROOT, "tests", "env.js")), build = require(path.join(ROOT, "build.js"));
-    const { courtyardModel } = await import("../src/courtyard/model.js"), { vaultGraphHost } = await import("../src/courtyard/host.js");
-    const R = new Function(`${build.rulesSource(env.rules)}\n${fs.readFileSync(path.join(ROOT, "src", "core", "actions.js"), "utf8")}; return { VGRules, VGActions };`)();
-    const data = env.data(), rules = env.rules.courtyard ? env.rules : { ...env.rules, courtyard: build.loadRules().courtyard };
-    if (!env.rules.courtyard) console.log("(the vault's rules have no courtyard block yet: its buildings use the one in config/rules.json)");
-    return courtyardModel({ data, rules, host: vaultGraphHost({ ...R, data }) }).buildings;
-  } catch (e) { console.warn(`(no vault buildings on the sheet: ${e.message.split("\n")[0]})`); return []; }
+  try { return (await vaultModel()).buildings; } catch (e) { console.warn(`(no vault buildings on the sheet: ${e.message.split("\n")[0]})`); return []; }
 }
 
 const W = 600, PAD = 6, LABEL = 8, BG = "slate";

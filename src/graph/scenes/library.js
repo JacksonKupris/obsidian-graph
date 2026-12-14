@@ -57,6 +57,20 @@
     today: libToday, api: libApi(),
   });
 
+  // Courtyard: the vault as a pixel yard, one building per system (the library's courtyard/). Its model is made here, once
+  // per set of data, from the plugin's own rulebook and note actions (vaultGraphHost), so the stale rule, the problems and
+  // their fixes are the same ones the graph and HQ use. The picture is flat: no 3D switch.
+  ICON.courtyard = '<path d="M3 21V9l5-3v15M8 21V4h8v17M16 21V9l5 3v9M2 21h20M10.5 8h3M10.5 11h3M10.5 14h3M5 12h1M18 14h1"/>';
+  const courtyardView = VaultGraphViews.FLAT_VIEWS.find(v => v.id === "courtyard");
+  scene("courtyard", {
+    name: courtyardView.name, short: "Courtyard", icon: "courtyard", menu: "see", lib: true, flat: true, hint: courtyardView.hint,
+    toast: "Your vault as a courtyard — a building for each system, a window for each note. Lit windows were edited this month; a number on a window counts the notes behind it. Litter is a note with a problem: press it, or a window, to open the note.",
+    layout: () => ({ pos: new Map(), bounds: [], model: VaultGraphViews.courtyardModel({ data: DATA, rules: VGRules.RULES, host: VaultGraphViews.vaultGraphHost({ VGRules, VGActions, data: DATA, review }) }) }),
+    draw: () => libDraw("courtyard", "courtyard", () => ({ model: mapCache.courtyard.model, selected: st.selected || null })),
+    legend: item => item(`<i class="vg-dot" style="background:#ffd067;border-radius:1px"></i>`, "lit window = edited in the last 30 days") + item(`<i class="vg-dot" style="background:#3e3b56;border-radius:1px"></i>`, "dark = older") + item("▪", "litter = a note with a problem"),
+    today: libToday, api: libApi(),
+  });
+
   // Atom, Station and Reactor: the library's models to turn in the hand. None has a copy in the plugin, so each is a view in the menu.
   scene("atom", {
     name: "Atom", icon: "atom", menu: "see", space: true, lib: true, hint: "One note as an atom: its links the nucleus, the notes one, two and three links away its shells",

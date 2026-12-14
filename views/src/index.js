@@ -24,9 +24,14 @@ import { atom } from "./scenes/atom.js";
 import { station } from "./scenes/station.js";
 import { reactor } from "./scenes/reactor.js";
 import { cosmos } from "./scenes/cosmos.js";
+import { courtyard } from "./courtyard/scene.js";
 
 const SCENES = { cas9, genome, cones, loadpaths, modes, slime, clock, foodweb, subway, city, atom, station, reactor, cosmos };
 export const VIEWS = Object.values(SCENES).map(s => ({ id: s.id, name: s.name, hint: s.hint, actions: s.actions || [], under: (s.home.minPitch || 0) < 0 }));
+// Views drawn flat on a 2D pixel canvas, with their own runner (scene.mount): the same handle as a 3D view, but nothing to
+// turn or tilt. Listed apart so the 3D views' checks (turning, depth, fog) aren't asked of them.
+const FLAT = { courtyard };
+export const FLAT_VIEWS = Object.values(FLAT).map(s => ({ id: s.id, name: s.name, hint: s.hint, actions: s.actions || [], flat: true }));
 
 // Views merged into another one: a host's saved choice or a link to the old id opens the replacement, with the inputs that
 // make it look as the old one did. What the host passes wins.
@@ -35,17 +40,18 @@ export const RETIRED = { cyberpunk: { view: "city", inputs: { night: true } }, r
 export function mountViews(el, { view = "city", data, inputs, onOpen, onAction, onTilt, theme, motion = false } = {}) {
   const old = RETIRED[view];
   if (old) { view = old.view; inputs = { ...old.inputs, ...inputs }; }
-  const def = SCENES[view];
-  if (!def) throw new Error(`vault-graph-views: no view "${view}" (there is ${Object.keys(SCENES).join(", ")})`);
+  const def = SCENES[view] || FLAT[view];
+  if (!def) throw new Error(`vault-graph-views: no view "${view}" (there is ${[...Object.keys(SCENES), ...Object.keys(FLAT)].join(", ")})`);
   const problems = check(data);
   if (!problems.length) problems.push(...checkInputs(view, data, inputs));
   if (problems.length) throw new Error("vault-graph-views: " + problems.join("; "));
   if (typeof onOpen !== "function") throw new Error("vault-graph-views: onOpen is required");
   if ((def.actions || []).length && typeof onAction !== "function") throw new Error(`vault-graph-views: onAction is required for the ${def.name} view (it asks the host for: ${def.actions.join(", ")})`);
-  return runScene(el, def, { data, inputs: inputs || {}, onOpen, onAction, onTilt, motion, theme: withTheme(theme) });
+  const o = { data, inputs: inputs || {}, onOpen, onAction, onTilt, motion, theme: withTheme(theme) };
+  return def.mount ? def.mount(el, o) : runScene(el, def, o);
 }
 export { check, checkInputs, withTheme as hostTheme };
 export { bench } from "./bench.js";
-// The courtyard scene's rules, as data (no view yet): courtyard/model.js; host.js makes its host from VGRules and VGActions
+// The courtyard's rules, as data (courtyard/model.js; host.js makes its host from VGRules and VGActions); the view is FLAT's courtyard
 export { courtyardModel } from "./courtyard/model.js";
 export { vaultGraphHost } from "./courtyard/host.js";
