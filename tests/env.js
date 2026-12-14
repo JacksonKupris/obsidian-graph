@@ -66,10 +66,10 @@ function notes() {
 
 // data.hq for the vault under test, read the way the plugin reads it: the notes VGRules.hqKind picks, and each
 // device's run records, through VGRules.hqGather
-// a graph page whose saved state names `view`; what it saves is left on window.__saved. The page saves to this device by
+// a graph page whose saved state names `view` (on data d, default the vault's); what it saves is left on window.__saved. The page saves to this device by
 // default: that store comes out, so the one here is the one used
-function pageSaved(view, extra = "") {
-  const p = pageWith(`${extra} store: { load: () => ({ v: 1, layouts: {}, view: ${JSON.stringify(view)}, toured: true }), save: s => { window.__saved = s; } },`), own = p.replace(/\n  store: \{[\s\S]*?\n  \},/, "");
+function pageSaved(view, extra = "", d) {
+  const p = pageWith(`${extra} store: { load: () => ({ v: 1, layouts: {}, view: ${JSON.stringify(view)}, toured: true }), save: s => { window.__saved = s; } },`, d), own = p.replace(/\n  store: \{[\s\S]*?\n  \},/, "");
   if (own === p) throw new Error("the page no longer mounts with a store of its own");
   return own;
 }

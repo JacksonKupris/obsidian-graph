@@ -2,7 +2,7 @@
 // residents. No drawing here (that is the art kit and the scene); this is the one place that decides what the scene shows,
 // so every later phase reads the same answers.
 //
-//   courtyardModel({ data, rules, host }) -> { buildings, yards, features, paths, gaps, litter, board, residents, requests, missing, care, stat }
+//   courtyardModel({ data, rules, host }) -> { buildings, yards, features, paths, gaps, litter, board, residents, chats, requests, week, weather, missing, care, stat }
 //   data   the graph data (contract.js): nodes, links, mocs, gaps, near_dupes, quality
 //   rules  the vault's rules file: "systems" (one building each), "kinds" (what a note is about), "folders"
 //   host   the analysis the host already does, so no rule is copied here (host.js makes it from VGRules and VGActions):
@@ -11,6 +11,7 @@
 //            problems(note)  [{ key, fix }] the problems the inspector shows for a note, with the action that fixes it
 //            toReview        optional: HQ's ranked list (VGRules.todayList), best first
 //            people          optional: VGRules.hqPeople(data, toReview): each person and the items that name them
+//            week            optional: { overdue, blocked } how the week is going (host.js counts them from toReview); sets the weather
 //
 // Nothing here names a system, kind or person. Systems come from the rules file; with none, each map's folder is one.
 // A building's look comes from the rules file's part list for it (systems[name].courtyard.parts, else the one table
@@ -76,6 +77,24 @@ export const LITTER_DEFAULT = "litter";
 
 // Yard features by how many buildings a note joins: 2 a bench, 3 a tree ... the last one for anything bigger.
 export const FEATURES = ["bench", "tree", "fountain", "stall", "notice-board", "bandstand"];
+
+// Weather is how the week is going: the first row whose test the week's counts pass, in order. overdue: open tasks past
+// their day; blocked: items waiting on someone else for over two weeks (host.js counts both). The rules file's
+// courtyard.weather can set the two numbers (rain_from, clouds_from). line() is the forecast under the scene.
+export const WEATHER_FROM = { rain: 10, clouds: 1 };
+export const WEATHER = [
+  { state: "storm", when: (w) => w.blocked > 0, line: w => `Storm: ${plural(w.blocked, "item")} blocked for over two weeks${w.overdue ? `, ${plural(w.overdue, "task")} overdue` : ""}` },
+  { state: "rain", when: (w, from) => w.overdue >= from.rain, line: w => `Rain: ${plural(w.overdue, "task")} overdue` },
+  { state: "clouds", when: (w, from) => w.overdue >= from.clouds, line: w => `Clouds: ${plural(w.overdue, "task")} overdue` },
+  { state: "clear", when: () => true, line: () => "Clear: nothing overdue" },
+];
+export function weatherOf(week, rules = {}) {
+  const w = { overdue: Math.max(0, (week && week.overdue) | 0), blocked: Math.max(0, (week && week.blocked) | 0) };
+  const set = ((rules.courtyard || {}).weather) || {}, from = { rain: Number(set.rain_from) || WEATHER_FROM.rain, clouds: Number(set.clouds_from) || WEATHER_FROM.clouds };
+  const row = WEATHER.find(r => r.when(w, from));
+  return { state: row.state, line: row.line(w), ...w };
+}
+export const CHAT_DAYS = 7;       // two residents named in the same note edited this many days ago or less stop and chat
 
 // A resident's look, picked from their name
 export const LOOKS = { hair: ["short", "long", "curly", "bun", "cap", "bald"], coat: ["jacket", "hoodie", "coat", "vest", "overalls", "sweater"], colour: ["#c0504d", "#4f81bd", "#9bbb59", "#8064a2", "#4bacc6", "#f79646", "#7f6000", "#2c4d75"] };
@@ -317,6 +336,13 @@ export function courtyardModel({ data, rules = {}, host = {} } = {}) {
     const haunts = [...m].map(([building, w]) => ({ building, share: w / total })).sort((x, y) => y.share - x.share || x.building.localeCompare(y.building));
     return { id: n.id, name: n.name, look: { hair: pick(LOOKS.hair, n.name + "|hair"), coat: pick(LOOKS.coat, n.name + "|coat"), colour: pick(LOOKS.colour, n.name + "|colour") }, haunts, home: haunts[0] ? haunts[0].building : null };
   });
+  // chats: two residents named in the same note this week (edited CHAT_DAYS ago or less), most shared notes first
+  const namedIn = new Map();
+  for (const l of data.links || []) { if (l.kind !== "person") continue; const p = byId.get(l.source), t = byId.get(l.target); if (!p || !p.person || !t || (t.age || 0) > CHAT_DAYS) continue;
+    if (!namedIn.has(t.id)) namedIn.set(t.id, new Set()); namedIn.get(t.id).add(p.id); }
+  const shared = new Map();
+  for (const who of namedIn.values()) { const list = [...who].sort(); for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const k = list[i] + "|" + list[j]; shared.set(k, (shared.get(k) || 0) + 1); } }
+  const chats = [...shared].map(([k, notes]) => { const [a, b] = k.split("|"); return { a, b, notes }; }).sort((x, y) => y.notes - x.notes || (x.a + x.b).localeCompare(y.a + y.b));
   // requests: what a resident needs, best first by HQ's To review order; one bubble a resident, REQUESTS_MAX at most
   const requests = [];
   if (Array.isArray(host.toReview) && Array.isArray(host.people)) {
@@ -324,7 +350,7 @@ export function courtyardModel({ data, rules = {}, host = {} } = {}) {
     const asks = host.people.filter(p => here.has(p.id)).flatMap(p => (p.items || []).filter(it => rank.has(it.key)).map(it => ({ resident: p.id, it, at: rank.get(it.key) }))).sort((x, y) => x.at - y.at);
     const busy = new Set(), used = new Set();
     for (const a of asks) { if (requests.length >= REQUESTS_MAX) break; if (busy.has(a.resident) || used.has(a.it.key)) continue; busy.add(a.resident); used.add(a.it.key);
-      requests.push({ resident: a.resident, key: a.it.key, kind: a.it.kind, title: a.it.title || a.it.text || "", action: a.it.kind, rank: a.at }); }
+      requests.push({ resident: a.resident, key: a.it.key, kind: a.it.kind, title: a.it.title || a.it.text || "", note: (a.it.ids || [])[0] || a.it.path || null, action: a.it.kind, rank: a.at }); }
   }
 
   const yards = layout(buildings, pathCount);
@@ -334,7 +360,7 @@ export function courtyardModel({ data, rules = {}, host = {} } = {}) {
   const lit = buildings.reduce((s, b) => s + b.windows.filter(w => w.state === "week" || w.state === "month").length, 0);
   const out = {
     buildings: buildings.map(({ notes: _n, words: w, courtyard: _c, listed: _l, ...b }) => ({ ...b, words: w })),
-    yards, features, featuresMore: Math.max(0, joining.length - features.length), paths, gaps, litter, board, residents, requests,
+    yards, features, featuresMore: Math.max(0, joining.length - features.length), paths, gaps, litter, board, residents, chats, requests, week: host.week || null, weather: weatherOf(host.week, rules),
     missing: [...missing].sort(), care, floorUnit: unit,
     stat: `${plural(buildings.length, "building")} · ${lit} lit windows · ${litter.length} litter · care ${Math.round(care * 100)}%`,
   };
