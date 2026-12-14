@@ -301,14 +301,16 @@
 /* ==== Phone and narrow widths (last, so they win) ==== */
 .vg-hq:not(.is-narrow) .vg-hq-title .vg-hq-weather { margin-left: .3em; }
 .vg-hq.is-mobile .vg-hq-item .vg-hq-cancel { display: none; }
-/* narrow pane: no sidebar, tabs along the bottom, the panel over the page */
+/* narrow pane: no sidebar, tabs along the bottom, the panel over the page.
+   --vg-bottom is how far Obsidian's phone bar covers the pane (the plugin measures it, watchMobileNavbar): the tab row,
+   the open panel and the toast stop above it, or the bar takes their presses (tests/test_hq_phone_bar.js) */
 .vg-hq.is-narrow .vg-hq-panel:not(.is-open) { display: none; }
 .vg-hq.is-narrow { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
 .vg-hq.is-narrow .vg-hq-col { grid-row: 1; }
-.vg-hq.is-narrow .vg-hq-nav { grid-row: 2; display: flex; flex-direction: row; border-right: 0; border-top: 1px solid var(--hq-line); padding: var(--ds-space-2); }
+.vg-hq.is-narrow .vg-hq-nav { grid-row: 2; display: flex; flex-direction: row; border-right: 0; border-top: 1px solid var(--hq-line); padding: var(--ds-space-2) var(--ds-space-2) calc(var(--ds-space-2) + var(--vg-bottom, 0px)); }
 .vg-hq.is-narrow .vg-hq-brand, .vg-hq.is-narrow .vg-hq-systems { display: none; }
 .vg-hq.is-narrow .vg-hq-page, .vg-hq.is-narrow .vg-hq-top { padding-left: var(--ds-space-5); padding-right: var(--ds-space-5); }
-.vg-hq.is-narrow .vg-hq-panel { position: absolute; z-index: 6; top: 0; right: 0; bottom: 0; box-shadow: var(--hq-shadow); width: 100%; }
+.vg-hq.is-narrow .vg-hq-panel { position: absolute; z-index: 6; top: 0; right: 0; bottom: var(--vg-bottom, 0px); box-shadow: var(--hq-shadow); width: 100%; }
 .vg-hq.is-narrow .vg-hq-a { white-space: normal; }
 .vg-hq.is-narrow .vg-hq-item { flex-wrap: wrap; }
 .vg-hq.is-narrow .vg-hq-pill + em { margin-left: auto; }
@@ -391,7 +393,7 @@
 .vg-hq.is-narrow .vg-hq-lead .vg-hq-acts > .vg-hq-fold .vg-hq-link { white-space: nowrap; text-align: left; }
 .vg-hq.is-narrow .vg-hq-wide { display: none; }
 .vg-hq.is-narrow .vg-hq-nav [data-key="journal"] span { text-transform: capitalize; }
-.vg-hq.is-narrow .vg-hq-toast { bottom: 88px; }
+.vg-hq.is-narrow .vg-hq-toast { bottom: calc(88px + var(--vg-bottom, 0px)); }
 .vg-hq.is-front.is-snug:not(.is-narrow) .vg-hq-panel { position: absolute; z-index: 6; top: 0; right: 0; bottom: 0; width: min(380px, 100%); box-shadow: var(--hq-shadow); grid-column: auto; grid-row: auto; }
 @container (min-width: 1000px) { .vg-hq-front { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); } }
 @container (max-width: 760px) { .vg-hq[data-layout="todo"] .vg-hq-front { grid-template-columns: minmax(0, 1fr); } }
