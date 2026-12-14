@@ -48,14 +48,14 @@ const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open
         assert.strictEqual(await ev(`document.activeElement.classList.contains("vg-hq-item")`), true, `${where}: ${screen}: closing the panel lost the keyboard`);
       }
       for (const layout of ["todo", "front"]) {   // 2026-12-12: List, Board and One at a time retired; To do and the Front page
-        await ev(`window.vaultHQ.setScreen("today"); (() => { const s = document.querySelector(".vg-hq-picker"); s.value = "${layout}"; s.onchange(); })()`);
+        await ev(`window.vaultHQ.setScreen("today"); (() => { const s = document.querySelector(".vg-hq-picker"); s.value = "${layout}"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
         assert.strictEqual(await ev(`document.querySelector(".vg-hq").dataset.layout`), layout, `${where}: the ${layout} layout did not apply`);
         assert((await ev(`document.querySelectorAll(".vg-hq-main .vg-hq-item").length`)) > 0, `${where}: ${layout} shows no work`);
         const wide = await ev(`(() => { const m = document.querySelector(".vg-hq-main"); return m.scrollWidth - m.clientWidth; })()`);
         assert(wide <= 1, `${where}: ${layout} scrolls sideways by ${wide}px`);
         await shot(`hq-layout-${layout}-${where}`);
       }
-      await ev(`(() => { const s = document.querySelector(".vg-hq-picker"); s.value = "todo"; s.onchange(); })()`);
+      await ev(`(() => { const s = document.querySelector(".vg-hq-picker"); s.value = "todo"; s.dispatchEvent(new Event("change", { bubbles: true })); })()`);
       // the day's standup is one press from Past, and the status bar's next step only names screens that exist
       await ev(`window.__log.length = 0; window.vaultHQ.setScreen("past")`);
       assert(await ev(`(() => { const b = [...document.querySelectorAll(".vg-hq-main button")].find(x => x.textContent === "Today's standup"); if (!b) return 0; b.click(); return 1; })()`), `${where}: no way to open today's standup`);

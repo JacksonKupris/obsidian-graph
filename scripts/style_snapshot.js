@@ -19,7 +19,7 @@ const OPEN = {
   panel: `document.querySelector(".vg-hq-main .vg-hq-item").click()`,
   dialog: `[...document.querySelectorAll(".vg-hq-main button")].find(b => b.textContent.trim() === "Plan my day").click()`,
   custom: `document.querySelector(".vg-hq-custom").open = true`,
-  editor: `document.querySelector(".vg-hq-custom").open = true; const s = document.querySelector('.vg-hq-custom select[data-key="Colour"]'); s.value = "obsidian"; s.onchange(); setTimeout(() => document.querySelector("[data-editcolors]").click(), 100)`,
+  editor: `document.querySelector(".vg-hq-custom").open = true; const s = document.querySelector('.vg-hq-custom select[data-key="Colour"]'); s.value = "obsidian"; s.dispatchEvent(new Event("change", { bubbles: true })); setTimeout(() => document.querySelector("[data-editcolors]").click(), 100)`,
 };
 const VIEWS = [["today", "todo"], ["today", "front"], ["work", "front"], ["past", "front"],
   ["today", "front", "panel"], ["work", "front", "panel"], ["today", "front", "dialog"], ["today", "front", "custom"], ["today", "front", "editor"]];

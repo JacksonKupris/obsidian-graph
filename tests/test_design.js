@@ -20,6 +20,13 @@ for (const [file, text] of Object.entries(files)) {
   eachDecl(text, "border-radius", (v, i) => { if (!/^(var\(--(ds-r|hq-r|vg-r)|0\b|50%|inherit)/.test(v)) at(i, `border-radius ${v} isn't on the scale`); });
   // motion
   eachDecl(text, "transition", (v, i) => { if (/\ball\b/.test(v)) at(i, "transition: all animates things nobody meant to"); if (/(^|[\s,])\.?\d*\.?\d+m?s\b/.test(v) && !/^width 1s linear/.test(v)) at(i, `transition ${v} has a literal duration`); });
+  // 2026-12-13: HQ's motion (a row fading away, easing in, a screen fading in) is timed by the tokens too, and every
+  // animation it has stops under reduce motion
+  if (file === "hq.css") {
+    eachDecl(text, "animation", (v, i) => { if (/(^|[\s,])\.?\d*\.?\d+m?s\b/.test(v)) at(i, `animation ${v} has a literal duration`); else if (v !== "none" && !/var\(--ds-(fast|base|slow)\)/.test(v)) at(i, `animation ${v} is not timed by a motion token`); });
+    const calm = (text.match(/@media \(prefers-reduced-motion: reduce\) \{[^@]*/g) || []).join(" ");
+    for (const m of text.matchAll(/([^{}\n]+)\{[^{}]*\banimation:\s*(?!none)/g)) for (const sel of m[1].split(",").map(x => x.trim()).filter(Boolean)) if (!calm.includes(sel)) fails.push(`hq.css: ${sel} animates and does not stop under prefers-reduced-motion`);
+  }
   // depth
   eachDecl(text, "box-shadow", (v, i, line) => { if (/\d{2,}px/.test(v) && /rgba/.test(v) && !/9999px|is-neural|vg-hud/.test(line)) at(i, `box-shadow ${v} isn't on the scale`); });
   // colour: from the theme. What may be literal: a name in a token block, a mask, a game's or a legend's own swatches
@@ -63,7 +70,7 @@ for (const file of ["hq.css", "parts.css", "view.css"]) {
 }
 // every own variable used is defined somewhere (a typo here fails silently in the browser)
 { const all = tokens + Object.values(files).join("\n"), defined = new Set([...all.matchAll(/(--(?:ds|hq|vg)-[\w-]+)\s*:/g)].map(m => m[1]));
-  const setByCode = new Set(["--ds-accent-soft", "--hq-panel-top", "--hq-heat", "--vg-bottom", "--vg-under-today", "--hq-row", "--hq-feed-h"]);
+  const setByCode = new Set(["--ds-accent-soft", "--hq-panel-top", "--hq-heat", "--vg-bottom", "--vg-under-today", "--hq-row", "--hq-feed-h", "--hq-leave-h"]);   // --hq-leave-h: a finished row's height as it folds away (70-frame.js fadeOut)
   [...all.matchAll(/var\((--(?:ds|hq|vg)-[\w-]+)\s*([,)])/g)].forEach(m => { if (m[2] === ")" && !defined.has(m[1]) && !setByCode.has(m[1])) fails.push(`var(${m[1]}) is used but never defined`); }); }
 // the accent is readable: as a button and as text, in both themes (WCAG AA is 4.5)
 { const lum = hex => { const h = hex.length === 4 ? "#" + [...hex.slice(1)].map(c => c + c).join("") : hex, c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };

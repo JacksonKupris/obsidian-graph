@@ -53,7 +53,7 @@ const env = require("./env");
     // 2026-12-12: one Colour menu; a paper colour and a colour theme are both picked there, and Edit colours shows only with a theme
     await ev(`window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: {}, layout: "todo", paper: "night" })`); await sleep(200);
     await ev(`document.querySelector('.vg-hq-custom summary').click()`); await sleep(100);
-    const pick = k => ev(`(() => { const s = document.querySelector('.vg-hq-custom select[data-key="Theme"]'); s.value = ${JSON.stringify(k)}; s.onchange(); })()`).then(() => sleep(150));
+    const pick = k => ev(`(() => { const s = document.querySelector('.vg-hq-custom select[data-key="Theme"]'); s.value = ${JSON.stringify(k)}; s.dispatchEvent(new Event("change", { bubbles: true })); })()`).then(() => sleep(150));
     check(await ev(`document.querySelectorAll(".vg-hq-custom select").length === 2 && !document.querySelector("[data-editcolors]")`), "Customise has more than Layout and Colour menus, or Edit colours, on a paper colour");
     await pick("ocean");
     check(await ev(`(() => { const r = document.querySelector(".vg-hq"); return !r.dataset.paper && r.dataset.vgPalette === "ocean" && !!document.querySelector("[data-editcolors]"); })()`), "picking Ocean from the Colour menu does not put the Ocean theme on");
