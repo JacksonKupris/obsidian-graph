@@ -7,7 +7,7 @@
 //   building(b)          one whole building from a model building (look, floors, width, careStep, windows, door)
 //   catalogue()          every sprite the kit can draw, labelled, for the sheet and its test
 //   toCanvas(sprite)     a canvas of it, for the scene (browser only)
-import { Sprite, ramp, text, textWidth } from "./sprite.js";
+import { Sprite, ramp, text, textWidth, FONT_H } from "./sprite.js";
 import { rampFor, MATERIAL_RAMP, PALETTE } from "./palette.js";
 import { TILES, TILE_VARIANTS, fillTiles } from "./tiles.js";
 import { GROUNDS, FRONTS, ROOF_SHAPES, ROOF_PARTS, PROPS, PLACE, CARE, CARE_LOOKS, door, sign, BAY, FLOOR, GROUND, EDGE, BAND, DOOR_W, DOOR_H, facadeWidth } from "./building.js";
@@ -54,12 +54,13 @@ export const residentSprite = (look, pose = "stand", o = {}) => {
 };
 
 // ---- a whole building ----------------------------------------------------------------------------------------------------------
-// b: { name, look: { accent, material, roofShape, ground, front, roof, props }, floors, width, careStep, windows: [{ floor, bay, interior, state }], door: { lit } | null }
+// b: { name, look: { accent, material, roofShape, ground, front, roof, roofs, props }, floors, width, careStep, windows: [{ floor, bay, interior, state }], door: { lit } | null }
 // The sprite's anchors list where each window, door and part was drawn, for the scene to pick by later.
 export function building(b) {
   const look = b.look || {}, A = rampFor(look.accent || "#4170a8"), floors = Math.max(1, b.floors || 1), bays = Math.max(1, b.width || 2), W = facadeWidth(bays);
   const shape = sprite("roofShape", look.roofShape || "flat", { w: W }), top = sprite("roof", look.roof || "flat-roof"), ground = sprite("ground", look.ground || "lobby", { w: W, accent: A });
-  const bodyH = floors * FLOOR + BAND, x0 = Math.ceil((shape.w - W) / 2) + 1, yShape = top.h - 1, yBody = yShape + shape.h - 1, yGround = yBody + bodyH;
+  const more = (look.roofs || []).slice(1).map(id => sprite("roof", id)), roofH = Math.max(top.h, ...more.map(p => p.h));   // the tallest roof part sets the room above
+  const bodyH = floors * FLOOR + BAND, x0 = Math.ceil((shape.w - W) / 2) + 1, yShape = roofH - 1, yBody = yShape + shape.h - 1, yGround = yBody + bodyH;
   const s = new Sprite(Math.max(W, shape.w) + 3, yGround + GROUND + 1), anchors = [];
   const mat = MATERIAL_RAMP[look.material] || "plaster", M = ramp(mat);
   // the walls: tiles of its material, a plinth, the edges lit on the left and in shadow on the right
@@ -69,9 +70,10 @@ export function building(b) {
   // the cornice under the roof and the band over the ground floor, in its accent
   s.hline(x0, yBody, W, ramp(A)[0]); s.hline(x0, yBody + 1, W, ramp(A)[1]); s.hline(x0, yBody + 2, W, "ink");
   s.box(x0, yGround - BAND + 1, W, BAND - 1, A); s.hline(x0, yGround, W, "ink");
-  // windows: one per occupied bay, the most recently touched note's state when a bay holds several
-  const rank = st => STATES.indexOf(st), cell = new Map();
-  for (const w of b.windows || []) { const k = `${w.floor}|${w.bay}`, have = cell.get(k); if (!have || rank(w.state) < rank(have.state)) cell.set(k, w); }
+  // windows: one per occupied bay, the most recently touched note's state when a bay holds several (then a small plate
+  // on its sill says how many, and its anchor lists them all)
+  const rank = st => STATES.indexOf(st), cell = new Map(), held = new Map();
+  for (const w of b.windows || []) { const k = `${w.floor}|${w.bay}`, have = cell.get(k); if (!have || rank(w.state) < rank(have.state)) cell.set(k, w); if (!held.has(k)) held.set(k, []); held.get(k).push(w.id); }
   const winAt = (f, i) => ({ x: x0 + EDGE + i * BAY + Math.floor((BAY - WIN_W) / 2), y: yBody + 3 + (floors - 1 - f) * FLOOR + 1 });
   const care = CARE_LOOKS[Math.max(0, Math.min(CARE_LOOKS.length - 1, b.careStep == null ? 2 : b.careStep))];
   const occupied = [...cell.values()].sort((p, q) => p.floor - q.floor || p.bay - q.bay);
@@ -79,7 +81,9 @@ export function building(b) {
   for (const w of occupied) {
     const { x, y } = winAt(w.floor, w.bay);
     s.blit(w === boarded ? sprite("care", "boarded-window") : sprite("interior", w.interior, { state: w.state, accent: A }), x - (w === boarded ? 1 : 0), y);
-    anchors.push({ kind: "window", id: w.id, x, y, w: WIN_W, h: WIN_H });
+    const ids = held.get(`${w.floor}|${w.bay}`);
+    if (ids.length > 1) s.blit(countPlate(ids.length), x + WIN_W - countPlate(ids.length).w + 1, y + WIN_H - FONT_H - 2);
+    anchors.push({ kind: "window", id: w.id, ids, x, y, w: WIN_W, h: WIN_H });
   }
   // care details, placed by rule so the same building always looks the same
   const sp = name => sprite("care", name, { accent: A });
@@ -124,12 +128,22 @@ export function building(b) {
   });
   // the roof and what stands on it
   s.blit(shape, Math.floor((s.w - 3 - shape.w) / 2) + 1, yShape);
-  s.blit(top, x0 + W - top.w - Math.max(2, Math.floor(W / 6)), 0);
+  const topX = x0 + W - top.w - Math.max(2, Math.floor(W / 6));
+  s.blit(top, topX, roofH - top.h);
+  // a second roof part at the other end, when the roof has room for both (a dish beside the units)
+  for (const p of more) { const px = x0 + Math.max(2, Math.floor(W / 6)) + p.w + 2 <= topX ? x0 + Math.max(2, Math.floor(W / 6)) : x0 + 2; if (px + p.w + 1 <= topX) { s.blit(p, px, roofH - p.h); anchors.push({ kind: "roof", x: px, y: roofH - p.h, w: p.w, h: p.h }); } }
   if (care.includes("bird-nest")) s.blit(sp("bird-nest"), x0 + 3, yBody - 4);              // on the cornice, after the roof so it shows
   // the outline on the shadow side: the right edge and the foot of the building
   s.vline(x0 + W, yBody, bodyH + GROUND, "ink"); s.hline(x0, yGround + GROUND, W + 1, "ink");
   s.anchors = anchors;
   return s;
+}
+
+// a bay's note count: chalk digits on an ink plate, one pixel of air round them (up to 99; more reads 99)
+export function countPlate(n) {
+  const t = String(Math.min(99, n)), key = "count|" + t;
+  if (!cache.has(key)) { const p = new Sprite(textWidth(t) + 2, FONT_H + 2).rect(0, 0, textWidth(t) + 2, FONT_H + 2, "ink"); text(p, t, 1, 1, "chalk"); cache.set(key, p); }
+  return cache.get(key);
 }
 
 // ---- the catalogue: everything the kit draws, for the sheet and its test ----------------------------------------------------------

@@ -6,11 +6,10 @@
 // Pictures differ between Windows and Linux (fonts), so each keeps its own set. The data is written here and the
 // clock is fixed, so a difference means the screen changed.
 const fs = require("fs"), path = require("path");
-const { openPage, sleep, checks, finish } = require("./kit");
+const { openPage, sleep, checks, finish, shotMatches } = require("./kit");
 const env = require("./env");
 
 const approve = process.argv.includes("--approve");
-const HOME = path.join(__dirname, "shots"), SET = path.join(HOME, process.platform), ACTUAL = path.join(HOME, "actual");
 const SIZES = [[390, 844], [1366, 900]], SCREENS = ["today", "work", "past"];
 const ALLOWED = 0.001;   // share of pixels that may differ (edge smoothing)
 
@@ -44,18 +43,9 @@ const FILES = [
         check(await ev(`document.querySelectorAll(".vg-hq-main .vg-hq-item").length > 0`), `${name}: the screen has nothing on it`);
         check(await ev(`[...document.querySelectorAll(".vg-hq-front > .vg-hq-column")].every(c => c.childElementCount > 0)`), `${name}: an empty column`);
         const shot = await tab.send("Page.captureScreenshot", { format: "png" });
-        const got = shot.data || shot.result.data, file = path.join(SET, name);
-        if (approve) { fs.mkdirSync(SET, { recursive: true }); fs.writeFileSync(file, Buffer.from(got, "base64")); continue; }
-        const keep = () => { fs.mkdirSync(ACTUAL, { recursive: true }); fs.writeFileSync(path.join(ACTUAL, name), Buffer.from(got, "base64")); };
-        if (!fs.existsSync(file)) { keep(); missing.push(name); continue; }
-        const share = await ev(`(async () => {
-          const read = async b64 => { const img = new Image(); img.src = "data:image/png;base64," + b64; await img.decode(); const c = new OffscreenCanvas(img.width, img.height), g = c.getContext("2d"); g.drawImage(img, 0, 0); return g.getImageData(0, 0, img.width, img.height); };
-          const a = await read(${JSON.stringify(fs.readFileSync(file).toString("base64"))}), b = await read(${JSON.stringify(got)});
-          if (a.width !== b.width || a.height !== b.height) return 1;
-          let n = 0; for (let i = 0; i < a.data.length; i += 4) if (Math.abs(a.data[i] - b.data[i]) > 24 || Math.abs(a.data[i + 1] - b.data[i + 1]) > 24 || Math.abs(a.data[i + 2] - b.data[i + 2]) > 24) n++;
-          return n / (a.width * a.height);
-        })()`);
-        if (share > ALLOWED) { keep(); fails.push(`${name}: ${(share * 100).toFixed(2)}% of the picture changed. Look at tests/shots/actual/${name}; if it is wanted: node tests/test_hq_shots.js --approve`); }
+        const got = shot.data || shot.result.data, r = await shotMatches(tab, name, got, { approve, allowed: ALLOWED });
+        if (r.status === "missing") missing.push(name);
+        if (r.status === "changed") fails.push(`${name}: ${(r.share * 100).toFixed(2)}% of the picture changed. Look at tests/shots/actual/${name}; if it is wanted: node tests/test_hq_shots.js --approve`);
       }
     }
     if (missing.length) {

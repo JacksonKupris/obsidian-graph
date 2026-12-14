@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // The views that are only the graphs library's (City, Atom and the rest) follow the host's 2D/3D switch: 2D is a flat
 // picture seen from straight above, 3D is tilted, the choice is kept when the view is opened again, and the view's own
-// Tilt or Flat button moves the switch. A library view added later is checked without being named here.
+// Tilt or Flat button moves the switch. A library view added later is checked without being named here; a flat one
+// (flat: true, the courtyard: a pixel picture with no 3D) has no switch to follow.
 //   node tests/test_library_flat.js [--vault <dir>] [--mobile]        exit 0 = pass
 const { openPage, steady, checks, finish } = require("./kit"), env = require("./env");
 const { fails, that } = checks();
@@ -16,7 +17,7 @@ const { fails, that } = checks();
     const click = async d => { await tab.ev(`document.querySelector('[data-dim="${d}"]').click()`); await rest(); };
     const seen = async v => JSON.parse(await tab.ev(`(() => { const h = ${H(v)}; return JSON.stringify({ tilted: h.tilt(), pitch: h.turn().pitch,
       pressed: (document.querySelector('[data-dim][aria-pressed="true"]') || { dataset: {} }).dataset.dim }); })()`));
-    const views = JSON.parse(await tab.ev(`JSON.stringify(${D}.views().filter(v => { const d = ${D}.scenes()[v] || {}; return d.lib && !d.hidden; }))`));
+    const views = JSON.parse(await tab.ev(`JSON.stringify(${D}.views().filter(v => { const d = ${D}.scenes()[v] || {}; return d.lib && !d.hidden && !d.flat; }))`));
     that("library views to check", views.length >= 8, views.join(" "));
     for (const v of views) {
       await open(v); await click("3d");

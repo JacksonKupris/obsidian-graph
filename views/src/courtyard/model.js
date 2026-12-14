@@ -45,7 +45,7 @@ export const PARTS = [
 ];
 // What a building with no matching words gets, slot by slot
 export const OFFICE = { ground: "lobby", front: null, roof: "flat-roof", props: ["potted-plant"] };
-export const PROPS_MAX = 2;
+export const PROPS_MAX = 2, ROOFS_MAX = 2;   // a building shows up to two props and two roof parts (a dish beside the units)
 const SLOTS = ["ground", "front", "roof", "props"];
 export const MATERIALS = ["brick", "plaster", "concrete", "timber"];
 export const ROOF_SHAPES = ["flat", "gable", "sawtooth", "mansard"];
@@ -81,7 +81,13 @@ export const FEATURES = ["bench", "tree", "fountain", "stall", "notice-board", "
 export const LOOKS = { hair: ["short", "long", "curly", "bun", "cap", "bald"], coat: ["jacket", "hoodie", "coat", "vest", "overalls", "sweater"], colour: ["#c0504d", "#4f81bd", "#9bbb59", "#8064a2", "#4bacc6", "#f79646", "#7f6000", "#2c4d75"] };
 
 export const CARE_STEPS = 5;
-export const MAX_FLOORS = 8, MIN_WIDTH = 2, MAX_WIDTH = 6;
+// A building's size is a step from its note count (1 to MAX_SIZE, the biggest system reaching the top). It grows up to
+// MAX_FLOORS floors, then wider: each step past that is one more bay, so a big system is a long block, not a thin tower.
+// It is never much taller than wide (at most one floor more than its bays, TALLER). The same rule at every vault size.
+export const MAX_SIZE = 8, MAX_FLOORS = 5, MIN_WIDTH = 2, MAX_WIDTH = 9, TALLER = 1;
+// The bays one yard's buildings share across the picture (each building also takes about one bay of walls and the gap to the
+// next); an archway to another yard takes ARCH_BAYS. Past it the widest buildings narrow first, never below MIN_WIDTH.
+export const YARD_BAYS = 25, ARCH_BAYS = 2;
 export const YARD_MAX = 8;        // buildings around one yard; more open another
 export const REQUESTS_MAX = 3;    // speech bubbles at once
 export const ANNEX_MIN = 5;       // notes a top folder outside every system needs for a building of its own
@@ -109,10 +115,15 @@ export function accentOf(name) {
   return "#" + [f(0), f(8), f(4)].map(v => v.toString(16).padStart(2, "0")).join("");
 }
 
-// Floors for a note count: the first `unit` notes give one floor, the next 2 x unit a second, and so on, up to MAX_FLOORS.
+// A size for a note count: the first `unit` notes give size 1, the next 2 x unit size 2, and so on, up to MAX_SIZE.
 // unit grows with the biggest system, so the biggest building reaches the top floor in a 50-note vault and a 5,000-note one.
-export const floorUnit = most => Math.max(1, Math.ceil(most / (MAX_FLOORS * (MAX_FLOORS + 1) / 2)));
-export function floorsFor(count, unit) { let f = 1; while (f < MAX_FLOORS && unit * f * (f + 1) / 2 < count) f++; return f; }
+export const floorUnit = most => Math.max(1, Math.ceil(most / (MAX_SIZE * (MAX_SIZE + 1) / 2)));
+export function sizeFor(count, unit) { let f = 1; while (f < MAX_SIZE && unit * f * (f + 1) / 2 < count) f++; return f; }
+// floors and bays for a size and the number of kinds of note it holds
+export function shapeFor(size, kinds) {
+  const floors = Math.min(size, MAX_FLOORS);
+  return { floors, width: clamp(Math.max(kinds, floors - TALLER, MIN_WIDTH) + Math.max(0, size - MAX_FLOORS), MIN_WIDTH, MAX_WIDTH) };
+}
 export const ageState = age => AGES.find(a => (age || 0) <= a.days).state;
 // (a hair of slack, so an average that lands on a step by arithmetic, 4/5 as 0.7999..., is on it)
 export const careStep = care => Math.min(CARE_STEPS - 1, Math.floor(care * CARE_STEPS + 1e-9));
@@ -164,7 +175,8 @@ function lookOf(b, missing) {
     const known = given.filter(id => PARTS.some(p => p.id === id));
     given.filter(id => !PARTS.some(p => p.id === id)).forEach(id => missing.add(`part:${id}`));
     const slot = s => known.filter(id => PARTS.find(p => p.id === id).slot === s);
-    return { accent, material, roofShape, from: "rules", words: [], ground: slot("ground")[0] || OFFICE.ground, front: slot("front")[0] || OFFICE.front, roof: slot("roof")[0] || OFFICE.roof, props: slot("props").slice(0, PROPS_MAX).length ? slot("props").slice(0, PROPS_MAX) : OFFICE.props.slice() };
+    const roofs = slot("roof").slice(0, ROOFS_MAX).length ? slot("roof").slice(0, ROOFS_MAX) : [OFFICE.roof];
+    return { accent, material, roofShape, from: "rules", words: [], ground: slot("ground")[0] || OFFICE.ground, front: slot("front")[0] || OFFICE.front, roof: roofs[0], roofs, props: slot("props").slice(0, PROPS_MAX).length ? slot("props").slice(0, PROPS_MAX) : OFFICE.props.slice() };
   }
   const bag = new Set(b.words.map(single).concat(b.words));
   const score = p => p.tags.reduce((s, t) => s + (bag.has(t) || bag.has(single(t)) ? 1 : 0), 0);
@@ -172,11 +184,12 @@ function lookOf(b, missing) {
   const out = { accent, material, roofShape, words: [...bag].slice(0, 12) };
   let matched = 0;
   for (const s of SLOTS) { const r = ranked(s); if (r.length) matched++;
-    out[s] = s === "props" ? (r.length ? r.slice(0, PROPS_MAX) : OFFICE.props.slice()) : (r[0] || OFFICE[s]); }
+    out[s] = s === "props" ? (r.length ? r.slice(0, PROPS_MAX) : OFFICE.props.slice()) : (r[0] || OFFICE[s]);
+    if (s === "roof") out.roofs = r.length ? r.slice(0, ROOFS_MAX) : [OFFICE.roof]; }
   out.from = matched ? "words" : "office";
   return out;
 }
-export const partsOf = look => [look.ground, look.front, look.roof, ...look.props].filter(Boolean);
+export const partsOf = look => [look.ground, look.front, ...(look.roofs || [look.roof]), ...look.props].filter(Boolean);
 
 // ---- the model -----------------------------------------------------------------------------------------------------------
 export function courtyardModel({ data, rules = {}, host = {} } = {}) {
@@ -235,11 +248,9 @@ export function courtyardModel({ data, rules = {}, host = {} } = {}) {
       const interior = interiors[type] || kinds.map(k => interiors[k.toLowerCase()] || interiors[single(k.toLowerCase())]).find(Boolean) || INTERIOR_DEFAULT;
       return { id: n.id, name: n.name, group, type, kind: kinds[0] || null, interior, age: n.age || 0, state: ageState(n.age) };
     }).sort((x, y) => (x.group === y.group ? 0 : !x.group ? -1 : !y.group ? 1 : x.group.localeCompare(y.group)) || x.name.localeCompare(y.name));
-    b.floors = floorsFor(list.length, unit);
-    b.width = clamp(new Set(list.map(w => w.kind)).size, MIN_WIDTH, MAX_WIDTH);
-    const perFloor = Math.max(1, Math.ceil(list.length / b.floors));
-    list.forEach((w, i) => { w.floor = Math.floor(i / perFloor); w.bay = Math.floor((i % perFloor) * b.width / perFloor); });
-    b.windows = list;
+    b.size = sizeFor(list.length, unit);
+    Object.assign(b, shapeFor(b.size, new Set(list.map(w => w.kind)).size));
+    b.windows = list;   // floor and bay: placeWindows, once the yard has settled the building's width
     // the words its look is matched on: its name, its tags, and the technology tags and kinds its notes carry most
     const tally = new Map(), bump = k => tally.set(k, (tally.get(k) || 0) + 1);
     b.notes.forEach(n => { (n.tags || []).filter(t => /^technology\//.test(t)).forEach(t => words(t.slice(11)).forEach(bump)); kindsOf(n).forEach(k => words(k).forEach(bump)); });
@@ -317,6 +328,7 @@ export function courtyardModel({ data, rules = {}, host = {} } = {}) {
   }
 
   const yards = layout(buildings, pathCount);
+  buildings.forEach(placeWindows);
   const notes = buildings.reduce((s, b) => s + b.notes.filter(n => !n.moc).length, 0);
   const care = notes ? buildings.reduce((s, b) => s + b.care * b.notes.filter(n => !n.moc).length, 0) / notes : 0;
   const lit = buildings.reduce((s, b) => s + b.windows.filter(w => w.state === "week" || w.state === "month").length, 0);
@@ -327,6 +339,21 @@ export function courtyardModel({ data, rules = {}, host = {} } = {}) {
     stat: `${plural(buildings.length, "building")} · ${lit} lit windows · ${litter.length} litter · care ${Math.round(care * 100)}%`,
   };
   return out;
+}
+
+// Windows in reading order, filling the floors from the ground up; when there are more notes than bays, a bay holds
+// several (the scene shows how many). Bays on a floor are shared out evenly, so no bay is left empty while another holds two more.
+function placeWindows(b) {
+  const list = b.windows, perFloor = Math.max(1, Math.ceil(list.length / b.floors));
+  list.forEach((w, i) => { w.floor = Math.floor(i / perFloor); const on = Math.min(perFloor, list.length - w.floor * perFloor); w.bay = Math.floor((i % perFloor) * b.width / on); });
+}
+// A yard's buildings share YARD_BAYS (less ARCH_BAYS for each archway): past it the widest narrows by a bay, until it fits
+// or every building is at its least. A narrowed building loses floors by the same rule as shapeFor (never more than TALLER
+// floors over its bays), so a crowded yard has lower blocks, not towers.
+export function fitYard(list, arches = 0) {
+  const room = YARD_BAYS - arches * ARCH_BAYS, used = () => list.reduce((s, b) => s + b.width + 1, 0);
+  while (used() > room) { const wide = list.filter(b => b.width > MIN_WIDTH).sort((a, b) => b.width - a.width || a.id.localeCompare(b.id))[0]; if (!wide) break; wide.width--; }
+  for (const b of list) b.floors = Math.min(b.floors, b.width + TALLER);
 }
 
 // ---- layout: which yard each building stands around, and where ----------------------------------------------------------
@@ -358,7 +385,9 @@ function layout(buildings, pathCount) {
   } else groups = n ? [buildings.slice()] : [];
   const size = b => b.windows.length;
   let ox = 0;
-  return groups.sort((a, b) => b.length - a.length || a[0].id.localeCompare(b[0].id)).map((g, yi) => {
+  groups.sort((a, b) => b.length - a.length || a[0].id.localeCompare(b[0].id));
+  groups.forEach((g, yi) => fitYard(g, (yi > 0 ? 1 : 0) + (yi < groups.length - 1 ? 1 : 0)));
+  return groups.map((g, yi) => {
     const list = g.slice().sort((a, b) => size(b) - size(a) || a.id.localeCompare(b.id));
     const backN = list.length <= 2 ? list.length : Math.ceil(list.length / 3), back = list.slice(0, backN), sides = [[], []];
     list.slice(backN).forEach((b, i) => sides[i % 2].push(b));

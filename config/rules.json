@@ -451,7 +451,7 @@
       "Kiosk Server": ["server-lights", "satellite-dish", "cables"],
       "Dispatch Console": ["radio-mast", "wall-map", "screens"],
       "Odoo & Inventory": ["loading-bay", "crates", "forklift"],
-      "Infrastructure & AWS": ["rooftop-units", "cables", "server-lights"],
+      "Infrastructure & AWS": ["rooftop-units", "satellite-dish", "cables", "server-lights"],
       "Communications": ["mailbox-wall", "antenna"],
       "Reporting": ["chart-posters", "clock"],
       "Security": ["gate-keypad", "camera"],

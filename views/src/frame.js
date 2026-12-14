@@ -4,8 +4,11 @@
 //   stat(text)                          one line, top left
 //   controls({ at, lines, buttons })    the next step. at "bottom" (default) or "centre" (an empty state);
 //                                       lines [text...] first is the main one; buttons [{ label, title, run, off }]
-//   explain({ legend, plain, about, insights })  what the colours mean (legend [{color, text}], always shown under the stat line) and a card behind
-//                                       an Insights button: about (how the notes relate to the formula), insights [{ text, label, run, extra: [{ label, title, run }] }]
+//   explain({ legend, plain, about, insights, line })  what the colours mean (legend [{color, text, shape}], always shown under the stat line) and a card behind
+//                                       an Insights button: about (how the notes relate to the formula), insights [{ text, label, run, extra: [{ label, title, run }] }];
+//                                       line: what the picture shows, in one sentence, between the stat line and the legend
+//   list({ title, rows: [{ text, label, title, run }] })  a card listing several things (a press on a spot that holds many), each
+//                                       with its button and a Close; list(null) closes it
 //   card(open)                          open or close that card
 //   chip(text, clear)                   a filter in force, with its way out; chip(null) takes it away
 //   labels([{ text, at, color, dy, run, title, strong }])   names pinned to points of the scene, first wins a clash
@@ -30,6 +33,8 @@ export function makeFrame(el, t) {
   headEl.className = "vgv-head";
   const statEl = make("div", { color: t.muted, textShadow: halo }, headEl);
   statEl.className = "vgv-stat";
+  const lineEl = make("div", { color: t.fg, textShadow: halo, fontSize: "12px", lineHeight: "1.35", display: "none" }, headEl);
+  lineEl.className = "vgv-line";
   const legendEl = make("div", { display: "flex", flexWrap: "wrap", gap: "2px 12px", fontSize: "11px", color: t.muted, textShadow: halo }, headEl);
   legendEl.className = "vgv-legend";
   const cardEl = make("div", { position: "absolute", left: "10px", right: "10px", margin: "0 auto", maxWidth: "640px", boxSizing: "border-box", bottom: "112px", maxHeight: "55%", overflowY: "auto", display: "none", flexDirection: "column", gap: "8px", padding: "10px 12px", borderRadius: "10px", background: t.bg, border: `1px solid ${t.muted}`, pointerEvents: "auto", userSelect: "text" });
@@ -76,7 +81,7 @@ export function makeFrame(el, t) {
   // so a point projected onto the canvas is moved by this before it is drawn here
   const origin = stage => { const c = stage.canvas.getBoundingClientRect(), o = root.getBoundingClientRect(); return { x: c.left - o.left, y: c.top - o.top }; };
   let held = null;
-  let pinned = [], info = null, cardOpen = false, lastControls = {}, markText = null;
+  let pinned = [], info = null, cardOpen = false, lastControls = {}, markText = null, picked = null;
   // the host's marked notes: a ring on each and one legend item (see rings, mark)
   const ringEls = [];
   let marked = [], listOpen = false;   // every marked note the view shows, the most wrong first
@@ -94,7 +99,14 @@ export function makeFrame(el, t) {
   const cardButton = (row, b) => button(row, b, { minHeight: TAP + "px", padding: "4px 10px", fontWeight: "500" });
   const drawCard = () => {
     const insights = !!info && cardOpen;
-    cardEl.style.display = listOpen || insights ? "flex" : "none"; cardEl.replaceChildren();
+    cardEl.style.display = picked || listOpen || insights ? "flex" : "none"; cardEl.replaceChildren();
+    if (picked) {
+      const head = make("div", { display: "flex", gap: "8px", alignItems: "center", justifyContent: "space-between" }, cardEl);
+      make("div", { color: t.fg, fontWeight: "600", lineHeight: "1.35" }, head).textContent = picked.title || "";
+      cardButton(head, { label: "Close", title: "Close the list", run: () => { picked = null; drawCard(); } });
+      for (const r of picked.rows || []) cardButton(cardRow(r.text), { label: r.label || "Open", title: r.title || (r.label || "Open") + " " + r.text, run: r.run });
+      return;
+    }
     if (listOpen) {
       for (const m of marked) cardButton(cardRow(m.n > 1 ? `${m.name} · ${m.n} things` : m.name), { label: "Open", title: "Open " + m.name, run: m.open });
       return;
@@ -112,12 +124,15 @@ export function makeFrame(el, t) {
     stat(text) { statEl.textContent = text || ""; },
     explain(next) {
       info = next || null; legendEl.replaceChildren();
-      for (const l of (info && info.legend) || []) { const it = make("span", { display: "inline-flex", alignItems: "center", gap: "5px" }, legendEl); make("i", { width: "9px", height: "9px", borderRadius: "50%", background: l.color, display: "inline-block", flex: "none" }, it); make("span", {}, it).textContent = l.text; }
+      for (const l of (info && info.legend) || []) { const it = make("span", { display: "inline-flex", alignItems: "center", gap: "5px" }, legendEl); make("i", { width: "9px", height: "9px", borderRadius: l.shape === "square" ? "1px" : "50%", background: l.color, display: "inline-block", flex: "none" }, it); make("span", {}, it).textContent = l.text; }
+      lineEl.textContent = (info && info.line) || ""; lineEl.style.display = info && info.line ? "" : "none";
       if (!info) cardOpen = false;
       markLegend(); fold(true); drawCard(); this.controls(lastControls);
     },
     // open or close the insights card (a view that has just produced rows shows them)
-    card(open) { cardOpen = !!open && !!info; if (cardOpen) listOpen = false; drawCard(); this.controls(lastControls); },
+    card(open) { cardOpen = !!open && !!info; if (cardOpen) { listOpen = false; picked = null; } drawCard(); this.controls(lastControls); },
+    list(spec) { picked = spec || null; if (picked) { cardOpen = false; listOpen = false; } drawCard(); this.controls(lastControls); },
+    listing: () => !!picked,
     // text: what a ring means (null takes the legend item away); the rings themselves are placed by rings()
     mark(text) { markText = text || null; markLegend(); },
     // items [{ id, name, at, r, seen, n, open }] (seen: the points that say whether the note is in view, when `at` alone doesn't: any one in the open will do): a ring round a point (two rings when n > 1), kept where the point is now. More than

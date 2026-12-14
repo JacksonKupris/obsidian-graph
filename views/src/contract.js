@@ -56,6 +56,13 @@ const BODY_TYPES = ["star", "planet", "binary", "blackhole", "repulsor"];
 // What one view needs on top of check(data). Same rule: a list of problems, never a throw.
 export function checkInputs(view, data, inputs) {
   const out = [], inp = inputs || {};
+  if (view === "courtyard") {
+    // the courtyard is drawn from its model (courtyard/model.js), which the host makes with its own rules
+    const m = inp.model;
+    if (typeOf(m) !== "object") return [`inputs.model should be object (courtyardModel's answer), is ${typeOf(m)}`];
+    for (const k of ["buildings", "yards", "litter", "features", "paths", "board"]) if (typeOf(m[k]) !== "array") out.push(`inputs.model.${k} should be array, is ${typeOf(m[k])}`);
+    if (!out.length && m.buildings.length && !m.yards.length) out.push("inputs.model has buildings but no yards");
+  }
   if (view === "genome") {
     const s = data && data.strand;
     if (typeOf(s) !== "object") return [`data.strand should be object, is ${typeOf(s)}`];
