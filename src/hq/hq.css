@@ -363,6 +363,15 @@
 .vg-hq.is-narrow .vg-hq-cards { grid-template-columns: minmax(0, 1fr); }
 /* a phone: what is left to do comes before what happened */
 @media (prefers-reduced-motion: reduce) { .vg-hq-flyer { display: none; } }
+/* motion (render in 70-frame.js adds these for a moment): a finished row fades and folds away, a new row eases in, a new
+   screen or panel fades in. Short and quiet, from the tokens; none at all under reduce motion */
+@keyframes vg-hq-leave { to { opacity: 0; height: 0; min-height: 0; padding-top: 0; padding-bottom: 0; border-bottom-width: 0; } }
+@keyframes vg-hq-enter { from { opacity: 0; transform: translateY(var(--ds-space-2)); } }
+@keyframes vg-hq-fade { from { opacity: 0; } }
+.vg-hq .vg-hq-item.is-leaving { box-sizing: border-box; height: var(--hq-leave-h); overflow: hidden; pointer-events: none; animation: vg-hq-leave var(--ds-base) var(--ds-ease) forwards; }
+.vg-hq .vg-hq-item.is-entering { animation: vg-hq-enter var(--ds-base) var(--ds-ease); }
+.vg-hq .vg-hq-page.is-switching, .vg-hq .vg-hq-panel.is-switching { animation: vg-hq-fade var(--ds-base) var(--ds-ease); }
+@media (prefers-reduced-motion: reduce) { .vg-hq .vg-hq-item.is-leaving, .vg-hq .vg-hq-item.is-entering, .vg-hq .vg-hq-page.is-switching, .vg-hq .vg-hq-panel.is-switching { animation: none; } }
 .vg-hq.is-mobile summary { min-height: 40px; }
 .vg-hq.is-front:not(.is-narrow) .vg-hq-also .vg-hq-chip { order: 10; flex-basis: 100%; padding-left: var(--ds-space-7); }
 /* the top bar, the search box and the page share their left edge */

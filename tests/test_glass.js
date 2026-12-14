@@ -38,7 +38,7 @@ const env = require("./env");
     // one menu: picking Glass light is the look of HQ and, through the plugin, all of Obsidian; there is no separate switch
     const on = await ev(`(async () => { window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: {}, layout: "front", paper: "night", onPaper: p => { window.__paper = p; }, appTheme: { themes: () => ["Flexoki"], current: () => "Flexoki", choose: () => {} } });
       await new Promise(r => setTimeout(r, 200)); document.querySelector(".vg-hq-custom summary").click(); await new Promise(r => setTimeout(r, 100));
-      const s = document.querySelector("[data-palette]"); s.value = "glass"; s.onchange(); return window.__paper === "glass" && document.querySelector(".vg-hq").dataset.paper === "glass" && !document.querySelector('[data-key="appwide"]'); })()`);
+      const s = document.querySelector("[data-palette]"); s.value = "glass"; s.dispatchEvent(new Event("change", { bubbles: true })); return window.__paper === "glass" && document.querySelector(".vg-hq").dataset.paper === "glass" && !document.querySelector('[data-key="appwide"]'); })()`);
     check(on, "picking Glass in the Theme menu didn't make it the look");
   } catch (e) { check(false, e.message); }
   await tab.close();

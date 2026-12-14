@@ -25,7 +25,7 @@
     const box = fold("custom", "Customise", [...(cur === "today" ? [labelled(picker("Layout", LAYOUTS, layout, setLayout))] : []), labelled(colour), edit, ...worldSwitches()]);
     box.classList.add("vg-hq-custom");
     // a menu you have tabbed or clicked away from closes
-    box.addEventListener("focusout", e => { if (e.relatedTarget && !box.contains(e.relatedTarget)) { box.open = false; folds.delete("custom"); } });
+    on(box, "focusout", (e, box) => { if (e.relatedTarget && !box.contains(e.relatedTarget)) { box.open = false; folds.delete("custom"); } });
     return box;
   }
   function setColour(k) {
@@ -82,6 +82,8 @@
       if (stop.length) list.append(node(`<li class="is-note">${custom ? "Save is off until every line has a tick." : "Save is off until every colour you changed is easy to read."}</li>`));
       save.disabled = stop.length > 0;
     };
+    // pointing away from an idea (anywhere else in the dialog) or leaving it by keyboard shows the colours being edited again
+    let trying = false; const back = () => { if (trying) { trying = false; show(cols); } };
     // six named sets; pointing at one shows it on HQ, picking one fills the colours (Glass keeps its glow and backdrop)
     const ideas = () => sets.replaceChildren(...[true, true, true, false, false, false].map((dark, n) => {
       const set = VGShared.suggestPalette(Math.floor(Math.random() * 4294967296), dark, baseHue === null ? undefined : baseHue), full = [...set, ...cols.slice(8)];
@@ -89,9 +91,8 @@
       b.dataset.colourIdea = ""; b.setAttribute("aria-label", setName(set));
       const dots = node('<span class="vg-hq-ideadots"></span>'); for (const i of [0, 1, 3, 7]) { const s = node("<i></i>"); s.style.setProperty("--c", set[i]); dots.append(s); }
       b.append(dots, node(`<small>${esc(setName(set))}</small>`));
-      b.addEventListener("mouseenter", () => show(full)); b.addEventListener("focus", () => show(full));
-      b.addEventListener("mouseleave", () => show(cols)); b.addEventListener("blur", () => show(cols));
-      return b;
+      const point = e => { e.stopPropagation(); trying = true; show(full); };
+      return on(on(on(b, "mouseover", point), "focusin", point), "focusout", back);
     }));
     const suggest = () => { cols = [...VGShared.suggestPalette(Math.floor(Math.random() * 4294967296), isDark(), baseHue === null ? undefined : baseHue), ...cols.slice(8)]; fill(); preview(); ideas(); };
     body.querySelector(".vg-hq-ideatools").prepend(tool("Suggest colours", "colourSuggest", suggest));
@@ -104,7 +105,8 @@
     const d = openDialog("Edit colours", [body, footer(reset, tool("Cancel", "colourCancel", () => d.close()), save)], body.querySelector("input"));
     d.box.classList.add("vg-hq-colours"); for (const [k, v] of keep) d.box.style.setProperty(k, v);
     d.box.onclosed = () => { if (!saved) applyPalette(); };
-    body.addEventListener("input", e => {
+    on(body, "mouseover", back);
+    on(body, "input", e => {
       if (e.target.dataset.colourBase != null) { baseHue = VGShared.hueOfHex(e.target.value); return suggest(); }
       const i = e.target.dataset.colour; if (i == null) return;
       cols = cols.map((c, j) => (j === +i ? e.target.value.toLowerCase() : c)); preview();

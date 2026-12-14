@@ -16,8 +16,10 @@
   // phone is always narrower); between that and 900 the panel lies over it
   const narrow = () => el.clientWidth > 0 && el.clientWidth <= (!opts.mobile ? 640 : 900);
   const snug = () => !narrow() && el.clientWidth > 0 && el.clientWidth <= 1130;
-  const byKey = key => (key ? [...el.querySelectorAll("[data-key]")].find(x => x.dataset.key === key) : null);
-  // the screen is redrawn whole: whatever had the keyboard keeps it, or the row that took its place does
+  // a row on its way out (fadeOut) is not one you can go to
+  const byKey = key => (key ? [...el.querySelectorAll("[data-key]")].find(x => x.dataset.key === key && !x.closest(".is-leaving")) : null);
+  const rowsOf = box => [...box.querySelectorAll(".vg-hq-item:not(.is-leaving)")];
+  // whatever had the keyboard keeps it; when it has gone (a finished row), the row that took its place takes it
   function refocus(key, index = -1) {
     const same = byKey(key), shut = same && same.closest("details:not([open])");
     if (shut && !same.matches("summary")) shut.open = true;
@@ -25,27 +27,63 @@
     const lead = String(key).startsWith("lead|") && (key === "lead|main" || !same) && main.querySelector(".vg-hq-leadrow"); if (lead) return lead.focus({ preventScroll: true });
     if (same) return same.focus({ preventScroll: true });
     if (sel) return panel.querySelector("h3").focus({ preventScroll: true });
-    const rows = main.querySelectorAll(".vg-hq-item");
+    const rows = rowsOf(main);
     if (index >= 0 && rows.length) rows[Math.min(index, rows.length - 1)].focus({ preventScroll: true }); else (main.querySelector(".vg-hq-leadrow") || main).focus({ preventScroll: true });
   }
+  // ---- a redraw is built off screen, then morphed into the screen showing (idiomorph, src/vendor/idiomorph.js). An
+  // element whose data-key is still there stays the same element, so the keyboard, the scroll and the open folds stay put,
+  // and a row that comes or goes can move. idiomorph matches on ids: each data-key becomes one, per part of the frame.
+  const MORPH_ID = "vghq" + (mountVaultHQ.mounted = (mountVaultHQ.mounted || 0) + 1);
+  function stamp(tree, part) {
+    const seen = new Map();
+    tree.querySelectorAll("[data-key]").forEach(x => { const k = x.dataset.key, n = (seen.get(k) || 0) + 1; seen.set(k, n); x.id = `${MORPH_ID}-${part}-${encodeURIComponent(k)}${n > 1 ? "~" + n : ""}`; rename(x, x.id); });
+    return tree;
+  }
+  // a fold the person opened or closed since the last redraw is remembered as they left it; one the code changed is not
+  const drawnOpen = new Map();
+  const summaries = () => [nav, main, panel].flatMap(p => [...p.querySelectorAll("details > summary[data-key]")]);
+  function readFolds() { summaries().forEach(x => { const k = x.dataset.key, open = x.parentElement.open; if (drawnOpen.has(k) && drawnOpen.get(k) !== open) { if (open) folds.add(k); else folds.delete(k); } }); }
+  function noteFolds() { drawnOpen.clear(); summaries().forEach(x => drawnOpen.set(x.dataset.key, x.parentElement.open)); }
+  // ---- motion, from the tokens in hq.css: a finished row fades and folds away, a new row eases in, a new screen or panel
+  // fades in. Only for a few rows at a time on the same screen (a filter that changes the whole list just changes), and
+  // none under "reduce motion".
+  const LEAVE_MAX = 3, ENTER_MAX = 6;
+  function fadeOut(x) {
+    if (x.contains(document.activeElement)) document.activeElement.blur();
+    x.style.setProperty("--hq-leave-h", `${x.offsetHeight}px`); x.classList.add("is-leaving"); x.inert = true; x.setAttribute("aria-hidden", "true");
+    // brought back before it has gone (Undo), the redraw takes the class off and it stays
+    const gone = () => { if (x.classList.contains("is-leaving")) x.remove(); };
+    x.addEventListener("animationend", gone, { once: true }); setTimeout(gone, 700);
+  }
+  const play = (x, cls) => { if (!x) return; x.classList.add(cls); x.addEventListener("animationend", () => x.classList.remove(cls), { once: true }); };
+  // fresh: a box holding the new children of box (its children are morphed in, not the box itself)
+  function morphInto(box, fresh, part, moves) {
+    VGMorph.morph(box, [...stamp(fresh, part).childNodes], { morphStyle: "innerHTML", callbacks: {
+      beforeNodeRemoved: x => { if (!moves || x.nodeType !== 1 || !x.matches(".vg-hq-item") || !moves.leaving.has(x.dataset.key)) return true; if (!x.classList.contains("is-leaving")) fadeOut(x); return false; },
+      afterNodeAdded: x => { if (moves && x.nodeType === 1 && x.matches(".vg-hq-item") && moves.entering.has(x.dataset.key)) play(x, "is-entering"); },
+    } });
+  }
+  let drawnView = "", drawnSel = "";
   function render() {
     compute(); drawHistory();
-    const had = document.activeElement, inside = !!had && el.contains(had) && had !== search && !had.closest(".vg-hq-dialog");
-    const key = inside && had.dataset ? had.dataset.key : "", index = inside ? [...main.querySelectorAll(".vg-hq-item")].indexOf(had.closest(".vg-hq-item")) : -1, scroll = main.scrollTop;
+    const before = handlerN, had = document.activeElement, inside = !!had && el.contains(had) && had !== search && !had.closest(".vg-hq-dialog");
+    const key = inside && had.dataset ? had.dataset.key : "", index = inside ? rowsOf(main).indexOf(had.closest(".vg-hq-item")) : -1, scroll = main.scrollTop;
+    readFolds();
     el.classList.toggle("is-narrow", narrow()); el.classList.toggle("is-snug", snug()); el.dataset.screen = cur; el.dataset.layout = cur === "today" ? layout : ""; el.classList.add("is-front");
-    nav.replaceChildren(node('<div class="vg-hq-brand">Vault HQ</div>'));
+    const navNext = document.createElement("div");
+    navNext.append(node('<div class="vg-hq-brand">Vault HQ</div>'));
     SCREENS.forEach(([id, label, glyph]) => {
       const count = id === "today" ? todays().filter(inSystem).length : id === "work" ? live().length : 0;
       const b = button("", () => setScreen(id), { link: true, on: cur === id, key: `screen|${id}` });
-      b.dataset.screen = id; b.innerHTML = `${icon(glyph)}<span>${esc(label)}</span>${count ? `<small>${count}</small>` : ""}`; nav.append(b);
+      b.dataset.screen = id; b.innerHTML = `${icon(glyph)}<span>${esc(label)}</span>${count ? `<small>${count}</small>` : ""}`; navNext.append(b);
     });
-    if (api.openDaily) { const b = button("", openJournal, { link: true, key: "journal" }); b.innerHTML = `${icon("journal")}<span><i class="vg-hq-wide">Today's </i>journal</span>`; nav.append(b); }
+    if (api.openDaily) { const b = button("", openJournal, { link: true, key: "journal" }); b.innerHTML = `${icon("journal")}<span><i class="vg-hq-wide">Today's </i>journal</span>`; navNext.append(b); }
     const systems = node('<div class="vg-hq-systems"><h5>Systems</h5></div>');
     systemNames().sort().forEach(s => systems.append(button(s, () => { systemOnly = systemOnly === s ? "" : s; sel = null; folds.delete("systems"); render(); }, { link: true, on: systemOnly === s, key: `system|${s}` })));
     // across the top there is no room for a list: the systems fold away behind one word
-    if (systems.children.length > 1) nav.append(!narrow() ? fold("systems", systemOnly || "Systems", [systems]) : systems);
+    if (systems.children.length > 1) navNext.append(!narrow() ? fold("systems", systemOnly || "Systems", [systems]) : systems);
     applyPalette();
-    const page = node('<div class="vg-hq-page"></div>'); main.replaceChildren(page); SCREEN[cur](page);
+    const page = node('<div class="vg-hq-page"></div>'); SCREEN[cur](page);
     const head = page.querySelector(".vg-hq-title");
     {
       const bar = scopeBar(); if (head) head.after(bar); else page.prepend(bar);
@@ -54,35 +92,53 @@
       for (let n = bar; n && n.matches(".vg-hq-filters, .vg-hq-tools");) { const next = n.nextElementSibling; controls.append(n); n = next; }
     }
     if (head && systemOnly) { const only = node('<div class="vg-hq-only"></div>'); only.append(button(`Only ${systemOnly}  ×`, () => { systemOnly = ""; render(); }, { key: "only" })); head.after(only); }
-    const settings = customise(); if (!narrow()) nav.append(settings); else page.append(settings);
-    drawPanel(page);
+    const settings = customise(); if (!narrow()) navNext.append(settings); else page.append(settings);
+    const panelNext = document.createElement("aside"); drawPanel(panelNext);
+    // what moves: the rows that come and go on the screen already showing
+    const view = `${cur}|${cur === "today" ? layout : ""}`, still = !drawnView || stillMotion();
+    const keysIn = box => new Set([...box.querySelectorAll(".vg-hq-item")].map(x => x.dataset.key));
+    let moves = null;
+    if (!still && view === drawnView) {
+      const was = keysIn(main), now = keysIn(page);
+      const leaving = new Set([...was].filter(k => !now.has(k))), entering = new Set([...now].filter(k => !was.has(k)));
+      moves = { leaving: leaving.size <= LEAVE_MAX ? leaving : new Set(), entering: entering.size <= ENTER_MAX ? entering : new Set() };
+    }
+    morphInto(nav, navNext, "nav");
+    const pageBox = document.createElement("div"); pageBox.append(page); morphInto(main, pageBox, "main", moves);
+    panel.className = panelNext.className; if (panelNext.hasAttribute("aria-label")) panel.setAttribute("aria-label", panelNext.getAttribute("aria-label"));
+    morphInto(panel, panelNext, "panel");
+    if (!still && view !== drawnView) play(main.querySelector(".vg-hq-page"), "is-switching");
+    if (!still && sel && sel.key !== drawnSel) play(panel, "is-switching");
+    drawnView = view; drawnSel = sel ? sel.key : "";
+    noteFolds(); forgetHandlers(before);
     main.scrollTop = scroll;
     // a panel over the whole page takes the page out of the keyboard's reach
     const covers = !!sel && (narrow() || snug()); nav.inert = covers; el.querySelector(".vg-hq-col").inert = covers;
-    if (inside && (!had.isConnected || document.activeElement === document.body)) refocus(key, index);
+    if (inside && (!had.isConnected || had.closest(".is-leaving") || document.activeElement === document.body)) refocus(key, index);
   }
-  function drawPanel(page) {
-    panel.replaceChildren(); panel.className = "vg-hq-panel";
+  // the panel, drawn into box (a new one each redraw, morphed into the one showing)
+  function drawPanel(box) {
+    box.className = "vg-hq-panel";
     // an open project is drawn from what it is now, not what it was when opened
     if (sel && sel.kind === "project") { const fresh = projects().find(p => p.path === sel.path); if (fresh) sel = asItem(fresh); }
     if (!sel) {
       return;
     }
     const it = sel, [head, rest] = nameOf(it);
-    panel.setAttribute("aria-label", head);
-    panel.classList.add("is-open");
+    box.setAttribute("aria-label", head);
+    box.classList.add("is-open");
     const close = button("Close", () => select(null), { key: "close" }); close.classList.add("vg-hq-close"); close.title = "Close (Esc)";
-    panel.append(close, node(`<h3 tabindex="-1">${esc(head)}</h3>`));
-    if (rest) panel.append(node(`<p class="vg-hq-rest">${esc(rest)}</p>`));
+    box.append(close, node(`<h3 tabindex="-1">${esc(head)}</h3>`));
+    if (rest) box.append(node(`<p class="vg-hq-rest">${esc(rest)}</p>`));
     const facts = [areaOf(it), it.state, it.why, it.day && `${it.kind === "done" ? "done " : ""}${agoWords(daysAgo(it.day))}`].filter(Boolean).join(" · ");
-    if (facts) panel.append(node(`<p class="vg-hq-rest">${esc(facts)}</p>`));
-    if (it.next) panel.append(node(`<p><b>Next:</b> ${esc(it.next)}</p>`));
-    if (it.summary) panel.append(node(`<p class="vg-hq-rest">${esc(it.summary)}</p>`));
+    if (facts) box.append(node(`<p class="vg-hq-rest">${esc(facts)}</p>`));
+    if (it.next) box.append(node(`<p><b>Next:</b> ${esc(it.next)}</p>`));
+    if (it.summary) box.append(node(`<p class="vg-hq-rest">${esc(it.summary)}</p>`));
     const make = ([label, letter, go], i) => { const b = button(label, go, { primary: !i, key: `act|${label}` }); if (letter) { b.dataset.hint = letter; b.setAttribute("aria-keyshortcuts", letter); } return b; };
     const [few, others] = splitActions(it), acts = node('<div class="vg-hq-acts"></div>');
-    acts.append(...few.map(make)); panel.append(acts);
-    if (others.length) { const rest = node('<div class="vg-hq-acts"></div>'); rest.append(...others.map((a, i) => make(a, i + 1))); panel.append(fold("moreacts", "More", [rest])); }
-    if (it.path) panel.append(node(`<small class="vg-hq-src">${esc(it.path)}</small>`));
+    acts.append(...few.map(make)); box.append(acts);
+    if (others.length) { const rest = node('<div class="vg-hq-acts"></div>'); rest.append(...others.map((a, i) => make(a, i + 1))); box.append(fold("moreacts", "More", [rest])); }
+    if (it.path) box.append(node(`<small class="vg-hq-src">${esc(it.path)}</small>`));
   }
   function select(item) {
     const from = sel && sel.key;
@@ -146,14 +202,14 @@
   const openAdd = () => { adding = true; openPalette(); };
   // from the row with the keyboard, or the open one; an open panel follows
   function walk(step) {
-    const rows = [...el.querySelectorAll(".vg-hq-main .vg-hq-item, .vg-hq-panel .vg-hq-item")].filter(r => !r.closest("details:not([open])")); if (!rows.length) return;
+    const rows = [...el.querySelectorAll(".vg-hq-main .vg-hq-item:not(.is-leaving), .vg-hq-panel .vg-hq-item")].filter(r => !r.closest("details:not([open])")); if (!rows.length) return;
     let i = rows.indexOf(document.activeElement); if (i < 0 && sel) i = rows.findIndex(r => r.dataset.key === sel.key);
     const to = rows[i < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, i + step))];
     if (!sel) return to.focus();
     const key = to.dataset.key; to.click();
     const now_ = byKey(key); if (now_) { now_.focus(); now_.scrollIntoView({ block: "nearest" }); }
   }
-  el.addEventListener("keydown", e => {
+  on(el, "keydown", e => {
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === "k") { e.preventDefault(); e.stopPropagation(); return openPalette(); }
     const menuOpen = k === "escape" && e.target.closest(".vg-hq-nav details[open]");
