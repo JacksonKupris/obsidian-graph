@@ -375,7 +375,10 @@
 .vg-hq .vg-hq-page.is-switching, .vg-hq .vg-hq-panel.is-switching { animation: vg-hq-fade var(--ds-base) var(--ds-ease); }
 @media (prefers-reduced-motion: reduce) { .vg-hq .vg-hq-item.is-leaving, .vg-hq .vg-hq-item.is-entering, .vg-hq .vg-hq-page.is-switching, .vg-hq .vg-hq-panel.is-switching { animation: none; } }
 .vg-hq.is-mobile summary { min-height: 40px; }
-.vg-hq.is-front:not(.is-narrow) .vg-hq-also .vg-hq-chip { order: 10; flex-basis: 100%; padding-left: var(--ds-space-7); }
+/* a Today row's system name goes on its own line under the title, at every width, so the title keeps the row's width.
+   The row has to wrap for that: the front page's one-line rows (above) would squeeze the title to a narrow column. */
+.vg-hq.is-front .vg-hq-sheet.vg-hq-also .vg-hq-item:not(.vg-hq-leadrow) { flex-wrap: wrap; }
+.vg-hq.is-front .vg-hq-also .vg-hq-chip { order: 10; flex-basis: 100%; padding-left: var(--ds-space-7); }
 /* the top bar, the search box and the page share their left edge */
 .vg-hq.is-front:not(.is-narrow) .vg-hq-top { justify-content: flex-start; }
 /* the open panel takes its own column, so nothing is hidden under it */
@@ -405,7 +408,6 @@
 /* phone */
 .vg-hq.is-narrow .vg-hq-sheet > .vg-hq-fold > .ds-more-body, .vg-hq.is-narrow .vg-hq-plan > .vg-hq-fold > .ds-more-body { max-height: none; overflow: visible; }
 .vg-hq.is-mobile .vg-hq-tick, .vg-hq.is-narrow .vg-hq-tick { width: 22px; height: 22px; min-height: 22px; }
-.vg-hq.is-narrow.is-front .vg-hq-also .vg-hq-chip { order: 10; flex-basis: 100%; padding-left: var(--ds-space-7); }
 .vg-hq.is-narrow .vg-hq-filters { gap: var(--ds-space-2); }
 .vg-hq.is-narrow .vg-hq-item .vg-hq-pill ~ em { margin-left: auto; }
 .vg-hq.is-narrow.is-front .vg-hq-item:has(.vg-hq-pill) .vg-hq-text { flex-basis: 100%; }
