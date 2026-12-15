@@ -10,7 +10,8 @@
 //   - a drag slides the layers at different rates (parallax);
 //   - a frame after the first draws in under 4 ms;
 //   - the pictures match the approved ones in tests/shots/<system>/courtyard-<width>.png (sample vault only; --approve
-//     makes today's the approved ones). Every run leaves them in .out/courtyard/ (or --shots dir) to look at.
+//     makes today's the approved ones). On the sample, the page runs on the sample as it is on one fixed day
+//     (env.fixedSample, its clock set to that day), so the pictures are the same whatever day the test runs. Every run leaves them in .out/courtyard/ (or --shots dir) to look at.
 //   node tests/test_courtyard_scene.js [--vault [dir]] [--approve] [--shots dir]        exit 0 = pass
 const fs = require("fs"), path = require("path");
 const { openPage, sleep, checks, finish, noTour, shotMatches } = require("./kit");
@@ -20,6 +21,9 @@ const approve = process.argv.includes("--approve");
 const shotsAt = process.argv.indexOf("--shots"), SHOTS = shotsAt > 0 ? process.argv[shotsAt + 1] : env.out("courtyard" + (env.VAULT ? "-vault" : ""));
 const SIZES = [[1100, 800, false], [390, 844, true]];
 const BUDGET_MS = 4;
+// the sample as on one fixed day (not today's sample, which moves with the date); a real vault as it is
+const FIXED = env.VAULT ? null : env.fixedSample();
+const pageAt = extra => FIXED ? env.atDay(env.pageSaved({ view: "courtyard" }, extra, FIXED.data), FIXED.day) : env.pageSaved({ view: "courtyard" }, extra);
 const D = "window.vaultGraph._debug", H = `${D}.scenes().courtyard.api.handle()`;
 
 (async () => {
@@ -27,7 +31,7 @@ const D = "window.vaultGraph._debug", H = `${D}.scenes().courtyard.api.handle()`
   fs.mkdirSync(SHOTS, { recursive: true });
   for (const [w, h, mobile] of SIZES) {
     const at = `${w} px`;
-    const tab = await openPage({ html: env.pageSaved({ view: "courtyard" }, mobile ? "mobile: true," : ""), mobile });
+    const tab = await openPage({ html: pageAt(mobile ? "mobile: true," : ""), mobile });
     try {
       await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile });
       if (!await tab.waitFor(`window.vaultGraph && window.vaultGraph._debug && ${D}.scenes().courtyard && ${H} ? 1 : 0`, 30000)) throw new Error("the courtyard didn't mount");
