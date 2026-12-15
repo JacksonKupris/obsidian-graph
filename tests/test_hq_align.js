@@ -13,7 +13,8 @@ const MOUNT = screen => `(() => { if (window.vaultHQ) window.vaultHQ.destroy();
 // content starts from the heading's left edge. Rows inside an opened fold and the lead card's own row are left out.
 const MEASURE = `(() => {
   const main = document.querySelector(".vg-hq-main"), out = [];
-  const contentLeft = el => { const r = el.getBoundingClientRect(); return r.left + parseFloat(getComputedStyle(el).paddingLeft || 0); };
+  // a card lines up by its edge, any other row by where its content starts
+  const contentLeft = el => { const r = el.getBoundingClientRect(); return r.left + (el.classList.contains("vg-hq-card-row") ? 0 : parseFloat(getComputedStyle(el).paddingLeft || 0)); };
   for (const h of main.querySelectorAll(".vg-hq-h2")) {
     if (!h.offsetWidth || h.closest(".vg-hq-lead, .vg-hq-panel, .ds-more-body")) continue;
     const box = h.parentElement, hl = h.getBoundingClientRect().left;
