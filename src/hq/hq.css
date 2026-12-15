@@ -152,6 +152,7 @@
 .vg-hq.is-front .vg-hq-sheet .ds-more-body { font-size: var(--ds-fs-base); padding-left: 0; overflow-x: hidden; }
 /* the hidden cancel button takes no room */
 .vg-hq .vg-hq-sheet .vg-hq-item .vg-hq-cancel { position: absolute; top: var(--ds-space-2); right: var(--ds-space-1); }
+.vg-hq:not(.is-mobile) .vg-hq-sheet .vg-hq-item:has(> .vg-hq-cancel) { padding-right: calc(var(--ds-space-5) * 3); }   /* room for that corner button */
 .vg-hq .vg-hq-sheet .vg-hq-tick { align-self: flex-start; margin-top: var(--ds-space-1); }
 .vg-hq .vg-hq-sheet .vg-hq-h2:not(.vg-hq-kick) { margin-left: 0; margin-right: 0; }
 .vg-hq .vg-hq-kick .vg-hq-link { font-weight: 400; font-size: var(--ds-fs-sm); }
