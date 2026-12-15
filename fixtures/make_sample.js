@@ -6,8 +6,20 @@
 //   node fixtures/make_sample.js --analyse
 //       also runs the plugin's own analysis on it, with a small code repository, and writes
 //       fixtures/sample-graph.json, the graph data the browser tests load
+//   node fixtures/make_sample.js --analyse --day YYYY-MM-DD --out dir
+//       the same vault as it is on that day, in its own folder, its graph data beside it (<dir>.graph.json): every date,
+//       file time and the analysis's own clock set to that day at noon, so it is the same whatever day it is made.
+//       For picture checks (tests/env.js fixedSample), which must not move with today; the daily sample is untouched.
 const fs = require("fs"), os = require("os"), path = require("path"), { execFileSync } = require("child_process");
-const OUT = path.join(__dirname, "sample-vault");
+const argOf = k => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
+const FIXED = argOf("--day");
+if (FIXED && !/^\d{4}-\d{2}-\d{2}$/.test(FIXED)) throw new Error("--day wants YYYY-MM-DD, got " + FIXED);
+if (FIXED && !argOf("--out")) throw new Error("--day needs --out <dir>: the daily sample (fixtures/sample-vault) stays today's");
+const OUT = argOf("--out") ? path.resolve(argOf("--out")) : path.join(__dirname, "sample-vault");
+const GRAPH = argOf("--out") ? OUT + ".graph.json" : path.join(__dirname, "sample-graph.json");
+// a fixed day: this process's clock starts at that day's noon (and runs on from there), so the analysis ages notes from it
+if (FIXED) { const Real = Date, start = Real.now(), noon = new Real(`${FIXED}T12:00:00`).getTime();
+  global.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(noon + Real.now() - start); } static now() { return noon + Real.now() - start; } }; }
 const R = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "config", "rules.json"), "utf8"));
 const F = R.folders;
 
@@ -15,7 +27,7 @@ const F = R.folders;
 let seed = 7;
 const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
 const pick = xs => xs[Math.floor(rand() * xs.length)];
-const DAY = 864e5, TODAY = new Date(); TODAY.setHours(12, 0, 0, 0);
+const DAY = 864e5, TODAY = new Date(); TODAY.setHours(12, 0, 0, 0);   // (a fixed --day: its noon)
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const ago = n => iso(new Date(TODAY - n * DAY));
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -142,7 +154,7 @@ note(`${H.run_log} ${ago(0).slice(0, 7)}.md`, { tags: ["meta/tracking"] }, `# Ru
 // ---- write
 files.set(".generated-day", iso(TODAY) + "\n");
 fs.rmSync(OUT, { recursive: true, force: true });
-for (const [rel, text] of files) { const p = path.join(OUT, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); }
+for (const [rel, text] of files) { const p = path.join(OUT, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text); if (FIXED) fs.utimesSync(p, TODAY, TODAY); }   // a fixed day: file times are that day too
 console.log(`Wrote ${files.size} notes to ${path.relative(process.cwd(), OUT)}`);
 
 // ---- the graph data: the plugin's own analysis on the sample, with a small code repo for the Code view (never this PC's repos)
@@ -167,9 +179,9 @@ if (process.argv.includes("--analyse")) {
     const p = Object.assign(Object.create(L.Plugin.prototype), { app, settings: { dataPath: file, rulesPath: "x" } }); p.saveSettings = async () => {}; p.saveContentSoon = () => {}; p.writeLiveDiag = () => {};
     await p.writeGraphFile();
     const data = JSON.parse(disk[file]); delete data.built;   // which PC ran it
-    fs.writeFileSync(path.join(__dirname, "sample-graph.json"), JSON.stringify(data, null, 1) + "\n");
+    fs.writeFileSync(GRAPH, JSON.stringify(data, null, 1) + "\n");
     // the day marker is the last thing written: older than the graph data means the two weren't made together (tests/env.js)
     fs.writeFileSync(path.join(OUT, ".generated-day"), iso(TODAY) + "\n");
-    console.log(`Wrote fixtures/sample-graph.json (${data.nodes.length} notes, ${data.links.length} links, ${data.clusters.length} topics)`);
+    console.log(`Wrote ${path.relative(process.cwd(), GRAPH)} (${data.nodes.length} notes, ${data.links.length} links, ${data.clusters.length} topics)`);
   })().catch(e => { console.error(e); process.exitCode = 1; }).finally(() => fs.rmSync(tmp, { recursive: true, force: true }));   // the temp copy goes, even when a step fails
 }

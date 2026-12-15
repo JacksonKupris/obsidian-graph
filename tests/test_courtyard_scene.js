@@ -15,8 +15,10 @@
 //   - with reduced motion nothing moves (no walking, no weather falling) and the sky still follows the clock; the loop
 //     stops while the page is hidden and drops to 10 frames a second after a minute with no input;
 //   - a request bubble opens its note when pressed;
-//   - the pictures (at a fixed noon in July, held still) match the approved ones in tests/shots/<system>/courtyard-<width>.png (sample vault only; --approve
-//     makes today's the approved ones). Every run leaves them in .out/courtyard/ (or --shots dir) to look at.
+//   - the pictures (at a fixed noon in July, held still) match the approved ones in tests/shots/<system>/courtyard-<width>.png
+//     (sample vault only; --approve makes today's the approved ones). On the sample, the page runs on the sample as it
+//     is on one fixed day (env.fixedSample, its clock set to that day), so the pictures are the same whatever day the
+//     test runs. Every run leaves them in .out/courtyard/ (or --shots dir) to look at.
 //   node tests/test_courtyard_scene.js [--vault [dir]] [--approve] [--shots dir]        exit 0 = pass
 const fs = require("fs"), path = require("path");
 const { openPage, sleep, checks, finish, noTour, shotMatches } = require("./kit");
@@ -31,6 +33,9 @@ const shotsAt = process.argv.indexOf("--shots"), SHOTS = shotsAt > 0 ? process.a
 const SIZES = [[1100, 800, false], [1400, 900, false], [390, 844, true]];
 const NOON = +new Date(2026, 6, 15, 12, 30), STORM_NIGHT = +new Date(2026, 11, 14, 22, 30), FILL = 0.8;
 const BUDGET_MS = 4;
+// the sample as on one fixed day (not today's sample, which moves with the date); a real vault as it is
+const FIXED = env.VAULT ? null : env.fixedSample();
+const pageAt = extra => FIXED ? env.atDay(env.pageSaved({ view: "courtyard" }, extra, FIXED.data), FIXED.day) : env.pageSaved({ view: "courtyard" }, extra, { ...env.data(), hq: env.hqData() });
 const D = "window.vaultGraph._debug", H = `${D}.scenes().courtyard.api.handle()`;
 
 (async () => {
@@ -38,7 +43,7 @@ const D = "window.vaultGraph._debug", H = `${D}.scenes().courtyard.api.handle()`
   fs.mkdirSync(SHOTS, { recursive: true });
   for (const [w, h, mobile] of SIZES) {
     const at = `${w} px`;
-    const tab = await openPage({ html: noted(env.pageSaved({ view: "courtyard" }, mobile ? "mobile: true," : "", { ...env.data(), hq: env.hqData() })), mobile });
+    const tab = await openPage({ html: noted(pageAt(mobile ? "mobile: true," : "")), mobile });
     try {
       await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile });
       if (!await tab.waitFor(`window.vaultGraph && window.vaultGraph._debug && ${D}.scenes().courtyard && ${H} ? 1 : 0`, 30000)) throw new Error("the courtyard didn't mount");

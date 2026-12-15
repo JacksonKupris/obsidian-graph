@@ -82,7 +82,35 @@ function hqPage(extra, o = {}) {
   return extra ? p.replace(build.HQ_OPTS, () => extra) : p;
 }
 
+// The sample vault as it is on one fixed day, for picture checks: the daily sample moves with today (notes with dates in
+// their names age, standups exist only on weekdays), so an approved picture of it matches only on the day it was taken.
+// Made again each day (as the daily sample is, so a change to the analysis reaches it) and when make_sample.js or the rules change, in fixtures/.sample-fixed/ (not committed; the
+// daily sample is untouched). Returns the graph data with its HQ notes, read as of that day.
+//   fixedSample(day) -> { dir, day, data }       FIXED_DAY: the day every picture check uses
+const FIXED_DAY = "2026-07-15";   // a Wednesday in summer
+function fixedSample(day = FIXED_DAY) {
+  const crypto = require("crypto"), maker = path.join(ROOT, "fixtures", "make_sample.js");
+  const stamp = crypto.createHash("sha1").update(fs.readFileSync(maker)).update(JSON.stringify(rules)).update(new Date().toDateString()).digest("hex").slice(0, 12);
+  const base = path.join(ROOT, "fixtures", ".sample-fixed", day), dir = path.join(base, "sample-vault"), graph = dir + ".graph.json", mark = path.join(base, "made");
+  if (!fs.existsSync(mark) || fs.readFileSync(mark, "utf8").trim() !== stamp || !fs.existsSync(graph)) {
+    fs.rmSync(base, { recursive: true, force: true });
+    require("child_process").execFileSync(process.execPath, [maker, "--analyse", "--day", day, "--out", dir], { stdio: "ignore" });
+    if (!fs.existsSync(graph)) throw new Error(`fixtures/make_sample.js --day ${day} wrote no graph data (${graph})`);
+    fs.writeFileSync(mark, stamp + "\n");   // last: a half-made copy is made again
+  }
+  const data = JSON.parse(fs.readFileSync(graph, "utf8"));
+  return { dir, day, data: { ...data, hq: require("../scripts/vault_hq").hqFromFolder(dir, rules, day).hq } };
+}
+// a page whose clock reads that day (noon, then running on), so what the browser works out from today (HQ's list, the
+// To review order) is the same on any day
+function atDay(html, day = FIXED_DAY) {
+  const shim = `<script>(() => { const Real = Date, start = Real.now(), noon = new Real("${day}T12:00:00").getTime(); window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(noon + Real.now() - start); } static now() { return noon + Real.now() - start; } }; })();</script>`;
+  const at = html.indexOf("<script");
+  if (at < 0) throw new Error("atDay: the page has no script to go before");
+  return html.slice(0, at) + shim + html.slice(at);
+}
+
 // arguments to pass on to another test, so it runs on the same vault
 const args = VAULT ? ["--vault", VAULT] : [];
 
-module.exports = { ROOT, VAULT, RULES_FILE, rules, data, page, pageWith, pageSaved, hqData, hqPage, inlineJson, out, notes, dir, args };
+module.exports = { ROOT, VAULT, RULES_FILE, rules, data, page, pageWith, pageSaved, fixedSample, atDay, FIXED_DAY, hqData, hqPage, inlineJson, out, notes, dir, args };
