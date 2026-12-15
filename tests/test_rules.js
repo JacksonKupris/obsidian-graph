@@ -146,6 +146,9 @@ check("adopt done once linked", [VGRules.questDone({ kind: "adopt", id: "c.md" }
   const lines = ["Book the dentist (personal)", "Order the printer parts", "Security updates waiting on this PC", "Dependabot weekly: 3 alerts", "Fix the sync (personal) and the label", "", "USN-1234-1: a bug"];
   check("scope: isPersonal and isRoutine are separate", lines.map(x => [VGRules.isPersonal(x), VGRules.isRoutine(x)]), [[true, false], [false, false], [false, true], [false, true], [true, false], [false, false], [false, true]]);
   check("scope: the vault's own projects are personal without a tag, a work line naming neither is not", ["Vault HQ: fix the Today count", "vault graph 0.6.394 release", "Order the printer parts", "Kiosk graph of renewals"].map(x => VGRules.isPersonal(x)), [true, true, false, false]);
+  const Q = VGRules.mergeRules(env.rules, { hq: { personal_path: "^(Resources/Tools/|Systems/Work/Epics/Projects/Vault, Obsidian and personal tooling/)" } });
+  const P = new Function(`${require("../build").rulesSource(Q)}; return VGRules;`)();
+  check("scope: a note in a folder the vault's rules name is personal whatever its title says", [{ title: "Atom Detail Plan 2026-11-30", path: "Resources/Tools/Plans/Atom Detail Plan 2026-11-30.md" }, { title: "Epic", path: "Systems/Work/Epics/Projects/Vault, Obsidian and personal tooling/Epic.md" }, { title: "Exchange Distribution Groups", path: "Systems/Work/Epics/Projects/Office IT, devices and accounting admin/Exchange.md" }, { title: "Order parts" }].map(x => P.isPersonalItem(x)), [true, true, false, false]);
   check("scope: a copied update is what is neither personal nor routine", lines.every(x => VGRules.workNews(x) === (!VGRules.isPersonal(x) && !VGRules.isRoutine(x))), true);
 }
 

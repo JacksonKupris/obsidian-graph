@@ -50,7 +50,7 @@ function mountVaultHQ(root, data, opts) {
   // Work, Personal or All, kept with the other things you chose. Work is the default, so personal lines stay out of the way and are one press off.
   const SCOPES = [["work", "Work"], ["personal", "Personal"], ["all", "All"]];
   const scopeNow = () => (SCOPES.some(s => s[0] === world.scope) ? world.scope : "work");
-  const inScope = it => scopeNow() === "all" || VGRules.isPersonal(it.title) === (scopeNow() === "personal");
+  const inScope = it => scopeNow() === "all" || VGRules.isPersonalItem(it) === (scopeNow() === "personal");
   const bySystem = it => !systemOnly || areaOf(it) === systemOnly;
   const inSystem = it => inScope(it) && bySystem(it);
   // finished tasks: the journals' ticked lines, newest first
