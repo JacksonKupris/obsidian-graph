@@ -244,10 +244,10 @@ const VGActions = (() => {
   const todayMore = (it, c) => TODAY_MORE.filter(m => m.when(it, c));
   // Several tasks at once (the carried-over sweep): done or cancelled in their own notes, one Undo for all. Done here
   // is not today's work (it was finished some time ago), so nothing goes in the standup.
-  function runBatch(items, status, c, from) {
+  function runBatch(items, status, c, from, when) {
     const rows = items.flatMap(VGRules.taskRowsOf);
     return run({ label: () => (status === "x" ? "Done" : "Cancel"), title: () => from || "",
-      run: async () => { const n = await c.api.setTasksStatus(rows, status); return `${status === "x" ? "Done" : "Cancelled"}: ${plural(n, "task")}${from ? ` from ${from}` : ""}`; } }, null, c);
+      run: async () => { const n = await c.api.setTasksStatus(rows, status, when); return `${status === "x" ? "Done" : "Cancelled"}: ${plural(n, "task")}${from ? ` from ${from}` : ""}`; } }, null, c);
   }
   // Tasks into a project's note, with their subtasks: added there and cancelled where they were, as one action with one Undo
   function runMove(items, to, title, c) {

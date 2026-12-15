@@ -38,6 +38,17 @@
   const WORK = new Set(["task", "plan", "carried"]);
   // cancelling a task: the same one action from its row, its panel and the c key
   const cancelFor = it => (WORK.has(it.kind) && it.line !== undefined && api.setTasksStatus ? () => settle(it.key, VGActions.runBatch([it], "-", ctx())) : null);
+  async function doneEarlier(it) {
+    const y = now(); y.setDate(y.getDate() - 1);
+    const when = field("The day it was done", VGRules.localDay(y)); when.type = "date"; when.max = day();
+    const picked = await new Promise(resolve => {
+      let out = null;
+      const d = openDialog("Already done", [node(`<p><b>${esc(it.title)}</b></p>`), node('<p class="vg-hq-rest">The day it was done. It stays out of today\'s standup.</p>'), when,
+        footer(button("Mark done", () => { out = when.value; d.close(); }, { primary: true }), button("Cancel", () => d.close()))], when);
+      d.box.onclosed = () => resolve(out);
+    });
+    if (picked) await settle(it.key, VGActions.runBatch([it], "x", ctx(), "", picked));
+  }
   // [label, key, run] for any item
   // the actions in view for one item, the same on the panel and in Plan my day: the first four, plus Cancel task
   // so an old task can always be dropped in one step; every other action is behind More. skip leaves out actions by key letter.
@@ -57,6 +68,7 @@
     if (WORK.has(it.kind) && api.planLine) out.push(["Add to tomorrow's plan", "", async () => { const ok = await api.planLine(VGRules.plainTask(it.text || it.title)); toast(ok ? "In tomorrow's plan" : "Couldn't find that heading in the standup", null, !ok); }]);
     if (WORK.has(it.kind) && api.hqMark) out.push(["Someday", "s", () => mark(it, SOMEDAY, "Moved to Someday")]);
     if (cancelFor(it)) out.push(["Cancel task", "c", cancelFor(it)]);
+    if (cancelFor(it)) out.push(["Already done", "", () => doneEarlier(it)]);
     VGActions.todayMore(it, c).filter(m => ["later", "nextweek", "snooze", "delegate", "reject", "file", "reviewed", "rows"].includes(m.key))
       .forEach(m => out.push([m.label, "", () => run(it, m.key)]));
     if (open && !VGActions.todayOpens(it)) out.push(open);
@@ -110,6 +122,7 @@
     if (waitingOn(p)) return [
       ...(can ? [["Mark approved", "a", () => projectStatus(p, "in-progress", "Approved")]] : []),
       ["Copy approval request", "y", () => copyText(`Can you approve "${p.title}"?`)],
+      ...(can ? [["Finished", "d", () => projectStatus(p, "complete", "Finished")]] : []),
     ];
     return [
       ...(api.setProjectNext ? [[p.next ? "Change next step" : "Add next step", "n", () => nextStep(p)]] : []),
