@@ -41,7 +41,7 @@
   function epicList() {
     const all = projects(), byPath = new Map(all.map(p => [p.path, p])), todos = openTodos();
     return all.filter(p => p.epic).map(p => {
-      const members = p.epic.members.map(m => byPath.get(m)).filter(Boolean).filter(bySystem);
+      const members = p.epic.notes.map(m => byPath.get(m)).filter(Boolean).filter(bySystem);
       const live = members.filter(m => m.group === "active" || m.group === "waiting").map(asItem);
       const open = p.epic.todos.map(t => todos.get(`${t.day}|${VGRules.plainTask(t.text).toLowerCase()}`)).filter(Boolean).filter(inScope).filter(bySystem);
       const finished = members.filter(m => !live.includes(m) && !/cancel|reject|supersed/.test(m.status)).map(asItem);
@@ -116,9 +116,9 @@
   }
   function drawBoard(main) {
     const all = projects(), epics = all.filter(p => p.epic), epicOf = new Map();
-    epics.forEach(e => e.epic.members.forEach(m => epicOf.set(m, e.title)));
+    epics.forEach(e => e.epic.notes.forEach(m => epicOf.set(m, e.title)));
     const chosenEpic = epics.find(e => e.path === boardEpic);
-    const shown = all.filter(p => !p.epic && bySystem(p) && !/cancel|reject|supersed/.test(p.status) && (!chosenEpic || chosenEpic.epic.members.includes(p.path)));
+    const shown = all.filter(p => !p.epic && bySystem(p) && !/cancel|reject|supersed/.test(p.status) && (!chosenEpic || chosenEpic.epic.notes.includes(p.path)));
     if (epics.length) main.append(tools(
       button(chosenEpic ? `Epic: ${chosenEpic.title}` : "All epics", async () => {
         const path = await chooseFrom("Show one epic", "Epic", epics.map(e => ({ label: e.title, value: e.path })).sort((a, b) => a.label.localeCompare(b.label)));

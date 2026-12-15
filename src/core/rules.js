@@ -572,7 +572,7 @@ const VGRules = (() => {
   // _scripts/epics.py writes it). Read from the note, so the grouping rule lives in one place.
   function epicParts(text) {
     const [top, rest = ""] = String(text || "").split(/^## Open journal todos[ \t]*\r?$/m);
-    return { done: Number((top.match(/and (\d+) done journal todos/) || [])[1] || 0), members: [...top.matchAll(/^- \[\[([^\]|#]+)\|/gm)].map(m => `${m[1]}.md`),
+    return { done: Number((top.match(/and (\d+) done journal todos/) || [])[1] || 0), notes: [...top.matchAll(/^- \[\[([^\]|#]+)\|/gm)].map(m => `${m[1]}.md`),
       todos: [...rest.matchAll(/^- (.*) \(\[\[(\d{4}-\d{2}-\d{2})\]\]\)[ \t]*\r?$/gm)].map(m => ({ text: m[1], day: m[2] })) };
   }
   function hqKind(path, fm, day, hasOpen) {

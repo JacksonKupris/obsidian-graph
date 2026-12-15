@@ -61,16 +61,16 @@
 .vg-hq-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--ds-space-3); align-items: start; }
 .vg-hq .vg-hq-board .vg-hq-lane { border-top: 3px solid var(--lane, var(--hq-line)); padding-top: var(--ds-space-2); }
 .vg-hq-lane[data-lane="active"] { --lane: var(--hq-accent); }
-.vg-hq-lane[data-lane="waiting"] { --lane: var(--color-yellow, #c9a227); }
-.vg-hq-lane[data-lane="closed"] { --lane: var(--color-green, #4f9d69); }
+.vg-hq-lane[data-lane="waiting"] { --lane: var(--ds-warn); }
+.vg-hq-lane[data-lane="closed"] { --lane: var(--ds-ok); }
 .vg-hq.vg-hq .vg-hq-board .vg-hq-sheet .vg-hq-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ds-space-1) var(--ds-space-2); margin-top: var(--ds-space-2); padding: var(--ds-space-3); border: 1px solid var(--hq-line); border-radius: var(--hq-radius); background: var(--hq-card, var(--background-secondary)); }
 .vg-hq.vg-hq .vg-hq-board .vg-hq-sheet .vg-hq-item > .vg-hq-text { flex: 1 1 100%; min-width: 0; }
 .vg-hq .vg-hq-board .vg-hq-a { white-space: normal; }
 .vg-hq.vg-hq .vg-hq-board .vg-hq-sheet .vg-hq-item > em { margin-left: auto; order: 4; }
 .vg-hq.vg-hq .vg-hq-board .vg-hq-sheet .vg-hq-item > .vg-hq-progress { flex: 1 1 100%; order: 3; }
-.vg-hq-progress { display: block; height: 4px; border-radius: 2px; background: var(--hq-line); overflow: hidden; }
+.vg-hq-progress { display: block; height: 4px; border-radius: var(--ds-r-xs); background: var(--hq-line); overflow: hidden; }
 .vg-hq-progress > i { display: block; height: 100%; background: var(--hq-accent); }
-.vg-hq .vg-hq-strip .vg-hq-link::after { content: ""; display: block; height: 3px; width: var(--w, 0); margin-top: var(--ds-space-1); border-radius: 2px; background: var(--hq-accent); opacity: .75; }
+.vg-hq .vg-hq-strip .vg-hq-link::after { content: ""; display: block; height: 3px; width: var(--w, 0); margin-top: var(--ds-space-1); border-radius: var(--ds-r-xs); background: var(--hq-accent); opacity: .75; }
 .vg-hq-title h1 { font-size: var(--ds-fs-2xl); font-weight: 600; margin-top: var(--ds-space-4); }
 .vg-hq-title p { color: var(--hq-dim); margin-bottom: var(--ds-space-6); }
 .vg-hq-filters, .vg-hq-end, .vg-hq-acts, .vg-hq-plan { display: flex; flex-wrap: wrap; gap: var(--ds-space-3); align-items: center; margin: var(--ds-space-4) 0; }
