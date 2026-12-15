@@ -54,7 +54,7 @@
   const weight = it => (it.urgent ? 8 : 0) - (MACHINE.test(it.title) ? 10 : 0) + SIGNALS.reduce((n, s) => n + (s[0].test(it.title) ? s[1] : 0), 0);
   const firstOf = mine => mine.find(isChosen) || [...mine].sort((a, b) => weight(b) - weight(a))[0];
   const reasonFor = it => (isChosen(it) ? "chosen for today" : it.urgent ? "marked urgent" : (SIGNALS.find(s => s[0].test(it.title)) || [])[2] || (it.kind === "task" ? "first on today's list" : "from Later"));
-  const oneWhy = picks => (picks.every(x => x.why === picks[0].why) ? picks[0].why : "");
+  const oneWhy = picks => (picks.length && picks.every(x => x.why === picks[0].why) ? picks[0].why : "");   // none suggested: no shared reason
   function leadSheet(it, p) {
     if (!it) return sheet([kick(NAME.today), empty("Nothing left on today's list. ", ["Add a task", openAdd])], "vg-hq-lead");
     const all = actionsFor(it).filter(a => a[0] !== "Move to top"), lead = row(it, { chip: true }), bar = node('<div class="vg-hq-acts"></div>');
@@ -94,7 +94,7 @@
       const recent = jumpBackIn(kick);
       const grid = node('<div class="vg-hq-front"></div>');
       grid.append(columnOf(leadSheet(lead, p), place("today", [today]), needs && sheet(needs, "vg-hq-needsbox"), later),
-        columnOf(weekSheet(), newsSheet(), recent.length && sheet(recent, "vg-hq-recent")));
+        columnOf(epicsSheet(), weekSheet(), newsSheet(), recent.length && sheet(recent, "vg-hq-recent")));
       if (!grid.lastElementChild.childElementCount) grid.lastElementChild.remove();
       return [grid];
     },
