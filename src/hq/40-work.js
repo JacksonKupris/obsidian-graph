@@ -38,8 +38,8 @@
     }));
     return at;
   };
-  // small ones first (2 to 7 steps), then single steps, then the long ones
-  const goalRank = g => (g.steps === 1 ? 1 : g.steps <= 7 ? 0 : 2);
+  // small ones first (2 to 7 steps), then single steps, then the long ones, then the odds and ends
+  const goalRank = g => (g.odds ? 3 : g.steps === 1 ? 1 : g.steps <= 7 ? 0 : 2);
   const goalList = () => epicList().flatMap(e => e.goals).sort((a, b) => goalRank(a) - goalRank(b) || b.done / (b.done + b.steps) - a.done / (a.done + a.steps) || a.steps - b.steps || a.name.localeCompare(b.name));
   function epicList() {
     const all = projects(), byPath = new Map(all.map(p => [p.path, p])), todos = openTodos();
@@ -51,7 +51,7 @@
       const finished = members.filter(m => !live.includes(m) && !/cancel|reject|supersed/.test(m.status)).map(asItem);
       const ticked = p.epic.done + members.reduce((n, m) => n + (m.ticked || 0), 0), left = open.length + live.reduce((n, m) => n + (m.tasks || []).length, 0);
       // a goal is something you can finish: a small project made from todos, or a project note with open steps
-      const goals = made.map(m => ({ key: m.path, name: m.title, area: p.title, epic: p.path, path: m.path, items: match(m.goal.todos), done: m.goal.done }))
+      const goals = made.map(m => ({ key: m.path, name: m.title, area: p.title, epic: p.path, path: m.path, items: match(m.goal.todos), done: m.goal.done, odds: m.goal.odds }))
         .filter(g => g.items.length || g.done).map(g => Object.assign(g, { steps: g.items.length, next: g.items.length ? g.items[0].title : "" }))
         .concat(members.filter(m => (m.tasks || []).length && live.some(it => it.path === m.path))
           .map(m => ({ key: m.path, name: m.title, area: p.title, epic: p.path, path: m.path, project: m, steps: m.tasks.length, done: m.ticked || 0, next: m.tasks[0].title })));

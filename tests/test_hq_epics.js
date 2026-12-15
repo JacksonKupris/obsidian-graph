@@ -5,11 +5,12 @@ const { openPage, sleep, checks, finish } = require("./kit");
 const env = require("./env");
 const D = env.rules.folders.daily;
 const member = { path: "Systems/Kiosk/Tasks/Swap modems.md", name: "Swap modems", title: "Swap modems", status: "in-progress", group: "active", kind: "Task", summary: "", updated: "2026-12-07" };
-const NOTE = ["---", "type: epic", "---", "# Modems", "", "## Projects under way or waiting", "", "- [[Systems/Kiosk/Tasks/Swap modems|Swap modems]]: in-progress, 1 done, 2 open", "- [[Systems/Work/Epics/Projects/Get the new modems|Get the new modems]]: in-progress, 1 done, 1 open",
-  "", "## Open journal todos", "", "- Order the new modems ([[2026-12-07]])", "- Already ticked since ([[2026-12-07]])", ""].join("\r\n");
+const NOTE = ["---", "type: epic", "---", "# Modems", "", "## Projects under way or waiting", "", "- [[Systems/Kiosk/Tasks/Swap modems|Swap modems]]: in-progress, 1 done, 2 open", "- [[Systems/Work/Epics/Projects/Get the new modems|Get the new modems]]: in-progress, 1 done, 1 open", "- [[Systems/Work/Epics/Projects/Smaller modem jobs|Smaller modem jobs]]: planned, 0 done, 2 open",
+  "", "## Open journal todos", "", "- Label a spare ([[2026-12-07]])", "- Find the box ([[2026-12-07]])", "- Order the new modems ([[2026-12-07]])", "- Already ticked since ([[2026-12-07]])", ""].join("\r\n");
 const GOAL = ["---", "type: project", 'epic: "[[Modems Epic]]"', "status: in-progress", "---", "# Get the new modems", "", "Part of [[Modems Epic]]. **1 open** and 1 done journal todos.", "", "## Done", "",
   "- ✓ Pick a carrier ([[2026-12-01]])", "", "## Open journal todos", "", "- Order the new modems ([[2026-12-07]])", ""].join("\n");
-const JOURNAL = { path: D + "/2026/12-December/Journal/2026-12-07.md", date: "2026-12-07", tasks: [{ mark: " ", text: "Order the new modems", line: 3 }, { mark: "x", text: "Already ticked since", line: 4 }] };
+const ODDS = ["Part of [[Modems Epic]]. **2 open** and 0 done journal todos. Odds and ends.", "", "## Open journal todos", "", "- Label a spare ([[2026-12-07]])", "- Find the box ([[2026-12-07]])", ""].join("\n");
+const JOURNAL = { path: D + "/2026/12-December/Journal/2026-12-07.md", date: "2026-12-07", tasks: [{ mark: " ", text: "Label a spare", line: 5 }, { mark: " ", text: "Find the box", line: 6 }, { mark: " ", text: "Order the new modems", line: 3 }, { mark: "x", text: "Already ticked since", line: 4 }] };
 (async () => {
   const tab = await openPage({ html: env.hqPage("") });
   const { fails, ok: check } = checks();
@@ -18,7 +19,7 @@ const JOURNAL = { path: D + "/2026/12-December/Journal/2026-12-07.md", date: "20
     if (!await tab.waitFor("window.vaultHQ ? 1 : 0", 30000)) throw new Error("HQ didn't mount");
     await tab.send("Emulation.setDeviceMetricsOverride", { width: 1500, height: 950, deviceScaleFactor: 1, mobile: false });
     await ev(`(() => {
-      const hq = VGRules.hqGather([{ path: "Systems/Work/Epics/Modems Epic.md", text: ${JSON.stringify(NOTE)}, fm: { type: "epic", status: "in-progress" } }, { path: "Systems/Work/Epics/Projects/Get the new modems.md", text: ${JSON.stringify(GOAL)}, fm: { type: "project", epic: "[[Modems Epic]]", status: "in-progress" } }], { today: "2026-12-08" });
+      const hq = VGRules.hqGather([{ path: "Systems/Work/Epics/Modems Epic.md", text: ${JSON.stringify(NOTE)}, fm: { type: "epic", status: "in-progress" } }, { path: "Systems/Work/Epics/Projects/Get the new modems.md", text: ${JSON.stringify(GOAL)}, fm: { type: "project", epic: "[[Modems Epic]]", status: "in-progress" } }, { path: "Systems/Work/Epics/Projects/Smaller modem jobs.md", text: ${JSON.stringify(ODDS)}, fm: { type: "project", epic: "[[Modems Epic]]", status: "planned" } }], { today: "2026-12-08" });
       hq.projects.push(${JSON.stringify(member)}); hq.journals = [${JSON.stringify(JOURNAL)}];
       DATA.hq = hq;
       window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { openNote: () => {}, setTaskStatus: async () => {}, setProjectStatus: async () => {} }, today: "2026-12-08" });
@@ -26,6 +27,7 @@ const JOURNAL = { path: D + "/2026/12-December/Journal/2026-12-07.md", date: "20
     await sleep(400);
     const text = sel => ev(`document.querySelector(${JSON.stringify(sel)})?.textContent || ""`);
     check(/Get the new modemsOrder the new modems1 step left · Modems/.test(await text(".vg-hq-epiccard")), "To do: the card does not show the goal with its next step: " + await text(".vg-hq-epiccard"));
+    check(await ev(`[...document.querySelectorAll(".vg-hq-epiccard .vg-hq-tile b")].map(b => b.textContent).join()`) === "Get the new modems,Smaller modem jobs", "To do: the odds and ends do not come after the real goal");
     await ev(`document.querySelector(".vg-hq-epiccard [data-key^='epiccard|']").click()`); await sleep(400);
     const goal = await text(".vg-hq-goal");
     check(/Order the new modems/.test(goal) && !/Swap modems|Already ticked/.test(goal), "Goal: it does not hold just its own open step: " + goal.slice(0, 200));
