@@ -12,13 +12,13 @@ import { rampFor, MATERIAL_RAMP, PALETTE } from "./palette.js";
 import { TILES, TILE_VARIANTS, fillTiles } from "./tiles.js";
 import { GROUNDS, FRONTS, ROOF_SHAPES, ROOF_PARTS, PROPS, PLACE, CARE, CARE_LOOKS, door, sign, BAY, FLOOR, GROUND, EDGE, BAND, DOOR_W, DOOR_H, facadeWidth } from "./building.js";
 import { windowSprite, STATES, INTERIOR_IDS, WIN_W, WIN_H } from "./interiors.js";
-import { FEATURE_ART, LITTER_ART } from "./yard.js";
+import { FEATURE_ART, LITTER_ART, STREET_ART } from "./yard.js";
 import { resident, POSES, HAIRS, COATS, ANIMALS, ANIMAL_POSES } from "./life.js";
 
 export { BAY, FLOOR, GROUND, facadeWidth, WIN_W, WIN_H, POSES };
-const tables = { tile: TILES, ground: GROUNDS, front: FRONTS, roofShape: ROOF_SHAPES, roof: ROOF_PARTS, prop: PROPS, care: CARE, feature: FEATURE_ART, litter: LITTER_ART, animal: ANIMALS };
+const tables = { tile: TILES, ground: GROUNDS, front: FRONTS, roofShape: ROOF_SHAPES, roof: ROOF_PARTS, prop: PROPS, care: CARE, feature: FEATURE_ART, litter: LITTER_ART, animal: ANIMALS, street: STREET_ART };
 // what an unknown id of each kind is drawn as (the parts' defaults are the model's plain office)
-export const FALLBACK = { tile: "plaster", ground: "lobby", front: "canopy", roofShape: "flat", roof: "flat-roof", prop: "potted-plant", care: "flower-box", feature: "bench", litter: "litter", animal: "pigeon", interior: "desk", door: "plain" };
+export const FALLBACK = { tile: "plaster", ground: "lobby", front: "canopy", roofShape: "flat", roof: "flat-roof", prop: "potted-plant", care: "flower-box", feature: "bench", litter: "litter", animal: "pigeon", interior: "desk", door: "plain", street: "lamp-post" };
 const DOOR_STATES = ["lit", "dark", "plain"];
 const KNOWN = { ...Object.fromEntries(Object.entries(tables).map(([k, t]) => [k, Object.keys(t)])), interior: INTERIOR_IDS, door: DOOR_STATES };
 export const has = (kind, id) => (KNOWN[kind] || []).includes(id);
@@ -162,6 +162,7 @@ export function catalogue() {
   for (const id of ids("care")) add("Care details", id, sprite("care", id, { accent: "blue" }), { kind: "care", id });
   for (const id of ids("feature")) add("Yard features", id, sprite("feature", id, { accent: "red" }), { kind: "feature", id });
   for (const id of ids("litter")) add("Litter", id, sprite("litter", id), { kind: "litter", id });
+  for (const id of ids("street")) add("The street", id, sprite("street", id), { kind: "street", id });
   HAIRS.forEach((hair, i) => add("Residents", `${hair} ${COATS[i]}`, residentSprite({ hair, coat: COATS[i], colour: ["#c0504d", "#4f81bd", "#9bbb59", "#8064a2", "#4bacc6", "#f79646"][i] }, "stand", { skin: i % 3 === 2 ? "skinDark" : "skin" }), { kind: "resident", hair, coat: COATS[i] }));
   for (const pose of POSES) add("Resident poses", pose, residentSprite({ hair: "short", coat: "jacket", colour: "#2c4d75" }, pose), { kind: "pose", id: pose });
   for (const [id, poses] of Object.entries(ANIMAL_POSES)) for (const pose of poses) add("Animals", `${id} ${pose}`, sprite("animal", id, { pose }), { kind: "animal", id, pose });
