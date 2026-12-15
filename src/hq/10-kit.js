@@ -150,7 +150,7 @@
     if (o.action) r.append(button(o.action[0], o.action[1], { primary: o.first, key: `${item.key}|${o.action[0]}` }));
     const cancel = cancelFor(item);
     if (cancel) { const x = button("✕", cancel, { key: `${item.key}|cancel` }); x.classList.add("vg-hq-cancel"); x.title = "Cancel task"; x.setAttribute("aria-label", `Cancel: ${head}`); r.append(x); }
-    on(r, "click", () => select(sel && sel.key === item.key ? null : item));
+    on(r, "click", o.open || (() => select(sel && sel.key === item.key ? null : item)));
     on(r, "keydown", (e, r) => { if (e.target === r && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); r.click(); } });
     return r;
   }

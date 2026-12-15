@@ -40,11 +40,15 @@ const JOURNAL = { path: D + "/2026/12-December/Journal/2026-12-07.md", date: "20
     check(!/Already ticked since/.test(epic), "Projects: a todo ticked in its journal is still listed");
     check(await ev(`!!document.querySelector(".vg-hq-epic .vg-hq-epiccols")`), "Projects: the epic picked on the card did not open on its own screen");
     await ev(`document.querySelector("[data-key='epicback']").click()`); await sleep(400);
-    check(await ev(`!!document.querySelector(".vg-hq-epicgrid .vg-hq-tile") && !document.querySelector(".vg-hq-epic")`), "Projects: Back did not return to all goals");
-    await ev(`[...document.querySelectorAll(".vg-hq-filters button")].find(b => b.textContent === "Stages").click()`); await sleep(400);
-    check(!/Modems/.test((await text(".vg-hq-main")).replace(/Swap modems/g, "")), "Stages: the epic note is listed as a project row");
-    check(/Swap modems/.test(await text(".vg-hq-main")), "Stages: the project is missing");
-    check(!/Get the new modems/.test(await text(".vg-hq-main")), "Stages: a project made from todos is a row");
+    check(await ev(`!!document.querySelector(".vg-hq-main .vg-hq-stage") && !document.querySelector(".vg-hq-epic")`), "Projects: Back did not return to the list");
+    const list = await text(".vg-hq-main");
+    check(await ev(`[...document.querySelectorAll(".vg-hq-main .vg-hq-filters button")].map(b => b.textContent).join()`).then(t => /List,Board$/.test(t)), "Projects: the layouts are not List and Board");
+    check(/Swap modems/.test(list) && /Get the new modems/.test(list), "List: a project note or a project made from todos is missing: " + list.slice(0, 300));
+    check(!/Modems Epic/.test(list), "List: the epic note is listed as a project");
+    check(await ev(`[...document.querySelectorAll(".vg-hq-main .vg-hq-stage .vg-hq-item")].every(r => r.classList.contains("vg-hq-card-row"))`), "List: a project is not drawn as a card");
+    await ev(`[...document.querySelectorAll(".vg-hq-stage .vg-hq-item")].find(r => /Get the new modems/.test(r.textContent)).click()`); await sleep(400);
+    check(/Order the new modems/.test(await text(".vg-hq-goal")), "List: a project made from todos does not open on its steps");
+    await ev(`document.querySelector("[data-key='epicback']").click()`); await sleep(400);
     await ev(`[...document.querySelectorAll(".vg-hq-filters button")].find(b => b.textContent === "Board").click()`); await sleep(400);
     check(await ev(`[...document.querySelectorAll(".vg-hq-lane")].map(l => l.dataset.lane).join()`) === "planned,active,waiting,closed", "Board: the four columns are not there");
     check(/Swap modems/.test(await text('.vg-hq-lane[data-lane="active"]')) && /Modems/.test(await text('.vg-hq-lane[data-lane="active"] .vg-hq-b')), "Board: the card is not under In progress with its epic");
@@ -56,5 +60,5 @@ const JOURNAL = { path: D + "/2026/12-December/Journal/2026-12-07.md", date: "20
     check(/Swap modems/.test(await text('.vg-hq-lane[data-lane="planned"]')), "Board: dragging a card to Planned did not move it");
   } catch (e) { fails.push(e.message); }
   await tab.close();
-  finish(fails, "epics: card on To do, epics view with live todos, not rows in stages");
+  finish(fails, "epics: card on To do, one card for every project in List and Board, drill-ins with live todos");
 })();

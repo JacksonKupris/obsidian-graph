@@ -66,11 +66,12 @@
 .vg-hq-stage[data-stage="testing"] { --lane: var(--ds-ok); }
 .vg-hq .vg-hq-stage[data-stage] > .vg-hq-kick { border-bottom-color: var(--lane, var(--hq-line)); }
 .vg-hq-lane[data-lane="closed"] { --lane: var(--ds-ok); }
-.vg-hq.vg-hq .vg-hq-board .vg-hq-sheet .vg-hq-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ds-space-1) var(--ds-space-2); margin-top: var(--ds-space-2); padding: var(--ds-space-3); border: 1px solid var(--hq-line); border-radius: var(--hq-radius); background: var(--hq-card, var(--background-secondary)); }
-.vg-hq.vg-hq .vg-hq-board .vg-hq-sheet .vg-hq-item > .vg-hq-text { flex: 1 1 100%; min-width: 0; }
-.vg-hq .vg-hq-board .vg-hq-a { white-space: normal; }
-.vg-hq.vg-hq .vg-hq-board .vg-hq-sheet .vg-hq-item > em { margin-left: auto; order: 4; }
-.vg-hq.vg-hq .vg-hq-board .vg-hq-sheet .vg-hq-item > .vg-hq-progress { flex: 1 1 100%; order: 3; }
+.vg-hq.vg-hq .vg-hq-pcards.vg-hq-pcards .vg-hq-item.vg-hq-card-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ds-space-1) var(--ds-space-2); align-content: flex-start; padding: var(--ds-space-3); border: 1px solid var(--hq-line); border-radius: var(--hq-radius); background: var(--hq-card, var(--background-secondary)); }
+.vg-hq.vg-hq .vg-hq-pcards.vg-hq-pcards .vg-hq-item.vg-hq-card-row > .vg-hq-text { flex: 1 1 100%; min-width: 0; }
+.vg-hq.vg-hq .vg-hq-pcards.vg-hq-pcards .vg-hq-item.vg-hq-card-row > .vg-hq-btn:not(.vg-hq-cancel) { order: 6; margin-left: auto; align-self: center; }
+.vg-hq .vg-hq-pcards .vg-hq-a { white-space: normal; }
+.vg-hq.vg-hq .vg-hq-pcards .vg-hq-item > em { order: 4; align-self: center; }
+.vg-hq.vg-hq .vg-hq-pcards .vg-hq-item > .vg-hq-progress { flex: 1 1 100%; order: 3; }
 .vg-hq-progress { display: block; height: 4px; border-radius: var(--ds-r-xs); background: var(--hq-line); overflow: hidden; }
 .vg-hq-progress > i { display: block; height: 100%; background: var(--hq-accent); }
 .vg-hq .vg-hq-strip .vg-hq-link::after { content: ""; display: block; height: 3px; width: var(--w, 0); margin-top: var(--ds-space-1); border-radius: var(--ds-r-xs); background: var(--hq-accent); opacity: .75; }
@@ -300,7 +301,7 @@
 .vg-hq .vg-hq-sheet .vg-hq-chart { gap: var(--ds-space-2); overflow: hidden; }
 .vg-hq .vg-hq-sheet .vg-hq-chart .vg-hq-link { flex: 1 1 0; min-width: 0; }
 /* Projects: one reading column of plain sections, one per stage that holds something */
-.vg-hq .vg-hq-stage, .vg-hq .vg-hq-quiet { max-width: 720px; }
+.vg-hq-pcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: var(--ds-space-2); align-items: stretch; margin-top: var(--ds-space-2); }
 .vg-hq .vg-hq-stage { margin-top: var(--ds-space-6); }
 .vg-hq .vg-hq-stage > .vg-hq-kick small { font-weight: 400; }
 /* a section's count sits beside its name whether or not the section has an action */
@@ -470,4 +471,4 @@
 /* Projects and Finished on a narrow pane: one column, Earlier under the list, a day's line up to three lines */
 @container (max-width: 900px) { .vg-hq-pasttop, .vg-hq-pasttop.is-alone { grid-template-columns: minmax(0, 1fr); } }
 .vg-hq.is-narrow .vg-hq-daylist .vg-hq-item .vg-hq-a { -webkit-line-clamp: 3; }
-.vg-hq.is-narrow .vg-hq-stage .vg-hq-b { white-space: normal; }
+.vg-hq.is-narrow .vg-hq-stage .vg-hq-b, .vg-hq.is-narrow .vg-hq-pcards .vg-hq-b { white-space: normal; }
