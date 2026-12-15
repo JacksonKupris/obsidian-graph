@@ -220,7 +220,7 @@
     if (["arrowdown", "arrowup", "j", "k"].includes(k)) { if (k.length === 1 || el.querySelector(".vg-hq-main .vg-hq-item")) { e.preventDefault(); return walk(k === "arrowdown" || k === "j" ? 1 : -1); } return; }
     if (k === "z") { e.preventDefault(); const undo = toastEl.querySelector("[data-undo]"); if (undo && !toastEl.hidden) undo.click(); else VGActions.history.press(hist.querySelector("[data-hundo]")); return; }
     if (k === "escape" && sel) { e.preventDefault(); e.stopPropagation(); return select(null); }
-    if (k === "escape" && (systemOnly || dayOnly || workOnly || epicOpen)) { e.preventDefault(); e.stopPropagation(); systemOnly = dayOnly = workOnly = epicOpen = ""; return render(); }
+    if (k === "escape" && (systemOnly || dayOnly || workOnly || epicOpen)) { e.preventDefault(); e.stopPropagation(); systemOnly = dayOnly = workOnly = epicOpen = goalOpen = ""; return render(); }
     if (k === "w" && !sel) { e.preventDefault(); return setScope(SCOPES[(SCOPES.findIndex(s => s[0] === scopeNow()) + 1) % SCOPES.length][0]); }
     if (k === "4" && !sel && api.openDaily) { e.preventDefault(); return openJournal(); }
     if (/^[123]$/.test(k) && !sel) { e.preventDefault(); return setScreen(SCREENS[+k - 1][0]); }

@@ -53,6 +53,7 @@
 .vg-hq .vg-hq-epiccard > .vg-hq-btn { display: block; width: 100%; text-align: left; white-space: normal; }
 .vg-hq.vg-hq button.vg-hq-tile.vg-hq-link { display: flex; flex-direction: column; align-items: stretch; gap: var(--ds-space-1); height: auto; min-height: 64px; padding: var(--ds-space-3); text-align: left; white-space: normal; text-decoration: none; color: inherit; background: var(--hq-card, var(--background-secondary)); border: 1px solid var(--hq-line); border-radius: var(--hq-radius); }
 .vg-hq.vg-hq button.vg-hq-tile.vg-hq-link:hover { border-color: var(--hq-accent); }
+.vg-hq-next { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .vg-hq-tile > small { color: var(--hq-dim); }
 .vg-hq-tile > .vg-hq-progress { margin-top: auto; }
 .vg-hq-epiccard > .vg-hq-tile { width: 100%; margin-top: var(--ds-space-2); }

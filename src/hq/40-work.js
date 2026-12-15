@@ -1,7 +1,7 @@
   // ---- Work: every live project as one list by stage. The project to unblock leads; every other row says its system,
   // its next step or who it waits on, and its age, and carries one action. Everything else about a project is in its panel.
   const asItem = p => Object.assign(p, { key: `project|${p.path}`, kind: "project", state: p.status.replace(/-/g, " ") });
-  const everyLive = () => projects().filter(p => !p.epic && (p.group === "active" || p.group === "waiting") && bySystem(p)).map(asItem);
+  const everyLive = () => projects().filter(p => !p.epic && !p.goal && (p.group === "active" || p.group === "waiting") && bySystem(p)).map(asItem);
   const live = () => everyLive().filter(inScope);
   // the one to unblock: of the projects that wait for a yes or have no next step, the one that moved last
   const movedOn = p => String(p.updated || p.created || "");
@@ -38,20 +38,48 @@
     }));
     return at;
   };
+  // small ones first (2 to 7 steps), then single steps, then the long ones
+  const goalRank = g => (g.steps === 1 ? 1 : g.steps <= 7 ? 0 : 2);
+  const goalList = () => epicList().flatMap(e => e.goals).sort((a, b) => goalRank(a) - goalRank(b) || b.done / (b.done + b.steps) - a.done / (a.done + a.steps) || a.steps - b.steps || a.name.localeCompare(b.name));
   function epicList() {
     const all = projects(), byPath = new Map(all.map(p => [p.path, p])), todos = openTodos();
+    const match = list => list.map(t => todos.get(`${t.day}|${VGRules.plainTask(t.text).toLowerCase()}`)).filter(Boolean).filter(inScope).filter(bySystem);
     return all.filter(p => p.epic).map(p => {
-      const members = p.epic.notes.map(m => byPath.get(m)).filter(Boolean).filter(bySystem);
+      const listed = p.epic.notes.map(m => byPath.get(m)).filter(Boolean), made = listed.filter(m => m.goal), members = listed.filter(m => !m.goal).filter(bySystem);
       const live = members.filter(m => m.group === "active" || m.group === "waiting").map(asItem);
-      const open = p.epic.todos.map(t => todos.get(`${t.day}|${VGRules.plainTask(t.text).toLowerCase()}`)).filter(Boolean).filter(inScope).filter(bySystem);
+      const open = match(p.epic.todos);
       const finished = members.filter(m => !live.includes(m) && !/cancel|reject|supersed/.test(m.status)).map(asItem);
       const ticked = p.epic.done + members.reduce((n, m) => n + (m.ticked || 0), 0), left = open.length + live.reduce((n, m) => n + (m.tasks || []).length, 0);
-      return { path: p.path, name: p.title, live, open, finished, ticked, left };
+      // a goal is something you can finish: a small project made from todos, or a project note with open steps
+      const goals = made.map(m => ({ key: m.path, name: m.title, area: p.title, epic: p.path, path: m.path, items: match(m.goal.todos), done: m.goal.done }))
+        .filter(g => g.items.length || g.done).map(g => Object.assign(g, { steps: g.items.length, next: g.items.length ? g.items[0].title : "" }))
+        .concat(members.filter(m => (m.tasks || []).length && live.some(it => it.path === m.path))
+          .map(m => ({ key: m.path, name: m.title, area: p.title, epic: p.path, path: m.path, project: m, steps: m.tasks.length, done: m.ticked || 0, next: m.tasks[0].title })));
+      return { path: p.path, name: p.title, live, open, finished, ticked, left, goals: goals.filter(g => g.steps), reached: goals.filter(g => !g.steps) };
     }).sort((a, b) => b.open.length + b.live.length - (a.open.length + a.live.length) || a.name.localeCompare(b.name));
   }
   const epicWords = e => [e.live.length && plural(e.live.length, "open project"), e.open.length && plural(e.open.length, "open todo")].filter(Boolean).join(" · ");
   const openNoteButton = (label, path, key) => (api.openNote ? button(label, () => api.openNote(path), { link: true, key }) : null);
   let epicOpen = "";
+  // one goal's card: its name, the very next step, and how few are left
+  function goalTile(g, key) {
+    const t = button("", () => showEpic(g.epic, g.key), { link: true, key });
+    t.classList.add("vg-hq-tile");
+    t.innerHTML = `<b>${esc(g.name)}</b>${g.next ? `<span class="vg-hq-next">${esc(g.next)}</span>` : ""}<small>${esc(`${g.steps ? `${plural(g.steps, "step")} left` : `${g.done} done`} · ${g.area}`)}</small>`;
+    if (g.done) t.append(progress(g.done, g.done + g.steps));
+    return t;
+  }
+  function drawGoal(main, g, line) {
+    const box = node('<div class="vg-hq-epic vg-hq-goal"></div>'), head = node('<div class="vg-hq-epichead"></div>');
+    head.append(heading(g.name), node(`<p class="vg-hq-rest">${esc(`${plural(g.steps, "step")} left${g.done ? `, ${g.done} done` : ""} · ${g.area}`)}</p>`));
+    if (g.done) head.append(progress(g.done, g.done + g.steps));
+    const steps = g.project ? [line(asItem(g.project)), sheet(g.project.tasks.map(t => node(`<p class="vg-hq-rest">${esc(t.title)}</p>`)), "vg-hq-stage")]
+      : [sheet(g.items.map(it => taskRow(it)), "vg-hq-stage")];
+    box.append(tools(button("← All goals", () => { epicOpen = goalOpen = ""; render(); }, { link: true, key: "epicback" }),
+      button(g.area, () => { goalOpen = ""; render(); }, { link: true, key: "goalarea" }),
+      openNoteButton(g.steps ? "Open note" : "See what was done", g.path, "goalnote")), head, ...(g.steps ? steps : []));
+    main.append(box);
+  }
   // one card for an epic wherever it shows: its name, what is open, and how far along it is
   function epicTile(e, pick, key) {
     const t = button("", pick, { link: true, key });
@@ -60,7 +88,8 @@
     if (e.ticked + e.left) t.append(progress(e.ticked, e.ticked + e.left));
     return t;
   }
-  const showEpic = path => { world.workView = "epics"; epicOpen = path; workOnly = ""; saveWorld(); setScreen("work"); };
+  let goalOpen = "";
+  const showEpic = (path, goal = "") => { world.workView = "epics"; epicOpen = path; goalOpen = goal; workOnly = ""; saveWorld(); setScreen("work"); };
   function drawEpic(main, e, line) {
     const half = (name, count, rows, none) => sheet([heading(name, count), ...(rows.length ? rows : [node(`<p class="vg-hq-rest">${none}</p>`)])], "vg-hq-stage");
     const box = node('<div class="vg-hq-epic"></div>'), cols = node('<div class="vg-hq-epiccols"></div>');
@@ -71,28 +100,36 @@
     box.append(tools(button("← All epics", () => { epicOpen = ""; render(); }, { link: true, key: "epicback" }),
       api.setProjectStatus ? button("Board", () => { boardEpic = e.path; setWorkView("board"); }, { link: true, key: `epicboard|${e.path}` }) : null,
       openNoteButton("Open note", e.path, `epicnote|${e.path}`)), head, cols);
+    if (e.reached.length) box.append(fold(`epicreached|${e.path}`, `Finished goals (${e.reached.length})`, e.reached.map(g => goalTile(g, `goal|${g.key}`))));
     if (e.finished.length) box.append(fold(`epicfin|${e.path}`, `Finished projects (${e.finished.length})`, e.finished.map(p => row(p, { sub: areaOf(p) }))));
     main.append(box);
   }
   function drawEpics(main, line) {
     const all = epicList(), one = all.find(e => e.path === epicOpen);
+    const goal = one && one.goals.concat(one.reached).find(g => g.key === goalOpen);
+    if (goal) return drawGoal(main, goal, line);
     if (one) return drawEpic(main, one, line);
-    const busy = all.filter(e => e.live.length || e.open.length), rest = all.filter(e => !busy.includes(e) && e.finished.length);
+    const busy = all.filter(e => e.live.length || e.open.length), rest = all.filter(e => !busy.includes(e) && (e.finished.length || e.reached.length));
         const grid = list => { const g = node('<div class="vg-hq-epicgrid"></div>'); g.append(...list.map(e => epicTile(e, () => { epicOpen = e.path; render(); }, `epic|${e.path}`))); return g; };
-    main.append(busy.length ? grid(busy) : empty("Nothing open in any epic."));
+    const goals = goalList(), goalGrid = list => { const g = node('<div class="vg-hq-epicgrid"></div>'); g.append(...list.map(x => goalTile(x, `goal|${x.key}`))); return g; };
+    main.append(goals.length ? goalGrid(goals.slice(0, 6)) : empty("Nothing open in any epic."));
+    if (goals.length > 6) main.append(fold("goals-more", "More goals", [goalGrid(goals.slice(6))]));
+    const reached = all.flatMap(e => e.reached).sort((a, b) => b.done - a.done);
+    if (reached.length) main.append(fold("goals-done", `Finished (${reached.length})`, [goalGrid(reached)]));
+    if (busy.length) main.append(fold("areas", `By area (${busy.length})`, [grid(busy)]));
     if (rest.length) main.append(fold("epics-done", `Nothing open (${rest.length})`, [grid(rest)]));
   }
-  const VIEWS = [["Epics", "epics"], ["Board", "board"], ["Stages", "stages"]];
+  const VIEWS = [["Goals", "epics"], ["Board", "board"], ["Stages", "stages"]];
   // with no epic notes there is no Epics view: Projects opens on the stages, as it did before there were epics
   const views = () => (projects().some(p => p.epic) ? VIEWS : VIEWS.filter(v => v[1] !== "epics"));
   const workView = () => (views().some(v => v[1] === world.workView) ? world.workView : views().some(v => v[1] === "epics") ? "epics" : "stages");
-  const setWorkView = v => { world.workView = v; workOnly = ""; epicOpen = ""; saveWorld(); render(); };
+  const setWorkView = v => { world.workView = v; workOnly = ""; epicOpen = goalOpen = ""; saveWorld(); render(); };
   // the To do screen's card: the busiest epics, one press from the whole list
   function epicsSheet() {
-    const busy = epicList().filter(e => e.live.length || e.open.length);
-    if (!busy.length) return null;
-    return sheet([kick("Epics", button(`All ${busy.length}`, () => showEpic(""), { link: true, key: "allepics" })),
-      ...busy.slice(0, 4).map(e => epicTile(e, () => showEpic(e.path), `epiccard|${e.path}`))], "vg-hq-epiccard");
+    const goals = goalList();
+    if (!goals.length) return null;
+    return sheet([kick("Goals", button(`All ${goals.length}`, () => showEpic(""), { link: true, key: "allepics" })),
+      ...goals.slice(0, 3).map(g => goalTile(g, `epiccard|${g.key}`))], "vg-hq-epiccard");
   }
   // ---- Board: a column for each stage. A card dragged to another column takes that column's status; the same moves are
   // in the card's panel for the keyboard and for touch.
@@ -118,7 +155,7 @@
     const all = projects(), epics = all.filter(p => p.epic), epicOf = new Map();
     epics.forEach(e => e.epic.notes.forEach(m => epicOf.set(m, e.title)));
     const chosenEpic = epics.find(e => e.path === boardEpic);
-    const shown = all.filter(p => !p.epic && bySystem(p) && !/cancel|reject|supersed/.test(p.status) && (!chosenEpic || chosenEpic.epic.notes.includes(p.path)));
+    const shown = all.filter(p => !p.epic && !p.goal && bySystem(p) && !/cancel|reject|supersed/.test(p.status) && (!chosenEpic || chosenEpic.epic.notes.includes(p.path)));
     if (epics.length) main.append(tools(
       button(chosenEpic ? `Epic: ${chosenEpic.title}` : "All epics", async () => {
         const path = await chooseFrom("Show one epic", "Epic", epics.map(e => ({ label: e.title, value: e.path })).sort((a, b) => a.label.localeCompare(b.label)));
