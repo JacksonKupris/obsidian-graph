@@ -50,7 +50,6 @@
     }).sort((a, b) => b.open.length + b.live.length - (a.open.length + a.live.length) || a.name.localeCompare(b.name));
   }
   const epicWords = e => [e.live.length && plural(e.live.length, "open project"), e.open.length && plural(e.open.length, "open todo")].filter(Boolean).join(" · ");
-  const progress = (done, total) => node(`<span class="vg-hq-progress" role="progressbar" aria-label="Todos done" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><i style="width:${total ? Math.round((100 * done) / total) : 0}%"></i></span>`);
   const openNoteButton = (label, path, key) => (api.openNote ? button(label, () => api.openNote(path), { link: true, key }) : null);
   let epicOpen = "";
   // one card for an epic wherever it shows: its name, what is open, and how far along it is
@@ -65,7 +64,8 @@
   function drawEpic(main, e, line) {
     const half = (name, count, rows, none) => sheet([heading(name, count), ...(rows.length ? rows : [node(`<p class="vg-hq-rest">${none}</p>`)])], "vg-hq-stage");
     const box = node('<div class="vg-hq-epic"></div>'), cols = node('<div class="vg-hq-epiccols"></div>');
-    const head = node(`<div class="vg-hq-epichead"><h2 class="vg-hq-h2">${esc(e.name)}</h2></div>`);
+    const head = node('<div class="vg-hq-epichead"></div>');
+    head.append(heading(e.name));
     if (e.ticked + e.left) head.append(node(`<p class="vg-hq-rest">${e.ticked} done, ${e.left} open</p>`), progress(e.ticked, e.ticked + e.left));
     cols.append(half("Open projects", e.live.length, e.live.map(p => line(p)), "None open."), half("Open todos", e.open.length, e.open.map(it => taskRow(it)), "None open."));
     box.append(tools(button("← All epics", () => { epicOpen = ""; render(); }, { link: true, key: "epicback" }),
@@ -78,13 +78,14 @@
     const all = epicList(), one = all.find(e => e.path === epicOpen);
     if (one) return drawEpic(main, one, line);
     const busy = all.filter(e => e.live.length || e.open.length), rest = all.filter(e => !busy.includes(e) && e.finished.length);
-    if (!all.length) return main.append(empty("No epic notes yet. An epic is a note with type: epic.", ["Show stages", () => setWorkView("stages")]));
-    const grid = list => { const g = node('<div class="vg-hq-epicgrid"></div>'); g.append(...list.map(e => epicTile(e, () => { epicOpen = e.path; render(); }, `epic|${e.path}`))); return g; };
+        const grid = list => { const g = node('<div class="vg-hq-epicgrid"></div>'); g.append(...list.map(e => epicTile(e, () => { epicOpen = e.path; render(); }, `epic|${e.path}`))); return g; };
     main.append(busy.length ? grid(busy) : empty("Nothing open in any epic."));
     if (rest.length) main.append(fold("epics-done", `Nothing open (${rest.length})`, [grid(rest)]));
   }
   const VIEWS = [["Epics", "epics"], ["Board", "board"], ["Stages", "stages"]];
-  const workView = () => (VIEWS.some(v => v[1] === world.workView) ? world.workView : "epics");
+  // with no epic notes there is no Epics view: Projects opens on the stages, as it did before there were epics
+  const views = () => (projects().some(p => p.epic) ? VIEWS : VIEWS.filter(v => v[1] !== "epics"));
+  const workView = () => (views().some(v => v[1] === world.workView) ? world.workView : views().some(v => v[1] === "epics") ? "epics" : "stages");
   const setWorkView = v => { world.workView = v; workOnly = ""; epicOpen = ""; saveWorld(); render(); };
   // the To do screen's card: the busiest epics, one press from the whole list
   function epicsSheet() {
@@ -143,7 +144,7 @@
     const all = live(), age = p => daysAgo(p.updated), quietDays = p => !waitingOn(p) && age(p) > 21;
     const moved = all.filter(p => age(p) !== null && age(p) <= 7).length, missing = all.filter(p => !waitingOn(p) && !p.next).sort((a, b) => (age(a) ?? 999) - (age(b) ?? 999));
     main.append(title(NAME.work, `${plural(all.length, "open project")} · ${moved ? plural(moved, "project note") : "no project note"} edited in the last 7 days`));
-    main.append(filters(VIEWS.map(([label, v]) => [label, workView() === v && !workOnly, () => setWorkView(v)])));
+    main.append(filters(views().map(([label, v]) => [label, workView() === v && !workOnly, () => setWorkView(v)])));
     // the stage filter lists the stages that hold something, and the one chosen
     const kinds = [["", "All stages", () => true], ...STAGES, ["stale", "Not edited in 3 weeks", quietDays]];
     if (!kinds.some(k => k[0] === workOnly)) workOnly = "";

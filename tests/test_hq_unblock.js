@@ -47,7 +47,7 @@ const PROJECTS = [
     check(await ev(`document.querySelector(".vg-hq-unblock .vg-hq-acts .vg-hq-btn")?.textContent === "Write next step"`), "Projects: the lead card's action is not the one that unblocks it");
     check(await ev(`document.querySelectorAll(".vg-hq-unblock").length === 1 && !!document.querySelector(".vg-hq-unblock ~ .vg-hq-stage")`), "Projects: the lead item is not above the stages");
     check(/Waiting on Brian/.test(await text('.vg-hq-stage[data-stage="approval"]')), "Projects: a waiting row does not say who it waits on");
-    check(await ev(`(() => { const t = document.querySelector(".vg-hq-title"), bars = []; for (let n = t.nextElementSibling; n && n.matches(".vg-hq-controls, .vg-hq-filters, .vg-hq-tools"); n = n.nextElementSibling) bars.push(n); return bars.length === 1 && bars[0].matches(".vg-hq-controls") && bars[0].querySelectorAll(".vg-hq-filters").length === 2; })()`), "Projects: the switch and the stage filter are not one row of controls");
+    check(await ev(`(() => { const t = document.querySelector(".vg-hq-title"), bars = []; for (let n = t.nextElementSibling; n && n.matches(".vg-hq-controls, .vg-hq-filters, .vg-hq-tools"); n = n.nextElementSibling) bars.push(n); return bars.length === 1 && bars[0].matches(".vg-hq-controls") && bars[0].querySelectorAll(".vg-hq-filters").length === 3; })()`), "Projects: the switch and the stage filter are not one row of controls");
 
     // ---- Finished
     await ev(`window.vaultHQ.setScreen("past")`); await sleep(300);

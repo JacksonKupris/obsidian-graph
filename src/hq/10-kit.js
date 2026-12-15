@@ -46,6 +46,10 @@
   const heading = (text, count) => node(`<h2 class="vg-hq-h2">${esc(text)}${count === undefined ? "" : ` <small>${count}</small>`}</h2>`);
   // a small coloured circle with one character centred in it. tone: plain, warn, danger
   const badge = (glyph, tone) => `<i class="vg-hq-badge is-${tone}" aria-hidden="true">${esc(glyph)}</i>`;
+  // how far along something is, the same bar wherever it shows
+  const progress = (done, total) => node(`<span class="vg-hq-progress" role="progressbar" aria-label="Todos done" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><i style="width:${total ? Math.round((100 * done) / total) : 0}%"></i></span>`);
+  // a bar under a day button, as long as its share of the busiest day (hq.css draws it from --w)
+  const share = (b, n, most) => b.style.setProperty("--w", `${Math.round((n / most) * 100)}%`);
   const title = (name, sub) => node(`<div class="vg-hq-title"><h1>${esc(name)}</h1><p>${esc(sub)}</p></div>`);
   const empty = (text, next) => { const d = node(`<div class="vg-hq-empty">${esc(text)}</div>`); if (next) d.append(button(next[0], next[1], { link: true, key: "next" })); return d; };
   // a thin bar filled to a share of one, with what it measures beside it
