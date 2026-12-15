@@ -568,6 +568,13 @@ const VGRules = (() => {
   const OPEN_TASK = /^\s*[-*+] \[ \]/m;
   // which kind of HQ note a path is, or null
   // hasOpen: the note still has an open task. A journal with one stays in HQ however old it is; one with none only for carry_days.
+  // An epic note lists its project notes as links and its journal todos under "Open journal todos" (the vault's
+  // _scripts/epics.py writes it). Read from the note, so the grouping rule lives in one place.
+  function epicParts(text) {
+    const [top, rest = ""] = String(text || "").split(/^## Open journal todos[ \t]*\r?$/m);
+    return { members: [...top.matchAll(/^- \[\[([^\]|#]+)\|/gm)].map(m => `${m[1]}.md`),
+      todos: [...rest.matchAll(/^- (.*) \(\[\[(\d{4}-\d{2}-\d{2})\]\]\)[ \t]*\r?$/gm)].map(m => ({ text: m[1], day: m[2] })) };
+  }
   function hqKind(path, fm, day, hasOpen) {
     path = String(path); fm = fm || {}; day = day || today();
     if (!H.journal || path.startsWith(R.folders.archive + "/") || path.startsWith(R.folders.templates + "/")) return null;
@@ -693,7 +700,7 @@ const VGRules = (() => {
         status: String(fm.status || "").toLowerCase(), group: statusGroup(fm.status), summary: scopeSummary(f.text), estimate: scopeEstimate(f.text), created: String(fm.created || ""),
         approver: plainTask(fm.approver || fm.waiting_on || "") || H.default_approver || "", document: !!PROJECT_DOCS && PROJECT_DOCS.test(name),
         tags, systems, tasks, chunks: recallChunks(f.text), parents: references(fm.parent || fm["Parent task"]), related: references(fm.related),
-        updated: String(fm.updated || fm.modified || fm.created || ""), next: stepOf(fm.next) });
+        updated: String(fm.updated || fm.modified || fm.created || ""), next: stepOf(fm.next), ...(projectType(fm) === "epic" ? { epic: epicParts(f.text) } : {}) });
       }
       else if (kind === "inbox") hq.inbox.push({ path: f.path, name, title: titleOf(f.text, f.path), status: String(fm.status || "").toLowerCase() });
       else if (kind === "backlog") tasksIn(f.text).filter(t => t.mark === " ").forEach(t => hq.backlog.push({ path: f.path, ...t }));

@@ -50,7 +50,9 @@
 
 /* ==== Header: title, scope, filters, tools, Customise ==== */
 .vg-hq .vg-hq-search, .vg-hq .vg-hq-input { width: 100%; height: auto; padding: var(--ds-space-4) var(--ds-space-5); background: var(--hq-side); color: var(--hq-text); border: 1px solid var(--hq-line); border-radius: var(--hq-radius); font: inherit; }
-.vg-hq .vg-hq-title h1 { font-size: var(--ds-fs-2xl); font-weight: 600; margin-top: var(--ds-space-4); }
+.vg-hq .vg-hq-epiccard > .vg-hq-btn { display: block; width: 100%; text-align: left; white-space: normal; }
+.vg-hq-epics > .vg-hq-fold > summary { min-height: 40px; }
+.vg-hq-title h1 { font-size: var(--ds-fs-2xl); font-weight: 600; margin-top: var(--ds-space-4); }
 .vg-hq-title p { color: var(--hq-dim); margin-bottom: var(--ds-space-6); }
 .vg-hq-filters, .vg-hq-end, .vg-hq-acts, .vg-hq-plan { display: flex; flex-wrap: wrap; gap: var(--ds-space-3); align-items: center; margin: var(--ds-space-4) 0; }
 .vg-hq .vg-hq-picker { width: auto; margin-bottom: var(--ds-space-2); }
