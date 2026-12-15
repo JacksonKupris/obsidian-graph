@@ -67,6 +67,8 @@ function mountVaultHQ(root, data, opts) {
   }
   const workNews = x => VGRules.workNews(x.title);
   const tidy = x => !VGRules.isRoutine(x.title);   // not a machine's alert
+  // what counts as finished work, everywhere a number of finished things is shown
+  const counted = rows => rows.filter(x => tidy(x) && inSystem(x));
 
   // ---- the frame's element and the message with Undo
   const el = document.createElement("div");
