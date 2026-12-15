@@ -59,7 +59,7 @@
   }
   // the last seven days, one bar each; pressing a bar lists that day on Finished
   function weekSheet() {
-    const rows = doneRows().filter(x => tidy(x) && inSystem(x)), days = lastDays(7);
+    const rows = counted(doneRows()), days = lastDays(7);
     if (!rows.some(x => days.includes(x.day))) return null;
     const today = rows.filter(x => x.day === day()).length;
     const chart = dayChart(days, rows, showDay);

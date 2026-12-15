@@ -162,6 +162,12 @@
     const facts = [areaOf(it), it.state, it.why, it.day && `${it.kind === "done" ? "done " : ""}${agoWords(daysAgo(it.day))}`].filter(Boolean).join(" · ");
     if (facts) box.append(node(`<p class="vg-hq-rest">${esc(facts)}</p>`));
     if (it.next) box.append(node(`<p><b>Next:</b> ${esc(it.next)}</p>`));
+    const proj = it.kind === "project" && projects().find(p => p.path === it.path);
+    if (proj) {
+      const open = proj.tasks || [], done = proj.ticked || 0;
+      box.append(node(`<p class="vg-hq-rest">${esc([done || open.length ? `${plural(done, "step")} done, ${open.length} open` : "No steps written down", proj.updated ? `note edited ${agoWords(daysAgo(proj.updated))}` : ""].filter(Boolean).join(" · "))}</p>`));
+      if (open.length) box.append(node(`<ul class="vg-hq-rest">${open.slice(0, 5).map(t => `<li>${esc(t.title || VGRules.plainTask(t.text || ""))}</li>`).join("")}${open.length > 5 ? `<li>and ${open.length - 5} more</li>` : ""}</ul>`));
+    }
     if (it.summary) box.append(node(`<p class="vg-hq-rest">${esc(it.summary)}</p>`));
     const make = ([label, letter, go], i) => { const b = button(label, go, { primary: !i, key: `act|${label}` }); if (letter) { b.dataset.hint = letter; b.setAttribute("aria-keyshortcuts", letter); } return b; };
     const [few, others] = splitActions(it), acts = node('<div class="vg-hq-acts"></div>');

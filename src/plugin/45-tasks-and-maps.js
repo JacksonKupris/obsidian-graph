@@ -107,13 +107,13 @@
       return changes.length ? [tr, { changes, sequential: true }] : tr;
     }));
   }
-  async setTaskStatus(notePath, line, text, status = "x") {
+  async setTaskStatus(notePath, line, text, status = "x", day) {
     const file = this.fileAt(notePath);
     if (!(file instanceof TFile)) throw new Error("missing note");
     let done = false;
     await this.ioProcess(file, data => {
       const nl = data.includes("\r\n") ? "\r\n" : "\n", lines = data.split(/\r?\n/), m = lines[line] !== undefined && lines[line].match(TASK_LINE);
-      if (m && m[4] === text) { lines[line] = VGRules.taskLine(lines[line], status, today(), VGRules.stampsDone(file.path)); done = true; }
+      if (m && m[4] === text) { lines[line] = VGRules.taskLine(lines[line], status, day || today(), VGRules.stampsDone(file.path)); done = true; }
       return lines.join(nl);
     });
     if (!done) { new Notice("That task changed since — open the note to update it"); throw new Error("stale"); }
@@ -263,10 +263,10 @@
     if (!(sh && sh.review && sh.review.vitals && sh.review.vitals[day])) await this.updateShared(s => { s.review = s.review || {}; const h = s.review.vitals = { ...(s.review.vitals || {}), [day]: VGScience.vitalsSample(v) }; Object.keys(h).sort().slice(0, -180).forEach(d => delete h[d]); return s; });
     return v;
   }
-  async setTasksStatus(rows, status) {
+  async setTasksStatus(rows, status, day) {
     this.vitalsMemo = null;
     let n = 0;
-    for (const r of rows) { try { await this.setTaskStatus(r.path, r.line, r.text, status); n++; } catch (e) { if (e.message !== "stale") throw e; } }
+    for (const r of rows) { try { await this.setTaskStatus(r.path, r.line, r.text, status, day); n++; } catch (e) { if (e.message !== "stale") throw e; } }
     return n;
   }
   // An inline field on one task ([delegate:: claude]: Delegate in HQ), only if the line is still the one we showed
