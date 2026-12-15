@@ -381,6 +381,7 @@
     },
     "project_documents": "^(?:User Stories|Scopes of Work)\\b|\\bUser Stories$",
     "default_approver": "",
+    "no_approver_paths": "",
     "statuses": {
       "active": [
         "in-progress",

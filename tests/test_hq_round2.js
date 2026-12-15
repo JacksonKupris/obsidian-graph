@@ -36,7 +36,7 @@ const MOUNT = (extra = "") => `(() => { window.vaultHQ.destroy(); window.__log =
     check(await ev(`(() => { const s = [...document.querySelectorAll(".vg-hq-dialog button")].find(b => b.textContent === "Save"); return !!s && s.disabled; })()`), "Save with nothing typed looks like it does something");
     check(await ev(`[...document.querySelectorAll(".vg-hq-dialog button")].some(b => b.textContent.trim() === "Drop")`), "a project cannot be dropped from here");
     await ev(`(() => { const i = document.querySelector(".vg-hq-dialog input"); i.value = "done"; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); })()`); await sleep(200);
-    check(await ev(`window.__log.some(l => l[0] === "status" && l[1] === "done") && !window.__log.some(l => l[0] === "next" && l[1] === "done")`), "typing done was saved as a step");
+    check(await ev(`window.__log.some(l => l[0] === "status" && l[1] === "complete") && !window.__log.some(l => l[0] === "next" && l[1] === "done")`), "typing done was saved as a step");
     await tab.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
     await ev(MOUNT(", mobile: true")); await sleep(200);
     for (let i = 0; i < 3; i++) await ev(`document.querySelectorAll(".vg-hq-main details").forEach(d => { d.open = true; })`);

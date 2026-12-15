@@ -19,7 +19,7 @@
     const lead = line(p, true), bar = node('<div class="vg-hq-acts"></div>');
     lead.classList.add("vg-hq-leadrow");
     if (act) bar.append(button(act[0], act[1], { primary: true, key: "unblock|main" }));
-    return sheet([kick("Blocked", node(`<small>${esc(why)}</small>`)), lead, ...(act ? [bar] : [])], "vg-hq-lead vg-hq-unblock");
+    return sheet([kick("Move this next", node(`<small>${esc(why)}</small>`)), lead, ...(act ? [bar] : [])], "vg-hq-lead vg-hq-unblock");
   }
   // a plain section: a small heading with its count and at most one action, then rows on hairlines (Finished uses it too)
   const section = (name, count, action, kids, cls) => { const h = heading(name, count); h.classList.add("vg-hq-kick"); if (action) h.append(action); return sheet([h, ...kids], cls); };

@@ -64,22 +64,51 @@
     } });
   }
   let drawnView = "", drawnSel = "";
+  // ---- where you have been. A "place" is what decides which page is showing; the redraw notices when it changes, so no
+  // button records anything itself. Filters and the open panel are not places.
+  const trail = [];
+  let here = null, going = false;
+  const placeNow = () => ({ cur, epicOpen, goalOpen, areaOnly, workOnly, dayOnly, routine, view: world.workView });
+  const samePlace = (a, b) => Object.keys(a).every(k => k === "scroll" || a[k] === b[k]);
+  function notePlace(scroll) {
+    const now = placeNow();
+    if (here && !going && !samePlace(here, now)) {
+      // going back by a link on the page is still going back
+      if (trail.length && samePlace(trail[trail.length - 1], now)) trail.pop(); else trail.push({ ...here, scroll });
+      if (trail.length > 50) trail.shift();
+    }
+    here = now;
+  }
+  function back() {
+    const to = trail.pop(); if (!to) return false;
+    ({ cur, epicOpen, goalOpen, areaOnly, workOnly, dayOnly, routine } = to); world.workView = to.view; sel = null;
+    going = true; render(); going = false; main.scrollTop = to.scroll || 0;
+    return true;
+  }
+  const backBox = node('<span class="vg-hq-back"></span>'); hist.before(backBox);
+  function drawBack() {
+    if (!trail.length) return backBox.replaceChildren();
+    if (!backBox.firstChild) { const b = button("← Back", back, { link: true, key: "back" }); b.title = "Back (Esc or Alt + Left)"; backBox.append(b); }
+  }
+  // a tab goes to its front page, not to whatever was last opened inside it
+  const home = id => { epicOpen = goalOpen = areaOnly = workOnly = dayOnly = ""; routine = false; sel = null; setScreen(id); render(); };
   function render() {
     compute(); drawHistory();
     const before = handlerN, had = document.activeElement, inside = !!had && el.contains(had) && had !== search && !had.closest(".vg-hq-dialog");
     const key = inside && had.dataset ? had.dataset.key : "", index = inside ? rowsOf(main).indexOf(had.closest(".vg-hq-item")) : -1, scroll = main.scrollTop;
+    notePlace(scroll); drawBack();
     readFolds();
     el.classList.toggle("is-narrow", narrow()); el.classList.toggle("is-snug", snug()); el.dataset.screen = cur; el.dataset.layout = cur === "today" ? layout : ""; el.classList.add("is-front");
     const navNext = document.createElement("div");
     navNext.append(node('<div class="vg-hq-brand">Vault HQ</div>'));
     SCREENS.forEach(([id, label, glyph]) => {
       const count = id === "today" ? todays().filter(inSystem).length : id === "work" ? live().length : 0;
-      const b = button("", () => setScreen(id), { link: true, on: cur === id, key: `screen|${id}` });
+      const b = button("", () => home(id), { link: true, on: cur === id, key: `screen|${id}` });
       b.dataset.screen = id; b.innerHTML = `${icon(glyph)}<span>${esc(label)}</span>${count ? `<small>${count}</small>` : ""}`; navNext.append(b);
     });
     if (api.openDaily) { const b = button("", openJournal, { link: true, key: "journal" }); b.innerHTML = `${icon("journal")}<span><i class="vg-hq-wide">Today's </i>journal</span>`; navNext.append(b); }
     const systems = node('<div class="vg-hq-systems"><h5>Systems</h5></div>');
-    systemNames().sort().forEach(s => systems.append(button(s, () => { systemOnly = systemOnly === s ? "" : s; sel = null; folds.delete("systems"); render(); }, { link: true, on: systemOnly === s, key: `system|${s}` })));
+    systemNames().sort().forEach(s => systems.append(button(s, () => { systemOnly = systemOnly === s ? "" : s; sel = null; folds.delete("systems"); nav.querySelectorAll("details[open]").forEach(d => { d.open = false; }); render(); }, { link: true, on: systemOnly === s, key: `system|${s}` })));
     // across the top there is no room for a list: the systems fold away behind one word
     if (systems.children.length > 1) navNext.append(!narrow() ? fold("systems", systemOnly || "Systems", [systems]) : systems);
     applyPalette();
@@ -209,17 +238,20 @@
     const key = to.dataset.key; to.click();
     const now_ = byKey(key); if (now_) { now_.focus(); now_.scrollIntoView({ block: "nearest" }); }
   }
+  on(el, "mouseup", e => { if (e.button === 3 && back()) e.preventDefault(); });
   on(el, "keydown", e => {
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === "k") { e.preventDefault(); e.stopPropagation(); return openPalette(); }
     const menuOpen = k === "escape" && e.target.closest(".vg-hq-nav details[open]");
     if (menuOpen) { e.preventDefault(); e.stopPropagation(); menuOpen.open = false; folds.delete(menuOpen.querySelector("summary").dataset.key); return menuOpen.querySelector("summary").focus(); }
+    if (e.altKey && k === "arrowleft" && trail.length) { e.preventDefault(); e.stopPropagation(); return back(); }
     if (e.ctrlKey || e.metaKey || e.altKey || e.target.matches("input, textarea, select")) return;
     if (k === "/") { e.preventDefault(); return openPalette(); }
     if (k === "?") { e.preventDefault(); openPalette(); search.value = "?"; return drawMenu(); }
     if (["arrowdown", "arrowup", "j", "k"].includes(k)) { if (k.length === 1 || el.querySelector(".vg-hq-main .vg-hq-item")) { e.preventDefault(); return walk(k === "arrowdown" || k === "j" ? 1 : -1); } return; }
     if (k === "z") { e.preventDefault(); const undo = toastEl.querySelector("[data-undo]"); if (undo && !toastEl.hidden) undo.click(); else VGActions.history.press(hist.querySelector("[data-hundo]")); return; }
     if (k === "escape" && sel) { e.preventDefault(); e.stopPropagation(); return select(null); }
+    if ((k === "escape" && trail.length) || (e.altKey && k === "arrowleft" && trail.length)) { e.preventDefault(); e.stopPropagation(); return back(); }
     if (k === "escape" && (systemOnly || dayOnly || workOnly || epicOpen)) { e.preventDefault(); e.stopPropagation(); systemOnly = dayOnly = workOnly = epicOpen = goalOpen = ""; return render(); }
     if (k === "w" && !sel) { e.preventDefault(); return setScope(SCOPES[(SCOPES.findIndex(s => s[0] === scopeNow()) + 1) % SCOPES.length][0]); }
     if (k === "4" && !sel && api.openDaily) { e.preventDefault(); return openJournal(); }
