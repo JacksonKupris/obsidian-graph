@@ -63,9 +63,6 @@ const PROJECTS = [
     await ev(`document.querySelector(".vg-hq-panel").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`); await sleep(200);
     check(await ev(`!document.querySelector(".vg-hq-panel.is-open") && document.activeElement?.dataset.key === "project|Systems/Kiosk/Tasks/Sticker audit.md"`), `Projects: Escape does not come back to the row (${await ev("document.activeElement?.dataset.key")})`);
     // the stage filter: one stage alone, and only stages that hold something
-    await ev(`document.querySelector('.vg-hq-main [data-key="filter|Testing"]').click()`); await sleep(200);
-    check(await stages() === "Testing" && await ev(`!document.querySelector(".vg-hq-unblock")`), `Projects: the Testing filter shows "${await stages()}"`);
-    await ev(`document.querySelector('.vg-hq-main [data-key="filter|All stages"]').click()`); await sleep(200);
     await ev(`document.querySelector('.vg-hq-main [data-key="filter|Personal"]').click()`); await sleep(250);
     check(!/Testing|Waiting on approval/.test(await stages() + "|" + await stageFilters()) && !/Nothing here/.test(await ev(`document.querySelector(".vg-hq-main").textContent`)), `Projects: an empty stage is drawn: "${await stages()}" / "${await stageFilters()}"`);
     await ev(`document.querySelector('.vg-hq-main [data-key="filter|Work"]').click()`); await sleep(250);

@@ -572,7 +572,11 @@ const VGRules = (() => {
   // _scripts/epics.py writes it). Read from the note, so the grouping rule lives in one place.
   function epicParts(text) {
     const [top, rest = ""] = String(text || "").split(/^## Open journal todos[ \t]*\r?$/m);
-    return { odds: /done journal todos\. Odds and ends\./.test(top), done: Number((top.match(/and (\d+) done journal todos/) || [])[1] || 0), notes: [...top.matchAll(/^- \[\[([^\]|#]+)\|/gm)].map(m => `${m[1]}.md`),
+    // the note's "## Related" lines ("- Map: [[..]] · [[..]]"): what a project is linked to
+    const near = (top.split(/^## Related[ \t]*\r?$/m)[1] || "").split(/^## /m)[0];
+    const related = [...near.matchAll(/^- ([A-Za-z]+): (.*)$/gm)].map(m => ({ label: m[1],
+      links: [...m[2].matchAll(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\]/g)].map(l => ({ path: l[1], name: l[2] || VGShared.baseOf(l[1]) })) })).filter(r => r.links.length);
+    return { related, odds: /done journal todos\. Odds and ends\./.test(top), done: Number((top.match(/and (\d+) done journal todos/) || [])[1] || 0), notes: [...top.matchAll(/^- \[\[([^\]|#]+)\|/gm)].map(m => `${m[1]}.md`),
       todos: [...rest.matchAll(/^- (.*) \(\[\[(\d{4}-\d{2}-\d{2})\]\]\)[ \t]*\r?$/gm)].map(m => ({ text: m[1], day: m[2] })) };
   }
   function hqKind(path, fm, day, hasOpen) {

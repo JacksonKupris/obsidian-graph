@@ -93,7 +93,7 @@ const OPTS = `api: (window.__log = [], { openNote: p => window.__log.push(["open
       }
       // a project change stays on screen: approve one, and write a next step on another
       await ev(`window.vaultHQ.setScreen("work")`);
-      const counts = () => ev(`[...document.querySelectorAll(".vg-hq-main .vg-hq-filters button")].map(b => b.textContent).find(x => x.startsWith("Waiting on approval")) || "Waiting on approval 0"`);   // a stage with nothing in it has no filter
+      const counts = () => ev(`(() => { const h = document.querySelector('.vg-hq-main .vg-hq-stage[data-stage="approval"] > .vg-hq-kick'); return "Waiting on approval " + (h ? h.querySelector("small").textContent : 0); })()`);   // a stage with nothing in it has no filter
       const act = label => ev(`(() => { const b = [...document.querySelectorAll(".vg-hq-panel .vg-hq-acts button")].find(x => x.textContent === ${JSON.stringify(label)}); if (!b) return 0; b.click(); return 1; })()`);
       const before = await counts(), n = +before.split(" ").pop();
       assert(n > 0, "the page has no project waiting for approval to try");
