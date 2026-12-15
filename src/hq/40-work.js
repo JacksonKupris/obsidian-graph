@@ -51,7 +51,7 @@
       const finished = members.filter(m => !live.includes(m) && !/cancel|reject|supersed/.test(m.status)).map(asItem);
       const ticked = p.epic.done + members.reduce((n, m) => n + (m.ticked || 0), 0), left = open.length + live.reduce((n, m) => n + (m.tasks || []).length, 0);
       // a goal is something you can finish: a small project made from todos, or a project note with open steps
-      const goals = made.map(m => ({ key: m.path, name: m.title, area: p.title, epic: p.path, path: m.path, items: match(m.goal.todos), done: m.goal.done, odds: m.goal.odds }))
+      const goals = made.map(m => ({ key: m.path, name: m.title, area: p.title, epic: p.path, path: m.path, items: match(m.goal.todos), done: m.goal.done, odds: m.goal.odds, related: m.goal.related || [] }))
         .filter(g => g.items.length || g.done).map(g => Object.assign(g, { steps: g.items.length, next: g.items.length ? g.items[0].title : "" }))
         .concat(members.filter(m => (m.tasks || []).length && live.some(it => it.path === m.path))
           .map(m => ({ key: m.path, name: m.title, area: p.title, epic: p.path, path: m.path, project: m, steps: m.tasks.length, done: m.ticked || 0, next: m.tasks[0].title })));
@@ -78,6 +78,11 @@
     box.append(tools(button("← All goals", () => { epicOpen = goalOpen = ""; render(); }, { link: true, key: "epicback" }),
       button(g.area, () => { goalOpen = ""; render(); }, { link: true, key: "goalarea" }),
       openNoteButton(g.steps ? "Open note" : "See what was done", g.path, "goalnote")), head, ...(g.steps ? steps : []));
+    if (api.openNote && (g.related || []).length) box.append(sheet([heading("Related"), ...g.related.map(r => {
+      const line = tools(...r.links.map(l => button(l.name, () => api.openNote(l.path), { link: true, key: `related|${l.path}` })));
+      line.prepend(node(`<span class="vg-hq-rest">${esc(r.label)}</span>`));
+      return line;
+    })], "vg-hq-stage"));
     main.append(box);
   }
   // one card for an epic wherever it shows: its name, what is open, and how far along it is
@@ -133,7 +138,7 @@
   }
   // ---- Board: a column for each stage. A card dragged to another column takes that column's status; the same moves are
   // in the card's panel for the keyboard and for touch.
-  const DONE_CARDS = 12;
+  const DONE_CARDS = 12, STAGE_ROWS = 8;
   const BOARD = [["planned", "Planned", "planned"], ["active", "In progress", "in-progress"], ["waiting", "Waiting", "pending-approval"], ["closed", "Finished", "complete"]];
   const columnFor = p => (["active", "waiting", "closed"].includes(p.group) ? p.group : "planned");
   let boardEpic = "";
@@ -213,7 +218,10 @@
       const list = rest.filter(p => test(p) && !quiet.includes(p)); if (!list.length) return;
       const lack = missing.filter(p => list.includes(p));
       const action = n ? (lack.length && api.setProjectNext ? button(`Write next steps (${lack.length})`, () => nextSteps(lack), { key: `nextsteps|${name}` }) : null) : reviewAll(longestFirst(list), name);
-      const box = section(name, list.length, action, (n ? recent(list) : longestFirst(list)).map(p => line(p)), "vg-hq-stage");
+      const rows = (n ? recent(list) : longestFirst(list)).map(p => line(p));
+      // a long stage folds, so the next stage is on the same screen
+      if (rows.length > STAGE_ROWS) rows.push(fold(`stage|${k}`, `${rows.length - STAGE_ROWS} more`, rows.splice(STAGE_ROWS)));
+      const box = section(name, list.length, action, rows, "vg-hq-stage");
       box.dataset.stage = k;
       main.append(box);
     });

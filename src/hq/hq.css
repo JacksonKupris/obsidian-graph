@@ -61,8 +61,10 @@
 .vg-hq-epiccols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--ds-space-6); align-items: start; }
 .vg-hq-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--ds-space-3); align-items: start; }
 .vg-hq .vg-hq-board .vg-hq-lane { border-top: 3px solid var(--lane, var(--hq-line)); padding-top: var(--ds-space-2); }
-.vg-hq-lane[data-lane="active"] { --lane: var(--hq-accent); }
-.vg-hq-lane[data-lane="waiting"] { --lane: var(--ds-warn); }
+.vg-hq-lane[data-lane="active"], .vg-hq-stage[data-stage="active"] { --lane: var(--hq-accent); }
+.vg-hq-lane[data-lane="waiting"], .vg-hq-stage[data-stage="approval"] { --lane: var(--ds-warn); }
+.vg-hq-stage[data-stage="testing"] { --lane: var(--ds-ok); }
+.vg-hq .vg-hq-stage[data-stage] > .vg-hq-kick { border-bottom-color: var(--lane, var(--hq-line)); }
 .vg-hq-lane[data-lane="closed"] { --lane: var(--ds-ok); }
 .vg-hq.vg-hq .vg-hq-board .vg-hq-sheet .vg-hq-item { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ds-space-1) var(--ds-space-2); margin-top: var(--ds-space-2); padding: var(--ds-space-3); border: 1px solid var(--hq-line); border-radius: var(--hq-radius); background: var(--hq-card, var(--background-secondary)); }
 .vg-hq.vg-hq .vg-hq-board .vg-hq-sheet .vg-hq-item > .vg-hq-text { flex: 1 1 100%; min-width: 0; }
