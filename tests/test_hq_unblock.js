@@ -43,7 +43,7 @@ const PROJECTS = [
     check(!/User Stories - Inventory|User Stories — Inventory/.test(await text(".vg-hq-main")), "Projects: a collection of user stories is listed as an open project");
     check(/^3 open projects/.test(await text(".vg-hq-title p")), `Projects: the count includes a document: ${await text(".vg-hq-title p")}`);
     const lead = await text(".vg-hq-unblock");
-    check(/Blocked/.test(lead) && /Move the tunnel/.test(lead), `Projects: no lead card for the most recently moved blocked project: "${lead.slice(0, 120)}"`);
+    check(/Move this next/.test(lead) && /Move the tunnel/.test(lead), `Projects: no lead card for the most recently moved blocked project: "${lead.slice(0, 120)}"`);
     check(await ev(`document.querySelector(".vg-hq-unblock .vg-hq-acts .vg-hq-btn")?.textContent === "Write next step"`), "Projects: the lead card's action is not the one that unblocks it");
     check(await ev(`document.querySelectorAll(".vg-hq-unblock").length === 1 && !!document.querySelector(".vg-hq-unblock ~ .vg-hq-stage")`), "Projects: the lead item is not above the stages");
     check(/Waiting on Brian/.test(await text('.vg-hq-stage[data-stage="approval"]')), "Projects: a waiting row does not say who it waits on");

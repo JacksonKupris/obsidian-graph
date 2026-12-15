@@ -702,7 +702,7 @@ const VGRules = (() => {
         const references = value => [].concat(value || []).map(v => String(v).replace(/^\[\[|\]\]$/g, "").split("|")[0]).filter(Boolean);
         hq.projects.push({ path: f.path, name, kind: PROJECT_TYPES[projectType(fm)], title: codeNameWords(titleOf(f.text, f.path).replace(/^(Scope of Work|User Story)\s*[—–:-]\s*/i, "")),
         status: String(fm.status || "").toLowerCase(), group: statusGroup(fm.status), summary: scopeSummary(f.text), estimate: scopeEstimate(f.text), created: String(fm.created || ""),
-        approver: plainTask(fm.approver || fm.waiting_on || "") || H.default_approver || "", document: !!PROJECT_DOCS && PROJECT_DOCS.test(name),
+        approver: plainTask(fm.approver || fm.waiting_on || "") || (!(H.no_approver_paths && new RegExp(H.no_approver_paths).test(f.path)) && H.default_approver) || "", document: !!PROJECT_DOCS && PROJECT_DOCS.test(name),
         tags, systems, tasks, chunks: recallChunks(f.text), parents: references(fm.parent || fm["Parent task"]), related: references(fm.related),
         updated: String(fm.updated || fm.modified || fm.created || ""), next: stepOf(fm.next), ticked: tasksIn(f.text).filter(t => String(t.mark).toLowerCase() === "x").length, ...(projectType(fm) === "epic" ? { epic: epicParts(f.text) } : fm.epic ? { goal: epicParts(f.text) } : {}) });
       }
