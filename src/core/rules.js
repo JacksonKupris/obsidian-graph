@@ -1537,8 +1537,9 @@ const VGRules = (() => {
   }
   // what stays out of a standup and a copied update (the rules file's hq.standup_skip): work on the notes themselves, say
   const forStandup = text => !(H.standup_skip && new RegExp(H.standup_skip, "i").test(String(text)));
-  // personal: tagged so, or work on the notes themselves. Work and Personal on the front page, and a copied update, use this one rule.
-  const isPersonal = text => !forStandup(text) || /\(personal\)/i.test(String(text));
+  // personal: tagged so, work on the notes themselves, or a project the rules file names (hq.personal_pattern: Vault HQ, Vault Graph).
+  // Work and Personal on the front page, and a copied update, use this one rule.
+  const isPersonal = text => !forStandup(text) || /\(personal\)/i.test(String(text)) || !!(H.personal_pattern && new RegExp(H.personal_pattern, "i").test(String(text)));
   // a machine's own alerts
   const isRoutine = text => /dependabot|usn-\d|security (advisory|updates? waiting)|\bfeed failing\b/i.test(String(text));
   // a copied update leaves out both
