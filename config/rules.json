@@ -374,7 +374,10 @@
     "project_types": {
       "scope-of-work": "Scope",
       "project": "Project",
-      "user-story": "Story"
+      "user-story": "Story",
+      "plan": "Plan",
+      "task": "Task",
+      "epic": "Epic"
     },
     "project_documents": "^(?:User Stories|Scopes of Work)\\b|\\bUser Stories$",
     "default_approver": "",
