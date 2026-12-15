@@ -19,19 +19,30 @@ const JOURNAL = { path: D + "/2026/12-December/Journal/2026-12-07.md", date: "20
       const hq = VGRules.hqGather([{ path: "Systems/Work/Epics/Modems Epic.md", text: ${JSON.stringify(NOTE)}, fm: { type: "epic", status: "in-progress" } }], { today: "2026-12-08" });
       hq.projects.push(${JSON.stringify(member)}); hq.journals = [${JSON.stringify(JOURNAL)}];
       DATA.hq = hq;
-      window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { openNote: () => {}, setTaskStatus: async () => {} }, today: "2026-12-08" });
+      window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: { openNote: () => {}, setTaskStatus: async () => {}, setProjectStatus: async () => {} }, today: "2026-12-08" });
       window.vaultHQ.setScreen("today"); })()`);
     await sleep(400);
     const text = sel => ev(`document.querySelector(${JSON.stringify(sel)})?.textContent || ""`);
-    check(/Modems · 1 open project · 1 open todo/.test(await text(".vg-hq-epiccard")), "To do: no epic card with its counts: " + await text(".vg-hq-epiccard"));
+    check(/Modems1 open project · 1 open todo/.test(await text(".vg-hq-epiccard")), "To do: no epic card with its counts: " + await text(".vg-hq-epiccard"));
     await ev(`document.querySelector(".vg-hq-epiccard [data-key^='epiccard|']").click()`); await sleep(400);
     const epic = await text(".vg-hq-epic");
     check(/Swap modems/.test(epic) && /Order the new modems/.test(epic), "Projects: the epic does not hold its project and open todo: " + epic.slice(0, 200));
     check(!/Already ticked since/.test(epic), "Projects: a todo ticked in its journal is still listed");
-    check(await ev(`document.querySelector(".vg-hq-epic").open === true`), "Projects: the epic picked on the card is not open");
+    check(await ev(`!!document.querySelector(".vg-hq-epic .vg-hq-epiccols")`), "Projects: the epic picked on the card did not open on its own screen");
+    await ev(`document.querySelector("[data-key='epicback']").click()`); await sleep(400);
+    check(await ev(`!!document.querySelector(".vg-hq-epicgrid .vg-hq-tile") && !document.querySelector(".vg-hq-epic")`), "Projects: Back did not return to all epics");
     await ev(`[...document.querySelectorAll(".vg-hq-filters button")].find(b => b.textContent === "Stages").click()`); await sleep(400);
     check(!/Modems/.test((await text(".vg-hq-main")).replace(/Swap modems/g, "")), "Stages: the epic note is listed as a project row");
     check(/Swap modems/.test(await text(".vg-hq-main")), "Stages: the project is missing");
+    await ev(`[...document.querySelectorAll(".vg-hq-filters button")].find(b => b.textContent === "Board").click()`); await sleep(400);
+    check(await ev(`[...document.querySelectorAll(".vg-hq-lane")].map(l => l.dataset.lane).join()`) === "planned,active,waiting,closed", "Board: the four columns are not there");
+    check(/Swap modems/.test(await text('.vg-hq-lane[data-lane="active"]')) && /Modems/.test(await text('.vg-hq-lane[data-lane="active"] .vg-hq-b')), "Board: the card is not under In progress with its epic");
+    check(!/Modems Epic/.test(await text(".vg-hq-board")), "Board: an epic note is a card");
+    // the drop the pointer makes: a card onto another column changes its status
+    await ev(`(() => { const lane = document.querySelector('.vg-hq-lane[data-lane="planned"]'), card = document.querySelector('.vg-hq-lane[data-lane="active"] .vg-hq-item'), a = card.getBoundingClientRect(), b = lane.getBoundingClientRect();
+      const fire = (el, type, x, y) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: x, clientY: y, button: 0, pointerType: "mouse" }));
+      fire(card, "pointerdown", a.x + 10, a.y + 10); fire(window, "pointermove", b.x + 20, b.y + 20); fire(window, "pointerup", b.x + 20, b.y + 20); })()`); await sleep(400);
+    check(/Swap modems/.test(await text('.vg-hq-lane[data-lane="planned"]')), "Board: dragging a card to Planned did not move it");
   } catch (e) { fails.push(e.message); }
   await tab.close();
   finish(fails, "epics: card on To do, epics view with live todos, not rows in stages");

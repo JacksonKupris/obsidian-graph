@@ -19,6 +19,7 @@
       b.innerHTML = strip ? `<small>${date.toLocaleDateString("en-US", { weekday: "short" })}</small><span>${date.getDate() === 1 || !i ? date.toLocaleDateString("en-US", { month: "short" }) + " " : ""}${date.getDate()}</span><b>${n || "–"}</b>`
         : `<small>${n}</small><i style="--h:${Math.round((n / most) * 70)}"></i><span>${days.length > 14 ? date.getDate() : date.toLocaleDateString("en-US", { weekday: "short" })}</span>`;
       if (strip && !n) b.classList.add("is-none");
+      if (strip) b.style.setProperty("--w", `${Math.round((n / most) * 100)}%`);
       chart.append(b);
     });
     // in the strip the arrow keys go a day or a row; Enter lists the day

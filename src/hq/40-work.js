@@ -44,46 +44,111 @@
       const members = p.epic.members.map(m => byPath.get(m)).filter(Boolean).filter(bySystem);
       const live = members.filter(m => m.group === "active" || m.group === "waiting").map(asItem);
       const open = p.epic.todos.map(t => todos.get(`${t.day}|${VGRules.plainTask(t.text).toLowerCase()}`)).filter(Boolean).filter(inScope).filter(bySystem);
-      return { path: p.path, name: p.title, live, open, done: members.length - live.length };
+      const finished = members.filter(m => !live.includes(m) && !/cancel|reject|supersed/.test(m.status)).map(asItem);
+      const ticked = p.epic.done + members.reduce((n, m) => n + (m.ticked || 0), 0), left = open.length + live.reduce((n, m) => n + (m.tasks || []).length, 0);
+      return { path: p.path, name: p.title, live, open, finished, ticked, left };
     }).sort((a, b) => b.open.length + b.live.length - (a.open.length + a.live.length) || a.name.localeCompare(b.name));
   }
   const epicWords = e => [e.live.length && plural(e.live.length, "open project"), e.open.length && plural(e.open.length, "open todo")].filter(Boolean).join(" · ");
+  const progress = (done, total) => node(`<span class="vg-hq-progress" role="progressbar" aria-label="Todos done" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${done}"><i style="width:${total ? Math.round((100 * done) / total) : 0}%"></i></span>`);
   const openNoteButton = (label, path, key) => (api.openNote ? button(label, () => api.openNote(path), { link: true, key }) : null);
-  function epicFold(e, line) {
-    const rows = [...e.live.map(p => line(p)), ...e.open.slice(0, EPIC_ROWS).map(it => taskRow(it))];
-    const more = e.open.length > EPIC_ROWS ? `All ${e.open.length} todos` : e.done ? `${e.done} finished` : "Open note";
-    const link = openNoteButton(more, e.path, `epicnote|${e.path}`);
-    if (link) rows.push(link);
-    const f = fold(`epic|${e.path}`, `${e.name} · ${epicWords(e) || `${e.done} finished`}`, rows);
-    f.classList.add("vg-hq-epic");
-    return f;
+  let epicOpen = "";
+  // one card for an epic wherever it shows: its name, what is open, and how far along it is
+  function epicTile(e, pick, key) {
+    const t = button("", pick, { link: true, key });
+    t.classList.add("vg-hq-tile");
+    t.innerHTML = `<b>${esc(e.name)}</b><small>${esc(epicWords(e) || plural(e.finished.length, "finished project"))}</small>`;
+    if (e.ticked + e.left) t.append(progress(e.ticked, e.ticked + e.left));
+    return t;
+  }
+  const showEpic = path => { world.workView = "epics"; epicOpen = path; workOnly = ""; saveWorld(); setScreen("work"); };
+  function drawEpic(main, e, line) {
+    const half = (name, count, rows, none) => sheet([heading(name, count), ...(rows.length ? rows : [node(`<p class="vg-hq-rest">${none}</p>`)])], "vg-hq-stage");
+    const box = node('<div class="vg-hq-epic"></div>'), cols = node('<div class="vg-hq-epiccols"></div>');
+    const head = node(`<div class="vg-hq-epichead"><h2 class="vg-hq-h2">${esc(e.name)}</h2></div>`);
+    if (e.ticked + e.left) head.append(node(`<p class="vg-hq-rest">${e.ticked} done, ${e.left} open</p>`), progress(e.ticked, e.ticked + e.left));
+    cols.append(half("Open projects", e.live.length, e.live.map(p => line(p)), "None open."), half("Open todos", e.open.length, e.open.map(it => taskRow(it)), "None open."));
+    box.append(tools(button("← All epics", () => { epicOpen = ""; render(); }, { link: true, key: "epicback" }),
+      api.setProjectStatus ? button("Board", () => { boardEpic = e.path; setWorkView("board"); }, { link: true, key: `epicboard|${e.path}` }) : null,
+      openNoteButton("Open note", e.path, `epicnote|${e.path}`)), head, cols);
+    if (e.finished.length) box.append(fold(`epicfin|${e.path}`, `Finished projects (${e.finished.length})`, e.finished.map(p => row(p, { sub: areaOf(p) }))));
+    main.append(box);
   }
   function drawEpics(main, line) {
-    const all = epicList(), busy = all.filter(e => e.live.length || e.open.length), rest = all.filter(e => !busy.includes(e) && e.done);
+    const all = epicList(), one = all.find(e => e.path === epicOpen);
+    if (one) return drawEpic(main, one, line);
+    const busy = all.filter(e => e.live.length || e.open.length), rest = all.filter(e => !busy.includes(e) && e.finished.length);
     if (!all.length) return main.append(empty("No epic notes yet. An epic is a note with type: epic.", ["Show stages", () => setWorkView("stages")]));
-    main.append(busy.length ? sheet(busy.map(e => epicFold(e, line)), "vg-hq-stage vg-hq-epics") : empty("Nothing open in any epic."));
-    if (rest.length) main.append(fold("epics-done", `Nothing open (${rest.length})`, rest.map(e => epicFold(e, line))));
+    const grid = list => { const g = node('<div class="vg-hq-epicgrid"></div>'); g.append(...list.map(e => epicTile(e, () => { epicOpen = e.path; render(); }, `epic|${e.path}`))); return g; };
+    main.append(busy.length ? grid(busy) : empty("Nothing open in any epic."));
+    if (rest.length) main.append(fold("epics-done", `Nothing open (${rest.length})`, [grid(rest)]));
   }
-  const workView = () => (world.workView === "stages" ? "stages" : "epics");
-  const setWorkView = v => { world.workView = v; workOnly = ""; saveWorld(); render(); };
+  const VIEWS = [["Epics", "epics"], ["Board", "board"], ["Stages", "stages"]];
+  const workView = () => (VIEWS.some(v => v[1] === world.workView) ? world.workView : "epics");
+  const setWorkView = v => { world.workView = v; workOnly = ""; epicOpen = ""; saveWorld(); render(); };
   // the To do screen's card: the busiest epics, one press from the whole list
   function epicsSheet() {
     const busy = epicList().filter(e => e.live.length || e.open.length);
     if (!busy.length) return null;
-    const show = key => () => { world.workView = "epics"; saveWorld(); if (key) folds.add(key); setScreen("work"); };
-    return sheet([kick("Epics", button(`All ${busy.length}`, show(), { link: true, key: "allepics" })),
-      ...busy.slice(0, 5).map(e => button(`${e.name} · ${epicWords(e)}`, show(`epic|${e.path}`), { link: true, key: `epiccard|${e.path}` }))], "vg-hq-epiccard");
+    return sheet([kick("Epics", button(`All ${busy.length}`, () => showEpic(""), { link: true, key: "allepics" })),
+      ...busy.slice(0, 4).map(e => epicTile(e, () => showEpic(e.path), `epiccard|${e.path}`))], "vg-hq-epiccard");
+  }
+  // ---- Board: a column for each stage. A card dragged to another column takes that column's status; the same moves are
+  // in the card's panel for the keyboard and for touch.
+  const DONE_CARDS = 12;
+  const BOARD = [["planned", "Planned", "planned"], ["active", "In progress", "in-progress"], ["waiting", "Waiting", "pending-approval"], ["closed", "Finished", "complete"]];
+  const columnFor = p => (["active", "waiting", "closed"].includes(p.group) ? p.group : "planned");
+  let boardEpic = "";
+  async function moveCard(item, col, name, status) {
+    const p = projects().find(x => x.path === item.path);
+    if (!p || columnFor(p) === col || !api.setProjectStatus) return;
+    const open = (p.tasks || []).length;
+    if (col === "closed" && open && !(await dialog("Mark finished?", `${p.title} has ${plural(open, "open todo")}. Finishing the project closes them.`, "Mark finished"))) return;
+    await projectStatus(asItem(p), status, `Moved to ${name}`);
+  }
+  function card(p, epicOf) {
+    const open = (p.tasks || []).length, total = open + (p.ticked || 0);
+    const r = row(asItem(p), { sub: [epicOf.get(p.path) || areaOf(p), p.next && `Next: ${p.next}`].filter(Boolean).join(" · "), right: total ? `${p.ticked || 0}/${total}` : "" });
+    r.classList.add("vg-hq-card-row");
+    if (total) r.append(progress(p.ticked || 0, total));
+    return movable(r, p);
+  }
+  function drawBoard(main) {
+    const all = projects(), epics = all.filter(p => p.epic), epicOf = new Map();
+    epics.forEach(e => e.epic.members.forEach(m => epicOf.set(m, e.title)));
+    const chosenEpic = epics.find(e => e.path === boardEpic);
+    const shown = all.filter(p => !p.epic && bySystem(p) && !/cancel|reject|supersed/.test(p.status) && (!chosenEpic || chosenEpic.epic.members.includes(p.path)));
+    if (epics.length) main.append(tools(
+      button(chosenEpic ? `Epic: ${chosenEpic.title}` : "All epics", async () => {
+        const path = await chooseFrom("Show one epic", "Epic", epics.map(e => ({ label: e.title, value: e.path })).sort((a, b) => a.label.localeCompare(b.label)));
+        if (path) { boardEpic = path; render(); }
+      }, { key: "boardepic" }),
+      chosenEpic ? button("Show all", () => { boardEpic = ""; render(); }, { link: true, key: "boardall" }) : null));
+    const board = node('<div class="vg-hq-board"></div>');
+    const moved = (a, b) => String(b.updated || b.created || "").localeCompare(String(a.updated || a.created || ""));
+    BOARD.forEach(([col, name, status]) => {
+      const list = shown.filter(p => columnFor(p) === col).sort(moved), cards = col === "closed" ? list.slice(0, DONE_CARDS) : list;
+      const rows = cards.length ? cards.map(p => card(p, epicOf)) : [node('<p class="vg-hq-rest">None.</p>')];
+      if (list.length > cards.length) rows.push(fold(`lane|${col}`, `${list.length - cards.length} more`, list.slice(DONE_CARDS).map(p => card(p, epicOf))));
+      // one column is one long scroll on a phone, so each lane folds there; In progress starts open
+      if (narrow() && !folds.has("lanes-set")) folds.add("lanes-set").add("phonelane|active");
+      const body = narrow() ? [fold(`phonelane|${col}`, `${name} (${list.length})`, rows)] : [heading(name, list.length), ...rows];
+      const box = zone(sheet(body, "vg-hq-lane"), item => moveCard(item, col, name, status));
+      box.dataset.lane = col;
+      board.append(box);
+    });
+    main.append(board);
   }
   SCREEN.work = main => {
     const all = live(), age = p => daysAgo(p.updated), quietDays = p => !waitingOn(p) && age(p) > 21;
     const moved = all.filter(p => age(p) !== null && age(p) <= 7).length, missing = all.filter(p => !waitingOn(p) && !p.next).sort((a, b) => (age(a) ?? 999) - (age(b) ?? 999));
     main.append(title(NAME.work, `${plural(all.length, "open project")} · ${moved ? plural(moved, "project note") : "no project note"} edited in the last 7 days`));
-    main.append(filters([["Epics", "epics"], ["Stages", "stages"]].map(([label, v]) => [label, workView() === v && !workOnly, () => setWorkView(v)])));
+    main.append(filters(VIEWS.map(([label, v]) => [label, workView() === v && !workOnly, () => setWorkView(v)])));
     // the stage filter lists the stages that hold something, and the one chosen
     const kinds = [["", "All stages", () => true], ...STAGES, ["stale", "Not edited in 3 weeks", quietDays]];
     if (!kinds.some(k => k[0] === workOnly)) workOnly = "";
-    const byEpic = workView() === "epics" && !workOnly;
-    if (!byEpic) main.append(filters(kinds.filter(([k, , test]) => !k || k === workOnly || all.some(test)).map(([k, label, test]) => [`${label} ${all.filter(test).length}`, workOnly === k, () => { workOnly = k; render(); }])));
+    const byEpic = workView() === "epics" && !workOnly, byBoard = workView() === "board" && !workOnly;
+    if (!byEpic && !byBoard) main.append(filters(kinds.filter(([k, , test]) => !k || k === workOnly || all.some(test)).map(([k, label, test]) => [`${label} ${all.filter(test).length}`, workOnly === k, () => { workOnly = k; render(); }])));
     const shown = all.filter(kinds.find(k => k[0] === workOnly)[2]);
     // a row says what its section does not: the system, the next step or who it waits on, and how old it is
     const who = p => (p.approver ? `Waiting on ${p.approver}` : "Waiting on approval");
@@ -98,6 +163,7 @@
       });
     };
     if (byEpic) return drawEpics(main, line);
+    if (byBoard) return drawBoard(main);
     if (!shown.length) return main.append(empty(all.length ? "No projects in this stage." : "No open projects.", workOnly || systemOnly ? ["Show all stages", () => { workOnly = ""; systemOnly = ""; render(); }] : [`Go to ${NAME.today}`, () => setScreen("today")]));
     // the project to unblock leads, and is not listed again in its stage
     const lead = workOnly ? null : unblockFirst(shown);

@@ -572,7 +572,7 @@ const VGRules = (() => {
   // _scripts/epics.py writes it). Read from the note, so the grouping rule lives in one place.
   function epicParts(text) {
     const [top, rest = ""] = String(text || "").split(/^## Open journal todos[ \t]*\r?$/m);
-    return { members: [...top.matchAll(/^- \[\[([^\]|#]+)\|/gm)].map(m => `${m[1]}.md`),
+    return { done: Number((top.match(/and (\d+) done journal todos/) || [])[1] || 0), members: [...top.matchAll(/^- \[\[([^\]|#]+)\|/gm)].map(m => `${m[1]}.md`),
       todos: [...rest.matchAll(/^- (.*) \(\[\[(\d{4}-\d{2}-\d{2})\]\]\)[ \t]*\r?$/gm)].map(m => ({ text: m[1], day: m[2] })) };
   }
   function hqKind(path, fm, day, hasOpen) {
@@ -700,7 +700,7 @@ const VGRules = (() => {
         status: String(fm.status || "").toLowerCase(), group: statusGroup(fm.status), summary: scopeSummary(f.text), estimate: scopeEstimate(f.text), created: String(fm.created || ""),
         approver: plainTask(fm.approver || fm.waiting_on || "") || H.default_approver || "", document: !!PROJECT_DOCS && PROJECT_DOCS.test(name),
         tags, systems, tasks, chunks: recallChunks(f.text), parents: references(fm.parent || fm["Parent task"]), related: references(fm.related),
-        updated: String(fm.updated || fm.modified || fm.created || ""), next: stepOf(fm.next), ...(projectType(fm) === "epic" ? { epic: epicParts(f.text) } : {}) });
+        updated: String(fm.updated || fm.modified || fm.created || ""), next: stepOf(fm.next), ticked: tasksIn(f.text).filter(t => String(t.mark).toLowerCase() === "x").length, ...(projectType(fm) === "epic" ? { epic: epicParts(f.text) } : {}) });
       }
       else if (kind === "inbox") hq.inbox.push({ path: f.path, name, title: titleOf(f.text, f.path), status: String(fm.status || "").toLowerCase() });
       else if (kind === "backlog") tasksIn(f.text).filter(t => t.mark === " ").forEach(t => hq.backlog.push({ path: f.path, ...t }));
