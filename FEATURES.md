@@ -19,25 +19,15 @@ What Vault Graph already does, and where. "Lens" and "scene" below are code word
 | Are things getting better | Vitals, with a daily sample in shared state | `VGScience.vitals`, `src/hq/20-home.js` |
 | The day's end | Wrap up; `VGRules.forStandup` decides what stays out | `src/hq/10-shared.js` |
 | A week back | Weekly review | `src/hq/25-cockpit.js` |
-| The tasks as a queue, what's unusually old, and where the pile is | Work in progress lens (Little's law, aging WIP, location quotient) | `src/graph/view/62-science.js` |
-| Is this week really different | Unusual weeks lens (Shewhart XmR) | `src/graph/view/62-science.js` |
-| Focused or spread | Where your week went lens (Hill numbers) | `src/graph/view/62-science.js` |
-| One tag, word or line everywhere it occurs, look-alikes apart; its repair previewed, ticked note by note, then written inside one folder or tag | Find and replace lens: `VGScience.guideScan` finds; `guideCuts` and `guideApply` cut exact sites only (never code or a look-alike, never a line changed since the preview). The plugin's `guideApply` write action copies each original to `.trash/Guide Scan <id>/`, writes a report note and adds the run to the shared file's `guideLog`. Presets are the rules file's `guides`; `guide_whole_vault` lifts the folder-or-tag limit | `src/core/science.js`, `src/plugin/45-tasks-and-maps.js`, `src/graph/view/62-science.js`, `tests/test_guide_scan.js` |
+| The tasks as a queue, what's unusually old, how long tasks last, what is planned and never done, and where the pile is | Work in progress report (Little's law, aging WIP, location quotient) | `src/graph/view/62-science.js` |
+| What your weeks went to | Your week report (Hill numbers, each topic by week, top topics by month) | `src/graph/view/62-science.js` |
+| One tag, word or line everywhere it occurs, look-alikes apart; its repair previewed, ticked note by note, then written inside one folder or tag | Find and replace report: `VGScience.guideScan` finds; `guideCuts` and `guideApply` cut exact sites only (never code or a look-alike, never a line changed since the preview). The plugin's `guideApply` write action copies each original to `.trash/Guide Scan <id>/`, writes a report note and adds the run to the shared file's `guideLog`. Presets are the rules file's `guides`; `guide_whole_vault` lifts the folder-or-tag limit | `src/core/science.js`, `src/plugin/45-tasks-and-maps.js`, `src/graph/view/62-science.js`, `tests/test_guide_scan.js` |
 | Find and replace as the molecule: Cas9 and its guide RNA on DNA, atom by atom, turned by hand. Every note in the scan's folder or tag is a base pair; the enzyme sits on a note the guide matches, matches are gold, look-alikes lilac | Cas9 scene: the real complex (PDB 5F9R, surface atoms packed by `scripts/cas9_model.js` into `CAS9_MODEL`), the DNA carried on as B-DNA springs by `VGScience.helixArm`; lit matte spheres on the shared WebGL layer (`gl: true`, `matte`), painted far to near without it; scope by `VGShared.scopeHas`; canvas buttons by `sceneButton` | `src/graph/scenes/cas9.js`, `src/graph/view/14-cas9-model.js`, `scripts/cas9_model.js`, `src/core/science.js`, `src/graph/view/12-gl.js`, `tests/test_cas9.js` |
 | Journal days folded in space: days that name the same notes sit together, far-apart days sharing notes joined by loops | Genome fold scene: `VGScience.genomeFold` (contact map, balancing, distances, classical MDS, insulation borders, loops) on `DATA.strand`; drawn as a `space: true` scene (real 3D shared by `enterSpace`/`laySpace`) | `src/core/science.js`, `src/graph/scenes/genome.js`, `src/graph/view/20-maps.js`, `tests/test_genome.js` |
-| Notes out of step with what you run | Old version numbers lens (the rules file's `drift`); `ref_lint.py` owns URL rules in the vault | `src/plugin/`, `src/graph/view/62-science.js` |
-| How long tasks last | How long tasks stay open lens | `src/graph/view/62-science.js` |
-| Old notes: which first, what to do with each | Stale notes lens (`VGScience.debtRanks`); Vitals and Weekly review read the same list | `src/graph/view/60-lenses.js`, `src/graph/view/62-science.js` |
-| Which way notes lean, and notes with no way up | Two-way links lens (`VGRules.wayUp`, `twoWayPairs`), and `adopt` on Today | `src/graph/view/62-science.js`, `src/core/rules.js` |
+| Old notes, old version numbers, and docs their code has moved past | Out of date report (`VGScience.debtRanks`, the rules file's `drift`); Vitals and Weekly review read the same list; `ref_lint.py` owns URL rules in the vault | `src/graph/view/60-lenses.js`, `src/graph/view/62-science.js`, `src/plugin/` |
+| Likely duplicates, notes in the wrong folder, pairs that link to each other, and notes with no way up | Cleanup report (`VGRules.wayUp`, `twoWayPairs`), and `adopt` on Today | `src/graph/view/60-lenses.js`, `src/graph/view/62-science.js`, `src/core/rules.js` |
 | What counts as reliance | `VGRules.writtenLinks`, from `generated_link_sections` | `src/core/rules.js` |
-| If a note is wrong | What a wrong note affects lens | `src/graph/view/62-science.js` |
-| What holds the vault together | Single points of failure lens, with the k-core | `src/graph/view/62-science.js` |
-| Likely duplicate notes | Duplicates lens | `src/graph/view/60-lenses.js` |
-| Notes named but not linked, islands | Missing links lens | `src/graph/view/60-lenses.js` |
-| Notes no standup or journal mentions, most-linked first | Missing from daily notes lens (`VGRules.unmentioned`) | `src/graph/view/60-lenses.js`, `src/core/rules.js` |
-| Notes to write, and how many are unnamed (Chao1) | Notes to write lens, `write` on Today | `src/graph/view/60-lenses.js` |
-| What a map lists and misses | What each map lists lens, `map` on Today | `src/graph/view/60-lenses.js` |
-| Where folders and topics disagree | Folders vs topics lens | `src/graph/view/60-lenses.js` |
+| Notes to write, links to add, what each map lists and misses, and notes no daily note mentions | What's missing report (`VGRules.unmentioned`), `write` and `map` on Today | `src/graph/view/60-lenses.js`, `src/core/rules.js` |
 | Work on a project | HQ Projects (cards, board, drawer) | `src/hq/40-projects.js` |
 | Who open work is about | HQ People | `src/hq/20-home.js` |
 | Time spent | Focus sessions | `src/hq/35-session.js` |
@@ -52,4 +42,4 @@ What Vault Graph already does, and where. "Lens" and "scene" below are code word
 
 ## Known overlaps
 
-None known. Context notes (lens) and People by topic (lens) keep their own jobs: Context notes aren't HQ's projects, and who works on which topic isn't who's in open work.
+None known. The graph has seven reports (`LENSES`). A new finding joins the report that answers the same question as a section; it doesn't become an eighth. A merged report's old key goes in `LENS_MOVED`, so saved views still open (`tests/test_reports_cut.js`).

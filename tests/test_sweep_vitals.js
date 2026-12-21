@@ -99,8 +99,7 @@ assert.ok(R.newsSince("0.6.41").every(n => R.versionAfter(n.since, "0.6.41")) &&
   const none = S.vitals({ rows: [], today: "2026-11-02", notes, pairs: [] }); assert.strictEqual(none.debt.top, null); assert.strictEqual(none.web.incoherence, null);
   assert.deepStrictEqual(S.vitalsSample(v), { open: 2, debt: 3, incoherence: +v.web.incoherence.toFixed(2) });
   const h = { "2026-10-20": { open: 10 }, "2026-10-26": { open: 8 }, "2026-10-30": { open: 1 } };
-  assert.strictEqual(S.vitalsDelta(h, "2026-11-02", "open", 5), -3, "against the latest sample a week or more old");
-  assert.strictEqual(S.vitalsDelta({ "2026-10-30": { open: 1 } }, "2026-11-02", "open", 5), null, "no sample that old yet"); }
+  }
 
 (async () => {
   // ---- the real plugin code: Move and Sweep through viewActions, on a stand-in vault

@@ -11,7 +11,7 @@ const D = "window.vaultGraph._debug";
     for (const game of ["triage", "dungeon"]) {
       await ev(`${D}.openView("${game}")`); await sleep(600);
       check(await ev(`${D}.st.view === "${game}"`), `${game} opens (the check can't fail without it)`);
-      await ev(`${D}.openView("lens:survival")`); await sleep(600);
+      await ev(`${D}.openView("lens:flowlens")`); await sleep(600);
       check(await ev(`!document.querySelector(".vg-lens").hidden`), `${game}: the report opens`);
       check(await ev(`${D}.st.view !== "${game}"`), `${game}: the game is left when a report opens (view is ${await ev(`${D}.st.view`)})`);
     }

@@ -60,7 +60,7 @@
     const picks = cos.daily.quests, keys = new Set(picks.map(q => q.key)), rest = todayItems().filter(it => !keys.has(it.key));
     const out = (picks.length ? VGParts.section({ title: "Today", count: `${picks.filter(q => q.done).length}/${picks.length}`, body: picks.map(q => todayRow(q, q)).join("") }) : "")
       + (rest.length && more ? VGParts.section({ title: "Later", count: rest.length, body: VGParts.list(rest.slice(0, 40).map(it => todayRow(it)), { first: more, word: "more" }) }) : "");
-    return out || emptyNext("Nothing to do today.", "lens:write", "lens:blind");
+    return out || emptyNext("Nothing to do today.", "lens:write");
   }
   // after an item's write: what this graph shows changes at once (the plugin's re-merge confirms it)
   function afterToday(it) {
@@ -180,7 +180,7 @@
       all: () => (openPalette(), true),   // the notes themselves, most connected first
       topics: () => (setTab("clusters"), true),   // true: what it opens is in this panel, so a phone's drawer stays open
       gaps: () => openLens("matrix"),
-      unlinked: () => openLens("blind", null, VGRules.LINK_WORDS.unlinked),   // the list, each with its fix: Islands is every note with no links, the number on the tile
+      unlinked: () => openLens("write", null, VGRules.LINK_WORDS.unlinked),   // the list, each with its fix: Islands is every note with no links, the number on the tile
     };
     panel.querySelectorAll("[data-stat]").forEach(b => b.onclick = () => { if (!STAT_GO[b.dataset.stat]()) closeDrawer(true); });
     panel.querySelectorAll(".vg-maprow").forEach(e => e.onclick = () => showMocMissing(e.dataset.moc));

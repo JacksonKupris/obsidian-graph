@@ -16,14 +16,15 @@ const MIN = 11;
       const keys = (await tab.ev(`${V}.allViews().map(v => v.key)`)).filter(k => k.startsWith("lens:"));
       let charts = 0;
       for (const k of keys) {
-        await tab.ev(`${V}.openView(${JSON.stringify(k)})`); await sleep(500);
+        await tab.ev(`${V}.openView(${JSON.stringify(k)})`); await sleep(150);
+        check(await tab.waitFor(`${V}.chartsSettled() ? 1 : 0`, 15000), `${w}px, ${k}: the charts must finish sizing`);
         const r = await tab.ev(`(() => { const out = []; for (const s of document.querySelectorAll("svg[viewBox]:not(.vg-ic)")) { const vb = s.viewBox.baseVal, b = s.getBoundingClientRect(); if (!vb.width || !b.width) continue; const k = b.width / vb.width;
           for (const t of s.querySelectorAll("text")) { const px = parseFloat(getComputedStyle(t).fontSize) * k; if (px < ${MIN - 0.2}) out.push((t.textContent || "").slice(0, 18) + " " + px.toFixed(1) + "px"); } out.push("#chart"); } return out; })()`);
         charts += r.filter(x => x === "#chart").length;
         const small = r.filter(x => x !== "#chart");
         check(!small.length, `${w}px, ${k}: chart text under ${MIN}px on screen: ${[...new Set(small)].slice(0, 6).join(", ")}`);
       }
-      check(charts >= 3, `${w}px: the views must show at least three charts, or this test reads nothing: ${charts}`);
+      check(charts >= 2, `${w}px: the views must show at least two charts, or this test reads nothing: ${charts}`);
     } finally { await tab.close(); }
   }
   finish(fails, "chart text is readable on screen");

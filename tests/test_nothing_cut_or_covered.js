@@ -26,13 +26,13 @@ const { fails, ok: check } = checks();
       for (const k of keys) {
         await tab.ev(`${V}.openView(${JSON.stringify(k)})`);
         check(await tab.waitFor(`${V}.chartsSettled() ? 1 : 0`, 30000), `${at}, ${k}: the charts must settle (the lens loaded and fitted)`);
-        const r = await tab.ev(`(() => { const out = []; for (const s of document.querySelectorAll("svg.vg-sci-chart, svg.vg-rv, svg.vg-st, svg.vg-rg")) { const b = s.getBoundingClientRect(); if (!b.width) continue; out.push("#chart");
+        const r = await tab.ev(`(() => { const out = []; for (const s of document.querySelectorAll("svg.vg-sci-chart, svg.vg-st")) { const b = s.getBoundingClientRect(); if (!b.width) continue; out.push("#chart");
           for (const t of s.querySelectorAll("text")) { const r = t.getBoundingClientRect(); if (r.width && (r.left < b.left - 1 || r.right > b.right + 1 || r.top < b.top - 1 || r.bottom > b.bottom + 1)) out.push((t.textContent || "").slice(0, 14)); } } return out; })()`);
         charts += r.filter(x => x === "#chart").length;
         const cut = r.filter(x => x !== "#chart");
         check(!cut.length, `${at}, ${k}: chart labels cut off at an edge: ${[...new Set(cut)].slice(0, 5).join(", ")}`);
       }
-      check(charts >= 3, `${at}: at least three charts must show, or this test reads nothing: ${charts}`);
+      check(charts >= 2, `${at}: at least two charts must show, or this test reads nothing: ${charts}`);
       if (font) continue;   // the wide font is for chart text only
       // a message over a scene's buttons: every view that has a button row, a message shown, and the two must not overlap
       const views = await tab.ev(`${V}.allViews().map(v => v.key)`);

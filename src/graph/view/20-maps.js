@@ -11,7 +11,7 @@
   function view(key, def) { return VIEWS[key] = { icon: "grid", ...def }; }   // no field of its own beside the definition's: a scene has a key() already
   // the picker's groups, in order: a view says which it's in (menu); within one, views come in the order they're defined.
   // A view with no menu lands in "More".
-  const VIEW_MENUS = [["see", "Whole vault"], ["tasks", "Tasks"], ["notes", "Notes to fix"], ["topics", "Topics and structure"], ["play", "Play"], ["own", "Your views"]];
+  const VIEW_MENUS = [["see", "Whole vault"], ["reports", "Reports"], ["play", "Play"], ["own", "Your views"]];
   // A view merged into another (the library's table): its name, wherever it was kept or linked, opens the replacement with
   // the look it had.
   function nowView(v) {
@@ -58,7 +58,7 @@
     today() { const t = mapCache.weather && topBy(mapCache.weather.tops, x => x.a);
       return t && t.a > 0.35 ? { text: `${clusterName(t.c)} is ${t.ratio.toFixed(1)}× busier than usual in your daily notes${t.storm ? " (storm this week)" : ""}`, label: mocOf[t.c] && opts.openNote ? "Open its map" : "Show topic",
         run: () => mocOf[t.c] && opts.openNote ? opts.openNote(mocOf[t.c].id, false) : focusClusters([t.c]) } : null; } });
-  scene("foodweb", { name: "Food web", icon: "leaf", menu: "notes", hint: "Which notes feed which; stale ones others rely on are endangered",
+  scene("foodweb", { name: "Food web", icon: "leaf", menu: "see", hint: "Which notes feed which; stale ones others rely on are endangered",
     // 3D is the library's layers in space. Levels come from the direction of the written links, through one converter
     // (webForViews); with no host index (the test page) no link has a direction, so every note sits at level 1.
     deep: { view: "foodweb", inputs: () => ({ web: VGScience.webForViews(directedNotes() || VGScience.directedGraph(sciNotes().map(n => n.id), [])) }) },

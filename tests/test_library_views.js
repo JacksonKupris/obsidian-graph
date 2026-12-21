@@ -33,7 +33,7 @@ const env = require("./env");
     ok(/days · .* stretch.* · .* loops?/.test(stat) && (await tab.ev(`${q(".vg-status")}.innerText`)).includes(stat), `the library's stat line is the plugin's status: ${stat}`);
 
     // a phone has no Escape key: its back gesture is handle.back(), the same step Escape takes. It closes an open lens, then says there is nothing left
-    await tab.ev(`window.vaultGraph.openLens("survival")`); await sleep(800);
+    await tab.ev(`window.vaultGraph.openLens("flowlens")`); await sleep(800);
     ok(await tab.ev(`!${q(".vg-lens")}.hidden`), "a lens is open");
     // each press closes the topmost layer (a first-visit tour, then the lens): the lens is shut within a few presses and then nothing is left
     let presses = 0; while (presses < 6 && await tab.ev(`window.vaultGraph.back()`) === true) presses++;

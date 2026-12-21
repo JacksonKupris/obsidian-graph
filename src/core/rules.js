@@ -1479,9 +1479,7 @@ const VGRules = (() => {
   const SCALES = ["character", "line", "note", "folder", "system", "vault", "time"];
   const VIEW_SCALES = { "2d": "vault", "3d": "vault", neural: "system", cosmos: "vault", cosmos3d: "vault", subway: "system", weather: "time", clock: "time", foodweb: "note", cas9: "note", city: "vault", courtyard: "system", atom: "note", station: "system", reactor: "time", dungeon: "folder", genome: "vault",
     cones: "note", loadpaths: "note", slime: "vault", modes: "vault", survivors: "time", triage: "note", wikirace: "note",
-    "lens:flowlens": "time", "lens:control": "note", "lens:survival": "line", "lens:follow": "note", "lens:stale": "note", "lens:twoway": "note", "lens:drift": "time", "lens:guide": "vault", "lens:dupes": "note", "lens:blind": "note", "lens:write": "note", "lens:missing": "note",
-    "lens:blast": "note", "lens:spof": "note", "lens:attention": "note", "lens:river": "time", "lens:timeline": "time", "lens:matrix": "vault", "lens:folders": "folder", "lens:ring": "system", "lens:maptree": "system", "lens:projects": "system", "lens:people": "vault",
-    "lens:code": "character", "lens:path": "note", "lens:adjacent": "note", "lens:netlens": "vault" };
+    "lens:flowlens": "time", "lens:stale": "note", "lens:dupes": "note", "lens:write": "note", "lens:matrix": "vault", "lens:attention": "note", "lens:guide": "vault" };
   const viewScale = key => VIEW_SCALES[String(key).replace(/-lib$/, "")] || null;
   // The next step from the data alone, for a surface with no list of its own (the status bar, the graph).
   function hqNextOf(data, o = {}) {
@@ -1550,6 +1548,7 @@ const VGRules = (() => {
   // What's new, newest first: since is the first version with it; to is where it lives (a screen, a view, or a report). A release that adds
   // something a person should know adds a line. Compared by number, so 0.6.100 comes after 0.6.99.
   const NEWS = [
+    { since: "0.6.397", text: "The reports are down from 28 to 7: Work in progress, Out of date, Cleanup, What's missing, Topic pairs, Your week, and Find and replace", to: { graph: { lens: "flowlens" } } },
     { since: "0.6.46", text: "Two-way links: table rows and lines of links are labelled as what they are, and a note's only link is never the one to drop", to: { graph: {} } },
     { since: "0.6.46", text: "No way up suggests a note's system map first, then a tag", to: { graph: {} } },
     { since: "0.6.45", text: "Ticking a todo in a note adds today's date, and unticking it takes the date off", to: { screen: "today" } },
@@ -1557,12 +1556,11 @@ const VGRules = (() => {
     { since: "0.6.43", text: "Views: lenses, scenes and maps are one menu now, grouped by what you want to know", to: { graph: {} } },
     { since: "0.6.43", text: "Vitals says what's piling up, which notes name an old version, and how full Sync is", to: { screen: "home" } },
     { since: "0.6.43", text: "Recent changes: every change you can still undo, even after a restart", to: { screen: "today" } },
-    { since: "0.6.43", text: "Unusual weeks: is this week really different, or normal variation?", to: { graph: { lens: "control" } } },
-    { since: "0.6.43", text: "Where your week went: how many topics your daily notes named", to: { graph: { lens: "attention" } } },
-    { since: "0.6.43", text: "Old version numbers: notes naming a version you don't run", to: { graph: { lens: "drift" } } },
+    { since: "0.6.43", text: "Your week: how many topics your daily notes named", to: { graph: { lens: "attention" } } },
+    { since: "0.6.43", text: "Old version numbers: notes naming a version you don't run", to: { graph: { lens: "stale" } } },
     { since: "0.6.43", text: "Work in progress: which open tasks are already unusually old", to: { graph: { lens: "flowlens" } } },
-    { since: "0.6.42", text: "Two-way links, and a parent for notes with no way up", to: { graph: { lens: "twoway" } } },
-    { since: "0.6.42", text: "Stale notes: one view for old notes, and which to review first", to: { graph: { lens: "stale" } } },
+    { since: "0.6.42", text: "Two-way links, and a parent for notes with no way up", to: { graph: { lens: "dupes" } } },
+    { since: "0.6.42", text: "Out of date: one view for old notes, and which to review first", to: { graph: { lens: "stale" } } },
     { since: "0.6.41", text: "Sweep: subtasks stay with their tasks, Move sends them to a project, leftovers get their own group", to: { screen: "today" } },
   ];
   const versionAfter = (a, b) => { const x = String(a).split(".").map(Number), y = String(b || "0").split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
@@ -1618,14 +1616,7 @@ const VGRules = (() => {
   }
   // how many attention marks a pane of this size can hold and still be read: about one per 200 x 200 px, between 10 and 28
   const ringBudget = (w, h) => Math.max(10, Math.min(28, Math.round(w * h / 40000)));
-  // a bar split into shares: the ones under `floor` of the whole are folded into one, so each segment drawn is big enough to press.
-  // One small share stays as it is (a group of one says less than its own name). pairs: [key, count]; returns both lists, biggest first.
-  const foldSmall = (pairs, floor) => {
-    const all = [...pairs].sort((a, b) => b[1] - a[1]), total = all.reduce((s, p) => s + p[1], 0) || 1;
-    const kept = all.filter(p => p[1] / total >= floor), rest = all.filter(p => p[1] / total < floor);
-    return rest.length === 1 ? { kept: all, rest: [] } : { kept, rest };
-  };
-  return { isPersonal, isPersonalItem, isRoutine, cancelLine, recentNotes, todayPicks, dueOf, highPriority, isChecklist, noRefsValue, settleRefs, pathScore, sectionWords, whenWords, placeWords, jobWords, hqBriefLines, ringClusters, ringBudget, foldSmall, errorIsElsewhere, ENGINE_PARTS, engineOwns, applyEngineNotes, applyEngineTopics, mocNode, hqJournalDate, hqStandupDate, twoWayDrop, taskEdit, noteTaskEdits, NEWS, newsSince, versionAfter, areaOfText, inDaily, standupsInUse, formatPattern, formatDate, wayUp, unmentioned, createdFromLine, bareLinkLine, LINK_KINDS, linkKindOf, forStandup, workNews, taskRowsOf, writtenLinks, plainSnippet, whyWords, hqPutOff, hqPlanDone, taskWords, noteCounts, LINK_WORDS, journalOf, statusWords, codeNameWords, hqThreads, hqBrief, FOCUS_MAX, focusKeys, hqFocusItems, doneToday, addTaskLine, addProjectTask, hqPeople, reactionNudge, canHideKind, kindWords, kindName, nameDate, bornDate, HQ: H, PROJECT_TYPES, STATUS_CHOICES: H.status_choices || [], projectType, projectStatusTag, withStatusTag, tagsOf, openTaskLines, closeMark, TASK_LINE, taskLine, completionStamp, hasCompletion, stampsDone, addWorkLine, reportRows, plainRow, plainRowFull, stripAnsi, taskField, plainTask, inlineField, frontOf, tasksIn, itemsUnder, scopeSummary, scopeEstimate, hqJournalDate, dailyNotePath, canonicalDailyPath, canonicalJournalPath, canonicalJournal, hqKind, hqGather, hqJobs, hqProjects, hqProjectSearch, fuzzyScore, todayGroup, TODAY_GROUP, statusGroup,
+  return { isPersonal, isPersonalItem, isRoutine, cancelLine, recentNotes, todayPicks, dueOf, highPriority, isChecklist, noRefsValue, settleRefs, pathScore, sectionWords, whenWords, placeWords, jobWords, hqBriefLines, ringClusters, ringBudget, errorIsElsewhere, ENGINE_PARTS, engineOwns, applyEngineNotes, applyEngineTopics, mocNode, hqJournalDate, hqStandupDate, twoWayDrop, taskEdit, noteTaskEdits, NEWS, newsSince, versionAfter, areaOfText, inDaily, standupsInUse, formatPattern, formatDate, wayUp, unmentioned, createdFromLine, bareLinkLine, LINK_KINDS, linkKindOf, forStandup, workNews, taskRowsOf, writtenLinks, plainSnippet, whyWords, hqPutOff, hqPlanDone, taskWords, noteCounts, LINK_WORDS, journalOf, statusWords, codeNameWords, hqThreads, hqBrief, FOCUS_MAX, focusKeys, hqFocusItems, doneToday, addTaskLine, addProjectTask, hqPeople, reactionNudge, canHideKind, kindWords, kindName, nameDate, bornDate, HQ: H, PROJECT_TYPES, STATUS_CHOICES: H.status_choices || [], projectType, projectStatusTag, withStatusTag, tagsOf, openTaskLines, closeMark, TASK_LINE, taskLine, completionStamp, hasCompletion, stampsDone, addWorkLine, reportRows, plainRow, plainRowFull, stripAnsi, taskField, plainTask, inlineField, frontOf, tasksIn, itemsUnder, scopeSummary, scopeEstimate, hqJournalDate, dailyNotePath, canonicalDailyPath, canonicalJournalPath, canonicalJournal, hqKind, hqGather, hqJobs, hqProjects, hqProjectSearch, fuzzyScore, todayGroup, TODAY_GROUP, statusGroup,
     RULES: R, NEXT_NOTE, WELL_LINKED, nextView, nextItem, SCALES, VIEW_SCALES, viewScale, folders: R.folders, files: R.files, mergeShared, sharedSnapshot, GUIDE_LOG_KEEP, ledgerAdd, applyLedgers, ledgerDismissed, ledgerMoves, movedPath, followMoves, ledgerMoved, followLedgers, systemLabel, triageFrom, triageDeck, triagePoints, FOE_KINDS, foeStats, foeKind, wikiraceRoute, wikiraceScore, hqCalendar, monthShift, sessionMinutes, sessionAdded, minutesWords, BOARD_GROUPS, statusForGroup, hqNextStep, hqNextOf, reportTitle, hqSearchQuery, hqSearchPasses, notePreview, previewParts, parseDay, weekReview, weekStart, projectMinutes, focusByProject, linkedByName, isRecord, isStale, localDay, today, safeName, stem, pairKey, dismissKey, onMap, mapForCluster, isMapCandidate, isHubName, isHub, noteKind, SUGGESTION_KINDS, isSuggestion, isPrivate, isContextNote, contextTopic, claims, mentionNames, trophicLevels, joinsWhenLinked,
     SCENE_WHEN, SCENE_PARTS, sceneSpec, sceneYaml, sceneKey, recallWords, recallChunks, recallNoteDate, recallTimeRange, recallNearTarget, recallSearch, todayList, todayPick, TODAY_KINDS, questDone, missionValid, graph };
   }

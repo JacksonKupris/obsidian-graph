@@ -9,13 +9,13 @@ const env = require("./env");
   try {
     assert.ok(await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000), "the graph must mount");
     await tab.ev(`document.querySelectorAll(".vg-tour, .vg-tour-card").forEach(x => x.remove())`);
-    const had = await tab.ev(`(() => { const L = window.vaultGraph._debug.lensDefs(); L.drift.__load = L.drift.load; L.drift.load = () => Promise.reject(new Error("boom")); return typeof L.drift.__load; })()`);
-    assert.strictEqual(had, "function", "the Version drift lens must have a load() to fail");
-    await tab.ev(`window.vaultGraph._debug.openView("lens:drift")`); await sleep(600);
+    const had = await tab.ev(`(() => { const L = window.vaultGraph._debug.lensDefs(); L.flowlens.__load = L.flowlens.load; L.flowlens.load = () => Promise.reject(new Error("boom")); return typeof L.flowlens.__load; })()`);
+    assert.strictEqual(had, "function", "the Work in progress report must have a load() to fail");
+    await tab.ev(`window.vaultGraph._debug.openView("lens:flowlens")`); await sleep(600);
     const failed = await tab.ev(`(() => { const e = document.querySelector(".vg-lens-body .vg-empty"); return e && { text: e.textContent, next: document.querySelectorAll(".vg-lens-body .vg-empty-next button").length }; })()`);
     assert.ok(failed && /didn't load: boom/.test(failed.text), "the failure and its reason must show: " + JSON.stringify(failed));
     assert.ok(failed.next >= 1, "the failure must offer a button");
-    await tab.ev(`(() => { const L = window.vaultGraph._debug.lensDefs(); L.drift.load = L.drift.__load; })()`);
+    await tab.ev(`(() => { const L = window.vaultGraph._debug.lensDefs(); L.flowlens.load = L.flowlens.__load; })()`);
     await tab.ev(`document.querySelector(".vg-lens-body [data-relens]").click()`); await sleep(900);
     const after = await tab.ev(`document.querySelector(".vg-lens-body").textContent`);
     assert.ok(!/didn't load/.test(after) && !/^Loading…/.test(after.trim()), "the button must try the lens again: " + after.slice(0, 80));

@@ -13,7 +13,7 @@ const D = "window.vaultGraph._debug";
   try {
     if (!await tab.waitFor(`window.vaultGraph && ${D} ? 1 : 0`, 30000)) throw new Error("the graph didn't mount");
     const keys = await tab.ev(`${D}.scenes ? 0 : 0`) , lenses = await tab.ev(`[...document.querySelectorAll("select option")].map(o => o.value).filter(v => /^lens:/.test(v))`);
-    check(lenses.length > 10, "found the lens list (the test can't fail without it): " + lenses.length);
+    check(lenses.length >= 7, "found the lens list (the test can't fail without it): " + lenses.length);
     const bare = [];
     for (const v of lenses) {
       await tab.ev(`${D}.openView(${JSON.stringify(v)})`); await sleep(350);
