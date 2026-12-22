@@ -231,6 +231,15 @@ function mountVaultGraph(root, DATA, opts) {
 
   // ---------------------------------------------------------------- DOM
   const ageDays = Math.round((Date.now() - VGShared.noon(DATA.date).getTime()) / VGShared.DAY_MS);
+  // The last day this vault's graph was open on this device: local storage, never a synced file, so a phone and a PC each
+  // answer for themselves. Read once per mount; storage that refuses means no "last visit" part.
+  const visit = (() => {
+    const key = `vault-graph-visit:${DATA.vault || ""}`; let kept = null;
+    try { kept = JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { /* none, or damaged */ }
+    const v = VGRules.nextVisit(kept, today());
+    try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* private mode */ }
+    return v;
+  })();
   // where the numbers come from, said once: the toolbar badge (tooltip) and the side panel footer both use it
   const sourceLine = () => `Analysed ${VGShared.longDate(DATA.date)} · ${VGShared.plural(DATA.dailies_used || 0, "daily note")} read, from ${DATA.since ? VGShared.longDate(DATA.since) : "the start"}`;
   const ageText = ageDays <= 0 ? "Analysed today" : ageDays === 1 ? "Analysed yesterday" : `Analysed ${ageDays} days ago`;
