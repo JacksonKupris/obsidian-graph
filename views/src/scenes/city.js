@@ -17,6 +17,7 @@ import { plural, clip } from "../text.js";
 import { sparks } from "../models/parts.js";
 import { surface } from "../surfaces.js";
 import { landscape } from "../terrain.js";
+import { tag } from "../veil.js";
 
 export { PITCH };
 // how a note's tower is lit: 0 dark (stale), 1 dim, 2 busy
@@ -169,7 +170,7 @@ const words = (look, plan) => ({
 });
 export const city = {
   id: "city", name: "City", hint: "Notes as buildings: tall = relied on, lit = recent, grey or dark = stale; town halls are maps",
-  home: { yaw: 0.45, pitch: 0.56, dist: 58, min: 12, max: 140 }, stage: inputs => ({ ...lookOf(inputs).stage, whole: true }),   // every building is a note: none is a stray the camera may leave out
+  time: true, rise: true, home: { yaw: 0.45, pitch: 0.56, dist: 58, min: 12, max: 140 }, stage: inputs => ({ ...lookOf(inputs).stage, whole: true }),   // every building is a note: none is a stray the camera may leave out
   actions: ["graph", "look"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
     const look = lookOf(inputs), plan = planOf(inputs.plan), next = PLANS[(PLANS.indexOf(plan) + 1) % PLANS.length], text = words(look, plan);
@@ -234,7 +235,8 @@ export const city = {
       return mesh;
     };
     const roads = flat(roadAt, 0.09, 0.25, dim(look.road), "asphalt"), marks = flat(dash, 0.115, 0.03, dim(look.paint));
-    const feet = add(stage.contact(T.map(t => ({ x: t.x, z: t.z, w: t.w, d: t.w, a: t.a })), { y: 0.13, spread: 2.1, strength: 0.45 }));
+    const ids = list => list.map(t => t.n.id);   // whose thing each copy is, so a note left out takes its whole building with it
+    const feet = add(tag(stage.contact(T.map(t => ({ x: t.x, z: t.z, w: t.w, d: t.w, a: t.a })), { y: 0.13, spread: 2.1, strength: 0.45 }), ids(T)));
 
     // one mesh a lit level: the walls of every tower of that level, windows tiled by the tower's size, tinted by its district
     const parts = [0, 1, 2].map(level => {
@@ -255,32 +257,32 @@ export const city = {
       const sheets = windows([0.04, 0.28, 0.7][level], look.sheet), wall = stage.material("matte", "#ffffff");
       Object.assign(wall, { map: sheets.colour, emissiveMap: sheets.shine, roughnessMap: sheets.gloss, roughness: 1, metalness: 0.15, vertexColors: true, emissiveIntensity: look.shine });
       wall.emissive.set("#ffffff");
-      const mesh = add(new Mesh(geo, wall));
+      const mesh = add(tag(new Mesh(geo, wall), ids(list), 16));
       mesh.frustumCulled = false;
       return { list, geo, mesh };
     });
     // each tower's top (a stall is one low box): one flat box each, in the district's neon
     const roofs = add(new InstancedMesh(new BoxGeometry(1, 1, 1), surface(solid(), "gravel", { strength: 0.75 }), T.length));
-    roofs.frustumCulled = false;
+    tag(roofs, ids(T)).frustumCulled = false;
     const tasks = T.filter(t => t.n.tasks > 0), beacons = add(new InstancedMesh(new SphereGeometry(1, 10, 8), stage.material("light", look.beacon.color), Math.max(tasks.length, 1)));
-    beacons.count = tasks.length; beacons.frustumCulled = false;
+    beacons.count = tasks.length; tag(beacons, ids(tasks)).frustumCulled = false;
     // a tower taller than 4 steps in at the top: a narrower crown on the roof, and a mast on every third one
     const crownOf = t => (t.kind === "tower" && t.h > 4 ? Math.min(1.4, t.h * 0.12) : 0);
     tasks.forEach((t, i) => beacons.setMatrixAt(i, m4.makeScale(0.28, 0.28, 0.28).setPosition(t.x, t.h + crownOf(t) + (t.kind === "stall" ? 0.75 : 0.35), t.z)));
     const crowned = T.filter(t => crownOf(t) > 0);
     const crowns = add(new InstancedMesh(new BoxGeometry(1, 1, 1), surface(solid(), "plaster"), Math.max(crowned.length, 1)));
-    crowns.count = crowned.length; crowns.frustumCulled = false;
+    crowns.count = crowned.length; tag(crowns, ids(crowned)).frustumCulled = false;
     crowned.forEach((t, i) => { const c = crownOf(t); crowns.setMatrixAt(i, place(t.x, t.h + 0.12 + c / 2, t.z, t.w * 0.66, c, t.w * 0.66, t.a)); crowns.setColorAt(i, look.wall(neon(t), t.level).multiplyScalar(0.7)); });
     const marked = L.landmarks.map(id => byId.get(id)), masts = crowned.filter(t => hash(t.n.id) % 3 === 0 && !marked.includes(t));
     const mastMesh = add(new InstancedMesh(new BoxGeometry(1, 1, 1), stage.material("metal", "#ffffff"), Math.max(masts.length, 1)));
-    mastMesh.count = masts.length; mastMesh.frustumCulled = false;
+    mastMesh.count = masts.length; tag(mastMesh, ids(masts)).frustumCulled = false;
     masts.forEach((t, i) => { const len = 1.2 + (hash(t.n.id) % 5) * 0.35; mastMesh.setMatrixAt(i, m4.makeScale(0.05, len, 0.05).setPosition(t.x, t.h + 0.12 + crownOf(t) + len / 2, t.z)); mastMesh.setColorAt(i, mix(neon(t), "#ffffff", 0.4)); });
     // a gold spire on each landmark, and a striped awning over each stall
     const spires = add(new InstancedMesh(new ConeGeometry(0.2, 1, 6), stage.material("metal", CRANE), Math.max(marked.length, 1)));
-    spires.count = marked.length; spires.frustumCulled = false;
+    spires.count = marked.length; tag(spires, ids(marked)).frustumCulled = false;
     marked.forEach((t, i) => spires.setMatrixAt(i, m4.makeScale(1, SPIRE, 1).setPosition(t.x, t.h + 0.12 + crownOf(t) + SPIRE / 2, t.z)));
     const stallList = T.filter(t => t.kind === "stall"), awnings = add(new InstancedMesh(new ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4), solid(), Math.max(stallList.length, 1)));
-    awnings.count = stallList.length; awnings.frustumCulled = false;
+    awnings.count = stallList.length; tag(awnings, ids(stallList)).frustumCulled = false;
     stallList.forEach((t, i) => { awnings.setMatrixAt(i, place(t.x, t.h + 0.21, t.z, t.w * 1.5, 0.42, t.w * 1.5, t.a)); awnings.setColorAt(i, new Color(look.awnings[hash(t.n.id) % look.awnings.length])); });
     const ground = groundOf(L);
     // a few side streets are for parking: the moving cars leave them free
@@ -319,22 +321,22 @@ export const city = {
 
     // a crane on each of the newest towers and a flag over each town hall: thin boxes in one mesh
     const cranes = L.fresh.map(id => byId.get(id)), halls = T.filter(t => t.kind === "hall"), bars = [], small = [];   // small things are backdrop: they never move the camera
-    // each bar is [x, y, z, wide, tall, deep, colour, turn]
-    for (const t of cranes) bars.push([...by(t, t.w / 2, t.h + 0.8, t.w / 2), 0.09, 1.6, 0.09, CRANE, t.a], [...by(t, t.w / 2 - 0.45, t.h + 1.55, t.w / 2), 1.5, 0.09, 0.09, CRANE, t.a]);
-    for (const t of halls) bars.push([t.x, t.h + 0.7, t.z, 0.07, 1.4, 0.07, "#94a3b8", t.a], [...by(t, 0.32, t.h + 1.2, 0), 0.6, 0.36, 0.05, hue(t.d), t.a]);
+    // each bar is [x, y, z, wide, tall, deep, colour, turn, the note it stands on]
+    for (const t of cranes) bars.push([...by(t, t.w / 2, t.h + 0.8, t.w / 2), 0.09, 1.6, 0.09, CRANE, t.a, t.n.id], [...by(t, t.w / 2 - 0.45, t.h + 1.55, t.w / 2), 1.5, 0.09, 0.09, CRANE, t.a, t.n.id]);
+    for (const t of halls) bars.push([t.x, t.h + 0.7, t.z, 0.07, 1.4, 0.07, "#94a3b8", t.a, t.n.id], [...by(t, 0.32, t.h + 1.2, 0), 0.6, 0.36, 0.05, hue(t.d), t.a, t.n.id]);
     // a rim round each roof that carries no crown, and on it a water tank or some plant, so no tower ends in a bare lid
     const bare = T.filter(t => t.kind === "tower" && !crownOf(t));
     const free = bare.filter(t => !(t.n.tasks > 0) && !marked.includes(t)), tanked = free.filter((t, i) => i === 0 || hash(`tank:${t.n.id}`) % 4 === 0);
     const rims = add(new InstancedMesh(new BoxGeometry(1, 1, 1), surface(solid(), "plaster"), Math.max(bare.length * 4, 1)));
-    rims.count = bare.length * 4; rims.frustumCulled = false; rims.userData.backdrop = true;
+    rims.count = bare.length * 4; tag(rims, ids(bare).flatMap(id => [id, id, id, id])).frustumCulled = false; rims.userData.backdrop = true;
     bare.forEach((t, i) => {
       const e = t.w * 0.52 - 0.035, long = t.w * 1.04;
       [[0, -e, long, 0.07], [0, e, long, 0.07], [-e, 0, 0.07, long], [e, 0, 0.07, long]].forEach(([x, z, sx, sz], k) => rims.setMatrixAt(i * 4 + k, place(...by(t, x, t.h + 0.17, z), sx, 0.12, sz, t.a)));
     });
     const tanks = add(new InstancedMesh(new CylinderGeometry(0.5, 0.5, 1, 10), stage.material("metal", "#b7bcc6"), Math.max(tanked.length, 1)));
-    tanks.count = tanked.length; tanks.frustumCulled = false; tanks.userData.backdrop = true;
-    tanked.forEach((t, i) => { tanks.setMatrixAt(i, m4.makeScale(t.w * 0.42, 0.34, t.w * 0.42).setPosition(t.x, t.h + 0.47, t.z)); for (const side of [-1, 1]) small.push([...by(t, side * t.w * 0.14, t.h + 0.21, 0), 0.05, 0.2, 0.05, "#6b7280", t.a]); });
-    for (const t of bare) if (!tanked.includes(t)) { const [u, v] = scatter(`roof:${t.n.id}`); bars.push([...by(t, (u - 0.5) * t.w * 0.4, t.h + 0.24, (v - 0.5) * t.w * 0.4), t.w * 0.3, 0.24, t.w * 0.24, "#8b92a3", t.a]); }
+    tanks.count = tanked.length; tag(tanks, ids(tanked)).frustumCulled = false; tanks.userData.backdrop = true;
+    tanked.forEach((t, i) => { tanks.setMatrixAt(i, m4.makeScale(t.w * 0.42, 0.34, t.w * 0.42).setPosition(t.x, t.h + 0.47, t.z)); for (const side of [-1, 1]) small.push([...by(t, side * t.w * 0.14, t.h + 0.21, 0), 0.05, 0.2, 0.05, "#6b7280", t.a, t.n.id]); });
+    for (const t of bare) if (!tanked.includes(t)) { const [u, v] = scatter(`roof:${t.n.id}`); bars.push([...by(t, (u - 0.5) * t.w * 0.4, t.h + 0.24, (v - 0.5) * t.w * 0.4), t.w * 0.3, 0.24, t.w * 0.24, "#8b92a3", t.a, t.n.id]); }
     // street lamps beside the streets, where there is room: a post here, its glow below
     const lamps = [], LAMP = 4.8;
     for (const { r, way } of ways) for (let s = 0.4; s < way.length; s += LAMP) {
@@ -344,12 +346,12 @@ export const city = {
     for (const [x, , z] of lamps) small.push([x, 0.3, z, 0.05, 0.6, 0.05, "#4b5563"]);
     // a door at the foot of every tower, in the wall that faces its street
     const doored = T.filter(t => t.kind === "tower"), doors = add(new InstancedMesh(new BoxGeometry(1, 1, 1), stage.material(look.night ? "light" : "matte", look.door), Math.max(doored.length, 1)));
-    doors.count = doored.length; doors.frustumCulled = false; doors.userData.backdrop = true;
+    doors.count = doored.length; tag(doors, ids(doored)).frustumCulled = false; doors.userData.backdrop = true;
     const doorAt = doored.map(t => by(t, 0, 0.23, t.w / 2 + 0.02));
     doorAt.forEach((at, i) => doors.setMatrixAt(i, place(...at, doored[i].w * 0.24, 0.46, 0.04, doored[i].a)));
     const boxes = list => {
       const mesh = add(new InstancedMesh(new BoxGeometry(1, 1, 1), solid(), Math.max(list.length, 1)));
-      mesh.count = list.length; mesh.frustumCulled = false;
+      mesh.count = list.length; tag(mesh, list.map(r => r[8] ?? null)).frustumCulled = false;
       list.forEach(([x, y, z, sx, sy, sz, c, a], i) => { mesh.setMatrixAt(i, place(x, y, z, sx, sy, sz, a)); mesh.setColorAt(i, new Color(c)); });
       return mesh;
     };
@@ -359,7 +361,7 @@ export const city = {
     monument.userData.backdrop = true;
     // a pitched roof on each town hall
     const gables = add(new InstancedMesh(new ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4), surface(solid(), "paving", { units: 0.9 }), Math.max(halls.length, 1)));
-    gables.count = halls.length; gables.frustumCulled = false;
+    gables.count = halls.length; tag(gables, ids(halls)).frustumCulled = false;
     halls.forEach((t, i) => { gables.setMatrixAt(i, place(t.x, t.h + 0.25, t.z, t.w * 1.12, 0.5, t.w * 1.12, t.a)); gables.setColorAt(i, new Color(HALL).multiplyScalar(0.75)); });
     // trees on the green squares and beside the streets, wherever there is room
     const spots = [];
@@ -421,10 +423,11 @@ export const city = {
         }
       }
       arcs.geometry.setAttribute("position", new Float32BufferAttribute(pts, 3)); arcs.visible = pts.length > 0;
+      tag(arcs, f ? [...(nb.get(f) || [])].map(id => [f, id]) : [], 24);   // twelve pieces an arc
       const labels = L.districts.map((d, i) => ({ d, i })).filter(x => only == null || only === x.i).map(({ d }) => ({ text: clip(d.name, 28) + (d.moc ? "" : " · no map"), at: d.nameAt, color: districtInk(theme.palette[d.cluster % theme.palette.length], theme), dy: 12 }));
       if (L.market && only == null) labels.push({ text: `No topic · ${plural(L.market.notes, "note")}`, at: [L.market.x, 0, L.market.z + L.market.deep / 2], dy: 12 });
-      if (!f) for (const t of marked.filter(t => only == null || t.d === only)) labels.unshift({ text: clip(name(t), 28), at: [t.x, t.h + crownOf(t) + SPIRE + 0.4, t.z], strong: true, stack: true, color: mix(CRANE, theme.fg, darkTheme ? 0.55 : 0.75).getStyle(), dy: -8, run: () => open(t.n.id), title: `Open ${name(t)}` });
-      if (f) { const t = byId.get(f); labels.unshift({ text: clip(name(t), 34), at: [t.x, t.h, t.z], strong: true, dy: -18, run: () => open(f), title: `Open ${name(t)}` }); }
+      if (!f) for (const t of marked.filter(t => only == null || t.d === only)) labels.unshift({ note: t.n.id, text: clip(name(t), 28), at: [t.x, t.h + crownOf(t) + SPIRE + 0.4, t.z], strong: true, stack: true, color: mix(CRANE, theme.fg, darkTheme ? 0.55 : 0.75).getStyle(), dy: -8, run: () => open(t.n.id), title: `Open ${name(t)}` });
+      if (f) { const t = byId.get(f); labels.unshift({ note: f, text: clip(name(t), 34), at: [t.x, t.h, t.z], strong: true, dy: -18, run: () => open(f), title: `Open ${name(t)}` }); }
       frame.labels(labels); frame.stat(stat());
       frame.chip(only == null ? null : `District: ${clip(L.districts[only].name, 24)}`, () => { only = null; paint(); invalidate(); });
     }

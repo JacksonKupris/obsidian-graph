@@ -11,7 +11,7 @@
 //                                       with its button and a Close; list(null) closes it
 //   card(open)                          open or close that card
 //   chip(text, clear)                   a filter in force, with its way out; chip(null) takes it away
-//   labels([{ text, at, color, dy, run, title, strong }])   names pinned to points of the scene, first wins a clash
+//   labels([{ text, at, color, dy, run, title, strong, note }])   names pinned to points of the scene, first wins a clash; note: the id of the note it names
 //   tip(text, x, y)                     at a point of the canvas; tip(null) hides it
 //   makeFrame(el, theme, { picture: true })  for a view that paints the whole pane: its lines and legend get a backing
 //   place(stage)                        every frame: moves the labels to where their points are now
@@ -210,14 +210,15 @@ export function makeFrame(el, t, { picture = false } = {}) {
     },
     // where on the canvas the pointer rests on a thing of the picture (null: on none)
     under(point) { held = point; },
-    place(stage) {
+    // away(note): that note is left out for now, and its name with it
+    place(stage, away = () => false) {
       fold();
       const W = root.clientWidth, H = root.clientHeight, taken = [];
       const o = origin(stage);
       for (const { l, n, w, h } of pinned) {
         const p = project(stage, l.at);
         if (p) { p.x += o.x; p.y += o.y; }
-        let show = !!p && p.x > -w && p.x < W + w && p.y > -h && p.y < H + h, x = 0, y = 0;
+        let show = !!p && !away(l.note) && p.x > -w && p.x < W + w && p.y > -h && p.y < H + h, x = 0, y = 0;
         if (show) {
           // centred on its point (or to its right, side: "right"), kept on the page and clear of the stat line and the buttons
           x = Math.max(6, Math.min(W - w - 6, l.side === "right" ? p.x + (l.dx || 0) : p.x - w / 2));

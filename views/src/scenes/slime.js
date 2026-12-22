@@ -11,12 +11,13 @@ import { plural, clip } from "../text.js";
 import { vaultSlime } from "../physarum.js";
 import { simulate } from "../simulate.js";
 import { sparks } from "../models/parts.js";
+import { tag } from "../veil.js";
 
 export const FRAMES_PER_SECOND = 8, CARRY = 0.1;
 
 export const slime = {
   id: "slime", name: "Slime mould", hint: "Which written links carry the vault, and which fade away",
-  home: { yaw: 0.6, pitch: 0.75, dist: 46, min: 14, max: 110 }, stage: { fog: [80, 200], ambient: 0.55, glow: { strength: 0.6, radius: 0.5, threshold: 0.85 } },
+  time: true, home: { yaw: 0.6, pitch: 0.75, dist: 46, min: 14, max: 110 }, stage: { fog: [80, 200], ambient: 0.55, glow: { strength: 0.6, radius: 0.5, threshold: 0.85 } },
   actions: ["graph", "add-link", "decline-link"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
     const S = vaultSlime(data.nodes, data.links, { max: 80 }), n = S.ids.length, T = S.frames.length - 1;
@@ -40,7 +41,8 @@ export const slime = {
     const up = new Vector3(0, 1, 0), dir = new Vector3(), mid = new Vector3(), q = new Quaternion(), sc = new Vector3();
     const tubes = add(new InstancedMesh(new CylinderGeometry(1, 1, 1, 10, 1), new MeshStandardMaterial({ roughness: 0.5 }), S.bars.length));
     const beads = add(new InstancedMesh(new SphereGeometry(1, 16, 12), new MeshStandardMaterial({ roughness: 0.4 }), n));
-    tubes.frustumCulled = beads.frustumCulled = false;
+    const barOf = e => S.bars[e].map(i => S.ids[i]);
+    tag(tubes, S.bars.map((_, e) => barOf(e))).frustumCulled = tag(beads, S.ids).frustumCulled = false;
     const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     let t = reduced ? T : 0, playing = !reduced, last = null, selected = inputs.selected && at.has(inputs.selected) ? at.get(inputs.selected) : null, hovered = null;
     const widths = () => { const a = S.frames[Math.floor(t)], b = S.frames[Math.min(T, Math.floor(t) + 1)], f = t - Math.floor(t); return Array.from(a, (x, e) => x + (b[e] - x) * f); };
@@ -61,6 +63,7 @@ export const slime = {
       const u = (now * 0.35 + Math.floor(k / S.bars.length) / PER + e * 0.173) % 1, A = lift(a), B = lift(b);
       return [0, 1, 2].map(x => A[x] + (B[x] - A[x]) * u);
     }, { size: 8, color: "#fde68a", opacity: 0.95 });
+    tag(halos.object, haloAt.map(i => S.ids[i])); tag(pulses.object, Array.from({ length: S.bars.length * PER }, (_, k) => barOf(k % S.bars.length)));
     const lights = [halos, pulses]; for (const f of lights) add(f.object);
     stage.sky({ top: "#04060c", haze: "#0e121c" });
     const stat = () => {
@@ -79,7 +82,7 @@ export const slime = {
     }
     function labels() {
       const out = [], f = hovered != null ? hovered : selected; pins.length = 0;
-      const pin = (i, l) => { l.at = lift(i); pins.push([i, l.at]); out.push(l); };   // shape() moves the point as the note rises
+      const pin = (i, l) => { l.at = lift(i); l.note = S.ids[i]; pins.push([i, l.at]); out.push(l); };   // shape() moves the point as the note rises
       for (const i of S.hubs.slice(0, 4)) if (i !== f) pin(i, { text: clip(name(i), 30), dy: -16, color: theme.accent });
       if (f != null) pin(f, { text: clip(name(f), 34), strong: true, dy: -20, run: () => open(f), title: `Open ${name(f)}` });
       frame.labels(out);

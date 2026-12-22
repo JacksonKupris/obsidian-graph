@@ -12,6 +12,7 @@ import { InstancedMesh, SphereGeometry, CylinderGeometry, CircleGeometry, TubeGe
 import { sparks } from "../models/parts.js";
 import { importanceOf, special, hash } from "../notes.js";
 import { plural, clip, dayLabel, daysApart } from "../text.js";
+import { tag, whole } from "../veil.js";
 
 export const SIZE = 18, PAST = "#60a5fa", FUTURE = "#f59e0b";
 const DAY = 86400000, TOP = SIZE * 0.8, TRAVEL = 600;   // TRAVEL: ms for the notes to reach their new places
@@ -118,7 +119,7 @@ const isoOf = day => new Date(day * DAY).toISOString().slice(0, 10);
 
 export const cones = {
   id: "cones", name: "Before and after a note", hint: "Notes stacked by date: below a note, the older notes it links to; above it, the later notes that could have used it",
-  home: { yaw: 0.7, pitch: 0.32, dist: 52, fill: 0.88, min: 14, max: 120 }, stage: { light: "camera", fog: [70, 170], ambient: 0.6, glow: { strength: 0.5, radius: 0.4, threshold: 0.85 } },
+  time: true, home: { yaw: 0.7, pitch: 0.32, dist: 52, fill: 0.88, min: 14, max: 120 }, stage: { light: "camera", fog: [70, 170], ambient: 0.6, glow: { strength: 0.5, radius: 0.4, threshold: 0.85 } },
   actions: ["graph"],
   build({ stage, frame, orbit, lift, data, inputs, motion, onOpen, onAction, theme, invalidate }) {
     const G = causalGraph(data.nodes, data.links), ids = [...G.day.keys()];
@@ -151,9 +152,9 @@ export const cones = {
     const focus = () => selected || hovered;
 
     const bodies = add(new InstancedMesh(new SphereGeometry(1, 20, 14), new MeshStandardMaterial({ roughness: 0.35, metalness: 0.15 }), ids.length));
-    bodies.frustumCulled = false;
+    tag(bodies, ids).frustumCulled = false;
     const pairs = []; for (const [b, list] of G.older) for (const a of list) pairs.push([a, b]);
-    const faint = add(lineOf(new Array(pairs.length * 6).fill(0), theme.muted, 0.14)); faint.frustumCulled = false;
+    const faint = add(lineOf(new Array(pairs.length * 6).fill(0), theme.muted, 0.14)); tag(faint, pairs, 2).frustumCulled = false;
     const lit = add(new Group()), shell = add(new Group()), scale = add(new Group());
     let litPairs = [], flow = null;
 
@@ -217,16 +218,16 @@ export const cones = {
       litPairs = !f ? [] : pairs.filter(([a, b]) => (C.past.has(a) && (b === f || C.past.has(b))) || (C.future.has(b) && (a === f || C.future.has(a))));
       faint.material.opacity = f ? 0.04 : 0.14;
       if (!litPairs.length) return;
-      const curves = litPairs.map(curveOf), plain = [[], []];
+      const curves = litPairs.map(curveOf), plain = [[], []], whose = [[], []];
       litPairs.forEach(([a, b], i) => {
         const later = C.future.has(b), direct = a === f || b === f;
-        if (litPairs.length <= TUBES) add(new Mesh(new TubeGeometry(curves[i], 20, direct ? 0.1 : 0.05, 6), new MeshBasicMaterial({ color: later ? FUTURE : PAST, transparent: true, opacity: direct ? 0.95 : 0.6 })), lit);
-        else { const pts = curves[i].getPoints(12); for (let k = 0; k < 12; k++) plain[later ? 1 : 0].push(...pts[k].toArray(), ...pts[k + 1].toArray()); }
+        if (litPairs.length <= TUBES) add(whole(new Mesh(new TubeGeometry(curves[i], 20, direct ? 0.1 : 0.05, 6), new MeshBasicMaterial({ color: later ? FUTURE : PAST, transparent: true, opacity: direct ? 0.95 : 0.6 })), [a, b]), lit);
+        else { whose[later ? 1 : 0].push([a, b]); const pts = curves[i].getPoints(12); for (let k = 0; k < 12; k++) plain[later ? 1 : 0].push(...pts[k].toArray(), ...pts[k + 1].toArray()); }
       });
-      plain.forEach((pts, k) => { if (pts.length) add(lineOf(pts, k ? FUTURE : PAST, 0.7), lit); });
+      plain.forEach((pts, k) => { if (pts.length) add(tag(lineOf(pts, k ? FUTURE : PAST, 0.7), whose[k], 24), lit); });
       const run = Math.min(curves.length, 80), at = new Vector3();
       flow = sparks(run * 2, (i, t) => curves[i % run].getPoint((t * 0.25 + Math.floor(i / run) * 0.5 + (i % run) * 0.137) % 1, at).toArray(), { color: "#ffffff", size: 3.6, opacity: 0.85 });
-      add(flow.object); flow.tick(0);
+      add(tag(flow.object, Array.from({ length: run * 2 }, (_, i) => litPairs[i % run]))); flow.tick(0);
     }
 
     function drawNotes() {
@@ -249,7 +250,7 @@ export const cones = {
     const byWeight = list => [...list].sort((a, b) => importance(byId.get(b)) - importance(byId.get(a)));
     function names() {
       const f = focus(), C = f ? conesOf(f) : null, labels = [], lanes = [];
-      const note = (id, extra) => ({ text: clip(name(id), 28), at: now.get(id), dy: -16, run: () => open(id), title: `Open ${name(id)}`, ...extra });
+      const note = (id, extra) => ({ note: id, text: clip(name(id), 28), at: now.get(id), dy: -16, run: () => open(id), title: `Open ${name(id)}`, ...extra });
       if (f) {
         labels.push(note(f, { text: clip(name(f), 34), strong: true, dy: -20 }));
         for (const [list, color, dy] of [[G.older.get(f), PAST, 16], [G.newer.get(f), FUTURE, -16]]) for (const id of byWeight(list).slice(0, 4)) labels.push(note(id, { color, dy }));

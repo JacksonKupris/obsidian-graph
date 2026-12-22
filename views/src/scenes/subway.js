@@ -7,6 +7,7 @@
 //   onOpen(id) a note · onAction("graph") when there are no lines
 import { InstancedMesh, SphereGeometry, CylinderGeometry, MeshBasicMaterial, Matrix4, Color, Vector3, Quaternion } from "three";
 import { plural, clip } from "../text.js";
+import { tag } from "../veil.js";
 
 export const RADIUS = 18, TALL = 1.15, GAP_MIN = 1.3, GAP_MAX = 7;
 // a station's size, before a station that connects topics is drawn CONNECTS times bigger
@@ -52,7 +53,7 @@ const mix = (a, b, f) => new Color(a).lerp(new Color(b), f);
 
 export const subway = {
   id: "subway", name: "Subway", hint: "Each topic as a line of its notes, one line to a level; shafts join the notes two lines share",
-  home: { yaw: 0.5, pitch: 0.45, dist: 46, min: 8, max: 160 }, stage: { fog: [80, 240], ambient: 0.6, whole: true },
+  time: true, home: { yaw: 0.5, pitch: 0.45, dist: 46, min: 8, max: 160 }, stage: { fog: [80, 240], ambient: 0.6, whole: true },
   actions: ["graph"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
     const L = subwayLayout(data, inputs.subway), add = o => { stage.scene.add(o); o.frustumCulled = false; return o; };
@@ -68,9 +69,9 @@ export const subway = {
     const pipes = [];
     L.lines.forEach((l, i) => l.track.forEach((p, j) => { if (j) pipes.push({ from: l.track[j - 1], to: p, r: 0.13, line: i }); }));
     for (const s of L.stations) if (s.ys.length > 1) pipes.push({ from: [s.x, Math.min(...s.ys), s.z], to: [s.x, Math.max(...s.ys), s.z], r: 0.07, shaft: s });
-    const track = add(new InstancedMesh(new CylinderGeometry(1, 1, 1, 8), new MeshBasicMaterial(), pipes.length));
+    const track = add(new InstancedMesh(new CylinderGeometry(1, 1, 1, 8), new MeshBasicMaterial(), pipes.length)); tag(track, pipes.map(p => (p.shaft ? p.shaft.id : null)));
     const stops = L.stations.flatMap(s => s.lines.map(i => ({ s, line: i, y: L.lines[i].y })));
-    const balls = add(new InstancedMesh(new SphereGeometry(1, 14, 10), new MeshBasicMaterial(), stops.length));
+    const balls = add(new InstancedMesh(new SphereGeometry(1, 14, 10), new MeshBasicMaterial(), stops.length)); tag(balls, stops.map(t => t.s.id));
     pipes.forEach((p, i) => {
       a.set(...p.from); b.set(...p.to); dir.subVectors(b, a); const len = dir.length();
       track.setMatrixAt(i, m4.compose(mid.addVectors(a, b).multiplyScalar(0.5), q.setFromUnitVectors(UP, len ? dir.normalize() : UP), size.set(p.r, Math.max(1e-3, len), p.r)));
@@ -98,8 +99,8 @@ export const subway = {
     function relabel() {
       const f = selected && byId.get(selected);
       const labels = L.lines.map((l, i) => ({ text: l.name, at: l.track[0], color: colour(i), dy: -16, run: () => pick(i), title: `Show the ${l.name} line alone` }));
-      if (only != null) for (const id of L.lines[only].stops) { const s = byId.get(id); labels.push({ text: clip(s.n.name, 28), at: [s.x, L.lines[only].y, s.z], dy: 18, run: () => open(id), title: `Open ${s.n.name}` }); }
-      if (f) labels.unshift({ text: clip(f.n.name, 34), at: [f.x, Math.max(...f.ys), f.z], strong: true, dy: -20, run: () => open(f.id), title: `Open ${f.n.name}` });
+      if (only != null) for (const id of L.lines[only].stops) { const s = byId.get(id); labels.push({ note: id, text: clip(s.n.name, 28), at: [s.x, L.lines[only].y, s.z], dy: 18, run: () => open(id), title: `Open ${s.n.name}` }); }
+      if (f) labels.unshift({ note: f.id, text: clip(f.n.name, 34), at: [f.x, Math.max(...f.ys), f.z], strong: true, dy: -20, run: () => open(f.id), title: `Open ${f.n.name}` });
       frame.labels(labels);
       frame.chip(only != null ? `Line: ${L.lines[only].name}` : null, () => pick(only));
     }

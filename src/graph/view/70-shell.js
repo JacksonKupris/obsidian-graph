@@ -394,7 +394,7 @@
     if (view === st.view) return;
     const was = st.view;
     releaseKeys();   // a key held in the view being left would keep moving it
-    if (SCENES[view] && SCENES[view].game) stopTime();
+    if (!canTime(view)) stopTime();
     st.recent = [view, ...(st.recent || []).filter(v => v !== view)].slice(0, 4);   // the picker's Recent row
     if (!opts.compact) { cos.viewOpens = cos.viewOpens || {}; cos.viewOpens[view] = (cos.viewOpens[view] || 0) + 1; persistSoon(); }   // which views get used (tells which to retire)
     cam.turn = 0;   // only 2D turns (fit decides); every other view draws upright
@@ -731,6 +731,7 @@
       bodySpots: () => bodySpots,
       placeBody: (type, sx, sy) => placeBody(type, sx, sy),
       openBody(type) { const b = cos.bodies.find(x => x.type === type); if (b) selectBody(b.id); return !!b; },
+      library: libApi, setDim,
       saved: { snapshot: snapshotView, apply: applySaved, bodies: () => cos.bodies, screenBodies: () => cos.bodies.map(b => { const [x, y] = toScreen(b.x, b.y, bodyZ(b)); return { id: b.id, x, y, depth: depthOf(b) }; }), auto: () => cos.auto, captured: () => Object.fromEntries(cos.bodies.map(b => [b.id, (bodyCaptured.get(b.id) || []).length])) }, openLens, closeLens, lensFps, noteGraph, renewLinks: () => { linkGen++; }, dropLink: () => { const at = links.findIndex(l => l.kind === "link"), l = links[at]; links.splice(at, 1); return () => links.splice(at, 0, l); }, st, cam, active: () => active, P, alpha: () => alpha, layouts, setView, scenes: () => SCENES, drawMs: () => drawMs, picture, maps: () => mapCache, cos: () => cos, nodes, nb, replay: () => replay, visible, rules: VGRules },
     syncNext: syncNextBtn,
     destroy() { persistNow(); destroyed = true; unHistory(); GL.destroy(); clearTimeout(persistTimer); 

@@ -88,6 +88,7 @@ const BREAKS = [
   { what: "a right click opens a note", file: "src/orbit.js", from: "&& !e.button && onClick", to: "&& onClick", test: "test_orbit.js" },
   { what: "a shaky tap is taken for a drag", file: "src/orbit.js", from: `e.pointerType === "touch" ? 10 : 3`, to: "3", test: "test_orbit.js" },
   { what: "a flat view in 3D slides under a drag instead of turning", file: "src/orbit.js", from: "if (!lifted) slide(dx, dy);", to: "if (pan) slide(dx, dy);", test: "test_clock.js" },
+  { what: "a hidden note can still be picked", file: "src/run.js", from: "return veil.any ? all.filter(k => !veil.hides(noteOf(k.key))) : all;", to: "return all;", test: "test_hide.js" },
   { what: "a flat view turns under a drag", file: "src/orbit.js", from: "if (!lifted) slide(dx, dy);", to: "if (pan && !lifted) slide(dx, dy);", test: "test_flat.js" },
   { what: "a flat view keeps turning by itself", file: "src/run.js", from: "!hovering && orbit.tilted) orbit.set(", to: "!hovering) orbit.set(", test: "test_flat.js" },
   { what: "a flat view keeps its 3D perspective", file: "src/orbit.js", from: "const long = !pan && !lifted,", to: "const long = false,", test: "test_flat.js" },
