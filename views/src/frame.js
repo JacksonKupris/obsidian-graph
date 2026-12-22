@@ -14,16 +14,20 @@
 //   labels([{ text, at, color, dy, run, title, strong, note, spots }], things)   names pinned to points of the scene, first wins a clash; note: the id of the
 //                                       note it names; things [{ id, at, r }]: what is drawn there. A name keeps clear of its own thing, and a label with
 //                                       spots [at...] stands beside the first of them, on the side away from `from`, where it covers no thing and no other name
+//                                       (a spot may name its own from: [x, y, z, from]); plate: a colour the name stands on, like a sign; its words are dark or light, whichever reads
 //   tip(text, x, y)                     at a point of the canvas; tip(null) hides it
 //   makeFrame(el, theme, { picture: true })  for a view that paints the whole pane: its lines and legend get a backing
 //   place(stage)                        every frame: moves the labels to where their points are now
 import { project } from "./pick.js";
+import { Color } from "three";
 
 const css = (el, style) => { Object.assign(el.style, style); return el; };
 
 const MOST = 12;   // marks: this many rings at most; the rest are one count that opens the list
 const ROOM = 14;   // pixels between a caption and the nearest thing
 const FAINT = "0.35";   // a ring whose note is behind something solid
+// the words on a plate of that colour: near-black or white, whichever stands out more (the contrast rule of WCAG)
+export function inkOn(c) { const k = new Color(c), light = 0.2126 * k.r + 0.7152 * k.g + 0.0722 * k.b; return (light + 0.05) / 0.0533 > 1.05 / (light + 0.05) ? "#0b0d13" : "#ffffff"; }
 export function makeFrame(el, t, { picture = false } = {}) {
   if (getComputedStyle(el).position === "static") el.style.position = "relative";
   const halo = `0 0 3px ${t.bg}, 0 0 3px ${t.bg}, 0 1px 2px ${t.bg}`;
@@ -184,8 +188,8 @@ export function makeFrame(el, t, { picture = false } = {}) {
     labels(list, things = []) {
       labelsEl.replaceChildren(); drawn = things;
       pinned = list.map(l => {
-        const style = { position: "absolute", left: "0", top: "0", whiteSpace: "nowrap", color: l.color || t.fg, textShadow: halo, font: `${l.strong ? "700 15px" : "12px"} system-ui, sans-serif`, willChange: "transform", background: backing, borderRadius: "5px", padding: "1px 5px" };
-        const n = l.run ? button(labelsEl, { label: l.text, title: l.title, run: l.run }, Object.assign(style, { minHeight: LABEL_MIN + "px", minWidth: LABEL_MIN + "px", padding: "3px 5px", border: "none", background: backing, touchAction: "none" })) : make("div", style, labelsEl);
+        const style = { position: "absolute", left: "0", top: "0", whiteSpace: "nowrap", color: l.plate ? inkOn(l.plate) : l.color || t.fg, textShadow: l.plate ? "none" : halo, font: `${l.strong ? "700 15px" : "12px"} system-ui, sans-serif`, willChange: "transform", background: l.plate || backing, borderRadius: "5px", padding: "1px 5px" };
+        const n = l.run ? button(labelsEl, { label: l.text, title: l.title, run: l.run }, Object.assign(style, { minHeight: LABEL_MIN + "px", minWidth: LABEL_MIN + "px", padding: "3px 5px", border: "none", background: l.plate || backing, touchAction: "none" })) : make("div", style, labelsEl);
         if (!l.run) n.textContent = l.text;
         if (l.note) n.dataset.note = l.note;
         return { l, n, w: n.offsetWidth + 1, h: n.offsetHeight };   // offsetWidth drops the part of a pixel the text takes
@@ -227,7 +231,7 @@ export function makeFrame(el, t, { picture = false } = {}) {
       for (const { l, n, w, h } of pinned) {
         // with a choice of spots: the one it has while that covers nothing (so it doesn't hop about as the view turns), else the first that does, else none
         const beside = s => {
-          const p = project(stage, s), c = p && project(stage, l.from); if (!c) return p;
+          const p = project(stage, s), c = p && project(stage, s[3] || l.from); if (!c) return p;
           const far = Math.hypot(p.x - c.x, p.y - c.y) || 1;
           return { ...p, x: p.x + (p.x - c.x) / far * (w / 2 + 4), y: p.y + (p.y - c.y) / far * (h / 2 + 4) };
         };

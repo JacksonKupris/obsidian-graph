@@ -6,7 +6,7 @@
 //   update(inputs) the host's state changed (a new scan, a selection)
 //   frame()        optional: once before every drawn frame
 //   framing()      optional: points the model will reach as it moves, framed with what is drawn now
-//   keep()         optional: points the opening view always holds, such as the room its names need
+//   keep()         optional: keep(view) points the opening view always holds (view: the angle it is fitted for), such as the room its names need
 //   fits(aspect)   optional: false when the pane's shape now calls for another arrangement than the one built
 //   stat()         its one-line summary; today() { text, label, run } or null; api: what its test reads
 // It draws only when something changed (a turn, a click, an update), not every frame.
@@ -40,7 +40,7 @@ export function runScene(el, def, o) {
   stage.render = function () { const lift = veil.on(); try { paint.call(stage); } finally { lift(); } };
   const noteOf = key => (key.notes !== undefined ? key.notes : key.kind === "note" || key.kind === "moon" ? key.id : null);
   const things = () => { const all = scene.targets(); return veil.any ? all.filter(k => !veil.hides(noteOf(k.key))) : all; };
-  const frame = makeFrame(el, o.theme);
+  const frame = makeFrame(el, o.theme, { picture: !!def.picture });
   let raf = 0, dead = false, over = null, marks = new Map(), hovering = false, last = 0;
   // Motion is on when the host asks for it (o.motion) and the person hasn't asked for less: a scene's tick(t) moves its lights, and a
   // scene that says drift turns slowly while the pointer is away from it. The drawing then repeats every frame; otherwise only on change.
@@ -96,7 +96,7 @@ export function runScene(el, def, o) {
   const scene = def.build({ stage, frame, orbit, invalidate, lift, ...o });
   // The camera is framed to what the scene really drew, in the room the controls leave. A pane taller than it is wide looks
   // further down on a lifted scene when that shows clearly more of it (a ground layout does; a standing column doesn't).
-  const frameAt = view => stage.fit({ ...view, dist: (def.home && def.home.dist) || 48, room: frame.room(stage), fill: def.home && def.home.fill, also: scene.framing && scene.framing(), keep: scene.keep && scene.keep() });
+  const frameAt = view => stage.fit({ ...view, dist: (def.home && def.home.dist) || 48, room: frame.room(stage), fill: def.home && def.home.fill, also: scene.framing && scene.framing(), keep: scene.keep && scene.keep(view) });
   // How far down is chosen once for a shape of pane: names and buttons coming and going (a note picked) must not tip the picture over.
   let posed = null;
   const refit = () => {
