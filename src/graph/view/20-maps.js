@@ -42,7 +42,6 @@
   // legend, today strip, toast), so a new scene touches no other code. The five maps below are scenes like any other.
   const SCENES = {};
   function scene(key, def) { SCENES[key] = view(key, { kind: "map", ...def }); }
-  const realNotes = () => nodes.filter(n => !special(n) && !n.ghost);
   scene("subway", { name: "Subway", icon: "subway", menu: "see", hint: "Each topic as a line of its notes",
     toast: "Subway — each topic is a line of its notes",
     // 3D is the library's Subway: this same map with each line on a level of its own. The map is worked out here, once, for both.
@@ -294,8 +293,8 @@
       const top = foot.map(f => lift(f, height)), tall = height * rise;
       prism(top, { x: 0, y: tall }, colour, { edge, lw: 0.7 });
       const ys = top.map(t => t.y), xs = top.map(t => t.x), by = (f, v) => top[f.indexOf(v)];
-      const T = by(ys, Math.min(...ys)), B = by(ys, Math.max(...ys)), Lp = by(xs, Math.min(...xs)), Rp = by(xs, Math.max(...xs));
-      return { top, T, Rp, B, Lp, c: { x: q.x, y: q.y - tall }, hw: (Math.max(...xs) - Math.min(...xs)) / 2, hh: (Math.max(...ys) - Math.min(...ys)) / 2 };
+      const T = by(ys, Math.min(...ys)), B = by(ys, Math.max(...ys));
+      return { top, T, B, c: { x: q.x, y: q.y - tall }, hw: (Math.max(...xs) - Math.min(...xs)) / 2, hh: (Math.max(...ys) - Math.min(...ys)) / 2 };
     };
     // a solid or figure standing on q, hw wide each side and height tall: its hit spot, and its screen box (box: x, y,
     // w, h, footprint included), which also goes in bodies so note names are placed off it

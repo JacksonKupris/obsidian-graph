@@ -4,9 +4,7 @@ An Obsidian plugin that maps your vault: it finds the topics your notes form, th
 
 ## What you get
 
-- **Vault HQ**: your home screen. Capture in one box, star what matters today, and pick anything to see what your notes already know about it. A morning brief, threads of related work, people, a daily wrap-up that feeds your standup, a weekly review, and Ctrl K to find or do anything.
-- **Vitals**: what your tasks and notes add up to, in plain sentences, each with what to do about it and the change over a week.
-- **Sweep**: every open task from earlier days, with its subtasks. Finish, cancel, keep or move it to a project, one at a time or by day or heading. Subtasks left open under a finished task get their own group.
+- **Vault HQ**: your home screen, in three parts. **Today** has what you chose to do, what to choose from and what waits on you, with the day planned in the morning and wrapped up at the end. **Work** lists every live project by stage, with its next step. **Finished** lists what got done by day, ready to copy into a standup. One box (Ctrl K) finds or adds anything.
 - **Today**: one list of next steps, with today's three at the top. Link two notes that belong together, add a note to its topic's map, write a note other notes already link to, check that a note you rely on is still current, give a topic a map, link a note nothing points to. Each has its button and Undo. It's in the graph's Insights tab, its Today panel (the flag button, or G) and the sidebar.
 - **Views**: every way of looking at the vault, in one menu, grouped by what you want to know. **See the vault** draws it: 2D, 3D, a brain, a neon city, weather. **Tasks** asks how the work flows and whether a week is really different. **Notes that need you** finds what's stale, out of date or has no place. **Topics and structure** shows where your attention goes and how things connect. **Play** turns your notes into games. Many use real methods: survival curves, control charts, food webs, epidemic models.
 - **Search**: finds what you half remember: misspellings, "last week", a person's name, "near" a note.
@@ -18,7 +16,6 @@ Vault HQ's front page reads public news feeds and, once you type a town, that to
 
 ## Install
 The repository is `obsidian-graph`; the plugin is **Vault Graph** (folder `jk-vault-graph`).
-
 
 With [BRAT](https://github.com/TfTHacker/obsidian42-brat): **Add beta plugin** → `JacksonKupris/obsidian-graph`, then enable **Vault Graph**. BRAT keeps it updated from the releases.
 
@@ -73,19 +70,9 @@ node views/scripts/cas9_model.cjs    # rebuild the Cas9 view's model (views/src/
 
 Slower checks, by hand: `node tests/click_all.js [--mobile]` (every control, about 5 minutes), `node tests/layout_random.js`, `node tests/shots.js [--mobile]`, `node tests/polish_loop.js [--full]`. Each takes `--vault` too. They need Chrome.
 
-HQ's Automations shortcut opens every scheduled job, including healthy jobs; Needs you keeps the jobs that need attention. The navigation regression uses real pointer clicks between Needs you, Projects and Automations on desktop and phone layouts. Sample-vault notes regenerate when the local calendar day changes, so cached journals cannot silently remove today's test tasks.
-
-HQ has a persistent search across Home, Today, Needs you, Projects and their subviews. It searches open HQ items, every project (independent of the Projects filters), and vault notes using the shared fuzzy scorer and Recall engine; matches include source paths and context, project results open their details, and note results open the source note. The query and keyboard focus survive screen changes and live refreshes; Clear returns to the current screen without changing its project filters. Labeled **Kind**, **System** and **Project status** dropdowns remain on Projects, retaining kind/status counts and the default **All kinds / All systems / In progress** selection. System options come from `project/` and `system/` tags or `system`/`project` frontmatter; **Compact list** and **Needs classification** remain available. Details show parent/related links and each task's source heading and parent task. The automated phone-sized browser check is not a physical-phone acceptance.
-
-Today prioritizes daily work over old approvals. Repeated task wording is grouped for review, not merged: every source retains its own actions. Daily shortcuts prefer the matching year/month journal path and warn about other copies; they do not delete or merge notes or fix the daily-note creator's configuration.
-
-HQ's week strip opens a date's **Journal / Standup** chooser on desktop and mobile. Each action says **Open** or **Create**; Cancel writes nothing. Creation uses the selected date, including another month or year, under `<daily folder>/YYYY/MM-Month/Journal/YYYY-MM-DD.md` or `Standups/Daily Standup YYYY-MM-DD.md`. The dock's journal shortcut uses the same action for today. Existing notes are opened unchanged (canonical copies take priority); rapid clicks do not create numbered duplicates.
+HQ opens or creates today's journal and standup, under `<daily folder>/YYYY/MM-Month/Journal/YYYY-MM-DD.md` and `Standups/Daily Standup YYYY-MM-DD.md`. Existing notes are opened unchanged (canonical copies take priority); rapid clicks do not create numbered duplicates.
 
 Journal creation uses the enabled Periodic Notes daily template, then Core Daily Notes' template, then `<templates folder>/Daily Notes Template.md`. Standups use `<templates folder>/Daily Standup Template.md`. Without a template, HQ creates a minimal dated journal or standup. A configured but missing template is an error. Core `{{date}}` / `{{time}}` placeholders work; templates containing Templater commands require Templater enabled. Templater renders into a guarded new target with `tp.date.now()` scoped to the selected date (explicit reference dates remain unchanged), so the existing standup template can carry forward the previous standup's sections. If rendering fails, HQ trashes only its own still-empty placeholder and leaves existing or concurrently written content alone. Retry after correcting the template or enabling Templater. Templates should render content, not move/rename the target or create other files.
-
-Focused regression: `node tests/test_hq_daily.js` exercises shared creation and real desktop/phone week-strip clicks; it requires Chrome, like the other HQ browser tests.
-
-Pending `review-draft` reports in the reports folder appear in Needs you as review-only evidence, separate from gardener application rows. **Open for review** reads the evidence; **Mark reviewed** records `status: reviewed` after confirmation without applying suggestions or completing source tasks. Older pending reports stay visible. An automation's optional `review_report` filename prefix links its latest review-only report (distinct from the gardener's `report` prefix). Automation cards distinguish a recorded run result from unknown schedule/enabled state and strip terminal color codes. Home labels graph analysis coverage and freshness rather than claiming a whole-vault note count.
 
 `local.json` (not committed) says where your vault is on this machine:
 

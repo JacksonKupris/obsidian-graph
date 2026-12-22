@@ -21,8 +21,7 @@ const NO_HQ_DEFAULTS = "no rules file";
     assert.strictEqual(R.dailyNotePath(DAY), `Daily/${DAY}.md`, "a new journal goes where this person's daily notes go");
     const hq = await p.hqData(); assert.deepStrictEqual(hq.journals.map(j => j.date).sort(), ["2026-03-05", "2026-11-01"], "HQ found the journals");
     const carried = R.todayList({ nodes: [], links: [], hq }, { today: DAY }).filter(i => i.kind === "carried").map(i => i.title).sort(); assert.deepStrictEqual(carried, ["A really old job", "An old job"], "their open tasks");
-    const next = R.hqNextStep({ list: [], day: DAY, hour: 18, done: 3, standup: false }); assert.notStrictEqual(next.key, "standup", "asked for a standup in a vault with none");
-    assert.strictEqual(R.standupsInUse(hq), false); }
+    const next = R.hqNextStep({ list: [], day: DAY, hour: 18, done: 3, standup: false }); assert.notStrictEqual(next.key, "standup", "asked for a standup in a vault with none"); }
   // their own format, with folders and month names, through Periodic Notes
   { const { Plugin, R, TFile } = load(), p = fake(R, Plugin, TFile, { pn: { folder: "Notes/Journal", format: "YYYY/MM-MMMM/DD-MM-YYYY" }, files: { "Notes/Journal/2026/10-October/30-10-2026.md": "- [ ] In their format\n" } });
     await p.loadRules();
@@ -38,6 +37,6 @@ const NO_HQ_DEFAULTS = "no rules file";
   { const { Plugin, R, TFile } = load(), p = fake(R, Plugin, TFile, { dn: { folder: "Elsewhere", format: "DD-MM-YYYY" }, rules: { folders: { daily: "01-Daily" }, hq: { journal: "/Journal/([0-9]{4}-[0-9]{2}-[0-9]{2})[.]md$" } }, files: { "01-Daily/2026/10-October/Journal/2026-10-30.md": "- [ ] Mine\n" } });
     await p.loadRules();
     assert.strictEqual(R.dailyNotePath(DAY), "01-Daily/2026/11-November/Journal/2026-11-02.md", "a rules file was overridden by Obsidian's settings");
-    assert.strictEqual((await p.hqData()).journals.length, 1); assert.strictEqual(R.standupsInUse({ standups: [] }), true, "a rules file's standups stay on"); }
+    assert.strictEqual((await p.hqData()).journals.length, 1); }
   console.log("ok - another vault: journals found where Obsidian says, new ones go there, no standups asked for; a rules file wins");
 })().catch(e => { console.error(e); process.exit(1); });

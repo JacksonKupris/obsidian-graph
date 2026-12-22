@@ -207,19 +207,10 @@ function mountVaultGraph(root, DATA, opts) {
   // Shared by the scenes, so each asks the same question the same way:
   //   topicNotes(c)     a topic's notes (no maps, people or unwritten notes); linkedOnly: leave out unlinked ones
   //   topicBusy(c)      how active the topic is: its notes' activity added up
-  //   topicPair(a, b)   { links, gap }: links between two topics, and whether the analysis calls them a gap
   //   topicsWithNotes() the topics in order that have notes to show
   //   daylight()        { hr, night, dusk } from your clock: the one rule for scenes with a sky
   const topicNotes = (c, linkedOnly) => nodes.filter(n => n.cluster === c && !special(n) && !n.ghost && (!linkedOnly || !n.isolated));
   const topicBusy = c => topicNotes(c).reduce((s, n) => s + activity(n), 0);
-  let pairMemo = null;
-  const topicPair = (a, b) => {
-    if (!pairMemo || pairMemo.d !== DATA.pairs || pairMemo.g !== DATA.gaps) {
-      const links = {}; (DATA.pairs || []).forEach(([x, y, l]) => { links[x + "|" + y] = links[y + "|" + x] = l; });
-      pairMemo = { d: DATA.pairs, g: DATA.gaps, links, gaps: new Set((DATA.gaps || []).flatMap(g => [g.a + "|" + g.b, g.b + "|" + g.a])) };
-    }
-    return { links: pairMemo.links[a + "|" + b] || 0, gap: pairMemo.gaps.has(a + "|" + b) };
-  };
   const topicsWithNotes = linkedOnly => topicOrder().filter(c => topicNotes(c.id, linkedOnly).length);
   const daylight = () => { const d = new Date(), hr = d.getHours() + d.getMinutes() / 60, night = hr < 5.5 || hr >= 20.5;
     return { hr, night, dusk: !night && (hr < 8 || hr >= 18) }; };

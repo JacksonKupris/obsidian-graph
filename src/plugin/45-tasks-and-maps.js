@@ -132,18 +132,6 @@
     await this.ioProcess(file, t => { const out = VGRules.addWorkLine(t, text); wrote = out != null && out !== t; return out == null ? t : out; });
     return wrote;
   }
-  // Several tasks at once (the carried-over sweep's Done all / Cancel all), as one action with one Undo. A task that
-  // changed since is left as it is. Resolves how many were changed.
-  // Tasks into a project's note. Cancelled first: a line that changed since it was shown (stale) is left where it is, not copied.
-  async moveTasks(items, to) {
-    const note = this.fileAt(to); if (!note) throw new Error(`${to} isn't there any more`);
-    let n = 0;
-    for (const it of items) {
-      const moved = await this.setTasksStatus(VGRules.taskRowsOf(it), "-"); if (!moved) continue; n += moved;
-      await this.ioProcess(note, t => VGRules.addProjectTask(t, `${it.text}${it.date ? ` (from [[${it.date}]])` : ""}`, (it.subs || []).map(s => s.text)));
-    }
-    return n;
-  }
   writtenLinks() { const mc = this.app.metadataCache; return VGRules.writtenLinks(mc.resolvedLinks, p => mc.getCache(p), (l, from) => { const f = mc.getFirstLinkpathDest(l.split("#")[0], from); return f && f.path; }); }
   // How many notes link to each note that doesn't exist, the whole list (the graph data keeps only the top ones). Dailies and reports don't count.
   wantedCounts() {
@@ -189,7 +177,6 @@
     if (!this.guideScoped(run.scope)) throw new Error("choose a folder or a tag first");
     const inScope = new Set(this.guideFiles(run.scope).map(f => f.path)), notes = (run.notes || []).filter(n => n && n.cuts && n.cuts.length && inScope.has(n.path));
     if (!notes.length) throw new Error("none of the ticked notes are there to write");
-    this.vitalsMemo = null;
     const d = new Date(), p2 = VGShared.pad2, id = `${today()} ${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`, kept = `${GUIDE_KEPT}/Find and Replace ${id}`;
     for (const n of notes) { const to = normalizePath(`${kept}/${n.path}`); await this.mkdirs(to.slice(0, to.lastIndexOf("/"))); await this.ioData(to, await this.app.vault.read(this.fileAt(n.path))); }   // every original first
     const done = []; let cuts = 0, left = 0;
@@ -209,7 +196,7 @@
   guideReaders() { return { guideScan: (guide, scope) => this.guideScan(guide, scope), guidePreview: (guide, repair, scope) => this.guidePreview(guide, repair, scope), guideLog: () => this.guideLog(), guideScoped: scope => this.guideScoped(scope) }; }
   // Give notes a way up: parent: "[[Hub]]" in the frontmatter, as one action. A note that already has a parent keeps it. Rows: { path, hub }.
   async setParents(rows) {
-    this.vitalsMemo = null; let n = 0;
+    let n = 0;
     for (const r of rows) { const file = this.fileAt(r.path); if (!file) continue; await this.ioFrontMatter(file, fm => { if (fm.parent == null || fm.parent === "") { fm.parent = `[[${r.hub}]]`; n++; } }); }
     return n;
   }
@@ -231,40 +218,12 @@
   }
   // Take list lines out, as one action. A line that changed since it was shown stays. Rows: { path, line, text }.
   async dropLinkLines(rows) {
-    this.vitalsMemo = null; const byPath = new Map(); rows.forEach(r => { if (!byPath.has(r.path)) byPath.set(r.path, []); byPath.get(r.path).push(r); }); let n = 0;
+    const byPath = new Map(); rows.forEach(r => { if (!byPath.has(r.path)) byPath.set(r.path, []); byPath.get(r.path).push(r); }); let n = 0;
     for (const [path, list] of byPath) { const file = this.fileAt(path); if (!file) continue;
       await this.ioProcess(file, data => { const nl = data.includes("\r\n") ? "\r\n" : "\n", lines = data.split(/\r?\n/); list.slice().sort((a, b) => b.line - a.line).forEach(r => { if (lines[r.line] === r.text && VGRules.bareLinkLine(r.text)) { lines.splice(r.line, 1); n++; } }); return lines.join(nl); }); }
     return n;
   }
-  // How much of the Sync limit the vault's history uses, asked at most hourly and never held up for: its limit counts version history, so a
-  // big file rewritten often fills it. Obsidian's own, not a published interface, so anything unexpected means no figure rather than a wrong one.
-  async syncStorage() {
-    const now = Date.now(); if (this.syncSize && now - this.syncSize.t < 3600000) return this.syncSize.v;
-    try { const s = this.app.internalPlugins && this.app.internalPlugins.plugins && this.app.internalPlugins.plugins.sync, i = s && s.enabled && s.instance; if (!i || !i.size) return null;
-      const r = await Promise.race([i.size(), new Promise(res => setTimeout(() => res(null), 4000))]); const v = r && r.size > 0 && r.limit > 0 ? { used: r.size, limit: r.limit } : null; this.syncSize = { t: now, v }; return v; }
-    catch (e) { this.syncSize = { t: now, v: null }; return null; }
-  }
-  // HQ's vitals, from the same methods and links as the lenses. Kept briefly, since HQ asks after every update; a task or review
-  // changed clears it. One sample a day goes in the shared state (small, and capped), for the trend.
-  async vitals() {
-    const now = Date.now(); if (this.vitalsMemo && now - this.vitalsMemo.t < 60000) return this.vitalsMemo.v;
-    const data = await this.graphData(); if (!data || !data.nodes) return null;
-    const out = this.writtenLinks(), pairs = [], day = today(), staleDays = (data.quality || {}).stale_days, inbox = `${VGRules.folders.inbox}/`;
-    for (const l of data.links || []) { if (l.kind !== "link") continue; if (out[l.source] && out[l.source][l.target]) pairs.push([l.source, l.target]); if (out[l.target] && out[l.target][l.source]) pairs.push([l.target, l.source]); }
-    const v = VGScience.vitals({ rows: VGScience.taskLives(await this.taskHistory(), day).rows, today: day, pairs, areaOf: t => VGRules.areaOfText(VGRules.plainTask(t)),
-      notes: data.nodes.filter(n => !n.person && !n.ghost && !n.moc).map(n => ({ id: n.id, name: n.name, age: n.age || 0, stale: VGRules.isStale(n, staleDays) })) });
-    // what's open is what HQ lists, so the two can't disagree; came in and finished stay the Flow lens's own count
-    const sh = await this.loadShared(), carried = VGRules.todayList(data, { review: sh && sh.review, hidden: sh && sh.cosmos && sh.cosmos.hidden, today: day }).filter(i => i.kind === "carried");
-    v.sync = await this.syncStorage();
-    try { v.drift = (await this.driftScan()).length; } catch (e) { v.drift = 0; }
-    v.pile.open = carried.length; v.pile.old = carried.filter(i => i.age > 30).length;
-    v.web.noWayUp = data.nodes.filter(n => !n.person && !n.ghost && !n.moc && !VGRules.isRecord(n) && !n.id.startsWith(inbox) && !Object.keys(out[n.id] || {}).length).length;
-    this.vitalsMemo = { t: now, v };
-    if (!(sh && sh.review && sh.review.vitals && sh.review.vitals[day])) await this.updateShared(s => { s.review = s.review || {}; const h = s.review.vitals = { ...(s.review.vitals || {}), [day]: VGScience.vitalsSample(v) }; Object.keys(h).sort().slice(0, -180).forEach(d => delete h[d]); return s; });
-    return v;
-  }
   async setTasksStatus(rows, status, day) {
-    this.vitalsMemo = null;
     let n = 0;
     for (const r of rows) { try { await this.setTaskStatus(r.path, r.line, r.text, status, day); n++; } catch (e) { if (e.message !== "stale") throw e; } }
     return n;
