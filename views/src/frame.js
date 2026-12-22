@@ -11,7 +11,7 @@
 //                                       with its button and a Close; list(null) closes it
 //   card(open)                          open or close that card
 //   chip(text, clear)                   a filter in force, with its way out; chip(null) takes it away
-//   labels([{ text, at, color, dy, run, title, strong, note, spots }], things)   names pinned to points of the scene, first wins a clash; note: the id of the
+//   labels([{ text, at, color, dy, run, title, strong, note, spots, to }], things)   names pinned to points of the scene, first wins a clash; note: the id of the
 //                                       note it names; things [{ id, at, r }]: what is drawn there. A name keeps clear of its own thing, and a label with
 //                                       spots [at...] stands beside the first of them, on the side away from `from`, where it covers no thing and no other name
 //                                       (a spot may name its own from: [x, y, z, from]); plate: a colour the name stands on, like a sign; its words are dark or light, whichever reads
@@ -63,6 +63,7 @@ export function makeFrame(el, t, { picture = false } = {}) {
 
   // every style a host's own button rules could change is set here, so a theme can't restyle or resize it
   // the smallest a finger target may be on a phone (the plugin's --vg-tap): buttons and button rows; a label drawn on the canvas keeps the WCAG floor
+const LEAD_MIN = 12;   // px between a name and what it names before a line joins them
   const TAP = 40, LABEL_MIN = 24;
   function button(parent, { label, title, run, off }, style) {
     const b = make("button", Object.assign({ pointerEvents: off ? "none" : "auto", cursor: "pointer", minHeight: TAP + "px", height: "auto", minWidth: TAP + "px", width: "auto", padding: "6px 14px", margin: "0",
@@ -192,7 +193,10 @@ export function makeFrame(el, t, { picture = false } = {}) {
         const n = l.run ? button(labelsEl, { label: l.text, title: l.title, run: l.run }, Object.assign(style, { minHeight: LABEL_MIN + "px", minWidth: LABEL_MIN + "px", padding: "3px 5px", border: "none", background: l.plate || backing, touchAction: "none" })) : make("div", style, labelsEl);
         if (!l.run) n.textContent = l.text;
         if (l.note) n.dataset.note = l.note;
-        return { l, n, w: n.offsetWidth + 1, h: n.offsetHeight };   // offsetWidth drops the part of a pixel the text takes
+        // to: the point of the scene it names. A line runs there while the name stands away from it
+        const lead = l.to && make("div", { position: "absolute", left: "0", top: "0", height: "2px", background: l.plate || l.color || t.fg, transformOrigin: "0 50%", pointerEvents: "none", display: "none" });
+        if (lead) { lead.className = "vgv-lead"; labelsEl.prepend(lead); }
+        return { l, n, lead, w: n.offsetWidth + 1, h: n.offsetHeight };   // offsetWidth drops the part of a pixel the text takes
       });
     },
     tip(text, x, y) {
@@ -228,7 +232,7 @@ export function makeFrame(el, t, { picture = false } = {}) {
       for (const d of drawn) { const p = project(stage, d.at); if (p) discs.set(d.id, { x: p.x + o.x, y: p.y + o.y, r: d.r * p.px + 2 }); }
       for (const [id, c] of ringed) if (!discs.has(id) || discs.get(id).r < c.r) discs.set(id, c);
       const over = (c, x, y, w, h) => x < c.x + c.r && x + w > c.x - c.r && y < c.y + c.r && y + h > c.y - c.r;
-      for (const { l, n, w, h } of pinned) {
+      for (const { l, n, lead, w, h } of pinned) {
         // with a choice of spots: the one it has while that covers nothing (so it doesn't hop about as the view turns), else the first that does, else none
         const beside = s => {
           const p = project(stage, s), c = p && project(stage, s[3] || l.from); if (!c) return p;
@@ -268,6 +272,11 @@ export function makeFrame(el, t, { picture = false } = {}) {
         }
         n.style.display = show ? "" : "none";
         if (show) { n.style.transform = `translate(${x}px, ${y}px)`; taken.push([x, y, w, h]); }
+        if (lead) {
+          const e = show && project(stage, l.to), ex = e ? e.x + o.x : 0, ey = e ? e.y + o.y : 0, sx = Math.max(x, Math.min(x + w, ex)), sy = Math.max(y, Math.min(y + h, ey)), long = e ? Math.hypot(ex - sx, ey - sy) : 0;
+          lead.style.display = long > LEAD_MIN ? "" : "none";
+          if (long > LEAD_MIN) css(lead, { width: long.toFixed(1) + "px", transform: `translate(${sx.toFixed(1)}px, ${(sy - 1).toFixed(1)}px) rotate(${Math.atan2(ey - sy, ex - sx).toFixed(4)}rad)` });
+        }
         // over the thing the pointer rests on, a name lets the press through to it
         if (l.run) n.style.pointerEvents = show && held && held.x + o.x >= x && held.x + o.x <= x + w && held.y + o.y >= y && held.y + o.y <= y + h ? "none" : "auto";
       }

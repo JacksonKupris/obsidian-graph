@@ -190,7 +190,7 @@ export const weather = {
         [...t.notes].sort((a, b) => (b.n.recent || 0) - (a.n.recent || 0) || (b.n.inlinks || 0) - (a.n.inlinks || 0)).slice(0, shape ? 4 : 6).forEach(n => { if (n.id !== selected) labels.push({ note: n.id, text: clip(n.n.name, 28), spots: [0.5, 1, 1.6].flatMap(u => [[n.x, n.y + u, n.z], [n.x + u * 1.6, n.y + u * 0.5, n.z], [n.x - u * 1.6, n.y + u * 0.5, n.z]]), from: [n.x, n.y, n.z], run: () => visit(n.id), title: `Open ${n.n.name}` }); });
       } else L.topics.filter(t => front == null || lights(t.c)).slice(0, front != null ? 2 : shape ? 5 : 11).forEach(t => {
         const c = L.clouds.find(k => k.c === t.c), up = c ? c.at[1] + c.tall * (c.storm ? 1.05 : 1) + 0.4 : t.y + 0.8;
-        labels.push({ text: `${clip(t.name, shape ? 18 : 26)} · ${say(t)}`, spots: [0, 0.8, 1.7, 2.8].flatMap(u => [[t.x, up + u, t.z], [t.x + 1.2, up + u, t.z], [t.x - 1.2, up + u, t.z]]), from: [t.x, c ? c.at[1] + c.tall * 0.9 : t.y, t.z], plate: t.state === "quiet" ? BLUE : t.state === "steady" ? "#64748b" : RED, run: () => pick(t.c), title: `Light the notes of ${t.name}` });
+        labels.push({ text: `${clip(t.name, shape ? 18 : 26)} · ${say(t)}`, spots: [0, 0.8, 1.7, 2.8].flatMap(u => [[t.x, up + u, t.z], [t.x + 1.2, up + u, t.z], [t.x - 1.2, up + u, t.z]]), from: [t.x, c ? c.at[1] + c.tall * 0.9 : t.y, t.z], to: [t.x, t.y, t.z], plate: t.state === "quiet" ? BLUE : t.state === "steady" ? "#64748b" : RED, run: () => pick(t.c), title: `Light the notes of ${t.name}` });
       });
       frame.labels(labels, things);
       const f = front != null && L.fronts[front];

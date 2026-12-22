@@ -110,6 +110,7 @@ const BREAKS = [
   { what: "the genome fold's knots run into each other", file: "src/scenes/genome.js", from: "reached += 2 * r + GAP;", to: "reached += r * 0.4;", test: "test_genome.js" },
   { what: "laid flat, Genome fold is still the strand", file: "src/scenes/genome.js", from: "relabel() { flat = !orbit.tilted;", to: "relabel() { flat = false;", test: "test_genome.js" },
   { what: "laid flat, Atom's shells keep their lean", file: "src/scenes/atom.js", from: "(flat ? LAID : TILT)", to: "(TILT)", test: "test_atom.js" },
+  { what: "a name's line stops short of its topic", file: "src/frame.js", from: "width: long.toFixed(1)", to: "width: (long / 2).toFixed(1)", test: "test_weather.js" },
   { what: "a ring strikes through its note's name", file: "src/frame.js", from: "const c = l.note && ringed.get(l.note);", to: "const c = null;", test: "test_marks.js" },
   { what: "a square of the grid picks other days than its own", file: "src/scenes/genome.js", from: "a = Math.min(i, j), b = Math.max(i, j); show(", to: "a = 0, b = Math.max(i, j); show(", test: "test_genome.js" },
   { what: "the genome fold's lights stop moving", file: "src/scenes/genome.js", from: "tick(t) { clock = t; for (const f of lights) f.tick(t); },", to: "tick() {},", test: "test_motion.js" },
