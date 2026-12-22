@@ -2,7 +2,8 @@
 // kept and put back, whatever happens), runs the test that should notice, and expects it to FAIL. A test that still
 // passes with the code broken is reported here, and this exits 1.
 // Run it after changing a test or the code it guards; it is not part of npm test (it takes a few minutes).
-// If it is stopped half way, `git diff src/` shows the one broken line: `git checkout src/<file>` puts it back.
+// Stopped half way (closed, or out of time), it leaves one broken line in src/. The file as it was is kept in
+// .out/can_fail.json, and the next run puts it back before it does anything else; `--restore` does only that.
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -110,10 +111,10 @@ const BREAKS = [
   { what: "the genome fold's knots run into each other", file: "src/scenes/genome.js", from: "reached += 2 * r + GAP;", to: "reached += r * 0.4;", test: "test_genome.js" },
   { what: "laid flat, Genome fold is still the strand", file: "src/scenes/genome.js", from: "relabel() { flat = !orbit.tilted;", to: "relabel() { flat = false;", test: "test_genome.js" },
   { what: "laid flat, Atom's shells keep their lean", file: "src/scenes/atom.js", from: "(flat ? LAID : TILT)", to: "(TILT)", test: "test_atom.js" },
-  { what: "a ring strikes through its note's name", file: "src/frame.js", from: "const c = l.note && ringed.get(l.note);", to: "const c = null;", test: "test_marks.js" },
+  { what: "a ring strikes through its note's name", file: "src/frame.js", from: "for (const [id, c] of ringed) if (!discs", to: "for (const [id, c] of []) if (!discs", test: "test_marks.js" },
   { what: "a square of the grid picks other days than its own", file: "src/scenes/genome.js", from: "a = Math.min(i, j), b = Math.max(i, j); show(", to: "a = 0, b = Math.max(i, j); show(", test: "test_genome.js" },
   { what: "the genome fold's lights stop moving", file: "src/scenes/genome.js", from: "tick(t) { clock = t; for (const f of lights) f.tick(t); },", to: "tick() {},", test: "test_motion.js" },
-  { what: "the slime mould's light stops streaming", file: "src/scenes/slime.js", from: "tick(now) { for (const f of lights) f.tick(now); },", to: "tick() {},", test: "test_motion.js" },
+  { what: "the slime mould's light stops streaming", file: "src/scenes/slime.js", from: "tick(now) { for (const v of [tubes, feel, offers]) v.time.value = now; },", to: "tick() {},", test: "test_motion.js" },
   { what: "the fog doesn't stand back with the camera on a phone", file: "src/stage.js", from: "scene.fog.far = fog[1] * back + extra;", to: "scene.fog.far = fog[1] + extra;", test: "test_phone.js" },
   { what: "a fold of other journals is let through", file: "src/contract.js", from: "if (f.n !== s.days.length || f.X.length !== f.n)", to: "if (false)", test: "test_contract.js" },
   { what: "a match on a person's note counts as a site", file: "src/models/cas9.js", from: "!special(n)", to: "true", test: "test_models.js" },
@@ -138,7 +139,7 @@ const BREAKS = [
   { what: "flow in a tube ignores how long it is", file: "src/physarum.js", from: "(D[e] / L[e]) * (p[i] - p[j])", to: "D[e] * (p[i] - p[j])", test: "test_physarum.js" },
   { what: "a click on a note of the slime mould doesn't reach the host", file: "src/scenes/slime.js", from: "refresh(); invalidate(); onOpen(S.ids[i]); }", to: "refresh(); invalidate(); }", test: "test_slimeview.js" },
   { what: "the mould keeps growing after Hold", file: "src/scenes/slime.js", from: "if (playing && t < T) { const now", to: "if (t < T) { const now", test: "test_slimeview.js" },
-  { what: "the Insights button is not added to the controls", file: "src/frame.js", from: 'const buttons = info && at === "bottom" ?', to: 'const buttons = false && at === "bottom" ?', test: "test_explain.js" },
+  { what: "the Insights button is not added to the controls", file: "src/frame.js", from: '...(info ? [{ label: cardOpen ? "Close" : "Insights"', to: '...(false ? [{ label: cardOpen ? "Close" : "Insights"', test: "test_explain.js" },
   { what: "a marked note gets no ring", file: "src/run.js", from: 'k.key.kind === "note" && marks.has(k.key.id)', to: "false", test: "test_marks.js" },
   { what: "a link count in an insight is wrong", file: "src/insights.js", from: 'It is held by ${plural(deg[sagging], "link")}', to: 'It is held by ${plural(deg[sagging] + 1, "link")}', test: "test_insights.js" },
   { what: "a click on a ring of the Heat clock doesn't pick its topic", file: "src/scenes/clock.js", from: 'if (k.kind !== "ring") return;', to: "return;", test: "test_clock.js" },
@@ -205,11 +206,17 @@ const BREAKS = [
   { what: "City's tallest buildings go unnamed", file: "src/scenes/city.js", from: "if (!f) for (const t of marked", to: "if (!f) for (const t of []", test: "test_city.js" },
   { what: "the night town has no lit kerbs", file: "src/scenes/city.js", from: "kerb: 0.85, tint: 0.7,", to: "kerb: 0, tint: 0.7,", test: "test_city.js" },
   { what: "a landmark name that clashes is dropped", file: "src/frame.js", from: "l.stack && r && tries < 3", to: "false", test: "test_city.js" },
-  { what: "the fast scorer drops the update for the extra link", file: "src/simulate.js", from: "return R(a, b) - (d * d) / (1 + r);", to: "return R(a, b);", test: "test_simulate.js" },
+  { what: "a hub cut off by the note limit is left alone in the dish", file: "src/network.js", from: "if (!more.length) break;", to: "break;", test: "test_physarum.js" },
+  { what: "the mould is left in a knot in the middle of the dish", file: "src/physarum.js", from: "spread(springLayout(ids, bars), { reach: DISH })", to: "springLayout(ids, bars)", test: "test_physarum.js" },
+  { what: "a vein's thickness ignores its flow", file: "src/scenes/slime.js", from: "r = thick(w), [a, b]", to: "r = thick(0.3), [a, b]", test: "test_slimeview.js" },
+  { what: "the feelers stay after the growth, and read as links", file: "src/scenes/slime.js", from: "Math.max(0, 1 - t / T) ** 1.5", to: "1", test: "test_slimeview.js" },
+  { what: "Show on a suggested link shows nothing in the dish", file: "src/scenes/slime.js", from: "if (shown < 0) shown = null;", to: "shown = null;", test: "test_slimeview.js" },
+  { what: "a picked vein isn't kept as picked", file: "src/scenes/slime.js", from: "link = link === +key.id ? null : +key.id;", to: "link = null;", test: "test_slimeview.js" },
+  { what: "the fast scorer drops the update for the extra link", file: "src/simulate.js", from: "return base - (k * squares - sum * sum) / (1 + R(i, j)) / pairs.length;", to: "return base;", test: "test_simulate.js" },
   { what: "the fast scorer grounds only one note for a vault in pieces", file: "src/simulate.js", from: "if (grounded.has(comp[i])) row[i] = m++;", to: "if (i) row[i] = m++;", test: "test_simulate.js" },
   { what: "the fast scorer forgets the joining link itself between two pieces", file: "src/simulate.js", from: "? R(a, i) + 1 + R(j, b)", to: "? R(a, i) + R(j, b)", test: "test_simulate.js" },
-  { what: "Add link doesn't tell the host", file: "src/scenes/slime.js", from: 'explain(); onAction("add-link", { from: r.from, to: r.to }); }', to: "explain(); }", test: "test_slimeview.js" },
-  { what: "a declined link stays in the list", file: "src/scenes/slime.js", from: 'run: () => { gone.add(k); explain(); onAction("decline-link"', to: 'run: () => { explain(); onAction("decline-link"', test: "test_slimeview.js" },
+  { what: "Add link doesn't tell the host", file: "src/scenes/slime.js", from: 'redraw(); onAction("add-link", { from: r.from, to: r.to }); }', to: "redraw(); }", test: "test_slimeview.js" },
+  { what: "a declined link stays in the list", file: "src/scenes/slime.js", from: 'run: () => { gone.add(k); shown = null; explain(); redraw(); onAction("decline-link"', to: 'run: () => { shown = null; explain(); redraw(); onAction("decline-link"', test: "test_slimeview.js" },
   { what: "a picked note's unrelated notes stay inside its cones", file: "src/scenes/cones.js", from: "Math.max(r, cone + 2 + 3 * v)", to: "r", test: "test_cones.js" },
   { what: "a cone is drawn on a side that holds nothing", file: "src/scenes/cones.js", from: "if (h < 0.5 || !holds) continue;", to: "if (h < 0.5) continue;", test: "test_cones.js" },
   { what: "a busy stretch of days gets only its share of the calendar", file: "src/scenes/cones.js", from: "0.35 * ((days[i] - first) / Math.max(last - first, 1)) + 0.65 * (n ? i / n : 0)", to: "(days[i] - first) / Math.max(last - first, 1)", test: "test_cones.js" },
@@ -276,6 +283,14 @@ const BREAKS = [
 
 // `node tests/can_fail.js [test file] [words of one check]`: a second argument runs only the breaks whose `what` has those words
 const [only, words] = process.argv.slice(2);
+const KEPT = path.join(root, "..", ".out", "can_fail.json");
+if (fs.existsSync(KEPT)) {
+  const k = JSON.parse(fs.readFileSync(KEPT, "utf8")), file = path.join(root, k.file);
+  if (fs.readFileSync(file, "utf8") === k.broken) { fs.writeFileSync(file, k.was); console.log(`Put ${k.file} back: an earlier run was stopped while "${k.what}" was planted in it.`); }
+  else console.log(`An earlier run was stopped while "${k.what}" was planted in ${k.file}, and the file has changed since. Check that it no longer holds: ${k.to}`);
+  fs.rmSync(KEPT);
+}
+if (only === "--restore") { await build(); process.exit(0); }
 let bad = 0;
 for (const b of BREAKS) {
   if ((only && !b.test.includes(only)) || (words && !b.what.includes(words))) continue;
@@ -283,10 +298,12 @@ for (const b of BREAKS) {
   if (was.split(b.from).length !== 2) { bad++; console.log(`FAIL - can-fail: "${b.from}" should be in ${b.file} exactly once (found ${was.split(b.from).length - 1} times). The code changed: update this line of tests/can_fail.js.`); continue; }
   let r;
   try {
-    fs.writeFileSync(file, was.replace(b.from, b.to));
+    const broken = was.replace(b.from, () => b.to);
+    fs.mkdirSync(path.dirname(KEPT), { recursive: true }); fs.writeFileSync(KEPT, JSON.stringify({ file: b.file, what: b.what, to: b.to, was, broken }));
+    fs.writeFileSync(file, broken);
     r = spawnSync(process.execPath, [path.join(root, "tests", b.test)], { encoding: "utf8" });
   } finally {
-    fs.writeFileSync(file, was);
+    fs.writeFileSync(file, was); fs.rmSync(KEPT, { force: true });
   }
   const out = (r.stdout || "") + (r.stderr || "");
   if (/^SKIPPED/m.test(out)) { bad++; console.log(`FAIL - can-fail: ${b.test} was skipped (no Chrome: set CHROME_PATH), so "${b.what}" is not proven.`); }

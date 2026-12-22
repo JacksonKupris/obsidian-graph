@@ -22,7 +22,7 @@ export function checks(name) {
 //   page.press(title)                        a real click on the frame's button with that title; false when it isn't there or is covered
 //   page.find(kind, id)                      a point of the canvas where that thing is what a click would get, or null
 //   page.grid()                              what is under each point of a grid: [{ x, y, key }] (key null on empty canvas)
-//   page.pixels()                            what is drawn: { w, h, lit, colours, white, orange, blue, gold }
+//   page.pixels()                            what is drawn: { w, h, lit, colours, white, orange, blue, gold, burnt } (white: any pale grey · burnt: pure white)
 //   page.shot(name)                          with --shots <dir> on the command line, a screenshot there (to look at by eye)
 //   page.refused(options)                    what mountViews says to options it refuses, or "no error"
 //   page.outside()                           the frame's text and buttons that reach past the edge of the page ([] when all fit)
@@ -94,9 +94,10 @@ export async function openDev(o = {}) {
       const img = new Image(); img.src = window.__views.snapshot(); await img.decode();
       const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
       const x = c.getContext("2d"); x.drawImage(img, 0, 0);
-      const d = x.getImageData(0, 0, c.width, c.height).data, bg = [d[0], d[1], d[2]], seen = new Set(), out = { w: c.width, h: c.height, lit: 0, white: 0, orange: 0, blue: 0, gold: 0 };
+      const d = x.getImageData(0, 0, c.width, c.height).data, bg = [d[0], d[1], d[2]], seen = new Set(), out = { w: c.width, h: c.height, lit: 0, white: 0, orange: 0, blue: 0, gold: 0, burnt: 0 };
       for (let i = 0; i < d.length; i += 4) {
         const r = d[i], g = d[i + 1], b = d[i + 2];
+        if (r > 248 && g > 248 && b > 248) out.burnt++;
         if (Math.abs(r - bg[0]) + Math.abs(g - bg[1]) + Math.abs(b - bg[2]) <= 40) continue;
         out.lit++; seen.add((r >> 5) + "," + (g >> 5) + "," + (b >> 5));
         const hi = Math.max(r, g, b), lo = Math.min(r, g, b);
