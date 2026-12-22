@@ -181,7 +181,7 @@ export function makeFrame(el, t, { picture = false } = {}) {
       labelsEl.replaceChildren();
       pinned = list.map(l => {
         const style = { position: "absolute", left: "0", top: "0", whiteSpace: "nowrap", color: l.color || t.fg, textShadow: halo, font: `${l.strong ? "700 15px" : "12px"} system-ui, sans-serif`, willChange: "transform", background: backing, borderRadius: "5px", padding: "1px 5px" };
-        const n = l.run ? button(labelsEl, { label: l.text, title: l.title, run: l.run }, Object.assign(style, { minHeight: LABEL_MIN + "px", minWidth: LABEL_MIN + "px", padding: "3px 5px", border: "none", background: backing })) : make("div", style, labelsEl);
+        const n = l.run ? button(labelsEl, { label: l.text, title: l.title, run: l.run }, Object.assign(style, { minHeight: LABEL_MIN + "px", minWidth: LABEL_MIN + "px", padding: "3px 5px", border: "none", background: backing, touchAction: "none" })) : make("div", style, labelsEl);
         if (!l.run) n.textContent = l.text;
         return { l, n, w: n.offsetWidth + 1, h: n.offsetHeight };   // offsetWidth drops the part of a pixel the text takes
       });
@@ -195,6 +195,18 @@ export function makeFrame(el, t, { picture = false } = {}) {
       const o = origin(stage), H = stage.canvas.clientHeight, first = controlsEl.firstElementChild;
       const low = first && lastControls.at !== "centre" ? controlsEl.offsetTop + first.offsetTop - o.y : H;
       return { top: Math.max(0, headEl.offsetTop + headEl.offsetHeight - o.y), bottom: Math.min(H, low) };
+    },
+    // a drag or a wheel that starts on a name goes to the picture under it; a press that stays put is still the name's own
+    through(canvas) {
+      let from = null;
+      const copy = (type, e) => new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: e.pointerId, pointerType: e.pointerType, isPrimary: e.isPrimary, button: from.button, buttons: e.buttons, shiftKey: e.shiftKey, clientX: from.x, clientY: from.y });
+      labelsEl.addEventListener("pointerdown", e => { from = { x: e.clientX, y: e.clientY, button: e.button, id: e.pointerId }; });
+      labelsEl.addEventListener("pointermove", e => {
+        if (!from || e.pointerId !== from.id || !e.buttons || Math.hypot(e.clientX - from.x, e.clientY - from.y) <= (e.pointerType === "touch" ? 10 : 3)) return;
+        canvas.dispatchEvent(copy("pointerdown", e)); from = null;   // the picture takes the pointer, so the rest of the drag is its own
+      });
+      for (const end of ["pointerup", "pointercancel"]) labelsEl.addEventListener(end, () => { from = null; });
+      labelsEl.addEventListener("wheel", e => { e.preventDefault(); canvas.dispatchEvent(new WheelEvent("wheel", e)); }, { passive: false });
     },
     // where on the canvas the pointer rests on a thing of the picture (null: on none)
     under(point) { held = point; },

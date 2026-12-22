@@ -771,7 +771,13 @@ function mountVaultGraph(root, DATA, opts) {
     if (!lens.hidden && lensBeside()) x0 = Math.max(0, Math.min(W / 2, lens.getBoundingClientRect().right - c.left));
     return { x: (x0 + x1) / 2, y: y1 / 2 };
   }
+  // "Fit": the button and the 0 key. (fit() is also called whenever the notes change, which must not move a view being looked at.)
+  function fitView() { if (libOn()) LIBV.handle.home(); else fit(neural() ? n => !special(n) : null); }
+  const libOn = () => libShown() && !!LIBV.handle;
+  // where a note is on the canvas, in whichever picture is up
+  const noteSpot = id => (libOn() ? LIBV.handle.where(id) : P.get(id));
   function centreOn(id, zoom) {
+    if (libOn()) { libFocus(id); return; }
     const n = byId[id], v = visibleCentre();
     if (neural() && n) {   // fly to it: pivot the orbit onto the note and swing it round to face you
       const yaw = Math.atan2(-(n.x), -(n.z)) + Math.PI;
@@ -786,6 +792,7 @@ function mountVaultGraph(root, DATA, opts) {
   }
   const nearAngle = (from, to) => from + ((((to - from) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
   function zoomBy(f) {
+    if (libOn()) { LIBV.handle.zoom(f); return; }
     if (glOn()) { cam.userMoved = true; animateTo({ d: Math.max(glHome - 1800, Math.min(UI.size.focal + 1400, cam.d + Math.log(f) * 0.9 * Math.max(90, Math.abs(UI.size.focal - cam.d)))) }, 240); return; }
     const k = Math.min(12, Math.max(0.03, cam.k * f)), r = k / cam.k;
     cam.userMoved = true; animateTo({ k, tx: cam.tx * r, ty: cam.ty * r }, 200);

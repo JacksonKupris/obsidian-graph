@@ -3,8 +3,10 @@
   // plugin's. This is the one host side of it: the data, the selection and the theme go in, and what it asks for comes back (a
   // note opened, the stat line, the Today strip, the actions it names). It is used two ways: a scene that is only the
   // library's (src/graph/scenes/library.js, lib: true), and the 3D of a view whose 2D the plugin draws (deep: { view, inputs() }).
-  const LIBV = { host: null, key: null, handle: null, selected: undefined, size: "", marked: undefined, turn: null };
+  const LIBV = { host: null, key: null, handle: null, selected: undefined, size: "", marked: undefined, turn: null, again: false };
   function libDrop() { if (LIBV.handle) LIBV.handle.dispose(); LIBV.handle = null; LIBV.key = null; }   // the next draw mounts the library view again
+  // mounts it again where it is: the same angle, and the picked note in the middle
+  function libAgain() { LIBV.turn = LIBV.handle.keep(); LIBV.again = true; libDrop(); }
   function libHide() {
     if (!LIBV.host || LIBV.host.hidden) return;
     LIBV.host.hidden = true; cv.style.visibility = ""; LIBV.key = null;   // the library's canvas stays mounted: the next visit starts where this one stopped
@@ -27,7 +29,7 @@
   const declineLink = (from, to) => { if (opts.dismissPair) return opts.dismissPair(from, to, "slime"); declinedLinks.add(from + " > " + to); try { localStorage.setItem(DECLINED_KEY, JSON.stringify([...declinedLinks])); } catch (e) { /* nothing to keep it in */ } };
   const LIB_ACTIONS = {
     // the City's looks (Day / Night and the town plan): keep the choice, then mount it again, turned as it was
-    look: d => setTimeout(() => { if (destroyed || !LIBV.handle || LIBV.handle.view !== "city") return; st.cityNight = !!(d && d.night); if (d && d.plan) st.cityPlan = d.plan; LIBV.turn = LIBV.handle.turn(); libDrop(); renderLegend(); persistSoon(); dirty = true; kick(); }),
+    look: d => setTimeout(() => { if (destroyed || !LIBV.handle || LIBV.handle.view !== "city") return; st.cityNight = !!(d && d.night); if (d && d.plan) st.cityPlan = d.plan; libAgain(); renderLegend(); persistSoon(); dirty = true; kick(); }),
     graph: () => setView("2d"), "guide-scan": () => openLens("guide"), triage: () => startTriage(),
     "add-link": d => { if (d && d.from && d.to) VGActions.runToday({ kind: "link", from: d.from, to: d.to, names: [VGShared.nameOf(d.from), VGShared.nameOf(d.to)], title: "Link " + VGShared.nameOf(d.from) + " to " + VGShared.nameOf(d.to), why: "suggested by the slime mould simulation" }, actionCtx(), null); },
     "decline-link": async d => { if (d && d.from && d.to) { await declineLink(d.from, d.to); if (LIBV.handle) LIBV.handle.update({ declined: declinedList() }); } },
@@ -56,15 +58,22 @@
     if (size !== LIBV.size) {
       LIBV.size = size; LIBV.handle.resize();
       // a view built for the pane's old shape (the Heat clock's dials, side by side or stacked) is mounted again; once, never in a loop
-      if (!remounted && !LIBV.handle.fits()) { libDrop(); return libDraw(key, libView, inputs, true); }
+      if (!remounted && !LIBV.handle.fits()) { libAgain(); return libDraw(key, libView, inputs, true); }
     }
     // the same rings as the plugin's own views (drawAttention), drawn by the library over its notes; attentionOf() is a new Map whenever the notes change
     const want = st.layers.attention ? attentionOf() : null;
     if (want !== LIBV.marked) { LIBV.marked = want; LIBV.handle.mark(want, "needs attention"); }
     if (LIBV.turn) { LIBV.handle.turn(LIBV.turn); LIBV.turn = null; }
-    if (st.selected !== LIBV.selected) { LIBV.selected = st.selected; LIBV.handle.update({ selected: st.selected || null }); }
+    if (st.selected !== LIBV.selected) {
+      const first = LIBV.selected === undefined && !LIBV.again; LIBV.selected = st.selected; LIBV.handle.update({ selected: st.selected || null });
+      // the picture goes to a note as it is picked, wherever it was picked, and back to the angle it had once nothing is; not
+      // on arrival, where the whole view comes first
+      if (!first) { if (st.selected) libFocus(st.selected); else LIBV.handle.back(); } }
+    LIBV.again = false;
     setSceneStat(LIBV.handle.stat());
     if (arrived) { renderLegend(); renderToday(); syncViewHelp(); }   // all three follow the library's picture once it is up
   }
+  // brings a note to the middle of the part of the picture no panel covers; false when the view doesn't show it
+  function libFocus(id) { const v = visibleCentre(); return LIBV.handle.focus(id, v.x !== W / 2 || v.y !== H / 2 ? v : null); }
   const libToday = () => (LIBV.handle && LIBV.key === st.view ? LIBV.handle.today() : null);
   const libApi = () => ({ handle: () => LIBV.handle, host: () => LIBV.host, hidden: () => !LIBV.host || LIBV.host.hidden, drop: libDrop });

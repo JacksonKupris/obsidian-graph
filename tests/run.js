@@ -146,6 +146,7 @@ const steps = [
   ["test_dimensions.js", [path.join(__dirname, "test_dimensions.js"), ...env.args]],
   ["test_3d_real.js", [path.join(__dirname, "test_3d_real.js"), ...env.args]],
   ["test_library_flat.js", [path.join(__dirname, "test_library_flat.js"), ...env.args]],
+  ["test_library_focus.js", [path.join(__dirname, "test_library_focus.js"), ...env.args]],
   ["test_3d_depth.js", [path.join(__dirname, "test_3d_depth.js"), ...env.args]],
   ["test_born_date.js", [path.join(__dirname, "test_born_date.js")]],
   ["test_design_rules.js", [path.join(__dirname, "test_design_rules.js"), ...env.args]],

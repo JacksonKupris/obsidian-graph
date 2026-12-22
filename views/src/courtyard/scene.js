@@ -402,6 +402,9 @@ export const courtyard = {
     }
     function goYard(n) { if (!model.yards[n] || n === yi) return; yi = n; frame.list(null); layout(); hover = null; say(); invalidate(); }
 
+    let before = null;   // the yard and place left for a note, for back()
+    const walkTo = to => { cam = Math.max(camMin, Math.min(camMax, Math.round(to))); invalidate(); };
+
     // ---- the pointer: hover, press, drag (parallax, and a scroll when the yard is wider than the pane) ---------------------
     let down = null;
     cv.addEventListener("pointerdown", e => { touched(); down = { x: e.clientX, cam, moved: false, id: e.pointerId }; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* a synthetic event */ } });
@@ -501,6 +504,16 @@ export const courtyard = {
       today: () => null,
       // flat: seen face on, nothing to turn (the same answer shape as a 3D view's)
       turn: () => ({ yaw: 0, pitch: Math.PI / 2, dist: 0 }), tilt: () => false, extent: () => null, cost: () => null,
+      // the same moves a 3D view answers to: here a building is brought to the middle, and an arrow walks along the yard
+      focus(id) {
+        const b = model.buildings.find(x => x.windows.some(w => w.id === id)); if (!b) return false;
+        if (!before) before = { yi, cam };
+        if (b.yard !== yi) goYard(b.yard); if (view && !view.wide) walkTo(camFor(id)); return true;
+      },
+      where(id) { const a = pic && pic.anchors.find(x => x.id === id || (x.ids && x.ids.includes(id))); if (!a) return null; const p = toPage(a), b = cv.getBoundingClientRect(); return { x: p.x - b.left, y: p.y - b.top }; },
+      keep: () => null,
+      back() { if (!before) return false; const was = before; before = null; goYard(was.yi); walkTo(was.cam); return true; },
+      home() { before = null; walkTo(camRest); }, zoom() {}, nudge(dx) { walkTo(cam + dx * 24); },
       snapshot() { paint(); return cv.toDataURL("image/png"); },
       api: {
         // for the tests: what is drawn where (page pixels), the yard shown, a press by kind, the time a frame takes
@@ -514,7 +527,8 @@ export const courtyard = {
         layerAt: id => { const l = layers.find(x => x.id === id); return l ? offOf(l.rate) : null; },
         // a whole frame as the loop draws it (life and weather stepped, then painted); a pixel read after each makes the
         // browser finish drawing it, so the time is the whole frame, not its queueing
-        time(n = 30) { const one = () => { if (life) life.step(1 / FPS); stepFall(1 / FPS); paint(); g.getImageData(0, 0, 1, 1); }; one(); const t = performance.now(); for (let i = 0; i < n; i++) one(); return { frame: (performance.now() - t) / n, compose: composeMs }; },
+        // the middle one of n frames: one frame held up by another program says nothing about the drawing
+        time(n = 30) { const one = () => { if (life) life.step(1 / FPS); stepFall(1 / FPS); paint(); g.getImageData(0, 0, 1, 1); }; one(); const took = Array.from({ length: n }, () => { const t = performance.now(); one(); return performance.now() - t; }).sort((a, b) => a - b); return { frame: took[n >> 1], compose: composeMs }; },
         listing: () => frame.listing(),
         chevrons: () => { const b = cv.getBoundingClientRect(), s = view.scale; return chevrons().map(c => ({ dir: c.dir, x: b.left + c.x * s, y: b.top + c.y * s, w: c.w * s, h: c.h * s })); },
         // a fixed clock and weather (a test, or a picture of golden hour in the rain); still: hold the life where it is

@@ -11,7 +11,7 @@ const GIVEN = new Set([...Object.getOwnPropertyNames(globalThis), "require", "mo
   "requestAnimationFrame", "cancelAnimationFrame", "requestIdleCallback", "cancelIdleCallback", "getComputedStyle", "matchMedia", "alert", "confirm", "prompt", "open", "close", "scrollTo",
   "addEventListener", "removeEventListener", "dispatchEvent", "devicePixelRatio", "createDiv", "createEl", "createSpan", "createFragment", "createSvg", "activeDocument", "activeWindow",
   "ResizeObserver", "IntersectionObserver", "MutationObserver", "Image", "Audio", "Worker", "OffscreenCanvas", "Path2D", "DOMParser", "XMLSerializer", "FileReader", "Option", "Node", "Element",
-  "HTMLElement", "HTMLInputElement", "KeyboardEvent", "MouseEvent", "PointerEvent", "CustomEvent", "CSS", "DOMMatrix", "createImageBitmap", "getSelection", "innerWidth", "innerHeight",
+  "HTMLElement", "HTMLInputElement", "KeyboardEvent", "MouseEvent", "WheelEvent", "PointerEvent", "CustomEvent", "CSS", "DOMMatrix", "createImageBitmap", "getSelection", "innerWidth", "innerHeight",
   "ImageData", "XRWebGLBinding", "XRWebGLLayer", "importScripts", "postMessage", "self", "Notice", "sleep", "moment"]);
 
 function missing(src) {

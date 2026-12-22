@@ -464,7 +464,7 @@
   $(".vg-l-attention").onchange = e => { st.layers.attention = e.target.checked; renderLegend(); dirty = true; kick(); persistSoon(); };   // only drawn over the view: nothing to rebuild
   $(".vg-zoomin").onclick = () => zoomBy(1.3);
   $(".vg-zoomout").onclick = () => zoomBy(1 / 1.3);
-  $(".vg-fit").onclick = () => fit(neural() ? n => !special(n) : null);
+  $(".vg-fit").onclick = () => fitView();
   $(".vg-gaps").onchange = e => { st.gaps = e.target.checked; rebuild(false); };
   $(".vg-isolated").onchange = e => { st.isolated = e.target.checked; rebuild(true); };
   $(".vg-cohesion").onchange = e => { st.cohesion = e.target.checked; rebuild(true); };

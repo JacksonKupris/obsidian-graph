@@ -414,10 +414,10 @@
     { keys: ["Esc"], label: "Close what's open, or step back one level" },
     { keys: ["Enter"], label: "Open the selected note (Ctrl+Enter: in a new tab)", match: e => e.key === "Enter", when: () => st.selected && opts.openNote && !special(byId[st.selected]), run: e => opts.openNote(st.selected, e.ctrlKey || e.metaKey) },
     { keys: ["F"], label: "Focus on the selected note and its neighbours", when: () => st.selected, run: () => enterFocus(st.selected) },
-    { keys: ["Arrows"], label: "Move to the linked note in that direction (nothing selected: pan)", prevent: true, match: e => e.key.startsWith("Arrow") && !(st.ship && isCosmos()), run: e => walk(e.key) },
+    { keys: ["Arrows"], label: "Move to the linked note in that direction (nothing selected: move the picture)", prevent: true, match: e => e.key.startsWith("Arrow") && !(st.ship && isCosmos()), run: e => walk(e.key) },
     { keys: ["Tab", "Shift Tab"], label: "Next or previous linked note", prevent: true, match: e => e.key === "Tab" && (e.target === cv || e.target === root || e.target === document.body), when: () => st.selected, run: e => cycleNeighbour(e.shiftKey ? -1 : 1) },
     { keys: ["+", "−"], label: "Zoom in or out", match: e => "+=-_".includes(e.key) && e.key.length === 1, run: e => zoomBy("+=".includes(e.key) ? 1.25 : 0.8) },
-    { keys: ["0"], label: "Fit everything on screen", run: () => fit(neural() ? n => !special(n) : null) },
+    { keys: ["0"], label: "Fit everything on screen", run: () => fitView() },
     { keys: ["M"], label: "Choose a view", prevent: true, run: () => { const v = $(".vg-viewsel"); v.focus(); if (v.showPicker) try { v.showPicker(); } catch (e) {} } },
     { keys: ["3"], label: "Switch 2D and 3D", run: () => setDim(dimOf() === "3d" ? "2d" : "3d") },
     { keys: ["N"], label: "Neural view", run: () => setView(neural() ? "3d" : "neural") },
@@ -436,12 +436,13 @@
   const ARROW = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   function walk(key) {
     const [dx, dy] = ARROW[key];
+    if (!st.selected && libOn()) { LIBV.handle.nudge(dx, dy); return; }
     if (!st.selected) { const [px, py] = isoFlat(dx * 80, dy * 80); cam.tx -= px; cam.ty -= py; cam.userMoved = true; dirty = true; kick(); return; }
     project();
-    const a = P.get(st.selected); if (!a) return;
+    const a = noteSpot(st.selected); if (!a) return;
     let best = null, bestScore = Infinity;
     neighboursOf(st.selected).forEach(id => {
-      const b = P.get(id); if (!b) return;
+      const b = noteSpot(id); if (!b) return;
       const vx = b.x - a.x, vy = b.y - a.y, d = Math.hypot(vx, vy) || 1, cos = (vx * dx + vy * dy) / d;
       if (cos < 0.35) return;   // within ~70 degrees of the arrow
       const score = d * (2 - cos);
@@ -461,6 +462,7 @@
   function goTo(id, keepCycle) {
     if (!keepCycle) cycleFrom = null;
     select(id);
+    if (libOn()) return;   // it goes to the note itself
     const p = P.get(id);
     if (!p || p.x < 40 || p.y < 60 || p.x > W - 40 || p.y > H - 40) centreOn(id, cam.k);   // keep it on screen
   }

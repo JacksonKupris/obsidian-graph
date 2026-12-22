@@ -24,7 +24,7 @@ function noGraphics(el, def, o) {
   const none = () => null;
   return {
     view: def.id, resize() {}, fits: () => true, keyAt: none, noteAt: none, pageAt: none, mark() {}, update() {}, stat: empty.stat, today: none,
-    turn: none, snapshot: none, extent: none, cost: none, tilt: () => false, api: empty.api, dispose() { frame.dispose(); },
+    turn: none, snapshot: none, extent: none, cost: none, tilt: () => false, focus: () => false, back: () => false, keep: () => null, home() {}, zoom() {}, nudge() {}, where: () => null, api: empty.api, dispose() { frame.dispose(); },
   };
 }
 
@@ -46,10 +46,17 @@ export function runScene(el, def, o) {
   // framed again when what it holds changes, or the controls take noticeably more or less of the pane (an answer that arrives later)
   let fitted = null;
   const crowded = () => { const r = frame.room(stage); return !fitted || Math.abs(r.top - fitted.top) > 12 || Math.abs(r.bottom - fitted.bottom) > 12; };
-  const settle = () => { if (stage.changed() || crowded()) refit(); orbit.apply(); if (scene.frame) scene.frame(); frame.place(stage); ring(); };
+  // The camera goes to a note (focus) and back to where it was before (back). seat: the note it is at, and where that note
+  // was last, so a body that moves is followed; before: the view it left, kept while it goes from note to note.
+  let seat = null, before = null, leaving = null;   // leaving: the framing a tilt started from
+  const placeOf = id => scene.targets().find(k => k.key.kind === "note" && k.key.id === id);
+  const follow = () => { const k = seat && placeOf(seat.id); if (!k) return; const [a, b] = [k.at, seat.at]; if (a.some((v, i) => v !== b[i])) { orbit.carry(a[0] - b[0], a[1] - b[1], a[2] - b[2]); seat.at = [...a]; } };
+  const forget = () => { seat = before = null; };
+  const tiltTo = on => { forget(); leaving = stage.framing(); orbit.tilt(on); if (scene.relabel) scene.relabel(); refit(); };
+  const settle = () => { if (stage.changed() || crowded()) refit(); stage.framed(leaving, leaving ? orbit.along : 1); if (orbit.along === 1) leaving = null; orbit.apply(); if (scene.frame) scene.frame(); frame.place(stage); ring(); };
   const draw = () => {
     raf = 0; if (dead) return;
-    if (moving) { const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; if (scene.tick) scene.tick(now / 1000, dt); if (def.drift && !hovering && orbit.tilted) orbit.set({ yaw: orbit.yaw + dt * def.drift }); }
+    if (moving) { const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; if (scene.tick) scene.tick(now / 1000, dt); follow(); if (!orbit.step(dt) && def.drift && !hovering && orbit.tilted) orbit.set({ yaw: orbit.yaw + dt * def.drift }); }
     settle(); stage.render();
     if (moving) invalidate();
   };
@@ -59,7 +66,8 @@ export function runScene(el, def, o) {
   const unrest = () => { frame.tip(null); frame.under(null); over = null; };
   const rayAt = (x, y) => { const b = stage.canvas.getBoundingClientRect(); orbit.apply(); return stage.ray(x - b.left, y - b.top); };
   const orbit = makeOrbit(stage, {
-    ...def.home, onChange: invalidate,
+    ...def.home, onChange: invalidate, calm: () => !moving,
+    onto(x, y) { const all = scene.targets(), b = stage.canvas.getBoundingClientRect(); orbit.apply(); const k = nearest(stage, all, x - b.left, y - b.top), t = k && all.find(i => i.key === k); return t ? t.at : null; },
     // a scene waiting for a place in the sky takes the press first: press(ray) answers true when it used it
     onClick(x, y) { if (scene.press && scene.press(rayAt(x, y))) { unrest(); invalidate(); return; } const k = keyAt(x, y); if (k) { scene.click(k); unrest(); invalidate(); } },
     // a scene whose things can be moved takes the drag: grab(key, ray) answers { move(ray), drop(), cancel() }
@@ -78,12 +86,16 @@ export function runScene(el, def, o) {
     },
   });
   // lift(): the view's own Tilt / Flat button. The scene redraws its controls and the host is told (o.onTilt).
-  const lift = () => { orbit.tilt(); if (scene.relabel) scene.relabel(); refit(); if (o.onTilt) o.onTilt(orbit.tilted); };
+  const lift = () => { tiltTo(!orbit.tilted); invalidate(); if (o.onTilt) o.onTilt(orbit.tilted); };
   const scene = def.build({ stage, frame, orbit, invalidate, lift, ...o });
   // The camera is framed to what the scene really drew, in the room the controls leave. A pane taller than it is wide looks
   // further down on a lifted scene when that shows clearly more of it (a ground layout does; a standing column doesn't).
   const frameAt = view => stage.fit({ ...view, dist: (def.home && def.home.dist) || 48, room: frame.room(stage), fill: def.home && def.home.fill, also: scene.framing && scene.framing(), keep: scene.keep && scene.keep() });
+  // How far down is chosen once for a shape of pane: names and buttons coming and going (a note picked) must not tip the picture over.
+  let posed = null;
   const refit = () => {
+    const c = stage.canvas, shape = c.clientWidth + "x" + c.clientHeight + orbit.tilted;
+    if (posed === shape) { frameAt(orbit.rest()); fitted = frame.room(stage); return; }
     orbit.open(null);
     const own = orbit.rest();
     if (orbit.tilted && !own.long && (stage.camera.aspect || 1) < 0.85) {
@@ -92,9 +104,11 @@ export function runScene(el, def, o) {
       let best = 0; for (let i = 1; i < area.length; i++) if (area[i] > area[best] * 1.12) best = i;
       orbit.open(steeper[best].pitch);
     }
+    posed = shape;
     frameAt(orbit.rest());
     fitted = frame.room(stage);
   };
+  frame.through(stage.canvas);
   refit(); invalidate();
   return {
     view: def.id,
@@ -113,13 +127,30 @@ export function runScene(el, def, o) {
     stat: () => scene.stat(),
     today: () => (scene.today ? scene.today() : null),
     // how the view is turned now; with { yaw, pitch, dist } (any of them), turns it there
-    turn(next) { if (next) orbit.set(next); return { yaw: orbit.yaw, pitch: orbit.pitch, dist: orbit.dist }; },
+    turn(next) { if (next) orbit.set(next, true); return { yaw: orbit.yaw, pitch: orbit.pitch, dist: orbit.dist, x: orbit.x, y: orbit.y, z: orbit.z }; },
     snapshot() { settle(); return stage.snapshot(); },
     // for the pass rules and the contact sheet: where the model sits on the canvas, and what one frame costs to draw
     extent() { settle(); return stage.extent(); },
     cost() { settle(); return stage.cost(); },
     // tilt(true) shows it in 3D, tilt(false) lays it flat; returns how it is now (tilt() only asks)
-    tilt(on) { if (on !== undefined && !!on !== orbit.tilted) { orbit.tilt(on); if (scene.relabel) scene.relabel(); refit(); invalidate(); } return orbit.tilted; },
+    tilt(on) { if (on !== undefined && !!on !== orbit.tilted) { tiltTo(on); invalidate(); } return orbit.tilted; },
+    // goes to a note and answers whether the scene shows it; `spot`: where on the canvas to show it, { x, y } in CSS pixels, when
+    // a panel covers part of the picture (else its middle). back() returns to the view before the first focus; false when there is none.
+    focus(id, spot) {
+      const k = placeOf(id); if (!k) return false;
+      if (seat && seat.id === id) return true;
+      if (!before) before = { at: orbit.now(), opened: !orbit.turned };
+      seat = { id, at: [...k.at] }; const mid = stage.aim(); orbit.to(k.at, spot ? { x: spot.x - mid.x, y: spot.y - mid.y } : undefined); return true;
+    },
+    where(id) { const k = placeOf(id); settle(); return k ? project(stage, k.at) : null; },   // where on the canvas a note is, null when it isn't shown
+    back() { if (!before) return false; const b = before; forget(); orbit.go(b.at, b.opened); return true; },
+    // for a host that mounts the view again (another shape of pane, another look): what to give turn() so it carries on, the view
+    // back() would return to; null while it is as it opened
+    keep: () => (before ? (before.opened ? null : before.at) : orbit.turned ? orbit.ends() : null),
+    // the view as it opened; one step closer (above 1) or further; one press of an arrow (right and down are 1)
+    home() { forget(); orbit.home(); },
+    zoom(by) { orbit.zoom(by); },
+    nudge(dx, dy) { orbit.nudge(dx, dy); },
     api: scene.api || {},
     dispose() { dead = true; cancelAnimationFrame(raf); orbit.dispose(); if (scene.dispose) scene.dispose(); frame.dispose(); stage.dispose(); },
   };

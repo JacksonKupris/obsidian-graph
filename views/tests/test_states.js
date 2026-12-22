@@ -61,7 +61,7 @@ try {
   await ev(`(() => { window.__gc = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...a) { return /webgl/.test(kind) ? null : window.__gc.call(this, kind, ...a); }; window.__actions = []; })()`);
   same("a view still mounts without 3D graphics", await page.mount("city"), null);
   ok((await text(".vgv-controls")).includes("This view needs 3D graphics"), `it says what is missing: ${await text(".vgv-controls")}`);
-  same("and nothing it is asked throws", await ev(`(() => { const v = window.__views; v.resize(); v.update({}); v.mark(null); return [v.fits(), v.stat(), v.today(), v.noteAt(1, 1), v.tilt()]; })()`), [true, "No 3D graphics", null, null, false]);
+  same("and nothing it is asked throws", await ev(`(() => { const v = window.__views; v.resize(); v.update({}); v.mark(null); return [v.fits(), v.stat(), v.today(), v.noteAt(1, 1), v.tilt(), v.focus("a"), v.back(), v.home(), v.zoom(2), v.nudge(1, 0), v.where("a")].map(x => x === undefined ? "-" : x); })()`), [true, "No 3D graphics", null, null, false, false, false, "-", "-", "-", null]);
   ok(await page.press("Open the graph"), "and it offers the graph");
   same("which asks the host", await ev("window.__actions"), ["graph"]);
   await ev(`HTMLCanvasElement.prototype.getContext = window.__gc`);
