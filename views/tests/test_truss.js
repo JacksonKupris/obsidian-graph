@@ -1,7 +1,7 @@
 // Load paths, the maths: the textbook three-bar truss (a known answer), balance of forces, and the vault turned into a truss.
 //   node tests/test_truss.js
 import { checks } from "./kit.js";
-import { solveTruss, vaultTruss, readTruss } from "../src/truss.js";
+import { solveTruss, vaultTruss, readTruss, settled, piersOf, weightsOf, sagWords, SAG, LIFT } from "../src/truss.js";
 
 const { ok, same, done } = checks("truss"), near = (a, b, tol = 1e-4) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
 // Three bars meet at an apex under a load P: the middle one straight up to the ceiling, two sloping at 45 degrees. All EA equal.
@@ -37,4 +37,25 @@ ok(solved.residual < 1e-4 && solved.force.length === T.bars.length, "the vault's
 ok(read.sagging >= 0 && !T.ground.includes(T.ids[read.sagging]), "a note that is not ground sags most");
 const long = vaultTruss(Array.from({ length: 300 }, (_, i) => N("n" + i, { inlinks: i % 7 })), Array.from({ length: 299 }, (_, i) => link("n" + i, "n" + (i + 1))), { max: 80 });
 same("at most `max` joints", long.ids.length, 80);
+
+same("a sag is told against the middle note's, not as a bare number", [[0, 2, 4, 40], [0, 2], [0, 0]].map(sag => sagWords(sag, sag.length - 1)), ["10× the usual note", "1× the usual note", "not at all"]);
+
+// what the view builds from it: piers, weights and the drawn sag
+{
+  const rand = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let seed = 1; seed <= 12; seed++) {
+    const r = rand(seed * 7919), many = Array.from({ length: 60 }, (_, i) => N("m" + i, { inlinks: Math.floor(r() * 12), tasks: r() < 0.3 ? 1 + Math.floor(r() * 40) : 0 }));
+    const joins = Array.from({ length: 150 }, () => link("m" + Math.floor(r() * 60), "m" + Math.floor(r() * 60)));
+    const V = vaultTruss(many, joins), D = solveTruss(V, { sway: 0.01 }), G = settled(V, D), piers = piersOf(V), hung = weightsOf(V, many);
+    const low = Math.min(...V.bars.flatMap(b => b.map(i => G.pos[i][1])));
+    if (piers.length !== V.fixed.length || piers.some(p => p.top >= low - LIFT / 2 || p.foot >= p.top)) ok(false, `vault ${seed}: every pier ends under the lowest bar`);
+    if (V.fixed.some(i => G.pos[i].some((x, k) => x !== V.pos[i][k]))) ok(false, `vault ${seed}: a ground note does not sag`);
+    const most = Math.max(...G.pos.map((p, i) => Math.hypot(...p.map((x, k) => x - V.pos[i][k]))));
+    if (!near(most, SAG, 1e-6)) ok(false, `vault ${seed}: the note that sags most is drawn ${SAG} lower (got ${most})`);
+    const want = V.ids.filter(id => many.find(n => n.id === id).tasks > 0).sort(), got = hung.map(w => V.ids[w.i]).sort();
+    if (JSON.stringify(want) !== JSON.stringify(got)) ok(false, `vault ${seed}: a weight hangs under each note with open tasks and no other`);
+    for (const a of hung) for (const b of hung) if (a.tasks > b.tasks && a.r <= b.r) ok(false, `vault ${seed}: more open tasks, a bigger weight`);
+  }
+  ok(true, "in 12 made-up vaults piers stay under every bar, weights hang only from open tasks, and the ground holds");
+}
 done();

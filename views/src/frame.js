@@ -50,6 +50,9 @@ export function makeFrame(el, t, { picture = false } = {}) {
   cardEl.className = "vgv-insights";
   const chipEl = make("div", { display: "none", justifyContent: "center" }, headEl);
   chipEl.className = "vgv-chip";
+  // the lines from a name to what it names: under the names, and not names themselves
+  const leadsEl = make("div", { position: "absolute", inset: "0", pointerEvents: "none" });
+  leadsEl.className = "vgv-leads";
   const labelsEl = make("div", { position: "absolute", inset: "0" });
   labelsEl.className = "vgv-labels";
   // the rings have their own layer: labels() rebuilds labelsEl, and rings kept in it were thrown away with the old labels
@@ -187,7 +190,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
       if (text) button(chipEl, { label: `${text}  ✕`, title: `${text}. Clear`, run: clear }, { borderRadius: "18px", fontWeight: "400" });
     },
     labels(list, things = []) {
-      labelsEl.replaceChildren(); drawn = things;
+      labelsEl.replaceChildren(); leadsEl.replaceChildren(); drawn = things;
       pinned = list.map(l => {
         const style = { position: "absolute", left: "0", top: "0", whiteSpace: "nowrap", color: l.plate ? inkOn(l.plate) : l.color || t.fg, textShadow: l.plate ? "none" : halo, font: `${l.strong ? "700 15px" : "12px"} system-ui, sans-serif`, willChange: "transform", background: l.plate || backing, borderRadius: "5px", padding: "1px 5px" };
         const n = l.run ? button(labelsEl, { label: l.text, title: l.title, run: l.run }, Object.assign(style, { minHeight: LABEL_MIN + "px", minWidth: LABEL_MIN + "px", padding: "3px 5px", border: "none", background: l.plate || backing, touchAction: "none" })) : make("div", style, labelsEl);
@@ -195,7 +198,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
         if (l.note) n.dataset.note = l.note;
         // to: the point of the scene it names. A line runs there while the name stands away from it
         const lead = l.to && make("div", { position: "absolute", left: "0", top: "0", height: "2px", background: l.plate || l.color || t.fg, transformOrigin: "0 50%", pointerEvents: "none", display: "none" });
-        if (lead) { lead.className = "vgv-lead"; labelsEl.prepend(lead); }
+        if (lead) { lead.className = "vgv-lead"; leadsEl.appendChild(lead); }
         return { l, n, lead, w: n.offsetWidth + 1, h: n.offsetHeight };   // offsetWidth drops the part of a pixel the text takes
       });
     },
