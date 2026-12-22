@@ -23,6 +23,8 @@ It never damages a note or says it did something it didn't. The scenes (city, pa
 
 **2026-11-01:** the picture views went from 25 to 11 built-in (2D, 3D, Neural, Cosmos, Subway, Weather, Food web, Heat clock, Radar, Cyberpunk, Dungeon) so the rest can go deep, at Jackson's request. Git holds the rest (`git log -- src/graph/scenes/sand.js`). Written-in-note scenes stay.
 
+**2026-12-21, what changed since:** the analysis is in the plugin and Python is gone. The picture views are drawn by the graphs library in `views/`, which came back into this repository; the plugin keeps the map, Neural, Cosmos, Subway, Weather, Food web and Dungeon. A new view is built in the library, never as a second copy in `src/graph/scenes/`. Cas9 was the last view that existed twice.
+
 ## Order
 
 1. **Trust** (done 2026-10-25: all 30 findings and the reviews' smaller notes fixed, each with a test that fails without the fix): fix the self-review's data-integrity and crash findings, then its shared-rule findings (one stale rule, one "reviewed" path, one add-to-map path), then the test harness (no hangs, a killed test is a failure).

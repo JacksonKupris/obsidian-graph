@@ -37,7 +37,7 @@
   // iso ("iso" | "tilt": drawn with isoKit, framed to match), press(phase, x, y) -> true (takes a drag off the notes, e.g. painting),
   // pointer(phase, event, x, y) -> true, wheel(event), escape() -> true, game: true (a game owns the canvas: raw pointers, keeps
   // running under reduced motion, no time-lapse),
-  // fit(n) -> bool (what "fit" frames), lit(id) -> Set|null (what selecting a note lights), legend(item) -> html,
+  // fit(n) -> bool (what "fit" frames), lit(id) -> Set|null (what selecting a note lights), legend(item) -> html (not with lib: the library draws its own key),
   // today() -> { text, label, run } | null }. Everything else reads it (names, picker tiles, layouts, drawing, animation,
   // legend, today strip, toast), so a new scene touches no other code. The five maps below are scenes like any other.
   const SCENES = {};

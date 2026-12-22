@@ -86,7 +86,22 @@ export const cas9 = {
     const siteIndex = () => L.sites.findIndex(n => n.id === L.site);
     function step(d) { const n = L.sites.length; if (!n) return; siteId = L.sites[(siteIndex() + d + n) % n].id; relayout(); invalidate(); }
     function go(id) { if (L.hits.get(id) === "hit") { siteId = id; relayout(); invalidate(); } }
+    // one entry a colour in the picture: gold and violet only once a guide has found something
+    const ink = c => "#" + c.map(v => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
+    const legend = () => {
+      const found = new Set(L.hits.values());
+      return [{ color: ink(C9.PROTEIN), text: "Cas9 protein" }, { color: ink(C9.RNA), text: "RNA = the guide, the words to find" }, { color: ink(C9.OTHER), text: "DNA = your notes, a base pair each" },
+        ...(found.has("hit") ? [{ color: ink(C9.HIT), text: "gold = the guide matches" }] : []), ...(found.has("near") ? [{ color: ink(C9.NEAR), text: "violet = a look-alike" }] : [])];
+    };
     function words() {
+      const near = scan ? [...L.hits].filter(([, h]) => h === "near").map(([id]) => id) : [];
+      frame.explain({ legend: legend(),
+        plain: "Picture the real gene editor: a protein carries a short guide along a strand of DNA and stops only where the letters match. Here the strand is your notes and the guide is the words you look for.",
+        about: "Each note is one pair on the strand. Find and replace reads the notes, and the protein sits on one whose text has the words exactly. A look-alike has nearly the same words, often a misspelling, and Find and replace leaves it as it is.",
+        insights: scan
+          ? [...(L.sites.length ? [{ text: `${plural(L.sites.length, "note")} with “${clip(scan.guide, 24)}”`, label: "Review the changes", run: () => onAction("guide-scan") }] : []),
+            ...near.slice(0, 3).map(id => ({ text: `${clip(name(id), 34)} has nearly the same words`, label: "Open", run: () => onOpen(id) }))]
+          : [{ text: "One word spelled several ways splits what a search finds", label: "Open Find and replace", run: () => onAction("guide-scan") }] });
       frame.stat(stat());
       const labels = [
         { text: "Cas9 protein", at: world(A.labels.protein), dy: -16, run: () => onAction("guide-scan"), title: "Cas9 protein. Open Find and replace" },

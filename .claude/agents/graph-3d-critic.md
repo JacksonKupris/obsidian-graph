@@ -14,4 +14,4 @@ Your rows: framing, depth you can feel, light and material, marks, readable from
 5. Consistency: do the views look like one product? Say which view is the bar and what the others lack against it.
 6. Name the three views furthest from finished and what each would look like when finished, in enough detail to build.
 
-Follow `docs/persona-testing.md` (setup, driving a view, what has gone wrong before, scores, report shape). Cover every view, flat and 3D, desktop and phone.
+Follow `views/docs/persona-testing.md` (setup, driving a view, what has gone wrong before, scores, report shape). Cover every view, flat and 3D, desktop and phone.

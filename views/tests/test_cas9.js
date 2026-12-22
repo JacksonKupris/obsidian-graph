@@ -24,6 +24,8 @@ try {
   same("the stat line", await ev(`${V}.stat()`), `${L.all.length} notes · no guide`);
   same("the stat line is on the page", await text(".vgv-stat"), `${L.all.length} notes · no guide`);
   ok((await text(".vgv-controls")).includes("No guide yet."), "the controls say there is no guide");
+  const key = await text(".vgv-legend");
+  ok(["Cas9 protein", "RNA = the guide", "DNA = your notes"].every(t => key.includes(t)) && !key.includes("gold"), `the key names the three colours on screen: ${key}`);
   same("nothing to offer on the today strip", await ev(`${V}.today()`), null);
   const drew = await ev(`${A}.drew()`);
   ok(drew.atoms > 11330 && drew.pairs === L.near.length + L.far.length && drew.fine > 0, `the model and the arms are drawn (${drew.atoms} spheres, ${drew.pairs} pairs on the arms)`);
@@ -38,6 +40,9 @@ try {
   ok(await page.press("Cas9 protein. Open Find and replace"), "the protein's name can be pressed");
   same("it asks for Guide scan too", await ev("window.__actions"), ["guide-scan", "guide-scan"]);
   same("nothing was opened", await ev("window.__opened"), null);
+  await page.press("How the notes relate to this view and how to improve them");
+  ok((await text(".vgv-frame")).includes("Each note is one pair on the strand"), "Insights explains the picture");
+  await page.press("Close the insights");
 
   // ---- a scan: every ninth note is a match, two are look-alikes
   const want = L.all.filter((_, i) => i % 9 === 4), nearly = [L.all[7], L.all[30]];
@@ -46,6 +51,7 @@ try {
   L = await layout();
   same("the sites are the notes the guide matched", L.sites, want);
   same("Cas9 is on the first", L.site, want[0]);
+  { const key = await text(".vgv-legend"); ok(["gold = the guide matches", "violet = a look-alike"].every(t => key.includes(t)), `the key adds gold and violet: ${key}`); }
   same("the stat line gives the guide, the matches and the look-alikes", await text(".vgv-stat"), `“kiosk” in every note: exact in ${want.length} notes of ${L.all.length} · look-alikes in 2`);
   ok((await text(".vgv-controls")).includes(`Site 1 of ${want.length}`), "the controls say which site this is");
   pic = await page.pixels();

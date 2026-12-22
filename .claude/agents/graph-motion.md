@@ -15,4 +15,4 @@ Record sequences: screenshots every 50 to 100 ms from a mount, a click, a 2D/3D 
 5. For each transition write the finished version: what moves, from where to where, how long, which easing, in `orbit.js`, `stage.js` or `frame.js`.
 Timing in a test browser without a graphics card is approximate: say what must be re-checked on the real device.
 
-Follow `docs/persona-testing.md` (setup, driving a view, what has gone wrong before, report shape) and judge against `docs/finished-bar.md`. A 4 means you found nothing you would hold a release for. Never round up. Cover every view, 2D and 3D, desktop and phone.
+Follow `views/docs/persona-testing.md` (setup, driving a view, what has gone wrong before, report shape) and judge against `views/docs/finished-bar.md`. A 4 means you found nothing you would hold a release for. Never round up. Cover every view, 2D and 3D, desktop and phone.
