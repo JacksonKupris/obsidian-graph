@@ -55,11 +55,9 @@
   }
   // What the message said, so Recent changes reads the same
   labelUndo(id, label) { const e = this.undoLog.find(x => x.id === id); if (e) { e.label = label; this.saveUndoLog(); } }
-  recentChanges() { return this.undoLog.slice().reverse().map(e => ({ id: e.id, label: e.label || "", when: e.when || 0, files: [...new Set(e.ops.map(o => o.path || o.to).filter(Boolean))] })); }
   lastUndo() { const e = this.undoLog[this.undoLog.length - 1]; return e ? e.id : 0; }
   // Put back what one action changed, its last change first. Nothing is undone if any of its files changed since.
   async undo(id) {
-    this.vitalsMemo = null;
     const e = this.undoLog.find(x => x.id === id);
     if (!e) throw new Error("it's no longer in the undo list");
     if (this.undoCur) this.undoCur.label = `Undid: ${e.label || "a change"}`;

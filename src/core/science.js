@@ -191,15 +191,6 @@ const VGScienceMake = () => {
   function twoWayPairs(g) { const has = new Set(g.edges.map(([a, b]) => a * g.n + b)); return g.edges.filter(([a, b]) => a < b && has.has(b * g.n + a)); }
   function incoherenceWithout(g, drops) { const off = new Set(drops.map(([a, b]) => a * g.n + b)); return trophic(g.adj.map((a, i) => a.filter(j => !off.has(i * g.n + j)))).incoherence; }
   // ---- vitals: the findings worth acting on, each from the method its report uses. rows: taskLives' rows; notes: { id, name, age, stale };
-  // pairs: [from, to] for links written into a note. A daily sample of these numbers is what shows whether acting on them worked.
-  function vitals(o) {
-    const balance = o.areaOf ? areaBalance(o.rows, o.today, 90, o.areaOf) : null, piling = balance && balance.rows.find(r => r.open >= 5 && r.lq != null && r.lq >= 2);
-    const g = directedGraph(o.notes.map(n => n.id), o.pairs), spread = directedGraph(g.ids, g.edges.map(([a, b]) => [g.ids[b], g.ids[a]]));
-    const F = flow(o.rows.map(r => ({ born: r.born, done: r.event ? r.done : null })), o.today, 90), old = o.rows.filter(r => !r.event && r.t > 30).length;
-    const ranks = debtRanks(spread, o.notes), total = ranks.reduce((s, r) => s + r.cost, 0), top = ranks[0], web = g.edges.length ? trophic(g.adj) : null;
-    return { pile: { open: F.openNow, came: F.cumIn[F.days], left: F.cumOut[F.days], net: F.net, old, wip: F.wip, ...(piling ? { piling: { area: piling.area, open: piling.open, done: piling.done } } : {}) }, debt: { total, count: ranks.length, top: top ? { id: g.ids[top.i], name: o.notes[top.i].name, cost: top.cost, direct: top.direct, reach: top.reach, years: top.age / 365 } : null, list: ranks.slice(0, 5).map(r => ({ id: g.ids[r.i], name: o.notes[r.i].name })) }, web: { incoherence: web ? web.incoherence : null, links: g.edges.length, twoWay: twoWayPairs(g).length } };
-  }
-  const vitalsSample = v => ({ open: v.pile.open, debt: Math.round(v.debt.total), incoherence: v.web.incoherence == null ? null : +v.web.incoherence.toFixed(2), ...(v.sync ? { sync: v.sync.used } : {}) });
   // ---- CRISPR-Cas9 as a search of a note's text. A guide finds its exact sequence. A site counts only where the required
   // neighbour (the PAM: guide.before / guide.after) sits right beside it. Sequences a few letters off are the off-targets:
   // reported apart (near), never as matches. A note is read line by line into what each line is (frontmatter, code, task,
@@ -451,6 +442,6 @@ const VGScienceMake = () => {
   // the Food web as the graphs library takes it (inputs.web): each note's trophic level, which way each written link points
   // (edges are [from, to] indexes into ids: from links to to), and the web's overall figures. dg: directedGraph(ids, pairs).
   const webForViews = dg => { const t = trophic(dg.adj); return { ids: dg.ids, level: Array.from(t.level, r4), edges: dg.edges.map(([a, b]) => [a, b]), stats: { mean: r4(t.meanLevel), maxLevel: r4(t.maxLevel), incoherence: r4(t.incoherence), connectance: r4(t.connectance), links: t.links } }; };
-  return { contactMap, balance, contactDistances, symEigen, topEigen, classicalMDS, stress, stressGrade, foldForViews, webForViews, insulation, contactLoops, genomeFold, GUIDE_WHERE, GUIDE_DEFAULT, guideOfPreset, guideMismatches, guideLines, guideScan, guideExcerpt, guideSurvey, guideCuts, guideApply, guideReport, areaBalance, serviceLevel, hill, chao1, locationQuotient, twoWayPairs, incoherenceWithout, debtRanks, vitals, vitalsSample, graphKey, flow, reliance, trophic, surfaceWind, WIND_INFLOW, directedGraph, rng, graphOf, kaplanMeier, survivalAt, conditional, taskLives, concentration, LIF, lifNetwork, BRAIN, lobeOf, gyri, cortexAt, CEREBELLUM, STEM, LOBE_SHARE, assignLobes, lobeSpots };
+  return { contactMap, balance, contactDistances, symEigen, topEigen, classicalMDS, stress, stressGrade, foldForViews, webForViews, insulation, contactLoops, genomeFold, GUIDE_WHERE, GUIDE_DEFAULT, guideOfPreset, guideMismatches, guideLines, guideScan, guideExcerpt, guideSurvey, guideCuts, guideApply, guideReport, areaBalance, serviceLevel, hill, chao1, locationQuotient, twoWayPairs, incoherenceWithout, debtRanks, graphKey, flow, reliance, trophic, surfaceWind, WIND_INFLOW, directedGraph, rng, graphOf, kaplanMeier, survivalAt, conditional, taskLives, concentration, LIF, lifNetwork, BRAIN, lobeOf, gyri, cortexAt, CEREBELLUM, STEM, LOBE_SHARE, assignLobes, lobeSpots };
 };
 const VGScience = VGScienceMake();
