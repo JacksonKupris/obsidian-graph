@@ -52,7 +52,7 @@ const SCAN = `(names => { const old = new RegExp(${JSON.stringify(OLD)}, "i"), r
     await ev(`document.querySelector(".vg-searchbtn").click()`); await sleep(150);
     await ev(`(() => { const i = document.querySelector(".vg-pq"); i.value = "a"; i.dispatchEvent(new Event("input", { bubbles: true })); })()`); await sleep(300); await scan("search");
     await ev(`document.querySelector(".vg-pq").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
-    const lenses = JSON.parse(await ev(`JSON.stringify(${D}.lenses())`)); check(lenses.length > 15, `${lenses.length} lenses`);
+    const lenses = JSON.parse(await ev(`JSON.stringify(${D}.lenses())`)); check(lenses.length >= 7, `${lenses.length} lenses`);
     for (const k of lenses) { await ev(`${D}.openLens(${JSON.stringify(k)})`); await tab.waitFor(`document.querySelector(".vg-lens-body") && !/^Loading/.test(document.querySelector(".vg-lens-body").textContent) ? 1 : 0`, 15000); await sleep(60); await scan(`view ${k}`); }
     // the check can fail: plant the old word and it has to find it
     await ev(`document.querySelector(".vg-lens-body").insertAdjacentHTML("beforeend", "<p>2 clusters</p>")`);

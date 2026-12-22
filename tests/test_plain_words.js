@@ -68,15 +68,16 @@ check(strings.some(s => s.includes("daily notes")), `"daily notes" isn't in main
 for (const s of hits(x => DAILY_NOUN.test(x.replace(/<[^>]*>/g, " ")), prose)) check(false, `"${DAILY_NOUN.exec(s.replace(/<[^>]*>/g, " "))[0]}" reads "daily notes" now: ${JSON.stringify(s).slice(0, 140)}`);
 // Graph views are named for what they show (2026-12-13): the themed names a colleague couldn't read stay gone as labels.
 // Ids and saved keys ("blast", "adjacent", "modes") are unchanged, so only the words people read are checked.
+// 28 reports became 7 on 2026-12-21: a merged or removed one is paired with the report its old name opens (LENS_MOVED).
 const VIEW_RENAMED = [
-  ["Blast radius", "What a wrong note affects"], ["Adjacent possible", "One step further"], ["Notes in debt", "Stale notes others rest on"],
-  ["Blind spots", "Missing links"], ["Topic river", "Topics over time"], ["Topic matrix", "Topic pairs"], ["Folder ring", "Links between folders"],
-  ["Map tree", "What each map lists"], ["Write these next", "Notes to write"], ["Task survival", "How long tasks stay open"],
-  ["Control chart", "Unusual weeks"], ["Version drift", "Old version numbers"], ["Guide scan", "Find and replace"],
-  ["Standup follow-through", "Planned vs done"], ["Light cones", "Before and after a note"], ["Normal modes", "Natural splits"],
+  ["Blast radius", "Out of date"], ["Adjacent possible", "Topic pairs"], ["Notes in debt", "Stale notes others rest on"],
+  ["Blind spots", "What's missing"], ["Topic river", "Your week"], ["Topic matrix", "Topic pairs"], ["Folder ring", "Topic pairs"],
+  ["Map tree", "What's missing"], ["Write these next", "Notes to write"], ["Task survival", "Work in progress"],
+  ["Control chart", "Work in progress"], ["Version drift", "Old version numbers"], ["Guide scan", "Find and replace"],
+  ["Standup follow-through", "Work in progress"], ["Light cones", "Before and after a note"], ["Normal modes", "Natural splits"],
 ];
 // one-word names are ordinary words elsewhere, so only a whole label equal to them counts
-const VIEW_RENAMED_EXACT = [["Flow", "Work in progress"], ["Attention", "Where your week went"], ["Hierarchy", "Two-way links"]];
+const VIEW_RENAMED_EXACT = [["Flow", "Work in progress"], ["Attention", "Your week"], ["Hierarchy", "Two-way links"]];
 for (const [, now] of [...VIEW_RENAMED, ...VIEW_RENAMED_EXACT])
   check(strings.some(s => s === now), `the view name "${now}" isn't in main.js (the test can't fail without it)`);
 // in any case ("Largest blast radius" in a heading counts); a method named in italics, as its source cites it, does not

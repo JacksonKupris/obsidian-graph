@@ -53,7 +53,7 @@
   // every left edge and every right edge fit follows from those lines. Then the height grows for any label above or below
   // (a wrapped label's lines). How wide this computer's fonts are no longer matters.
   function fitChartText() {
-    for (const s of root.querySelectorAll("svg.vg-rv, svg.vg-st, svg.vg-sci-chart, svg.vg-rg")) {
+    for (const s of root.querySelectorAll("svg.vg-st, svg.vg-sci-chart")) {
       const w = s.getBoundingClientRect().width, v0 = s.dataset.vb0 || (s.dataset.vb0 = s.getAttribute("viewBox") || "");
       const [x0, y0, w0, h0] = v0.split(/[\s,]+/).map(Number); if (!(w > 20 && w0)) continue;
       const texts = [...s.querySelectorAll("text")];
@@ -138,7 +138,7 @@
       : it.kind === "cluster"
       ? `<div class="vg-pitem" role="option" data-i="${i}"><span class="vg-dot" style="background:${colorOf(it.c)}"></span><span class="vg-item-main"><b>${esc(clusterName(it.c))}</b><span class="vg-item-sub">Topic · ${plural(clusterById[it.c].size, "note")}</span></span></div>`
       : `<div class="vg-pitem" role="option" data-i="${i}"><span class="vg-dot ${byId[it.id].ghost ? "is-ghost" : ""}" style="background:${dotOf(it.id)}"></span><span class="vg-item-main">${label(it.id)}<span class="vg-item-sub">${esc(byId[it.id].folder || "/")}</span></span></div>`).join("")
-      || emptyNext("No note or topic names match.", "new:note", "lens:write", "lens:blind");
+      || emptyNext("No note or topic names match.", "new:note", "lens:write");
     wireNext(list); list.querySelectorAll(".vg-empty-next button").forEach(b => b.addEventListener("click", () => closePalette()));   // a next step leaves the search
     list.querySelectorAll(".vg-pitem").forEach(el => {
       el.onmousemove = () => movePal(+el.dataset.i);
@@ -265,7 +265,7 @@
   // One button, one panel (a popover under the button on wide panes, a bottom sheet on phones): tabs, big tiles, a filter
   // Everything you open is a view, grouped by what you want to know, and every one is defined once in VIEWS (20-maps.js). A view draws
   // on the canvas or opens a report beside it; that's how it's built, not something to choose between. openView is the one way to open one.
-  const openView = k => { const v = VIEWS[k]; if (!v) return; if (v.kind === "lens") openLens(v.lens); else { if (lensKey) closeLens(); setView(k); } };
+  const openView = k => { const old = /^lens:/.test(k) && k.slice(5); if (old && LENS_MOVED[old]) return openLens(old); const v = VIEWS[k]; if (!v) return; if (v.kind === "lens") openLens(v.lens); else { if (lensKey) closeLens(); setView(k); } };
   // Display = style presets + node size/colour,
   // layers, saved views; Health = the overlays
   const PICK_TABS = [["style", "Display"], ["health", "Health"]];   // the views themselves are the View select in the toolbar
@@ -726,7 +726,7 @@
       moving: () => alpha > 0.005 || !!tween || !!morph,   // the layout or camera hasn't come to rest: tests wait on this, not on a pause
       spotList: () => spots.map(([x, y, w, h, , title]) => ({ x, y, w, h, title })),
       attention: () => [...attentionOf()].map(([id, k]) => ({ id, k, why: reasonsOf(id), at: P.get(id) ? { x: P.get(id).x, y: P.get(id).y, r: P.get(id).r || 6 } : null })),
-      lensDefs: () => LENSES,   // the test swaps a lens's load() to make it fail
+      lensDefs: () => LENSES, lensMoved: () => LENS_MOVED, refreshLens, viewMenus: () => VIEW_MENUS.map(m => m[0]),   // the test swaps a lens's load() to make it fail
       toast, views: () => Object.keys(VIEWS).filter(canvasView), allViews: () => Object.entries(VIEWS).map(([key, v]) => ({ key, kind: v.kind, name: v.name, menu: v.menu, hint: v.hint, icon: v.icon, field: v.field || "", scale: VGRules.viewScale(key), hidden: !!v.hidden })), openView, lenses: () => Object.keys(LENSES), clusters: () => DATA.clusters, links: () => links, screen: id => { const p = P.get(id); return p ? { x: p.x, y: p.y, r: p.r, a: p.a } : null; },
       bodySpots: () => bodySpots,
       placeBody: (type, sx, sy) => placeBody(type, sx, sy),

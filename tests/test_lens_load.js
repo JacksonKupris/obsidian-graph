@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// What made the app lag, and what the lenses count as reliance. As a neural net works in a worker and isn't worked out again unless a
-// link really changes; the picture slows behind an open lens; generated Related sections don't count as one note relying on another;
+// What made the app lag, and what the reports count as reliance. The note network isn't rebuilt unless a link really changes; the
+// picture slows behind an open report; generated Related sections don't count as one note relying on another;
 // and a journal with an open task stays in HQ whatever its age.
 //   node tests/test_lens_load.js [--vault [dir]]        exit 0 = pass
 const { sleep, checks, openPage } = require("./kit");
@@ -46,51 +46,39 @@ if (env.rules.hq && env.rules.hq.journal) {
   try {
     if (!await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000)) throw new Error("the graph didn't mount");
     await sleep(1500);
-    await tab.ev(`void (window.__long = [], new PerformanceObserver(l => l.getEntries().forEach(e => window.__long.push(e.duration))).observe({ entryTypes: ["longtask"] }))`);
     const finished = () => `(() => { const t = document.querySelector(".vg-lens-body").textContent.trim(); return t && !/^Loading/.test(t) ? 1 : 0; })()`;
-    await tab.ev(`${D}.setView("2d")`); await sleep(500); await tab.ev(`window.__long.length = 0`);
-    await tab.ev(`${D}.openLens("netlens")`);
-    check(await tab.waitFor(finished(), 120000), "As a neural net never finished");
-    const stats = await tab.ev(`VGScience.netStats`), text = await tab.ev(`document.querySelector(".vg-lens-body").textContent`);
-    if (!/needs/.test(text.slice(0, 100))) {
-      check(stats.via === "worker", `the network tests ran on the main thread (${stats.via})`); check(stats.runs === 1, `worked out ${stats.runs} times on opening`);
-      check(/steps of memory/.test(text), "no result from the worker");
-      // a single setTimeout between runs would still show here: nothing in the app may stall for long while they run
-      const worst = await tab.ev(`Math.max(0, ...window.__long)`); check(worst < 1000, `the app stalled ${Math.round(worst)} ms during the network tests`);
-      // shut and reopened: the same answer, not worked out again
-      await tab.ev(`${D}.closeLens()`); await tab.ev(`${D}.openLens("netlens")`); check(await tab.waitFor(finished(), 5000), "reopening didn't reuse the result");
-      check((await tab.ev(`VGScience.netStats.runs`)) === 1, "reopening worked it out again");
-      // new link objects with the same links: the same network
-      const same = await tab.ev(`(() => { const a = ${D}.noteGraph(); ${D}.renewLinks(); return ${D}.noteGraph() === a; })()`); check(same, "a refresh that changed no link made a new network");
-      const changed = await tab.ev(`(() => { const a = ${D}.noteGraph(), l = ${D}.dropLink(); ${D}.renewLinks(); const b = ${D}.noteGraph(); l(); ${D}.renewLinks(); return b !== a; })()`); check(changed, "a real link change kept the old network");
-    }
+    await tab.ev(`${D}.setView("2d")`); await sleep(500);
+    // new link objects with the same links: the same network
+    const same = await tab.ev(`(() => { const a = ${D}.noteGraph(); ${D}.renewLinks(); return ${D}.noteGraph() === a; })()`); check(same, "a refresh that changed no link made a new network");
+    const changed = await tab.ev(`(() => { const a = ${D}.noteGraph(), l = ${D}.dropLink(); ${D}.renewLinks(); const b = ${D}.noteGraph(); l(); ${D}.renewLinks(); return b !== a; })()`); check(changed, "a real link change kept the old network");
     // behind a lens the picture slows; with none it doesn't
     await tab.ev(`${D}.closeLens()`); check((await tab.ev(`${D}.lensFps(30)`)) === 30, "no lens open, and the picture still slows");
-    await tab.ev(`${D}.openLens("spof")`); const slow = await tab.ev(`${D}.lensFps(30)`); check(slow > 0 && slow <= 12, `30 fps behind a lens became ${slow}`);
+    await tab.ev(`${D}.openLens("stale")`); const slow = await tab.ev(`${D}.lensFps(30)`); check(slow > 0 && slow <= 12, `30 fps behind a lens became ${slow}`);
     check((await tab.ev(`${D}.lensFps(0)`)) === 0, "moving the picture behind a lens lost its full rate");
     await tab.ev(`${D}.closeLens()`);
-    // Two-way links on a real pair from the page's data: it shows, suggests the softer side, and Drop reaches the host once
+    // Two-way links, a section of Cleanup, on a real pair from the page's data: it shows, suggests the softer side, and Drop reaches the host once
     await tab.ev(`(() => { const ls = DATA.links.filter(l => l.kind === "link"), w = {}; ls.forEach(l => { (w[l.source] = w[l.source] || {})[l.target] = 1; (w[l.target] = w[l.target] || {})[l.source] = 1; }); window.__written = w; })()`); await tab.ev(`${D}.renewLinks()`);
-    await tab.ev(`${D}.openLens("twoway")`); check(await tab.waitFor(finished(), 20000), "Two-way links never finished");
+    await tab.ev(`${D}.openLens("dupes")`); check(await tab.waitFor(`/Pairs that link to each other/.test(document.querySelector(".vg-lens-body").textContent) ? 1 : 0`, 20000), "Two-way links never finished");
     const tw = await tab.ev(`document.querySelector(".vg-lens-body").textContent`);
-    check(/two-way pairs/.test(tw) && /Suggested side to drop/.test(tw) && /How to read this/.test(tw), `Two-way links: ${tw.slice(0, 200)}`); check(!/NaN|undefined/.test(tw), "Two-way links shows a broken number");
+    check(/Each row is the side to drop/.test(tw) && /How to read this/.test(tw), `Two-way links: ${tw.slice(0, 200)}`); check(!/NaN|undefined/.test(tw), "Two-way links shows a broken number");
     await tab.ev(`${D}.closeLens()`); await tab.ev(`void (window.__written = null)`); await tab.ev(`${D}.renewLinks()`);
-    // Version drift on rows from the host, one for a note the graph doesn't hold: both draw. A load that fails says so instead of sitting on Loading.
+    // Old version numbers, a section of Out of date, on rows from the host, one for a note the graph doesn't hold: both draw. A section
+    // whose load fails says so, and the sections above it stay.
     const anId = await tab.ev(`DATA.nodes.find(n => !n.person && !n.ghost && !n.moc).id`);
     await tab.ev(`(() => { window.__driftRows = [{ path: ${JSON.stringify(anId)}, name: "MySQL", current: "8.4", found: "8.0", text: "Engine MySQL 8.0.40" }, { path: "not/in/the/graph.md", name: "MySQL", current: "8.4", found: "5.7", text: "Old" }]; })()`);
-    await tab.ev(`${D}.openLens("drift")`); check(await tab.waitFor(finished(), 8000), "Version drift never finished");
-    const dr = await tab.ev(`document.querySelector(".vg-lens-body").textContent`); check(/you run 8\.4/.test(dr) && /says 8\.0/.test(dr) && /says 5\.7/.test(dr), `Version drift: ${dr.slice(0, 200)}`);
-    await tab.ev(`void (window.__driftRows = "boom")`); await tab.ev(`${D}.closeLens()`); await tab.ev(`${D}.openLens("drift")`); check(await tab.waitFor(finished(), 8000), "a failing view stayed on Loading"); check(/didn't load/.test(await tab.ev(`document.querySelector(".vg-lens-body").textContent`)), "a failing view didn't say so"); await tab.ev(`${D}.closeLens()`);
+    await tab.ev(`${D}.openLens("stale")`); check(await tab.waitFor(`/says 5.7/.test(document.querySelector(".vg-lens-body").textContent) ? 1 : 0`, 8000), "Old version numbers never finished");
+    const dr = await tab.ev(`document.querySelector(".vg-lens-body").textContent`); check(/you run 8\.4/.test(dr) && /says 8\.0/.test(dr) && /says 5\.7/.test(dr), `Old version numbers: ${dr.slice(0, 200)}`);
+    await tab.ev(`void (window.__driftRows = "boom")`); await tab.ev(`${D}.closeLens()`); await tab.ev(`${D}.openLens("stale")`); check(await tab.waitFor(`/didn't load/.test(document.querySelector(".vg-lens-body").textContent) ? 1 : 0`, 8000), "a failing section didn't say so"); check(/notes haven't changed/.test(await tab.ev(`document.querySelector(".vg-lens-body").textContent`)), "a failing section took the rest of the report with it"); await tab.ev(`${D}.closeLens()`);
     // one menu: every picture and report under Views, by what you want to know, with no word for how it's built
     const menu = await tab.ev(`({ heads: [...document.querySelectorAll(".vg-viewsel optgroup")].map(g => g.label), names: [...document.querySelectorAll(".vg-viewsel option")].map(o => o.textContent) })`);
-    check(await tab.ev(`!!document.querySelector('.vg-viewsel option[value="lens:stale"]')`), "Stale notes is missing from the View select");
-    await tab.ev(`(s => { s.value = "lens:stale"; s.dispatchEvent(new Event("change")); })(document.querySelector(".vg-viewsel"))`); await sleep(300); check(await tab.ev(`!document.querySelector(".vg-lens").hidden && /Stale notes/.test(document.querySelector(".vg-lens").textContent)`), "a report did not open from Views"); await tab.ev(`${D}.closeLens()`);
+    check(await tab.ev(`!!document.querySelector('.vg-viewsel option[value="lens:stale"]')`), "Out of date is missing from the View select");
+    await tab.ev(`(s => { s.value = "lens:stale"; s.dispatchEvent(new Event("change")); })(document.querySelector(".vg-viewsel"))`); await sleep(300); check(await tab.ev(`!document.querySelector(".vg-lens").hidden && /Out of date/.test(document.querySelector(".vg-lens").textContent)`), "a report did not open from Views"); await tab.ev(`${D}.closeLens()`);
     await tab.ev(`(s => { s.value = "triage"; s.dispatchEvent(new Event("change")); })(document.querySelector(".vg-viewsel"))`); await sleep(250); check((await tab.ev(`${D}.st.view`)) === "triage", "the Triage Run game did not open: same word as a report"); await tab.ev(`${D}.setView("2d")`); await sleep(150);
-    // Knowledge debt and Blast radius follow the written links: with none, nothing rests on anything
+    // Out of date follows the written links: with none, nothing rests on anything. The old Knowledge debt key opens it.
     await tab.ev(`void (window.__written = Object.fromEntries(${JSON.stringify(Object.keys(out).slice(0, 1))}.map(k => [k, {}])))`); await tab.ev(`${D}.renewLinks()`);
     await tab.ev(`${D}.openLens("debt")`); await sleep(300); const debt = await tab.ev(`document.querySelector(".vg-lens-body").textContent`);
-    check(/notes haven't changed/.test(debt), `The old Knowledge debt key doesn't open Stale notes: ${debt.slice(0, 120)}`); check(!/note-years owed/.test(debt), "Stale notes still counts links that aren't written");
-    { const keys = await tab.ev(`${D}.lenses()`); check(!keys.includes("debt"), "a merged lens is still listed"); check(keys.includes("stale"), "the Stale notes report isn't listed"); }
+    check(/notes haven't changed/.test(debt), `The old Knowledge debt key doesn't open Out of date: ${debt.slice(0, 120)}`); check(!/note-years owed/.test(debt), "Out of date still counts links that aren't written");
+    { const keys = await tab.ev(`${D}.lenses()`); check(!keys.includes("debt"), "a merged lens is still listed"); check(keys.includes("stale"), "the Out of date report isn't listed"); }
   } catch (e) { fails.push(e.message); }
   await tab.close();
   if (fails.length) { console.error(fails.map(f => `  - ${f}`).join("\n")); process.exit(1); }

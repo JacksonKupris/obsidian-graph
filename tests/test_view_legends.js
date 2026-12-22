@@ -10,7 +10,7 @@ const env = require("./env");
     assert.ok(await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000), "the graph must mount");
     const D = "window.vaultGraph._debug";
     const views = await tab.ev(`${D}.allViews()`);
-    assert.ok(views.length > 40, "the registry must list the views (saw " + views.length + ")");
+    assert.ok(views.length > 30, "the registry must list the views (saw " + views.length + ")");
     const noHint = views.filter(v => !v.hint || v.hint.length < 9).map(v => v.key);
     assert.deepStrictEqual(noHint, [], "views with no hint: " + noHint);
     const bare = []; let checked = 0;

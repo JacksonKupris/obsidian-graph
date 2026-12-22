@@ -5,14 +5,14 @@
 const assert = require("assert");
 const { sleep, openPage } = require("./kit");
 const env = require("./env");
-const LENS_FLOOR = ".vg-mx-name, .vg-tl-label, .vg-rv-chip, button.vg-fd-name, .vg-rp-pick, .vg-fd-bar button";
+const LENS_FLOOR = ".vg-mx-name, .vg-tl-label, .vg-rv-chip";
 (async () => {
   const tab = await openPage({ html: env.pageWith("", env.data()) });
   try {
     assert.ok(await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000), "the graph must mount");
     await tab.ev(`document.querySelectorAll(".vg-tour, .vg-tour-card").forEach(x => x.remove())`);   // the first-run tour sits over the lens, as in audit:views
     let seen = 0;
-    for (const key of ["river", "timeline", "matrix", "folders", "ring", "people", "path"]) {
+    for (const key of ["matrix", "attention"]) {
       await tab.ev(`window.vaultGraph._debug.openView(${JSON.stringify("lens:" + key)})`); await sleep(900);
       const r = await tab.ev(`(() => [...document.querySelectorAll(${JSON.stringify(LENS_FLOOR)})].filter(e => e.getBoundingClientRect().width > 0).map(e => ({ h: Math.round(e.getBoundingClientRect().height), c: String(e.className).split(" ")[0] })))()`);
       seen += r.length;
