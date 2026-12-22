@@ -5,6 +5,7 @@
 //   node tests/test_dimensions.js [--vault [dir]]        exit 0 = pass
 const { sleep, checks, finish, openPage } = require("./kit");
 const env = require("./env");
+const NO_TIME = ["cas9-lib", "clock", "reactor", "modes"];
 (async () => {
   const tab = await openPage({ html: env.page() });
   const { fails, ok: check } = checks();
@@ -29,8 +30,8 @@ const env = require("./env");
       if (v === "2d" || v === "3d") { if (now !== other) out.push(`${v}: the switch didn't change the layout`); }
       else if (await pressed() !== other) out.push(`${v}: the switch stayed on ${first}`);
       await tab.ev(`${D}.drawNow()`);
-      // Time-lapse works the same in either
-      await tab.ev(`${q(".vg-maptime")}.click()`); const r = await tab.ev(`!!${D}.replay()`); await tab.ev(`if (${D}.replay()) ${q(".vg-time-close")}.click()`); if (!r) out.push(`${v}: no time-lapse in ${other}`);
+      // Time-lapse plays in either, except in the pictures with no note to leave out: there it says so, and no bar opens over a picture that wouldn't change
+      await tab.ev(`${q(".vg-maptime")}.click()`); const r = await tab.ev(`!!${D}.replay()`); await tab.ev(`if (${D}.replay()) ${q(".vg-time-close")}.click()`); if (r === NO_TIME.includes(v)) out.push(`${v}: ${r ? "a time-lapse that changes nothing" : "no time-lapse"} in ${other}`);
       await key("3"); await sleep(v === "2d" || v === "3d" ? 400 : 120); if (v !== "2d" && v !== "3d" && await pressed() !== first) out.push(`${v}: the 3 key didn't switch back`);
       if (v === "2d" || v === "3d") await tab.ev(`${D}.setView(${JSON.stringify(v)})`);
     }
