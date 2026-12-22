@@ -12,6 +12,9 @@ import { build } from "../build.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BREAKS = [
+  { what: "the last atom's tooltip stays over the new one", file: "src/scenes/atom.js", from: "model = new Group(); frame.tip(null);", to: "model = new Group();", test: "test_atom.js" },
+  { what: "a full shell's electrons crowd into one another", file: "src/scenes/atom.js", from: "(j / s.ids.length) * Math.PI * 2 + k * 0.7 + starts[k]", to: "(j / s.ids.length) * Math.PI * 0.5 + k * 0.7 + starts[k]", test: "test_atom.js" },
+  { what: "the atom's flat rings still lean", file: "src/scenes/atom.js", from: "ring(RADII[k], leans(flat)[k], { flat,", to: "ring(RADII[k], TILT[k], { flat: false,", test: "test_atom.js" },
   { what: "a host's color-mix() colours reach the 3D drawing unread", file: "src/contract.js", from: "out[k] = Array.isArray(v) ? v.map(plain) : plain(v);", to: "out[k] = v;", test: "test_theme_colours.js" },
   { what: "every model opens far too small", file: "src/stage.js", from: "fitK = hi / homeDist;", to: "fitK = (3 * hi) / homeDist;", test: "test_pass_rules.js" },
   { what: "the model is centred on the pane, under the buttons", file: "src/stage.js", from: "H - (top + tall / 2)];", to: "H - H / 2];", test: "test_pass_rules.js" },
