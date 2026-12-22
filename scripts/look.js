@@ -57,13 +57,15 @@ let bad = 0;
 for (const name of views) {
   const got = pick(name);
   if (got !== "ok") { console.log(`FAIL ${name}: ${got}`); bad++; continue; }
-  if (want3d) { ev(`(()=>{const b=[...document.querySelectorAll('button,div,span')].find(x=>x.children.length===0&&x.textContent.trim()==='3D');if(b)b.click();return 1})()`); sleep(4000); }
+  if (want3d) { ev(`(()=>{${TAB}d.setDim("3d");return 1})()`); sleep(4000); }
   let s = null;
   for (let i = 0; i < 25; i++) { sleep(400); s = state(); if (drew(name, s)) break; }
   const shot = path.join(out, name.replace(/^key:/, "").toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".png");
   sleep(700); capture(shot);   // a hidden window hands back the paint before the latest, so the first capture is thrown away
   sleep(300); capture(shot);
-  const good = drew(name, s) && fs.existsSync(shot);
+  const flat = want3d && ev(`(()=>{const b=document.querySelector("[data-dim='3d']");return b&&b.getAttribute("aria-pressed")==="true"?"3d":"flat"})()`) !== "3d";
+  if (flat) console.log(`FAIL ${name}: 3D was asked for and the view stayed flat`);
+  const good = !flat && drew(name, s) && fs.existsSync(shot);
   if (!good) bad++;
   console.log(`${good ? "ok  " : "FAIL"} ${name}: ${!s ? "no state" : s.report ? `report, ${s.settled ? "finished" : "not finished"}, ${s.over}px off the side` : `${s.labels} labels, ${s.unplaced} unplaced, canvas ${s.w}px, window ${s.vis}`} -> ${shot}`);
 }

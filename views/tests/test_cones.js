@@ -4,7 +4,7 @@
 //   node tests/test_cones.js [--shots dir]
 import { checks, openDev, skip } from "./kit.js";
 import { clip } from "../src/text.js";
-import { causalGraph, reach, conesLayout, flatLayout, coneRadius, periodsOf, timeScale } from "../src/scenes/cones.js";
+import { causalGraph, outward, reach, conesLayout, flatLayout, coneRadius, periodsOf, timeScale } from "../src/scenes/cones.js";
 
 const NAME = "cones", { ok, same, done } = checks(NAME);
 
@@ -14,6 +14,7 @@ const N = (id, born, extra) => ({ id, name: id, born, cluster: 0, ...extra });
 const nodes = [N("a", "2026-01-01"), N("b", "2026-01-05"), N("c", "2026-01-09"), N("d", "2026-01-05"), N("e", "2026-01-12"), N("f", undefined), N("g", "2026-01-20")];
 const L = (source, target, kind = "link") => ({ source, target, kind });
 const links = [L("b", "a"), L("b", "c"), L("b", "d"), L("e", "c", "similar"), L("f", "a"), L("a", "g"), L("c", "g"), L("a", "b")];
+same("light climbs a link to a later note and descends one to an earlier note", [outward(true, 0.25), outward(false, 0.25)], [0.25, 0.75]);
 const G = causalGraph(nodes, links), names = s => [...s].sort();
 same("a note without a day is left out", [...G.day.keys()].sort(), ["a", "b", "c", "d", "e", "g"]);
 same("what b rested on", names(reach(G.older, "b")), ["a"]);
@@ -114,7 +115,18 @@ try {
     ok(await page.press(`Show every note`), "a button clears the pick");
     same("which it does", [await ev(`${A}.selected()`), await ev(`${A}.lit()`)], [null, 0]);
   }
+  await ev(`${V}.today().run()`); await settled();
+  const height = () => ev(`${A}.notes().every(i => Math.abs(${A}.pos()[i][1] - ${A}.heightAt(${A}.graph().day.get(i))) < 0.01)`);
+  await page.shot("cones-reach");
+  ok(await height(), "with a note picked every note still sits at its date's height");
+  ok(await ev(`Math.abs(${A}.present() - ${A}.pos()[${A}.selected()][1]) < 0.01`), "a lit pane marks the picked note's own day");
+  ok(await ev(`${A}.floors().length >= 4 && ${A}.floors().every(o => !o.material.depthWrite)`), "the glass floors are drawn and hide nothing behind them");
+  const over = await ev(`(() => { const all = [...document.querySelectorAll(".vgv-labels *")].filter(n => n.offsetParent && !n.children.length).map(n => ({ text: n.textContent, r: n.getBoundingClientRect() }));
+    const date = t => /^[A-Z][a-z]{2} 20\\d\\d$/.test(t), hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    return all.filter(d => date(d.text)).flatMap(d => all.filter(n => !date(n.text) && hit(d.r, n.r)).map(n => d.text + " over " + n.text)); })()`);
+  same("no date on a floor lies over a name", over, []);
   await ev(`${V}.update({ selected: null })`); await settled();
+  same("and with nothing picked there is no pane", await ev(`${A}.present()`), null);
   ok((await ev(`[...document.querySelectorAll(".vgv-labels *")].map(n => n.textContent).join("|")`)).match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) 20\d\d|20\d\d/), "height carries a scale of dates");
   ok((await text(".vgv-legend")).includes("rested on") && (await text(".vgv-legend")).includes("could have touched"), "the legend says what blue and amber mean");
 
@@ -124,6 +136,19 @@ try {
     return { y: ids.every(i => Math.abs(p[i][1]) < 0.01), order: ids.every((i, k) => !k || p[i][0] >= p[ids[k - 1]][0] - 0.01) }; })()`);
   same("flat, it is a timeline from left to right", [flatNow.y, flatNow.order], [true, true]);
   await page.shot("cones-flat");
+  ok(await ev(`${A}.bands().length >= 1 && ${A}.floors().length === ${A}.bands().length`), "flat, every other lane lies on a band");
+  const laneSpot = () => ev(`${A}.laneAt().filter(Boolean).map(a => ({ t: a[0], x: ${V}.pageAt(a).x }))`);
+  const home = await laneSpot();
+  ok(home.length > 0 && home.every(l => Math.abs(l.t - home[0].t) < 0.01), "lane names start together");
+  const mid = await ev(`(() => { const r = document.querySelector("canvas").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+  for (let i = 0; i < 8; i++) await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: mid.x, y: mid.y, deltaX: 0, deltaY: -240 });
+  await new Promise(r => setTimeout(r, 500)); await page.drawn();
+  const near = await laneSpot(), left = await ev(`${A}.laneAt().filter(Boolean).map(a => ${V}.pageAt([${home[0].t}, 0, a[2]]).x)`);
+  ok(left.every(x => x < 0), `zoomed in, the lanes' starts are off the pane (${left.map(x => Math.round(x)).join(", ")})`);
+  ok(near.every(l => l.x >= 0), `and their names stay at its edge (${near.map(l => Math.round(l.x)).join(", ")})`);
+  await page.shot("cones-flat-near");
+  for (let i = 0; i < 8; i++) await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: mid.x, y: mid.y, deltaX: 0, deltaY: 240 });
+  await new Promise(r => setTimeout(r, 500)); await page.drawn();
   const fnote = await page.find("note");
   ok(!!fnote, "a note of the timeline can be pressed");
   if (fnote) { await page.click(fnote); same("and picks it", await ev(`${A}.selected()`), fnote.id); await page.shot("cones-flat-picked"); }
