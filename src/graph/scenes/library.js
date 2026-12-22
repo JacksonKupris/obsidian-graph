@@ -1,8 +1,5 @@
   // Views from the graphs in views/ (built into this file by build.js): a scene here is one library view
   // under its own key. The host they all use (libDraw, libToday, libApi) is src/graph/view/18-library.js.
-  // A hidden one (hidden: true, so no picker lists it) sits beside the plugin's own copy of that view until the library's
-  // has been looked at in Obsidian and on a phone; then the library's becomes that view's 3D (deep, in its scene) or the
-  // key moves to the menu, and the old copy goes.
   // A Guide scan's result as the library's scan input: the guide, where it looked, each note it read with its hit count, and
   // which notes were in scope (the plugin's own scope rule), or null before a scan.
   function scanForViews(R) {
@@ -11,13 +8,19 @@
     return { guide: R.guide.seq, where: guideScoped(R.scope) ? guideScopeText(R.scope) : "", notes: R.notes.map(n => ({ path: n.path, hits: n.hits.length })), ids: nodes.filter(inScope).map(n => n.id) };
   }
 
-  scene("cas9-lib", {
-    name: "Cas9 (library)", icon: "cas9", hidden: true, space: true, lib: "cas9", hint: SCENES.cas9.hint, legend: SCENES.cas9.legend,
+  // Cas9: Find and replace (the Guide scan) as the molecule it is named after. A scan made while the view is open reaches it at once.
+  ICON.cas9 = '<path d="M2 14c3-5 5 3 8-1M14 11c3-4 5 4 8-1"/><path d="M8 7c3-3 8-2 9 2s-1 9-5 9-7-3-6-7"/>';
+  scene("cas9", {
+    name: "Cas9", icon: "cas9", menu: "see", space: true, lib: true,
+    hint: "Find and replace drawn as the gene-editing molecule it is named after: every base pair on the DNA strand is a note, and the matches are cut sites",
+    toast: "Cas9 — the white protein holds the orange guide RNA against the blue DNA. Every base pair is a note; gold ones are where the guide matches. Drag to turn it",
     layout: () => ({ pos: new Map(), bounds: [] }),
     draw: () => {
-      libDraw("cas9-lib", "cas9", () => { LIBV.scanned = guideNow.result; return { scan: scanForViews(guideNow.result) }; });
+      libDraw("cas9", "cas9", () => { LIBV.scanned = guideNow.result; return { scan: scanForViews(guideNow.result) }; });
       if (guideNow.result !== LIBV.scanned) { LIBV.scanned = guideNow.result; LIBV.handle.update({ scan: scanForViews(guideNow.result) }); }
     },
+    fit: n => { const R = guideNow.result; return !!R && !special(n) && R.notes.some(m => m.path === n.id && m.hits.length > 0); },
+    legend: item => [["#edede6", "Cas9 protein"], ["#f05726", "guide RNA"], ["#61a3f7", "DNA: a base pair is a note"], ["#ffc933", "the guide matches"], ["#c79ef5", "look-alike"]].map(([c, text]) => item(`<b style="color:${c}">●</b>`, text)).join(""),
     today: libToday, api: { ...libApi(), scanForViews },
   });
 
