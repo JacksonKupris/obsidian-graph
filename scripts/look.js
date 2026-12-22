@@ -30,36 +30,44 @@ const fail = m => { console.error("look: " + m); process.exit(2); };
 const ev = code => { const o = cli("eval", `code=${code}`); if (/^Error/m.test(o) && !o.startsWith("=>")) throw new Error(o.split("\n")[0]); return o.replace(/^=> ?/, ""); };
 const sleep = ms => spawnSync(process.execPath, ["-e", `setTimeout(()=>{},${ms})`]);
 
-// what the page says about the open view: the picker's name, whether the library's frame is up, and its labels
-const STATE = `(()=>{const p=document.querySelector('.vg-pickbtn'),L=[...document.querySelectorAll('.vgv-labels > *')].filter(l=>l.style.display!=='none');return JSON.stringify({pill:p?p.textContent.replace('▾','').trim():null,frames:document.querySelectorAll('.vgv-frame').length,labels:L.length,unplaced:L.filter(l=>!l.style.transform).length,vis:document.visibilityState,w:(document.querySelector('.vg-lib canvas')||{}).width||0})})()`;
+// the graph tab, wherever it is: an open tab can sit behind another one, and the plugin keeps a page of its own off screen
+const TAB = `const leaf=app.workspace.getLeavesOfType('vault-graph')[0],el=leaf&&leaf.view.containerEl,d=leaf&&leaf.view.handle&&leaf.view.handle._debug;`;
+// what the page says about the open view: its name in the View box, whether a report has finished, and a picture's labels
+const STATE = `(()=>{${TAB}const p=el&&el.querySelector('.vg-viewsel');if(!p||!d||!el.offsetWidth)return JSON.stringify({view:null});const L=[...el.querySelectorAll('.vgv-labels > *')].filter(l=>l.style.display!=='none'),o=p.selectedOptions[0],report=p.value.startsWith('lens:'),body=el.querySelector('.vg-lens-body');return JSON.stringify({view:o?o.textContent:'',report,settled:!report||!!(body&&!body.hasAttribute('aria-busy')&&body.textContent.trim()&&d.chartsSettled()),over:report&&body?body.scrollWidth-body.clientWidth:0,labels:L.length,unplaced:L.filter(l=>!l.style.transform).length,vis:document.visibilityState,w:(el.querySelector('.vg-lib canvas')||el.querySelector('canvas')||{}).width||0})})()`;
 const state = () => JSON.parse(ev(STATE));
 // the window's own paint, asked for now: dev:screenshot hands back the last frame a hidden window painted, one view behind
 const capture = file => ev(`(async()=>{const w=window.require('electron').remote.getCurrentWindow();const i=await w.webContents.capturePage();window.require('fs').writeFileSync(${JSON.stringify(file)},i.toPNG());return 1})()`);
 const byKey = name => name.startsWith("key:");
-const pick = name => byKey(name) ? ev(`(()=>{let d=null;app.workspace.iterateAllLeaves(l=>{if(!d&&l.view&&l.view.handle&&l.view.handle._debug&&l.view.handle._debug.setView)d=l.view.handle._debug});if(!d||!d.scenes()[${JSON.stringify(name.slice(4))}])return 'no view with that key';d.setView(${JSON.stringify(name.slice(4))});return 'ok'})()`) : ev(`(()=>{const b=document.querySelector('.vg-pickbtn');if(!b)return 'no picker';if(!document.querySelector('.vg-tile'))b.click();const t=[...document.querySelectorAll('.vg-tile')].find(x=>x.textContent.startsWith(${JSON.stringify(name)}));if(!t)return 'no view called that';t.click();return 'ok'})()`);
+const pick = name => byKey(name)
+  ? ev(`(()=>{${TAB}const k=${JSON.stringify(name.slice(4))};if(!d||!d.scenes()[k])return 'no view with that key';d.setView(k);return 'ok'})()`)
+  : ev(`(()=>{${TAB}const s=el.querySelector('.vg-viewsel'),o=[...s.options].find(x=>x.textContent===${JSON.stringify(name)});if(!o)return 'no view called that';s.value=o.value;s.dispatchEvent(new Event('change'));return 'ok'})()`);
+const front = () => ev(`(async()=>{${TAB}if(!leaf)return 0;await app.workspace.revealLeaf(leaf);return 1})()`);
 
 if (!/^=>|^\{|\w/.test(cli("version"))) fail("Obsidian did not answer. Open the vault in Obsidian first.");
-if (state().pill === null) { cli("command", "id=jk-vault-graph:open"); sleep(3000); }
-if (state().pill === null) fail("The Vault Graph view is not open. Open it from Obsidian (command: Vault Graph: open) and run this again.");
+if (front() !== "1") { cli("command", "id=jk-vault-graph:open"); sleep(3000); front(); }
+for (let i = 0; i < 20 && state().view === null; i++) sleep(500);
+if (state().view === null) fail("The Vault Graph view is not open. Open it from Obsidian (command: Vault Graph: open) and run this again.");
 // frames on a timer, once per page load (a reload of the plugin starts a fresh page state)
 ev(`(()=>{if(!window.__lookRaf){window.__lookRaf=1;window.requestAnimationFrame=cb=>setTimeout(()=>cb(performance.now()),16)}return 1})()`);
 fs.mkdirSync(out, { recursive: true });
 
+// a report has finished and fits its panel; a picture has a canvas and every label has a place
+const drew = (name, s) => !!s && (byKey(name) || s.view === name) && s.settled && s.over <= 1 && s.unplaced === 0 && s.w > 0;
 let bad = 0;
 for (const name of views) {
   const got = pick(name);
   if (got !== "ok") { console.log(`FAIL ${name}: ${got}`); bad++; continue; }
   if (want3d) { ev(`(()=>{const b=[...document.querySelectorAll('button,div,span')].find(x=>x.children.length===0&&x.textContent.trim()==='3D');if(b)b.click();return 1})()`); sleep(4000); }
   let s = null;
-  for (let i = 0; i < 25; i++) { sleep(400); s = state(); if ((byKey(name) || s.pill === name) && s.unplaced === 0 && s.w > 0) break; }
+  for (let i = 0; i < 25; i++) { sleep(400); s = state(); if (drew(name, s)) break; }
   const shot = path.join(out, name.replace(/^key:/, "").toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".png");
   sleep(700); capture(shot);   // a hidden window hands back the paint before the latest, so the first capture is thrown away
   sleep(300); capture(shot);
-  const good = s && (byKey(name) || s.pill === name) && s.unplaced === 0 && s.w > 0 && fs.existsSync(shot);
+  const good = drew(name, s) && fs.existsSync(shot);
   if (!good) bad++;
-  console.log(`${good ? "ok  " : "FAIL"} ${name}: ${s ? `${s.labels} labels, ${s.unplaced} unplaced, canvas ${s.w}px, window ${s.vis}` : "no state"} -> ${shot}`);
+  console.log(`${good ? "ok  " : "FAIL"} ${name}: ${!s ? "no state" : s.report ? `report, ${s.settled ? "finished" : "not finished"}, ${s.over}px off the side` : `${s.labels} labels, ${s.unplaced} unplaced, canvas ${s.w}px, window ${s.vis}`} -> ${shot}`);
 }
-const errs = cli("dev:errors").split("\n").filter(l => /\S/.test(l) && !/isShown|app:\/\/obsidian|enhance\.js/.test(l));
+const errs = cli("dev:errors").split("\n").filter(l => /\S/.test(l) && !/No errors captured|isShown|app:\/\/obsidian|enhance\.js/.test(l));
 if (errs.length) { console.log("errors:\n  " + errs.slice(0, 6).join("\n  ")); }
-console.log(bad ? `${bad} of ${views.length} views did not draw. Open the screenshot, then check the console (Ctrl+Shift+I).` : `All ${views.length} views drew. Open the screenshots in ${out} and read them: a view can draw and still look wrong.`);
+console.log(bad ? `${bad} of ${views.length} views did not draw or fit. Open the screenshot, then check the console (Ctrl+Shift+I).` : `All ${views.length} views drew. Open the screenshots in ${out} and read them: a view can draw and still look wrong.`);
 process.exit(bad ? 1 : 0);

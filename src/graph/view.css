@@ -194,7 +194,7 @@
 .vg-ins-head { display: flex; justify-content: space-between; align-items: center; gap: var(--ds-space-4); }
 .vg-ins-title { font-size: var(--vg-fs-lg); font-weight: 650; margin: var(--ds-space-4) 0 var(--ds-space-1); line-height: 1.3; overflow-wrap: anywhere; }
 .vg-ins-path { font-size: var(--vg-fs-xs); overflow-wrap: anywhere; }
-.vg-ins-actions { display: flex; gap: var(--ds-space-3); margin: var(--ds-space-5) 0; }
+.vg-ins-actions { display: flex; flex-wrap: wrap; gap: var(--ds-space-3); margin: var(--ds-space-5) 0; }
 .vg-needs-rows { display: flex; flex-direction: column; gap: var(--ds-space-2); }
 /* a problem with its fix beside it (VGActions.problems) */
 .vg-need { display: flex; align-items: center; gap: var(--ds-space-4); padding: var(--ds-space-3) var(--ds-space-4); border-radius: var(--vg-r-sm); background: color-mix(in srgb, var(--vg-warn) 10%, transparent); }
@@ -543,7 +543,7 @@
 .vg-lens-h .vg-lens-sub { flex: 1; font-size: var(--vg-fs-xs); }
 .vg-lens-body { flex: 1; overflow: auto; padding: var(--ds-space-4) var(--ds-space-5) var(--ds-space-6); overscroll-behavior: contain; }
 .vg-lens-note { font-size: var(--vg-fs-xs); margin: var(--ds-space-4) 0; }
-.vg-guide { display: grid; gap: var(--ds-space-4); margin-bottom: var(--ds-space-4); }
+.vg-guide { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ds-space-4); margin-bottom: var(--ds-space-4); }
 .vg-guide-row { display: flex; flex-wrap: wrap; gap: var(--ds-space-3) var(--ds-space-5); font-size: var(--vg-fs-sm); }
 .vg-guide-row label { display: inline-flex; align-items: center; gap: var(--ds-space-3); min-height: 28px; }
 .vg-guide-note { padding-bottom: var(--ds-space-3); }
