@@ -10,6 +10,7 @@
 import { Mesh, InstancedMesh, SphereGeometry, CircleGeometry, MeshBasicMaterial, BufferGeometry, Float32BufferAttribute, LineSegments, LineBasicMaterial, Matrix4, Color, DoubleSide } from "three";
 import { importanceOf, staleOf, special } from "../notes.js";
 import { plural, clip } from "../text.js";
+import { tag } from "../veil.js";
 
 export const GAP = 4, TALL = 1.3, SPREAD = 1.15, RELIED = 4, RED = "#f87171", UP = "#fde047", DOWN = "#22d3ee";
 const GOLDEN = 2.399963;
@@ -43,7 +44,7 @@ const mix = (a, b, f) => new Color(a).lerp(new Color(b), f);
 
 export const foodweb = {
   id: "foodweb", name: "Food web", hint: "Which notes feed which: the notes everything rests on at the base, logs and plans on top, stale ones others rest on in red",
-  home: { yaw: 0.6, pitch: 0.3, dist: 46, min: 10, max: 130 }, stage: { fog: [60, 190], ambient: 0.5 },
+  time: true, home: { yaw: 0.6, pitch: 0.3, dist: 46, min: 10, max: 130 }, stage: { fog: [60, 190], ambient: 0.5 },
   actions: ["graph"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
     const L = webLayout(data, inputs.web), T = L.notes, S = inputs.web.stats, add = o => { stage.scene.add(o); return o; };
@@ -60,7 +61,7 @@ export const foodweb = {
       const m = add(new Mesh(new CircleGeometry(L.radius, 48), new MeshBasicMaterial({ color: mix(theme.palette[b % theme.palette.length], theme.bg, 0.9), transparent: true, opacity: 0.55, side: DoubleSide })));
       m.rotation.x = -Math.PI / 2; m.position.y = b * L.gap - 0.4; m.frustumCulled = false; return m;
     });
-    const balls = add(new InstancedMesh(new SphereGeometry(1, 14, 10), new MeshBasicMaterial(), T.length)); balls.frustumCulled = false;
+    const balls = add(new InstancedMesh(new SphereGeometry(1, 14, 10), new MeshBasicMaterial(), T.length)); tag(balls, T.map(t => t.n.id)).frustumCulled = false;
     const mk = c => add(new LineSegments(new BufferGeometry(), new LineBasicMaterial({ color: c, transparent: true, opacity: 0.9 })));
     const upLines = mk(UP), downLines = mk(DOWN); upLines.frustumCulled = downLines.frustumCulled = false;
     let selected = inputs.selected && byId.has(inputs.selected) ? inputs.selected : null, hovered = null;
@@ -75,12 +76,12 @@ export const foodweb = {
       const f = focus(); lit.clear(); if (f) { lit.add(f); L.up(f).forEach(i => lit.add(i)); L.down(f).forEach(i => lit.add(i)); }
       T.forEach((t, i) => { balls.setMatrixAt(i, m4.makeScale(t.r, t.r, t.r).setPosition(t.x, t.y, t.z)); balls.setColorAt(i, mix(colour(t), theme.bg, !f || lit.has(t.n.id) ? 0 : 0.8)); });
       balls.instanceMatrix.needsUpdate = true; balls.instanceColor.needsUpdate = true;
-      const u = [], d = [];
+      const u = [], d = [], known = list => [...list].filter(id => byId.has(id)).map(id => [f, id]);
       if (f) { const a = byId.get(f); L.up(f).forEach(id => byId.has(id) && seg(byId.get(id), a, u)); L.down(f).forEach(id => byId.has(id) && seg(a, byId.get(id), d)); }
-      upLines.geometry.setAttribute("position", new Float32BufferAttribute(u, 3)); upLines.visible = u.length > 0;
-      downLines.geometry.setAttribute("position", new Float32BufferAttribute(d, 3)); downLines.visible = d.length > 0;
+      upLines.geometry.setAttribute("position", new Float32BufferAttribute(u, 3)); upLines.visible = u.length > 0; tag(upLines, f ? known(L.up(f)) : [], 2);
+      downLines.geometry.setAttribute("position", new Float32BufferAttribute(d, 3)); downLines.visible = d.length > 0; tag(downLines, f ? known(L.down(f)) : [], 2);
       const labels = L.bands.map((c, b) => (c ? { text: `${b === 0 ? "Level 1 · the base" : "Level " + (b + 1)} (${c})`, at: [-L.radius, b * L.gap, 0], color: "#bbf7d0" } : null)).filter(Boolean);
-      if (f) { const t = byId.get(f); labels.unshift({ text: clip(name(t), 34), at: [t.x, t.y + t.r, t.z], strong: true, dy: -18, run: () => open(f), title: `Open ${name(t)}` }); }
+      if (f) { const t = byId.get(f); labels.unshift({ note: f, text: clip(name(t), 34), at: [t.x, t.y + t.r, t.z], strong: true, dy: -18, run: () => open(f), title: `Open ${name(t)}` }); }
       frame.labels(labels); frame.stat(stat());
     }
     function open(id) { selected = id; paint(); invalidate(); onOpen(id); }

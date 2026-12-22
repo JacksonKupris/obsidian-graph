@@ -12,6 +12,7 @@ import { InstancedMesh, SphereGeometry, BoxGeometry, RingGeometry, TubeGeometry,
 import { importanceOf, hash } from "../notes.js";
 import { plural, clip, dayLabel, daysApart } from "../text.js";
 import { sparks, mix } from "../models/parts.js";
+import { tag, whole } from "../veil.js";
 
 export const SIZE = 18, MIN_DAYS = 4, LOOP = "#facc15", SHARED = "#7dd3fc", LOOPS = 10, TOP_NAMES = 6, MAP = 34, KNOT = 6.5, GAP = 2.5;
 const SEG = 12;   // tube rings between one day and the next
@@ -68,7 +69,7 @@ export function contacts(rows) {
 
 export const genome = {
   id: "genome", name: "Genome fold", hint: "The journals as one folded strand",
-  home: { yaw: 0.3, pitch: 0.3, dist: 60, min: 12, max: 160 }, stage: { fog: [60, 170], ambient: 0.55, whole: true, glow: { strength: 0.5, radius: 0.4, threshold: 0.85 } },
+  time: true, home: { yaw: 0.3, pitch: 0.3, dist: 60, min: 12, max: 160 }, stage: { fog: [60, 170], ambient: 0.55, whole: true, glow: { strength: 0.5, radius: 0.4, threshold: 0.85 } },
   actions: ["graph"],
   build({ stage, frame, orbit, lift, data, inputs, onOpen, onAction, theme, invalidate }) {
     const strand = data.strand, fold = inputs.fold, n = fold.n;
@@ -98,9 +99,10 @@ export const genome = {
     }
     tubeGeo.setAttribute("color", new Float32BufferAttribute(tint, 3));
     const tube = add(new Mesh(tubeGeo, new MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.15 })));
+    tag(tube, Array.from({ length: rings + 1 }, (_, k) => strand.paths[Math.ceil(k / SEG)]), sides + 1);   // the strand reaches as far as the days that are there
     const days = add(new InstancedMesh(new SphereGeometry(1, 20, 14), new MeshStandardMaterial({ roughness: 0.35, metalness: 0.15 }), n));
     const notes = add(new InstancedMesh(new SphereGeometry(1, 16, 12), new MeshStandardMaterial({ roughness: 0.4 }), Math.max(noteIds.length, 1)));
-    notes.count = noteIds.length; notes.frustumCulled = days.frustumCulled = false;
+    tag(days, strand.paths); tag(notes, noteIds); notes.count = noteIds.length; notes.frustumCulled = days.frustumCulled = false;
 
     // two days and what both name: a loop is one of these, and so is any square of the grid
     function pairOf(a, b) {
@@ -111,16 +113,18 @@ export const genome = {
     // loops: an arc from one day to the other, bowed outward, with a dot at its middle to press
     const gold = new MeshBasicMaterial({ color: LOOP, transparent: true, opacity: 0.8 });
     const dotGeo = new SphereGeometry(0.24, 12, 8);
+    const pathsOf = (a, b) => [strand.paths[a], strand.paths[b]];
     const loops = fold.loops.map((l, k) => {
       const A = G.beads[l.a], B = G.beads[l.b], arc = new QuadraticBezierCurve3(new Vector3(...A), new Vector3(...G.arcs[k]), new Vector3(...B));
       const mid = arc.getPoint(0.5), body = add(new Mesh(new TubeGeometry(arc, 32, 0.035 + 0.015 * Math.min(4, l.count), 6), gold)), dot = add(new Mesh(dotGeo, gold));
+      for (const o of [body, dot]) whole(o, pathsOf(l.a, l.b));
       dot.position.copy(mid);
       return { ...pairOf(l.a, l.b), k, count: l.count, arc, body, dot, mid: [mid.x, mid.y, mid.z] };
     });
     const strongest = [...loops].sort((a, b) => b.count - a.count || b.apart - a.apart || a.k - b.k);
     const ringGeo = new RingGeometry(1, 1.18, 40), ring = c => add(new Mesh(ringGeo, new MeshBasicMaterial({ color: c, side: DoubleSide, fog: false })));
     const newest = ring(theme.fg), chosen = ring(theme.accent);
-    newest.position.set(...G.beads[n - 1]); newest.scale.setScalar(0.62);
+    newest.position.set(...G.beads[n - 1]); newest.scale.setScalar(0.62); whole(newest, strand.paths[n - 1]);
     const ties = add(new LineSegments(new BufferGeometry(), new LineBasicMaterial({ color: theme.accent, transparent: true, opacity: 0.7 })));
     ties.frustumCulled = false;
 
@@ -130,7 +134,7 @@ export const genome = {
     const squares = [...G.beads.map((_, i) => ({ i, j: i })), ...shared.flatMap(c => [{ i: c.a, j: c.b, count: c.count }, { i: c.b, j: c.a, count: c.count }])];
     const looping = new Set(loops.map(l => `${l.a}-${l.b}`));
     const grid = add(new InstancedMesh(new BoxGeometry(step * 0.88, 0.1, step * 0.88), new MeshBasicMaterial({ fog: false, toneMapped: false }), squares.length));
-    grid.frustumCulled = false;
+    tag(grid, squares.map(q => pathsOf(q.i, q.j))).frustumCulled = false;
     const frames = [];
     fold.domains.forEach(([a, b], d) => {
       const lo = along(a) - step / 2, hi = along(Math.min(b, n - 1)) + step / 2, pts = [lo, 0.1, lo, hi, 0.1, lo, hi, 0.1, lo, hi, 0.1, hi, hi, 0.1, hi, lo, 0.1, hi, lo, 0.1, hi, lo, 0.1, lo];
@@ -155,7 +159,7 @@ export const genome = {
     const TAIL = 7, walker = sparks(TAIL, (i, t) => curve.getPoint((((t * 5 - i * 0.18) % n + n) % n) / n).toArray(), { size: 4.5, color: "#e0f2fe", opacity: 1 });
     const RUN = LOOPS * 2, runners = sparks(RUN, (i, t) => { const many = visible.length, k = i % Math.max(1, 2 * many), L = visible[k % Math.max(1, many)]; return L ? L.arc.getPoint((t * 0.12 + (k >= many ? 0.5 : 0) + (k % many) * 0.137) % 1).toArray() : G.beads[n - 1]; }, { size: 4, color: LOOP, opacity: 1 });
     const lights = [walker, runners]; let clock = 0;
-    for (const f of lights) add(f.object);
+    for (const f of lights) add(whole(f.object, strand.paths[n - 1]));   // lights run once the strand is whole
     stage.sky({ top: "#04060c", haze: "#0e121c" });
 
     const name = id => (byId.get(id) ? byId.get(id).name : id);
@@ -182,6 +186,7 @@ export const genome = {
       const pts = [];
       if (f) for (const i of G.daysOf.get(f)) pts.push(...G.notes.get(f), ...G.beads[i]);
       ties.geometry.dispose();
+      tag(ties, f ? [...G.daysOf.get(f)].map(i => [f, strand.paths[i]]) : [], 2);
       ties.geometry = new BufferGeometry().setAttribute("position", new Float32BufferAttribute(pts, 3));
     }
     function paintGrid() {
@@ -199,18 +204,18 @@ export const genome = {
       grid.instanceMatrix.needsUpdate = true; if (grid.instanceColor) grid.instanceColor.needsUpdate = true; grid.boundingSphere = null;
     }
     // a day is opened one way, from its date on the picture or from its button
-    const journal = i => ({ title: `Open the journal of ${strand.days[i]}`, run: () => onOpen(strand.paths[i]) });
+    const journal = i => ({ note: strand.paths[i], title: `Open the journal of ${strand.days[i]}`, run: () => onOpen(strand.paths[i]) });
     function names() {
       const f = focus(), labels = [];
-      const note = (id, extra) => ({ text: clip(name(id), 26), at: G.notes.get(id), dy: 14, run: () => open(id), title: `Open ${name(id)}`, ...extra });
+      const note = (id, extra) => ({ note: id, text: clip(name(id), 26), at: G.notes.get(id), dy: 14, run: () => open(id), title: `Open ${name(id)}`, ...extra });
       if (flat) {
-        fold.domains.forEach(([a, b], d) => { if (b - a >= 3) labels.push({ text: dayLabel(strand.days[a]), at: [along(a), 0, -MAP / 2 - 1], color: domainColour(d) }); });
+        fold.domains.forEach(([a, b], d) => { if (b - a >= 3) labels.push({ note: strand.paths[a], text: dayLabel(strand.days[a]), at: [along(a), 0, -MAP / 2 - 1], color: domainColour(d) }); });
         const ends = shown ? [shown.a, shown.b] : f ? G.daysOf.get(f).slice(-3) : [0, n - 1];
-        for (const i of ends) labels.push({ text: dayLabel(strand.days[i]), at: [-MAP / 2 - 2.6, 0, along(i)], strong: !!shown, ...(shown ? journal(i) : {}) });
+        for (const i of ends) labels.push({ note: strand.paths[i], text: dayLabel(strand.days[i]), at: [-MAP / 2 - 2.6, 0, along(i)], strong: !!shown, ...(shown ? journal(i) : {}) });
       } else {
         if (f) labels.push(note(f, { text: clip(name(f), 34), strong: true, dy: -22 }));
         if (shown) for (const i of [shown.a, shown.b]) labels.push({ text: dayLabel(strand.days[i]), at: G.beads[i], strong: true, dy: -20, ...journal(i) });
-        if (!shown) fold.domains.forEach(([a, b], d) => { const k = G.knots[d]; if (b - a >= 3) labels.push({ text: `${dayLabel(strand.days[a])} – ${dayLabel(strand.days[Math.min(b, n - 1)])}`, at: [k.c[0], k.c[1] - k.r, k.c[2]], color: domainColour(d), dy: 16, strong: true }); });
+        if (!shown) fold.domains.forEach(([a, b], d) => { const k = G.knots[d]; if (b - a >= 3) labels.push({ note: strand.paths[Math.min(b, n - 1)], text: `${dayLabel(strand.days[a])} – ${dayLabel(strand.days[Math.min(b, n - 1)])}`, at: [k.c[0], k.c[1] - k.r, k.c[2]], color: domainColour(d), dy: 16, strong: true }); });
         for (const id of shown ? known(shown.ids).slice(0, 6) : f ? [] : topNames) if (id !== f) labels.push(note(id));
       }
       frame.labels(labels);
@@ -250,12 +255,12 @@ export const genome = {
     function open(id) { selected = id; shown = null; paint(); invalidate(); onOpen(id); }
     const dayTip = i => `${strand.days[i]} · ${plural(new Set(strand.rows[i]).size, "note")} named`;
     const standing = [
-      ...G.beads.map((p, i) => ({ at: p, r: 0.4, key: { kind: "day", id: i, tip: dayTip(i) } })),
+      ...G.beads.map((p, i) => ({ at: p, r: 0.4, key: { kind: "day", id: i, notes: strand.paths[i], tip: dayTip(i) } })),
       ...noteIds.map(id => ({ at: G.notes.get(id), r: size(id), key: { kind: "note", id, tip: name(id) } })),
     ];
     const onGrid = [
-      ...G.beads.map((_, i) => ({ at: cell(i, i), r: step * 0.45, key: { kind: "day", id: i, tip: dayTip(i) } })),
-      ...shared.flatMap(c => { const tip = pairOf(c.a, c.b).tip; return [[c.a, c.b], [c.b, c.a]].map(([i, j]) => ({ at: cell(i, j), r: step * 0.45, key: { kind: "cell", id: `${i}-${j}`, tip } })); }),
+      ...G.beads.map((_, i) => ({ at: cell(i, i), r: step * 0.45, key: { kind: "day", id: i, notes: strand.paths[i], tip: dayTip(i) } })),
+      ...shared.flatMap(c => { const tip = pairOf(c.a, c.b).tip; return [[c.a, c.b], [c.b, c.a]].map(([i, j]) => ({ at: cell(i, j), r: step * 0.45, key: { kind: "cell", id: `${i}-${j}`, notes: pathsOf(i, j), tip } })); }),
     ];
 
     frame.explain({
@@ -266,7 +271,7 @@ export const genome = {
     });
     paint();
     return {
-      targets: () => (flat ? onGrid : [...standing, ...visible.map(L => ({ at: L.mid, r: 0.7, under: true, key: { kind: "loop", id: L.k, tip: L.tip } }))]),
+      targets: () => (flat ? onGrid : [...standing, ...visible.map(L => ({ at: L.mid, r: 0.7, under: true, key: { kind: "loop", id: L.k, notes: pathsOf(L.a, L.b), tip: L.tip } }))]),
       click(k) {
         if (k.kind === "note") open(k.id);
         else if (k.kind === "day") onOpen(strand.paths[k.id]);

@@ -1,5 +1,5 @@
 // What a host imports. README.md has the table.
-//   mountViews(el, { view, data, inputs, onOpen, onAction, onTilt, theme, motion }) -> { view, resize, update, mark, tilt, fits, turn, keyAt, noteAt, pageAt, stat, today, snapshot, extent, cost, api, dispose }
+//   mountViews(el, { view, data, inputs, onOpen, onAction, onTilt, theme, motion }) -> { view, resize, update, mark, hide, tilt, fits, turn, keyAt, noteAt, pageAt, stat, today, snapshot, extent, cost, api, dispose }
 //   view      one of VIEWS' ids (default "city")
 //   data      the graph data (contract.js)
 //   inputs    what that view needs beyond the data, and the host's selection (contract.js, checkInputs)
@@ -27,7 +27,8 @@ import { cosmos } from "./scenes/cosmos.js";
 import { courtyard } from "./courtyard/scene.js";
 
 const SCENES = { cas9, genome, cones, loadpaths, modes, slime, clock, foodweb, subway, city, atom, station, reactor, cosmos };
-export const VIEWS = Object.values(SCENES).map(s => ({ id: s.id, name: s.name, hint: s.hint, actions: s.actions || [], under: (s.home.minPitch || 0) < 0 }));
+// time: its notes can be left out one by one (hide), so a host can play the vault growing in it
+export const VIEWS = Object.values(SCENES).map(s => ({ id: s.id, name: s.name, hint: s.hint, actions: s.actions || [], under: (s.home.minPitch || 0) < 0, time: !!s.time }));
 // Views drawn flat on a 2D pixel canvas, with their own runner (scene.mount): the same handle as a 3D view, but nothing to
 // turn or tilt. Listed apart so the 3D views' checks (turning, depth, fog) aren't asked of them.
 const FLAT = { courtyard };
