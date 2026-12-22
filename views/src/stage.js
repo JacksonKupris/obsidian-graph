@@ -77,7 +77,8 @@ export function makeStage(el, t, { fog = [40, 120], light = "fixed", ambient = 0
   // fit(view) is called when the scene is built, changes or its pane does: it finds how far back the opening view stands, and
   // where on the canvas it is centred, so the model fills the room the controls leave. orbit() then looks at the centre from
   // that distance, in proportion. changed() says whether what the scene holds is not what fit() last measured.
-  const centre = new Vector3(), tmp = new Vector3(), box = new Box3(), at = new Vector3(), mat = new Matrix4(), corner = new Vector3(); let fitK = 1, seen = "", shift = [0, 0];
+  const centre = new Vector3(), tmp = new Vector3(), box = new Box3(), at = new Vector3(), mat = new Matrix4(), corner = new Vector3(); let fitK = 1, seen = "", shift = [0, 0], reachOf = { x: 0, y: 0, z: 0 };
+  const eye = new Vector3(); let from = null, along = 1;   // framed(): the framing it is leaving, and how far it has come
   // a backdrop (the sky, the ground under a city: userData.backdrop) is not what the scene holds: it is never framed or measured
   const holds = () => { let n = 0; scene.traverse(o => { if ((o.isMesh || o.isLine || o.isPoints) && !o.userData.backdrop) n += 1 + (o.isInstancedMesh ? o.count : 0) + (o.geometry && o.geometry.attributes.position ? o.geometry.attributes.position.count : 0); }); return n; };
   // whole: a scene where nothing is a stray (every Subway line is read) is framed to hold all of it
@@ -132,10 +133,14 @@ export function makeStage(el, t, { fog = [40, 120], light = "fixed", ambient = 0
     if (!b) return 0;
     lights?.cover(centre, good);
     fitK = hi / homeDist;
+    reachOf = { x: 0, y: 0, z: 0 }; for (const p of good) for (const k of ["x", "y", "z"]) reachOf[k] = Math.max(reachOf[k], Math.abs(p[k] - centre[k]) / fitK);
     shift = [((b.x[0] + b.x[1]) / 2) * (W / 2), ((1 - (b.y[0] + b.y[1]) / 2) / 2) * H - (top + tall / 2)];
     return ((b.x[1] - b.x[0]) / 2) * ((b.y[1] - b.y[0]) / 2) * (H / tall);
   }
   let dome = null;
+  // the framing the camera uses: what fit() found, or part way there from an earlier one
+  const mix = (a, b) => a + (b - a) * along;
+  const now = () => (from ? { centre: eye.copy(from.centre).lerp(centre, along), fitK: mix(from.fitK, fitK), shift: [mix(from.shift[0], shift[0]), mix(from.shift[1], shift[1])] } : { centre, fitK, shift });
   return {
     kinds: KINDS, material: (kind, color) => KINDS[kind](color), contact: contactShade,
     get quality() { return level; }, behind: makeOccluder(scene, camera), renderer, scene, camera, resize, canvas: renderer.domElement, fit, changed: () => holds() !== seen, centre,
@@ -147,7 +152,14 @@ export function makeStage(el, t, { fog = [40, 120], light = "fixed", ambient = 0
       return { from: camera.position.toArray(), way: aim.toArray() };
     },
     // where on the canvas (CSS pixels) the point the camera looks at is shown
-    aim: () => ({ x: (renderer.domElement.clientWidth || 1) / 2 - shift[0], y: (renderer.domElement.clientHeight || 1) / 2 - shift[1] }),
+    aim: () => { const m = now().shift; return { x: (renderer.domElement.clientWidth || 1) / 2 - m[0], y: (renderer.domElement.clientHeight || 1) / 2 - m[1] }; },
+    // a place of the scene as orbit() counts it: from the middle, the framing's scale taken out (step: a distance, not a place)
+    place([x, y, z], step = false) { const m = now(), c = step ? { x: 0, y: 0, z: 0 } : m.centre; return { x: (x - c.x) / m.fitK, y: (y - c.y) / m.fitK, z: (z - c.z) / m.fitK }; },
+    // how far what it holds reaches from the middle, counted the same way
+    half: () => reachOf,
+    // the framing in force; framed(was, share) shows one part way from an earlier framing to the one fit() last found
+    framing: () => { const m = now(); return { centre: m.centre.clone(), fitK: m.fitK, shift: [...m.shift] }; },
+    framed(was, share) { from = share < 1 ? was : null; along = share; },
     // where the bulk of what is drawn sits on the canvas as the camera stands: { left, top, right, bottom, width, height }
     // in CSS pixels, cut to the canvas, strays left out as in fit(). null when nothing is in front of the camera.
     extent() {
@@ -160,16 +172,17 @@ export function makeStage(el, t, { fog = [40, 120], light = "fixed", ambient = 0
       return { left, top, right, bottom, width: w, height: h };
     },
     // the camera stands back as far as fit() found, and the fog with it, or the scene would fade into it
-    // long: seen from far off through a narrow lens (the same size on screen, next to no perspective)
+    // long: seen from far off through a narrow lens (the same size on screen, next to no perspective); a share of 1 is part way
+    // pan: how far the point looked at is from the middle, as place() counts it
     orbit(yaw, pitch, far, pan, long = false) {
-      const back = fitK, dist = far * back;
-      const fov = long ? LONG : WIDE, away = dist * (Math.tan((WIDE * Math.PI) / 360) / Math.tan((fov * Math.PI) / 360)), extra = away - dist;
+      const m = now(), back = m.fitK, dist = far * back, shift = m.shift;
+      const fov = WIDE + (LONG - WIDE) * +long, away = dist * (Math.tan((WIDE * Math.PI) / 360) / Math.tan((fov * Math.PI) / 360)), extra = away - dist;
       const end = Math.max(400, away * 3);
       const W = renderer.domElement.clientWidth || 1, H = renderer.domElement.clientHeight || 1, v = camera.view;
       if (camera.fov !== fov || camera.far !== end || !v || v.offsetX !== shift[0] || v.offsetY !== shift[1] || v.fullWidth !== W || v.fullHeight !== H) {
         camera.fov = fov; camera.far = end; camera.setViewOffset(W, H, shift[0], shift[1], W, H);   // updates the projection too
       }
-      const at = pan ? (tmp.set(centre.x + pan.x * dist, centre.y, centre.z + pan.z * dist), tmp) : centre;   // a flat scene slid across the ground
+      const at = pan ? tmp.set(m.centre.x + pan.x * back, m.centre.y + (pan.y || 0) * back, m.centre.z + pan.z * back) : m.centre;
       if (fog) { scene.fog.near = fog[0] * back + extra; scene.fog.far = fog[1] * back + extra; }
       camera.position.set(at.x + Math.sin(yaw) * Math.cos(pitch) * away, at.y + Math.sin(pitch) * away, at.z + Math.cos(yaw) * Math.cos(pitch) * away);
       camera.lookAt(at);

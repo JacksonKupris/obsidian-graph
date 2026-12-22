@@ -402,6 +402,9 @@ export const courtyard = {
     }
     function goYard(n) { if (!model.yards[n] || n === yi) return; yi = n; frame.list(null); layout(); hover = null; say(); invalidate(); }
 
+    let before = null;   // the yard and place left for a note, for back()
+    const walkTo = to => { cam = Math.max(camMin, Math.min(camMax, Math.round(to))); invalidate(); };
+
     // ---- the pointer: hover, press, drag (parallax, and a scroll when the yard is wider than the pane) ---------------------
     let down = null;
     cv.addEventListener("pointerdown", e => { touched(); down = { x: e.clientX, cam, moved: false, id: e.pointerId }; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* a synthetic event */ } });
@@ -501,6 +504,16 @@ export const courtyard = {
       today: () => null,
       // flat: seen face on, nothing to turn (the same answer shape as a 3D view's)
       turn: () => ({ yaw: 0, pitch: Math.PI / 2, dist: 0 }), tilt: () => false, extent: () => null, cost: () => null,
+      // the same moves a 3D view answers to: here a building is brought to the middle, and an arrow walks along the yard
+      focus(id) {
+        const b = model.buildings.find(x => x.windows.some(w => w.id === id)); if (!b) return false;
+        if (!before) before = { yi, cam };
+        if (b.yard !== yi) goYard(b.yard); if (view && !view.wide) walkTo(camFor(id)); return true;
+      },
+      where(id) { const a = pic && pic.anchors.find(x => x.id === id || (x.ids && x.ids.includes(id))); if (!a) return null; const p = toPage(a), b = cv.getBoundingClientRect(); return { x: p.x - b.left, y: p.y - b.top }; },
+      keep: () => null,
+      back() { if (!before) return false; const was = before; before = null; goYard(was.yi); walkTo(was.cam); return true; },
+      home() { before = null; walkTo(camRest); }, zoom() {}, nudge(dx) { walkTo(cam + dx * 24); },
       snapshot() { paint(); return cv.toDataURL("image/png"); },
       api: {
         // for the tests: what is drawn where (page pixels), the yard shown, a press by kind, the time a frame takes
