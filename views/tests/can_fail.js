@@ -12,6 +12,9 @@ import { build } from "../build.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BREAKS = [
+  { what: "Genome fold shades nothing", file: "src/scenes/genome.js", from: "Math.min(1, near / 8)", to: "0", test: "test_genome.js" },
+  { what: "Genome fold loses its loop rings", file: "src/scenes/genome.js", from: "const clasps = [l.a, l.b]", to: "const clasps = [l.a]", test: "test_genome.js" },
+  { what: "Genome fold draws a day off its place", file: "src/scenes/genome.js", from: "m.makeScale(r, r, r).setPosition(...G.beads[i]);", to: "m.makeScale(r, r, r).setPosition(...cell(i, i));", test: "test_genome.js" },
   { what: "a host's color-mix() colours reach the 3D drawing unread", file: "src/contract.js", from: "out[k] = Array.isArray(v) ? v.map(plain) : plain(v);", to: "out[k] = v;", test: "test_theme_colours.js" },
   { what: "every model opens far too small", file: "src/stage.js", from: "fitK = hi / homeDist;", to: "fitK = (3 * hi) / homeDist;", test: "test_pass_rules.js" },
   { what: "the model is centred on the pane, under the buttons", file: "src/stage.js", from: "H - (top + tall / 2)];", to: "H - H / 2];", test: "test_pass_rules.js" },

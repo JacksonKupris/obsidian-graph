@@ -4,11 +4,18 @@
 // what it needs and its button reaches the host's graph.
 //   node tests/test_genome.js [--shots dir]
 import { checks, openDev, skip } from "./kit.js";
-import { contacts, genomeLayout, LOOPS } from "../src/scenes/genome.js";
+import { contacts, genomeLayout, crevice, dateMarks, LOOPS } from "../src/scenes/genome.js";
 
 const NAME = "genome", { ok, same, done } = checks(NAME);
 // the grid's squares: every pair of days that name a note in common, counted once
 same("contacts counts the notes two days share", contacts([[0, 1], [1, 1, 0], [2], []]), [{ a: 0, b: 1, count: 2 }]);
+
+// a day with others crowded round it gets less light than one standing alone, and never goes black
+const lit = crevice([[0, 0, 0], [0.5, 0, 0], [0, 0.5, 0], [0, 0, 0.5], [50, 0, 0]]);
+ok(lit[0] < lit[4] && lit[4] === 1 && lit.every(v => v >= 0.55), `buried days are shaded (${lit})`);
+same("months are marked on their first day", dateMarks(["2026-01-30", "2026-02-02", "2026-02-03", "2026-03-01", "2026-04-05"]), [1, 3, 4]);
+same("within a few months, each seventh day is", dateMarks(Array.from({ length: 20 }, (_, i) => `2026-10-${String(i + 1).padStart(2, "0")}`)), [7, 14]);
+same("and many months are thinned evenly", dateMarks(Array.from({ length: 13 }, (_, i) => `20${26 + Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, "0")}-01`), 4), [1, 4, 7, 10]);
 
 // each stretch is a knot of its own: the knots never run into each other, and they stand in time order
 const synth = { n: 12, X: Array.from({ length: 12 }, (_, i) => [Math.sin(i * 2.3) * 0.5, Math.cos(i * 1.7) * 0.5, Math.sin(i * 0.9) * 0.5]), domains: [[0, 3], [4, 8], [9, 11]], loops: [{ a: 0, b: 11, count: 2 }] };
@@ -77,6 +84,17 @@ try {
   ok(pic.gold > 30, `the loops are drawn in their own colour (${pic.gold} pixels)`);
   ok((await labels()).some(t => /^\w{3} \d+ – \w{3} \d+$/.test(t)), `a long domain is named by its days: ${JSON.stringify((await labels()).slice(0, 4))}`);
   await page.shot("genome-fold");
+
+  // ---- the scenery sits on the fold without moving it
+  const off = () => ev(`(() => { const G = ${A}.layout(), at = ${A}.beads(); return Math.max(...G.beads.map((p, i) => Math.hypot(...p.map((v, k) => v - at[i][k])))); })()`);
+  ok((await off()) < 1e-3, "every bead is drawn where the fold places it");
+  same("a territory a stretch, and a ring at both ends of each loop drawn", await ev(`${A}.scenery()`), { clouds: F.domains.length, clasps: 2 * drawn.length });
+  const covered = () => ev(`(() => { const r = [...document.querySelectorAll(".vgv-labels > *")].filter(n => n.style.display !== "none").map(n => n.getBoundingClientRect()), out = [];
+    for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) if (r[i].left < r[j].right - 1 && r[j].left < r[i].right - 1 && r[i].top < r[j].bottom - 1 && r[j].top < r[i].bottom - 1) out.push([i, j]);
+    return out; })()`);
+  const dates = await ev(`${A}.marks()`);
+  ok(dates.length >= 3 && (await labels()).filter(t => /^\w{3} \d+$/.test(t)).length >= 2, `dates are written along the strand (${dates.length} marks)`);
+  same("no date mark lies over a name", await covered(), []);
 
   // ---- a real click on a note opens it, and marks it
   const note = await page.find("note");
@@ -164,6 +182,8 @@ try {
   await new Promise(r => setTimeout(r, 300));
   const cells = (await page.grid(8)).filter(p => p.key && p.key.kind === "cell");
   ok(cells.length >= 3, `flat, it is a grid of squares to press (${cells.length} found)`);
+  same("flat, there are no territories and no rings", await ev(`${A}.scenery()`), { clouds: 0, clasps: 0 });
+  same("and the strand has finished unrolling", await ev(`${A}.unrolled()`), null);
   same("no beads or loop dots are left to press", (await page.grid(8)).filter(p => p.key && (p.key.kind === "loop" || p.key.kind === "note")).length, 0);
   // an older day's column is left of a newer one's, and its row above
   const corner = await ev(`(() => { const n = ${A}.layout().beads.length; return [${V}.pageAt(${A}.cell(0, 0)), ${V}.pageAt(${A}.cell(n - 1, n - 1))]; })()`);
@@ -185,6 +205,8 @@ try {
   await ev(`${V}.tilt(true)`);
   await new Promise(r => setTimeout(r, 300));
   ok(!!(await page.find("loop")), "back in 3D the loops are there again");
+  await new Promise(r => setTimeout(r, 1200));
+  ok((await off()) < 1e-3, "and every bead is back where the fold places it");
 
   // ---- the host's selection
   await ev(`${V}.update({ selected: ${JSON.stringify(G.notes[3])} })`);
