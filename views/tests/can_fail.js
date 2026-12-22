@@ -12,6 +12,9 @@ import { build } from "../build.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BREAKS = [
+  { what: "Genome fold shades nothing", file: "src/scenes/genome.js", from: "Math.min(1, near / 8)", to: "0", test: "test_genome.js" },
+  { what: "Genome fold loses its loop rings", file: "src/scenes/genome.js", from: "const clasps = [l.a, l.b]", to: "const clasps = [l.a]", test: "test_genome.js" },
+  { what: "Genome fold draws a day off its place", file: "src/scenes/genome.js", from: "m.makeScale(r, r, r).setPosition(...G.beads[i]);", to: "m.makeScale(r, r, r).setPosition(...cell(i, i));", test: "test_genome.js" },
   { what: "a host's color-mix() colours reach the 3D drawing unread", file: "src/contract.js", from: "out[k] = Array.isArray(v) ? v.map(plain) : plain(v);", to: "out[k] = v;", test: "test_theme_colours.js" },
   { what: "every model opens far too small", file: "src/stage.js", from: "fitK = hi / homeDist;", to: "fitK = (3 * hi) / homeDist;", test: "test_pass_rules.js" },
   { what: "the model is centred on the pane, under the buttons", file: "src/stage.js", from: "H - (top + tall / 2)];", to: "H - H / 2];", test: "test_pass_rules.js" },
@@ -111,6 +114,7 @@ const BREAKS = [
   { what: "the genome fold's knots run into each other", file: "src/scenes/genome.js", from: "reached += 2 * r + GAP;", to: "reached += r * 0.4;", test: "test_genome.js" },
   { what: "laid flat, Genome fold is still the strand", file: "src/scenes/genome.js", from: "relabel() { flat = !orbit.tilted;", to: "relabel() { flat = false;", test: "test_genome.js" },
   { what: "laid flat, Atom's shells keep their lean", file: "src/scenes/atom.js", from: "(flat ? LAID : TILT)", to: "(TILT)", test: "test_atom.js" },
+  { what: "a name's line stops short of its topic", file: "src/frame.js", from: "width: long.toFixed(1)", to: "width: (long / 2).toFixed(1)", test: "test_weather.js" },
   { what: "a ring strikes through its note's name", file: "src/frame.js", from: "for (const [id, c] of ringed) if (!discs", to: "for (const [id, c] of []) if (!discs", test: "test_marks.js" },
   { what: "a square of the grid picks other days than its own", file: "src/scenes/genome.js", from: "a = Math.min(i, j), b = Math.max(i, j); show(", to: "a = 0, b = Math.max(i, j); show(", test: "test_genome.js" },
   { what: "the genome fold's lights stop moving", file: "src/scenes/genome.js", from: "tick(t) { clock = t; for (const f of lights) f.tick(t); },", to: "tick() {},", test: "test_motion.js" },
@@ -170,6 +174,8 @@ const BREAKS = [
   { what: "a Weather front cannot be pressed", file: "src/scenes/weather.js", from: "else if (k.kind === \"front\") pair(+k.id);", to: "", test: "test_weather.js" },
   { what: "a storm cloud has no anvil", file: "src/models/clouds.js", from: "r * 1.15, r * 0.2, 0.42", to: "r * 0.4, r * 0.2, 0.42", test: "test_weather.js" },
   { what: "Weather keeps the bare land round its map", file: "src/scenes/weather.js", from: "crop(w.field, w.notes)", to: "w.field", test: "test_weather.js" },
+  { what: "nothing is dimmed for standing on a stale base note", file: "src/scenes/foodweb.js", from: "t.onStale = rotten.has(t.n.id) && !t.endangered", to: "t.onStale = false", test: "test_foodweb.js" },
+  { what: "the Food web's dots stand still", file: "src/scenes/foodweb.js", from: "(i * 0.618 + t * 0.22) % 1", to: "(i * 0.618) % 1", test: "test_foodweb.js" },
   { what: "the Food web calls a note endangered however few notes rest on it", file: "src/scenes/foodweb.js", from: "reliedOn >= RELIED && stale(n)", to: "reliedOn >= 0 && stale(n)", test: "test_foodweb.js" },
   { what: "the Atom puts a note two links away on the first shell", file: "src/scenes/atom.js", from: "dist.get(id) === k + 1", to: "dist.get(id) >= k + 1", test: "test_atom.js" },
   { what: "modules on a full Station ring stand in each other", file: "src/scenes/station.js", from: "Math.min(1.05 * m.size, 0.86 * 2 * RING * Math.sin(Math.PI / Math.max(n, 3)))", to: "1.05 * m.size", test: "test_station.js" },
@@ -260,6 +266,10 @@ const BREAKS = [
   { what: "no 3D graphics leaves a blank panel", file: "src/run.js", from: "return noGraphics(el, def, o); }", to: "throw e; }", test: "test_states.js" },
   { what: "an empty screen is run through the glow and comes out grey", file: "src/stage.js", from: "if (composer && scene.children.some(", to: "if (composer || scene.children.some(", test: "test_states.js" },
   { what: "a hub of the Slime mould is cut off as a stray", file: "src/scenes/slime.js", from: "keep: () => S.hubs.flatMap(", to: "unused: () => S.hubs.flatMap(", test: "test_states.js" },
+  { what: "light runs the same way down the past cone as up the future one", file: "src/scenes/cones.js", from: "(later ? share : 1 - share)", to: "share", test: "test_cones.js" },
+  { what: "a picked note's day has no pane", file: "src/scenes/cones.js", from: "if (!selected || flat) return;\n      flatMesh", to: "return;\n      flatMesh", test: "test_cones.js" },
+  { what: "zoomed in, lane names leave the pane with their lane's start", file: "src/scenes/cones.js", from: "frame() { step(); placeDates(); pinLanes(); },", to: "frame() { step(); placeDates(); },", test: "test_cones.js" },
+  { what: "flat lanes have no bands", file: "src/scenes/cones.js", from: "if (i % 2) return;", to: "return;", test: "test_cones.js" },
   { what: "Light cones has no scale of dates", file: "src/scenes/cones.js", from: "periods.forEach((p, i) => labels.push(", to: "[].forEach((p, i) => labels.push(", test: "test_cones.js" },
   { what: "the tests run one after another again", file: "tests/run.js", from: "length: Math.min(jobs, together.length)", to: "length: 1", test: "test_runner.js" },
   { what: "every town is drawn as the first plan", file: "src/townplans.js", from: "PLANS.find(p => p.id === id) || PLANS[0]", to: "PLANS[0]", test: "test_townplans.js" },
