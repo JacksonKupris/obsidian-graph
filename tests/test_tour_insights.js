@@ -17,7 +17,7 @@ const { fails, ok: check } = checks();
         await tab.ev("[...document.querySelectorAll('.vg-tour button')].find(b => /next/i.test(b.textContent))?.click()"); await sleep(400);
       }
       check(!!text, "the tour has an Insights step");
-      check(/what changed since the last analysis/i.test(text) === has, (has ? "with" : "without") + " a change list: " + text);
+      check(/what changed since you last looked/i.test(text) === has, (has ? "with" : "without") + " a change list: " + text);
     } catch (e) { fails.push(e.message); }
     await tab.close();
   }

@@ -518,7 +518,7 @@
     { sel: ".vg-viewsel", title: "Views", text: "Every way of looking at the vault, grouped by what they show: the whole vault, tasks, notes to fix, topics. Some draw a picture, some open a report beside it." },
     { sel: ".vg-searchbtn", title: "Search", text: "Find any note, topic or saved view. Press / or Ctrl K." },
     { sel: ".vg-toolhist", title: "Previous, Undo and Redo", text: "Go back to the note of your last decision, reverse the last change, or do it again. The same history as in Vault HQ." },
-    { sel: ".vg-toggle", title: "Insights", text: ((DATA.changes || {}).since ? "What changed since the last analysis, your" : "Your") + " topics and the gaps between them. Tap a count to see those notes." },
+    { sel: ".vg-toggle", title: "Insights", text: ((DATA.changes || {}).since || visit.before ? "What changed since you last looked, your" : "Your") + " topics and the gaps between them. Tap a count to see those notes." },
     { sel: ".vg-cv", ring: false, title: "Tap a note", text: "Its panel lists what could be fixed, each with a button that does it." },
   ];
   let tour = null, tourSeen = false;
