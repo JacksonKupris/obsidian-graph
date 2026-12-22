@@ -235,7 +235,7 @@ export function makeStage(el, t, { fog = [40, 120], light = "fixed", ambient = 0
       scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); if (o.isInstancedMesh) o.dispose(); });
       if (composer) composer.dispose();
       lights?.dispose();
-      renderer.dispose();
+      renderer.dispose(); renderer.forceContextLoss();   // freed now, not when the browser tidies up: only about 16 can be open
       renderer.domElement.remove();
     },
   };
