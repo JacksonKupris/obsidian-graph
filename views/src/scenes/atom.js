@@ -53,8 +53,14 @@ export function atomLayout(data, want, flat = false) {
       electrons.push({ id, shell: k, at: [v.x, v.y, v.z], r: 0.5 + 0.5 * Math.sqrt(Math.max(0, imp(own.get(id)))) });
     });
   });
-  // a place on each ring between two electrons, for the ring's label
-  const gaps = shells.map((s, k) => { const a = (0.5 / Math.max(1, s.ids.length)) * Math.PI * 2 + k * 0.7 + Math.PI; v.set(RADII[k] * Math.cos(a), RADII[k] * Math.sin(a), 0).applyEuler(new Euler(...leans(flat)[k])); return [v.x, v.y, v.z]; });
+  // the places beside each ring for its label, a full turn of them from opposite the first electron: just outside it, then further out
+  const TURN = 36, gaps = shells.map((s, k) => {
+    const e = new Euler(...leans(flat)[k]), from = Math.PI * (1 + 1 / Math.max(1, s.ids.length)) + k * 0.7;
+    return [0.3, 1.3, 2.3].flatMap(off => Array.from({ length: TURN }, (_, j) => {
+      const r = RADII[k] + off, a = from + (j / TURN) * Math.PI * 2;
+      v.set(r * Math.cos(a), r * Math.sin(a), 0).applyEuler(e); return [v.x, v.y, v.z];
+    }));
+  });
   const far = reach[reach.length - 1];
   return { centre, own, protons, neutrons, shells, electrons, gaps, nucleus, nucleusR: BALL * (1 + 0.92 * Math.cbrt(Math.max(shown, 1))), dist: id => (dist.has(id) ? dist.get(id) : null),
     within: reach.filter(id => dist.get(id) >= 1 && dist.get(id) <= SHELLS.length).length, linked: linked.length, unreached: linked.filter(id => !dist.has(id)), far: { id: far, d: dist.get(far) } };
@@ -98,9 +104,9 @@ export const atom = {
       model.add(tag(copies(ball(), shiny(), L.electrons, (e, i, m) => { m.makeScale(e.r, e.r, e.r).setPosition(...e.at); return colour(e.id); }), L.electrons.map(e => e.id)));
       stage.scene.add(model);
       const labels = [{ text: clip(name(L.centre), 34), at: flat ? [0, 0, -L.nucleusR] : [0, L.nucleusR, 0], strong: true, dy: -18, run: () => onOpen(L.centre), title: `Open ${name(L.centre)}` }];
-      L.shells.forEach((s, k) => { if (s.ids.length) labels.push({ text: `${AWAY[k]} (${s.ids.length < s.all ? `${s.ids.length} of ${s.all}` : s.all})`, at: L.gaps[k], color: theme.muted, dy: 14 }); });
-      for (const e of L.electrons.filter(e => e.shell === 0).slice(0, flat ? SHELLS[0] : 4)) labels.push({ note: e.id, text: clip(name(e.id), 22), at: e.at, dy: -16, run: () => pick(e.id), title: `Open ${name(e.id)}` });
-      frame.labels(labels); frame.stat(stat());
+      L.shells.forEach((s, k) => { if (s.ids.length) labels.push({ text: `${AWAY[k]} (${s.ids.length < s.all ? `${s.ids.length} of ${s.all}` : s.all})`, at: L.gaps[k][0], spots: L.gaps[k], from: [0, 0, 0], color: theme.muted }); });
+      for (const e of L.electrons.filter(e => e.shell === 0).slice(0, flat ? SHELLS[0] : 4)) labels.push({ note: e.id, text: clip(name(e.id), 32), at: e.at, dy: -16, run: () => pick(e.id), title: `Open ${name(e.id)}` });
+      frame.labels(labels, L.electrons); frame.stat(stat());
       const loose = L.unreached[0], out = [];
       out.push({ text: `${L.within} of ${plural(L.linked - 1, "other linked note")} are within three links of ${name(L.centre)}.${L.far.d > 3 ? ` The farthest, ${name(L.far.id)}, is ${L.far.d} links away.` : ""}`, ...(L.far.d > 3 ? { label: "Open farthest", run: () => pick(L.far.id) } : {}) });
       if (L.shells[0].all === 1) out.push({ text: `One link holds ${name(L.centre)} to the rest of the vault. A second link from a related note keeps it reachable if that one goes.`, label: "Open its neighbour", run: () => pick(L.shells[0].ids[0]) });

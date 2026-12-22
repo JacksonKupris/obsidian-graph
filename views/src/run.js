@@ -126,7 +126,7 @@ export function runScene(el, def, o) {
     keyAt,
     noteAt(x, y) { const k = keyAt(x, y); return k && k.kind === "note" ? k.id : null; },
     // where a point of the scene is on the page now (client coordinates), for a host that points at something
-    pageAt(at) { orbit.apply(); const p = project(stage, at), b = stage.canvas.getBoundingClientRect(); return p && { x: p.x + b.left, y: p.y + b.top }; },
+    pageAt(at) { orbit.apply(); const p = project(stage, at), b = stage.canvas.getBoundingClientRect(); return p && { x: p.x + b.left, y: p.y + b.top, px: p.px }; },
     // notes the host wants to stand out: Map or object of note id -> how many things are wrong (1 or more), with the legend text; null or empty clears
     mark(notes, text) { marks = notes instanceof Map ? notes : new Map(Object.entries(notes || {})); frame.mark(marks.size ? text || "needs attention" : null); invalidate(); },
     // notes to leave out of the picture (a list or Set of ids; null or empty: none), such as those a time-lapse hasn't come to: the rest
