@@ -139,7 +139,7 @@ export function runScene(el, def, o) {
     turn(next) { if (next) orbit.set(next, true); return { yaw: orbit.yaw, pitch: orbit.pitch, dist: orbit.dist, x: orbit.x, y: orbit.y, z: orbit.z }; },
     snapshot() { settle(); return stage.snapshot(); },
     // for the pass rules and the contact sheet: where the model sits on the canvas, and what one frame costs to draw
-    extent() { settle(); return stage.extent(); },
+    extent() { settle(); return stage.extent(scene.keep && scene.keep()); },
     cost() { settle(); return stage.cost(); },
     // tilt(true) shows it in 3D, tilt(false) lays it flat; returns how it is now (tilt() only asks)
     tilt(on) { if (on !== undefined && !!on !== orbit.tilted) { tiltTo(on); invalidate(); } return orbit.tilted; },

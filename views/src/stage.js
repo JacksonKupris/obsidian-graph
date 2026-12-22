@@ -162,13 +162,16 @@ export function makeStage(el, t, { fog = [40, 120], light = "fixed", ambient = 0
     framed(was, share) { from = share < 1 ? was : null; along = share; },
     // where the bulk of what is drawn sits on the canvas as the camera stands: { left, top, right, bottom, width, height }
     // in CSS pixels, cut to the canvas, strays left out as in fit(). null when nothing is in front of the camera.
-    extent() {
+    // keep: the points fit() was told to hold, so a rim the scene has promised to show counts as filled
+    extent(keep = []) {
       camera.updateMatrixWorld();
       const w = renderer.domElement.clientWidth, h = renderer.domElement.clientHeight, xs = [], ys = [];
-      for (const p of drawn()) { p.applyMatrix4(camera.matrixWorldInverse); if (-p.z <= camera.near) continue; p.applyMatrix4(camera.projectionMatrix); xs.push(((p.x + 1) / 2) * w); ys.push(((1 - p.y) / 2) * h); }
+      const kx = [], ky = [], place = (p, x, y) => { p.applyMatrix4(camera.matrixWorldInverse); if (-p.z <= camera.near) return; p.applyMatrix4(camera.projectionMatrix); x.push(((p.x + 1) / 2) * w); y.push(((1 - p.y) / 2) * h); };
+      for (const p of drawn()) place(p, xs, ys);
+      for (const p of keep) place(new Vector3(...p), kx, ky);
       if (!xs.length) return null;
-      const range = (v, end) => { v.sort((a, b) => a - b); return [v[Math.floor(v.length * low)], v[Math.min(v.length - 1, Math.floor(v.length * high))]].map(n => Math.max(0, Math.min(end, n))); };
-      const [left, right] = range(xs, w), [top, bottom] = range(ys, h);
+      const range = (v, held, end) => { v.sort((a, b) => a - b); return [Math.min(v[Math.floor(v.length * low)], ...held), Math.max(v[Math.min(v.length - 1, Math.floor(v.length * high))], ...held)].map(n => Math.max(0, Math.min(end, n))); };
+      const [left, right] = range(xs, kx, w), [top, bottom] = range(ys, ky, h);
       return { left, top, right, bottom, width: w, height: h };
     },
     // the camera stands back as far as fit() found, and the fog with it, or the scene would fade into it
