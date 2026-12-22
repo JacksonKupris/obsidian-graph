@@ -16,6 +16,7 @@ try {
   const ids = await ev(`${A}.ids()`), hubs = await ev(`${A}.hubs()`), links = await ev(`${A}.links()`);
   ok(ids.length >= 10 && hubs.length >= 2 && links >= ids.length - 1, `notes, hubs and links (${ids.length} notes, ${hubs.length} hubs, ${links} links)`);
   ok(hubs.length === 4 && hubs.every(h => / MOC\.md$/.test(h)), `the hubs are the sample vault's hub notes in the joined set (${hubs.map(h => h.split("/").pop())})`);
+  same("one slow frame does not use up the growth", await ev(`(async () => { const was = ${A}.step(), until = performance.now() + 1500; while (performance.now() < until); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); return ${A}.step() - was < 5; })()`), true);
   same("it starts growing", [await ev(`${A}.step()`) < await ev(`${A}.steps()`), await ev(`${A}.playing()`)], [true, true]);
 
   { const flash = []; for (let i = 0; i < 3; i++) { const p = await page.pixels(); flash.push(p.burnt / (p.w * p.h)); await wait(60); }
@@ -58,7 +59,7 @@ try {
 
   ok(await page.press("Back to tubes of equal width") && await ev(`${A}.step()`) === 0, "Start goes back to tubes of equal width");
   ok(await page.press("Let the mould grow") && await ev(`${A}.playing()`), "Play sets it growing");
-  await wait(700); await page.drawn();
+  for (let i = 0; i < 60 && !(await ev(`${A}.step()`) > 1); i++) await wait(250);
   ok(await ev(`${A}.step()`) > 1, `and the mould grows (step ${await ev(`${A}.step()`)})`);
   ok(await page.press("Hold the growth") && !(await ev(`${A}.playing()`)), "Hold stops it");
   const held = await ev(`${A}.widths()`); await wait(300); await page.drawn();

@@ -16,6 +16,7 @@ import { veins, flake, dish } from "../models/mould.js";
 import { tag } from "../veil.js";
 
 export const FRAMES_PER_SECOND = 8, CARRY = 0.1;
+const LONGEST = 100;   // ms of growth one drawn frame can show: a slow computer sees it grow slowly, not jump to the end
 export const thick = share => 0.045 + 0.33 * Math.sqrt(Math.min(1, share));   // a vein's radius for its share of the widest one
 const LIVE = "#f0b000", DRY = "#6d6344", OAT = "#e3cb97", AGAR = "#2a2822", NEW = "#5eead4";
 const YAW = 0.6;
@@ -179,7 +180,7 @@ export const slime = {
       update(next) { if ("declined" in next) { inputs = { ...inputs, declined: next.declined }; if (sim) { kept(); explain(); refresh(); } } if ("selected" in next) { selected = next.selected && at.has(next.selected) ? at.get(next.selected) : null; if (selected != null) link = shown = null; refresh(); } },
       frame() {
         if (shown != null && reach < 1) { const now = performance.now(); if (last != null) reach = Math.min(1, reach + (now - last) / 900); last = now; shape(); invalidate(); if (!playing || t >= T) return; }
-        if (playing && t < T) { const now = performance.now(); if (last != null) t = Math.min(T, t + ((now - last) / 1000) * FRAMES_PER_SECOND); last = now; if (t >= T) { playing = false; refresh(); } else { current = widths(); shape(); frame.stat(stat()); } invalidate(); } else last = null;
+        if (playing && t < T) { const now = performance.now(); if (last != null) t = Math.min(T, t + (Math.min(now - last, LONGEST) / 1000) * FRAMES_PER_SECOND); last = now; if (t >= T) { playing = false; refresh(); } else { current = widths(); shape(); frame.stat(stat()); } invalidate(); } else last = null;
       },
       tick(now) { for (const v of [tubes, feel, offers]) v.time.value = now; },
       stat,
