@@ -7,18 +7,6 @@
     const out = {}; Object.entries(acc).forEach(([c, a]) => { if (a.n >= (minSize || 1)) out[c] = [a.x / a.n, a.y / a.n, a.n]; });
     return out;
   }
-  function contourSegs(E, gw, gh, lv, x0, y0, cell) {   // marching squares: [x1, y1, x2, y2, ...] in world units
-    const seg = [];
-    for (let j = 0; j < gh - 1; j++) for (let i = 0; i < gw - 1; i++) {
-      const a = E[j * gw + i], b = E[j * gw + i + 1], c = E[(j + 1) * gw + i + 1], d = E[(j + 1) * gw + i];
-      const idx = (a > lv ? 8 : 0) | (b > lv ? 4 : 0) | (c > lv ? 2 : 0) | (d > lv ? 1 : 0);
-      if (idx === 0 || idx === 15) continue;
-      const T = [i + (lv - a) / (b - a), j], Rr = [i + 1, j + (lv - b) / (c - b)], B = [i + (lv - d) / (c - d), j + 1], Lf = [i, j + (lv - a) / (d - a)];
-      const pairs = { 1: [Lf, B], 2: [B, Rr], 3: [Lf, Rr], 4: [T, Rr], 5: [Lf, T, B, Rr], 6: [T, B], 7: [Lf, T], 8: [Lf, T], 9: [T, B], 10: [T, Rr, Lf, B], 11: [T, Rr], 12: [Lf, Rr], 13: [B, Rr], 14: [Lf, B] }[idx];
-      for (const p of pairs) seg.push(x0 + p[0] * cell, y0 + p[1] * cell);
-    }
-    return seg;
-  }
   function strokeSegs(seg) { ctx.beginPath(); for (let i = 0; i < seg.length; i += 4) { ctx.moveTo(seg[i], seg[i + 1]); ctx.lineTo(seg[i + 2], seg[i + 3]); } ctx.stroke(); }
   const worldTransform = (dpr, R) => { const o = scr(0, 0, R); ctx.setTransform(dpr * cam.k, 0, 0, dpr * cam.k, dpr * o.x, dpr * o.y); };
   // the box round some points, padded; no points (an empty vault) gives a small box round the origin, never Infinity
@@ -45,29 +33,16 @@
   // than usual over the last three weeks is a low (busy, L), quieter than usual a high (calm, H). A storm is a
   // sudden burst (last week well above usual). Isobars join equal pressure; fronts mark topics that come up together.
   function weatherLayout(geo) {
-    const T0 = timelineData(), cut = st.timeAt ? Math.max(4, T0.weeks.filter(w => w <= st.timeAt).length) : T0.weeks.length;   // time-lapse: weather as of that week
-    const T = { weeks: T0.weeks.slice(0, cut), clusters: Object.fromEntries(Object.entries(T0.clusters).map(([c, v]) => [c, v.slice(0, cut)])) }, cen = topicCentres(geo, 3), W0 = T.weeks.length;
-    const tops = Object.entries(cen).map(([c, [x, y, n]]) => {
-      const s = T.clusters[c] || [], last3 = s.slice(-3), base = s.slice(0, Math.max(1, W0 - 3));
-      const r = last3.reduce((a, b) => a + b, 0) / Math.max(1, last3.length), b = base.reduce((a, v) => a + v, 0) / Math.max(1, base.length);
-      const a = Math.max(-2, Math.min(2, Math.log2((r + 0.5) / (b + 0.5)))), lastW = s[s.length - 1] || 0;
-      return { c: +c, x, y, n, a, ratio: (r + 0.5) / (b + 0.5), recent: r, base: b, storm: lastW >= 4 && lastW >= 2.5 * (b + 0.5), sig: 90 + 14 * Math.sqrt(n) };
-    });
-    const [x0, y0, x1, y1] = bounds([...geo.values()], 220), CELL = Math.max(10, Math.sqrt((x1 - x0) * (y1 - y0) / 26000));
-    const gw = Math.ceil((x1 - x0) / CELL) + 1, gh = Math.ceil((y1 - y0) / CELL) + 1, E = new Float32Array(gw * gh);
-    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const x = x0 + i * CELL, y = y0 + j * CELL; let v = 0;
-      for (const t of tops) { const d2 = (x - t.x) ** 2 + (y - t.y) ** 2; v -= t.a * Math.exp(-d2 / (2 * t.sig * t.sig)); } E[j * gw + i] = v; }
-    let lo = Infinity, hi = -Infinity; for (const v of E) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
-    const iso = []; for (let lv = Math.ceil(lo / 0.12) * 0.12; lv < hi; lv += 0.12) if (Math.abs(lv) > 1e-6) iso.push({ lv, seg: contourSegs(E, gw, gh, lv, x0, y0, CELL) });
+    const T = timelineData(), cut = st.timeAt ? Math.max(4, T.weeks.filter(w => w <= st.timeAt).length) : T.weeks.length;   // time-lapse: weather as of that week
+    const tops = Object.entries(topicCentres(geo, 3)).map(([c, [x, y, n]]) => ({ c: +c, x, y, n, ...VGScience.topicWeather((T.clusters[c] || []).slice(0, cut), cut) }));
+    const map = VGScience.pressureMap(tops, bounds([...geo.values()], 220)), { E, gw, gh, lo, hi } = map;
     const off = document.createElement("canvas"); off.width = gw; off.height = gh;
     const oc = off.getContext("2d"), img = oc.createImageData(gw, gh);
     for (let k = 0; k < E.length; k++) { const v = Math.max(-1, Math.min(1, E[k] / Math.max(0.3, Math.max(-lo, hi))));
       const NIGHT = [11, 18, 32], c = v < 0 ? [226, 62, 72].map((x, i) => NIGHT[i] + (x - NIGHT[i]) * Math.pow(-v, 1.25) * 0.85) : [46, 118, 232].map((x, i) => NIGHT[i] + (x - NIGHT[i]) * Math.pow(v, 1.25) * 0.75);   // storms glow out of the dark
       img.data.set([c[0], c[1], c[2], 255], k * 4); }
     oc.putImageData(img, 0, 0);
-    const byC = Object.fromEntries(tops.map(t => [t.c, t]));
-    const fronts = (DATA.pairs || []).filter(([a, b, l, m]) => m >= 2 && byC[a] && byC[b]).sort((p, q) => q[3] - p[3]).slice(0, 7).map(([a, b, l, m]) => ({ a: byC[a], b: byC[b], m }));
-    return { pos: geo, tops, iso, img: off, x0, y0, w: gw * CELL, h: gh * CELL, fronts, E, gw, gh, CELL };
+    return { ...map, pos: geo, tops, img: off, fronts: VGScience.weatherFronts(tops, DATA.pairs) };
   }
   function drawWeather(now) {
     const { dpr, R, litSet, font, k } = mapFrame(), Wd = mapCache.weather;
@@ -94,7 +69,7 @@
     // cold (blue, triangles) when one is heating and one cooling, stationary (alternating) otherwise
     Wd.fronts.forEach(f => {
       const a = on3(f.a.x, f.a.y), b = on3(f.b.x, f.b.y); if (!a || !b) return; const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
-      const nx = -dy / L, ny = dx / L, half = Math.min(90, L * 0.35) * 1, kind = f.a.a > 0.2 && f.b.a > 0.2 ? "warm" : (f.a.a > 0.2) !== (f.b.a > 0.2) ? "cold" : "still";
+      const nx = -dy / L, ny = dx / L, half = Math.min(90, L * 0.35) * 1, kind = f.kind;
       const p0 = [mx - nx * half, my - ny * half], p1 = [mx + nx * half, my + ny * half], col = kind === "warm" ? "#dc2626" : kind === "cold" ? "#2563eb" : "#7c3aed";
       ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(...p0); ctx.lineTo(...p1); ctx.stroke();
       for (let t = 0.1; t < 0.95; t += 0.2) { const x = p0[0] + (p1[0] - p0[0]) * t, y = p0[1] + (p1[1] - p0[1]) * t, sgn = dx * 0 + 1, kd = kind === "still" ? (Math.round(t * 5) % 2 ? "warm" : "cold") : kind;

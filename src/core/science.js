@@ -152,6 +152,55 @@ const VGScienceMake = () => {
   const WIND_INFLOW = 25 * Math.PI / 180;
   const surfaceWind = (gx, gy, inflow = WIND_INFLOW) => { const c = Math.cos(inflow), s = Math.sin(inflow); return [c * gy - s * gx, -c * gx - s * gy]; };
 
+  // ---- topic weather: how far each topic is from its usual number of mentions, drawn as air pressure. series: mentions a week, weeks: how
+  // many weeks the notes cover. A topic mentioned more than usual over the last three weeks is a low (busy), less than usual a high (quiet);
+  // a is the doublings away from usual, held to two either way. A storm is a sudden burst: last week at least 4 mentions and 2.5 times usual.
+  function topicWeather(series, weeks) {
+    const mean = list => list.reduce((x, y) => x + y, 0) / Math.max(1, list.length), recent = mean(series.slice(-3)), base = mean(series.slice(0, Math.max(1, weeks - 3)));
+    const ratio = (recent + 0.5) / (base + 0.5), last = series[series.length - 1] || 0;
+    return { a: Math.max(-2, Math.min(2, Math.log2(ratio))), ratio, recent, base, storm: last >= 4 && last >= 2.5 * (base + 0.5) };
+  }
+  function contourSegs(E, gw, gh, lv, x0, y0, cell) {   // lines of equal height through a grid, by marching squares: [x1, y1, x2, y2, ...] in world units
+    const seg = [];
+    for (let j = 0; j < gh - 1; j++) for (let i = 0; i < gw - 1; i++) {
+      const a = E[j * gw + i], b = E[j * gw + i + 1], c = E[(j + 1) * gw + i + 1], d = E[(j + 1) * gw + i];
+      const idx = (a > lv ? 8 : 0) | (b > lv ? 4 : 0) | (c > lv ? 2 : 0) | (d > lv ? 1 : 0);
+      if (idx === 0 || idx === 15) continue;
+      const T = [i + (lv - a) / (b - a), j], Rr = [i + 1, j + (lv - b) / (c - b)], B = [i + (lv - d) / (c - d), j + 1], Lf = [i, j + (lv - a) / (d - a)];
+      const pairs = { 1: [Lf, B], 2: [B, Rr], 3: [Lf, Rr], 4: [T, Rr], 5: [Lf, T, B, Rr], 6: [T, B], 7: [Lf, T], 8: [Lf, T], 9: [T, B], 10: [T, Rr, Lf, B], 11: [T, Rr], 12: [Lf, Rr], 13: [B, Rr], 14: [Lf, B] }[idx];
+      for (const p of pairs) seg.push(x0 + p[0] * cell, y0 + p[1] * cell);
+    }
+    return seg;
+  }
+  // The pressure over a map: each topic { x, y, n, a } pushes it down (busy) or up (quiet) round itself, wider the more notes it has.
+  // box: [x0, y0, x1, y1]. iso: the lines joining equal pressure, every ISOBAR, each { lv, seg: [x1, y1, x2, y2, ...] }.
+  const ISOBAR = 0.12;
+  function pressureMap(topics, [x0, y0, x1, y1]) {
+    const CELL = Math.max(10, Math.sqrt((x1 - x0) * (y1 - y0) / 26000)), gw = Math.ceil((x1 - x0) / CELL) + 1, gh = Math.ceil((y1 - y0) / CELL) + 1, E = new Float32Array(gw * gh);
+    const wide = topics.map(t => 2 * (90 + 14 * Math.sqrt(t.n)) ** 2);
+    let lo = Infinity, hi = -Infinity;
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const x = x0 + i * CELL, y = y0 + j * CELL; let v = 0;
+      topics.forEach((t, k) => { v -= t.a * Math.exp(-((x - t.x) ** 2 + (y - t.y) ** 2) / wide[k]); }); E[j * gw + i] = v; lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    const iso = []; for (let k = Math.ceil(lo / ISOBAR); k * ISOBAR < hi; k++) if (k) iso.push({ lv: k * ISOBAR, seg: contourSegs(E, gw, gh, k * ISOBAR, x0, y0, CELL) });
+    return { E, gw, gh, CELL, x0, y0, w: gw * CELL, h: gh * CELL, lo, hi, iso };
+  }
+  // Fronts: topics that keep coming up in the same journals (pairs: [topic, topic, links, journals]), the seven that do most. Warm when
+  // both are heating up, cold when only one is, still when neither is.
+  function weatherFronts(topics, pairs) {
+    const by = new Map(topics.map(t => [t.c, t])), hot = t => t.a > 0.2;
+    return (pairs || []).filter(([a, b, , m]) => m >= 2 && by.has(a) && by.has(b)).sort((p, q) => q[3] - p[3]).slice(0, 7)
+      .map(([a, b, , m]) => { const A = by.get(a), B = by.get(b); return { a: A, b: B, m, kind: hot(A) && hot(B) ? "warm" : hot(A) !== hot(B) ? "cold" : "still" }; });
+  }
+  // the Weather as the graphs library takes it (its WEATHER_SHAPE). map: pressureMap's result, notes: [{ id, x, y }], name: topic -> its name.
+  // The wind is worked out here, on a grid of about 40 squares, so the library only has to draw it.
+  function weatherForViews(map, topics, fronts, notes, name) {
+    const r3 = v => Math.round(v * 1e3) / 1e3, r1 = v => Math.round(v * 10) / 10, { E, gw, gh, CELL } = map, step = Math.max(1, Math.round(Math.max(gw, gh) / 40)), w = Math.floor((gw - 1) / step) + 1, h = Math.floor((gh - 1) / step) + 1, uv = [];
+    const at = (i, j) => E[Math.max(0, Math.min(gh - 1, j)) * gw + Math.max(0, Math.min(gw - 1, i))];
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const I = i * step, J = j * step, [u, v] = surfaceWind(at(I + 1, J) - at(I - 1, J), at(I, J + 1) - at(I, J - 1)); uv.push(r3(u * 9), r3(v * 9)); }
+    return { topics: topics.map(t => ({ c: t.c, name: name(t.c), x: r1(t.x), y: r1(t.y), a: r3(t.a), ratio: r3(t.ratio), storm: t.storm })), fronts: fronts.map(f => ({ a: f.a.c, b: f.b.c, m: f.m, kind: f.kind })),
+      field: { at: Array.from(E, r3), w: gw, h: gh, cell: CELL, x0: map.x0, y0: map.y0 }, iso: map.iso.map(c => ({ lv: r3(c.lv), seg: c.seg.map(r1) })), wind: { w, h, cell: CELL * step, uv }, notes: notes.map(n => ({ id: n.id, c: n.c, x: r1(n.x), y: r1(n.y) })) };
+  }
+
   // ---- queues: Little's law (1961), L = lambda W. Over any stretch of time, the average number of things in a system equals the rate they
   // arrive times the average time each spends there, whatever the arrivals and whatever the order. rows: { born, done } with dates, done
   // null while open. The window is the last `days` days; time inside the window is what counts, so it balances exactly by construction.
@@ -451,6 +500,6 @@ const VGScienceMake = () => {
   // the Food web as the graphs library takes it (inputs.web): each note's trophic level, which way each written link points
   // (edges are [from, to] indexes into ids: from links to to), and the web's overall figures. dg: directedGraph(ids, pairs).
   const webForViews = dg => { const t = trophic(dg.adj); return { ids: dg.ids, level: Array.from(t.level, r4), edges: dg.edges.map(([a, b]) => [a, b]), stats: { mean: r4(t.meanLevel), maxLevel: r4(t.maxLevel), incoherence: r4(t.incoherence), connectance: r4(t.connectance), links: t.links } }; };
-  return { contactMap, balance, contactDistances, symEigen, topEigen, classicalMDS, stress, stressGrade, foldForViews, webForViews, insulation, contactLoops, genomeFold, GUIDE_WHERE, GUIDE_DEFAULT, guideOfPreset, guideMismatches, guideLines, guideScan, guideExcerpt, guideSurvey, guideCuts, guideApply, guideReport, areaBalance, serviceLevel, hill, chao1, locationQuotient, twoWayPairs, incoherenceWithout, debtRanks, vitals, vitalsSample, graphKey, flow, reliance, trophic, surfaceWind, WIND_INFLOW, directedGraph, rng, graphOf, kaplanMeier, survivalAt, conditional, taskLives, concentration, LIF, lifNetwork, BRAIN, lobeOf, gyri, cortexAt, CEREBELLUM, STEM, LOBE_SHARE, assignLobes, lobeSpots };
+  return { contactMap, balance, contactDistances, symEigen, topEigen, classicalMDS, stress, stressGrade, foldForViews, webForViews, insulation, contactLoops, genomeFold, GUIDE_WHERE, GUIDE_DEFAULT, guideOfPreset, guideMismatches, guideLines, guideScan, guideExcerpt, guideSurvey, guideCuts, guideApply, guideReport, areaBalance, serviceLevel, hill, chao1, locationQuotient, twoWayPairs, incoherenceWithout, debtRanks, vitals, vitalsSample, graphKey, flow, reliance, trophic, surfaceWind, WIND_INFLOW, topicWeather, contourSegs, ISOBAR, pressureMap, weatherFronts, weatherForViews, directedGraph, rng, graphOf, kaplanMeier, survivalAt, conditional, taskLives, concentration, LIF, lifNetwork, BRAIN, lobeOf, gyri, cortexAt, CEREBELLUM, STEM, LOBE_SHARE, assignLobes, lobeSpots };
 };
 const VGScience = VGScienceMake();
