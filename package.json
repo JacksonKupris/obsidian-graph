@@ -1,6 +1,6 @@
 {
   "name": "vault-graph",
-  "version": "0.6.403",
+  "version": "0.6.404",
   "private": true,
   "description": "Obsidian plugin that maps a vault: topic clusters, bridge notes, gaps, views and lenses.",
   "scripts": {
