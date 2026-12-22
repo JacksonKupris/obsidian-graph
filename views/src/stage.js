@@ -5,7 +5,7 @@
 //          as a model held in the hand is lit)
 //   glow   { strength, radius, threshold } turns on the cinematic look: a bloom, so bright parts shine, with smoothed edges
 //          and colours drawn as themselves (only what is brighter than the screen can show is eased down)
-import { WebGLRenderer, Scene, PerspectiveCamera, AmbientLight, DirectionalLight, Color, Fog, Box3, Matrix4, Vector3, Mesh, SphereGeometry, MeshBasicMaterial, BackSide, Float32BufferAttribute, Points, BufferGeometry, PointsMaterial, CustomToneMapping, ShaderChunk, WebGLRenderTarget, HalfFloatType, Vector2 } from "three";
+import { WebGLRenderer, Scene, PerspectiveCamera, AmbientLight, DirectionalLight, Color, Fog, Box3, Matrix4, Vector3, Mesh, SphereGeometry, MeshBasicMaterial, BackSide, Float32BufferAttribute, Points, BufferGeometry, PointsMaterial, CustomToneMapping, ShaderChunk, WebGLRenderTarget, HalfFloatType, Vector2, CustomBlending } from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
@@ -28,7 +28,7 @@ ShaderChunk.tonemapping_pars_fragment = ShaderChunk.tonemapping_pars_fragment.re
     color *= shown / peak;
     return mix( color, vec3( shown ), 1.0 - 1.0 / ( 0.15 * max( peak - 1.0, 0.0 ) + 1.0 ) );
   }`);
-export function makeStage(el, t, { fog = [40, 120], light = "fixed", ambient = 0.6, glow = null, whole = false, quality = null, lit = false, sun: sunlight = 2.2, around = 1, watch: watching = quality == null, clock = () => performance.now() } = {}) {
+export function makeStage(el, t, { fog = [40, 120], light = "fixed", ambient = 0.6, glow = null, whole = false, quality = null, lit = false, sun: sunlight = 2.2, toSun = [20, 30, 25], around = 1, watch: watching = quality == null, clock = () => performance.now() } = {}) {
   let level = quality || qualityOf({ gpu: gpuName(), phone: !!globalThis.matchMedia?.("(pointer: coarse)").matches }), afford = LEVELS[level], times = [];
   let watch = watching;
   const renderer = new WebGLRenderer({ antialias: afford.samples > 0 });
@@ -42,7 +42,7 @@ export function makeStage(el, t, { fog = [40, 120], light = "fixed", ambient = 0
   scene.add(new AmbientLight(0xffffff, lit ? ambient * 0.35 : ambient));   // lit: the surroundings fill the shade
   const sun = new DirectionalLight(0xffffff, sunlight);
   if (light === "camera") { sun.position.set(-0.5, 0.9, 0.45); camera.add(sun); camera.add(sun.target); sun.target.position.set(0, 0, -1); scene.add(camera); }
-  else { sun.position.set(20, 30, 25); scene.add(sun); }
+  else { sun.position.set(...toSun); scene.add(sun); }
   const lights = lit ? litUp({ renderer, scene, sun, size: afford.shadows, around }) : null;
   function resize() {
     const w = el.clientWidth || 300, h = el.clientHeight || 300;
@@ -190,9 +190,9 @@ export function makeStage(el, t, { fog = [40, 120], light = "fixed", ambient = 0
       camera.updateMatrixWorld();   // so a pick or a label placed before the next frame uses this view
     },
     // a sky around the viewer: `haze` at the horizon and below (the fog takes it, so the ground fades into the sky), rising to
-    // `top` overhead; stars, when asked for, are that many points in the upper sky, or all round for a view in open space.
+    // `top` overhead; stars, when asked for, are that many points in the upper sky, or all round for a view in open space; far: things too far off to come nearer (a planet, the sun), placed from the viewer.
     // It travels with the camera.
-    sky({ top, haze, stars = 0, starColor = "#ffffff", allRound = false }) {
+    sky({ top, haze, stars = 0, starColor = "#ffffff", allRound = false, far = [] }) {
       if (dome) { scene.remove(dome); dome.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } }); }
       const R = 300, geo = new SphereGeometry(R, 24, 16), p = geo.getAttribute("position"), col = [], a = new Color(haze), b = new Color(top), c = new Color();
       for (let i = 0; i < p.count; i++) { const u = Math.max(0, Math.min(1, p.getY(i) / R / 0.5)); c.copy(a).lerp(b, u * u * (3 - 2 * u)); col.push(c.r, c.g, c.b); }
@@ -202,9 +202,10 @@ export function makeStage(el, t, { fog = [40, 120], light = "fixed", ambient = 0
       if (stars > 0) {
         const pts = [];
         for (let i = 0; i < stars; i++) { const yaw = ((i * 2654435761) % 6283) / 1000, share = ((i * 40503) % 1000) / 1000, up = allRound ? share * 1.94 - 0.97 : 0.12 + share * 0.85, flat = Math.sqrt(1 - up * up); pts.push(Math.cos(yaw) * flat * R * 0.98, up * R * 0.98, Math.sin(yaw) * flat * R * 0.98); }
-        const s = new Points(new BufferGeometry().setAttribute("position", new Float32BufferAttribute(pts, 3)), new PointsMaterial({ color: starColor, size: 1.6, sizeAttenuation: false, fog: false, depthTest: false, depthWrite: false, transparent: true, opacity: 0.8 }));
+        const s = new Points(new BufferGeometry().setAttribute("position", new Float32BufferAttribute(pts, 3)), new PointsMaterial({ color: starColor, size: 1.6, sizeAttenuation: false, fog: false, depthTest: false, depthWrite: false, blending: CustomBlending, opacity: 0.8 }));   // not `transparent`: those are drawn last, so the stars would shine through the model
         s.renderOrder = -9; s.frustumCulled = false; s.userData.backdrop = true; dome.add(s);
       }
+      for (const o of far) { o.frustumCulled = false; o.userData.backdrop = true; dome.add(o); }
       scene.add(dome); dome.position.copy(camera.position);
       renderer.setClearColor(a); if (fog) scene.fog.color.copy(a);
     },

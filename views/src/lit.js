@@ -5,6 +5,8 @@ import { MeshStandardMaterial, MeshBasicMaterial, Scene, Mesh, SphereGeometry, B
 export const KINDS = {
   matte: color => new MeshStandardMaterial({ color, roughness: 0.85, metalness: 0 }),
   metal: color => new MeshStandardMaterial({ color, roughness: 0.28, metalness: 0.9 }),
+  hull: color => new MeshStandardMaterial({ color, roughness: 0.48, metalness: 0.35 }),   // painted metal: keeps its colour, catches the lamps
+  cell: color => new MeshStandardMaterial({ color, roughness: 0.42, metalness: 0.3 }),   // a solar cell: dark, with a sheen
   glass: color => new MeshStandardMaterial({ color, roughness: 0.06, metalness: 0.3, transparent: true, opacity: 0.55 }),
   light: color => new MeshBasicMaterial({ color }),
 };
