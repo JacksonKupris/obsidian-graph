@@ -124,10 +124,10 @@
 /* ---------- canvas chrome ---------- */
 .vg-toolbar { position: absolute; top: 10px; left: 10px; right: 10px; z-index: 3; display: flex; align-items: center; gap: var(--ds-space-3); pointer-events: none; container: vgtb / inline-size; }
 .vg-toolbar > * { pointer-events: auto; }
-.vg-toolbar > .vg-ibtn, .vg-seg, .vg-searchbtn, .vg-menuwrap > .vg-ibtn {
+.vg-toolbar > .vg-ibtn, .vg-seg, .vg-searchbtn {
   background: color-mix(in srgb, var(--vg-raised) 88%, transparent); border: 1px solid var(--vg-line); box-shadow: var(--vg-shadow-sm);
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-.vg-toolbar > .vg-ibtn, .vg-menuwrap > .vg-ibtn { height: 32px; }
+.vg-toolbar > .vg-ibtn { height: 32px; }
 /* the tools say what they are when the pane has room; narrower, the icon and its tooltip */
 .vg-tlabel { display: none; }
 /* by the toolbar's own width (the inspector or a lens narrows it), so the labels never squeeze the Views button */
@@ -141,14 +141,6 @@
 .vg-seg .vg-ibtn { height: 28px; }
 .vg-segbtn { border: 0; background: none; padding: 0 var(--ds-space-4); height: 28px; border-radius: var(--ds-r-xs); cursor: pointer; font-weight: 600; font-size: var(--vg-fs-sm); color: var(--vg-muted); }
 .vg-segbtn[aria-pressed="true"] { background: var(--ds-accent-soft); color: var(--vg-accent-text); }
-.vg-menuwrap { position: relative; }
-.vg-presetname { font-size: var(--vg-fs-sm); font-weight: 550; color: var(--vg-fg); }
-.vg-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 6; width: 270px; padding: var(--ds-space-2); background: var(--vg-raised);
-  border: 1px solid var(--vg-line); border-radius: var(--vg-r); box-shadow: var(--vg-shadow); }
-.vg-mitem { display: flex; flex-direction: column; width: 100%; text-align: left; padding: var(--ds-space-4) var(--ds-space-4); border: 0; background: none; border-radius: var(--vg-r-sm); cursor: pointer; }
-.vg-mitem span { font-size: var(--vg-fs-xs); }
-.vg-mitem:hover, .vg-mitem:focus-visible { background: var(--vg-hover); outline: none; }
-.vg-mitem[aria-checked="true"] b::after { content: " ✓"; color: var(--vg-accent-text); }
 
 .vg-focusbar { position: absolute; top: var(--vg-under-bar); left: 50%; transform: translateX(-50%); z-index: 3; display: flex; gap: var(--ds-space-4); align-items: center;
   max-width: calc(100% - 20px); padding: var(--ds-space-3) var(--ds-space-4) var(--ds-space-3) var(--ds-space-5); background: var(--vg-raised); border: 1px solid var(--vg-line);
@@ -256,7 +248,7 @@
   .vg-side-open .vg-side { transform: none; }
   .vg-inspector { position: absolute; z-index: 7; left: 0; right: 0; bottom: 0; width: auto; max-height: 55%; border-left: 0;
     border-top: 1px solid var(--vg-line); border-radius: var(--ds-r-lg) var(--ds-r-lg) 0 0; box-shadow: var(--vg-shadow); animation-name: vg-sheet-in; }
-  .vg-searchbtn { min-width: 0; } .vg-searchbtn span, .vg-searchbtn kbd, .vg-presetname { display: none; }
+  .vg-searchbtn { min-width: 0; } .vg-searchbtn span, .vg-searchbtn kbd { display: none; }
   .vg-legend { max-width: calc(100% - 20px); bottom: 42px; } .vg-status { max-width: calc(100% - 20px); }
   .has-inspector .vg-legend, .has-inspector .vg-status, .vg-root.has-inspector .vg-today { display: none; }   /* a note fills half the screen: the rest is the graph */
 }
@@ -311,9 +303,9 @@
 .vg-root .vg-tab[aria-selected="true"] { color: var(--vg-fg); border-bottom-color: var(--vg-accent); }
 .vg-root .vg-ibtn { min-width: 30px; height: 30px; padding: 0 var(--ds-space-4); justify-content: center; color: var(--vg-muted); background: transparent; }
 .vg-root .vg-ibtn:hover { background: var(--vg-hover); color: var(--vg-fg); }
-.vg-root .vg-toolbar > .vg-ibtn, .vg-root .vg-menuwrap > .vg-ibtn, .vg-root .vg-searchbtn {
+.vg-root .vg-toolbar > .vg-ibtn, .vg-root .vg-searchbtn {
   height: 32px; background: color-mix(in srgb, var(--vg-raised) 88%, transparent); border: 1px solid var(--vg-line); box-shadow: var(--vg-shadow-sm); }
-.vg-root .vg-toolbar > .vg-ibtn:hover, .vg-root .vg-menuwrap > .vg-ibtn:hover, .vg-root .vg-searchbtn:hover { background: var(--vg-raised); color: var(--vg-fg); }
+.vg-root .vg-toolbar > .vg-ibtn:hover, .vg-root .vg-searchbtn:hover { background: var(--vg-raised); color: var(--vg-fg); }
 .vg-root .vg-searchbtn { padding: 0 var(--ds-space-4) 0 var(--ds-space-4); gap: var(--ds-space-4); color: var(--vg-muted); }
 .vg-root .vg-seg .vg-ibtn { height: 28px; }
 .vg-root .vg-segbtn { padding: 0 var(--ds-space-4); height: 28px; border-radius: var(--ds-r-xs); justify-content: center; font-weight: 600; font-size: var(--vg-fs-sm); color: var(--vg-muted); }
@@ -327,8 +319,6 @@
 .vg-root .vg-btn-primary:hover { background: color-mix(in srgb, var(--vg-accent) 88%, var(--vg-fg)); }
 .vg-root .vg-btn-ghost, .vg-root .vg-btn-ghost:hover { background: transparent; border-color: transparent; color: var(--vg-muted); }
 .vg-root .vg-btn-ghost:hover { color: var(--vg-fg); }
-.vg-root .vg-mitem { padding: var(--ds-space-4) var(--ds-space-4); flex-direction: column; align-items: flex-start; background: transparent; }
-.vg-root .vg-mitem:hover, .vg-root .vg-mitem:focus-visible { background: var(--vg-hover); }
 .vg-root .vg-chip.is-btn { padding: 1px var(--ds-space-4); min-height: 24px; border: 1px solid color-mix(in srgb, var(--c) 45%, transparent); background: color-mix(in srgb, var(--c) 12%, transparent);
   color: color-mix(in srgb, var(--c) 45%, var(--vg-fg)); border-radius: var(--ds-r-pill); font-size: var(--vg-fs-xs); font-weight: 600; }
 .vg-root .vg-chip.is-btn:hover { background: color-mix(in srgb, var(--c) 22%, transparent); }
@@ -357,7 +347,6 @@
 .vg-dot.is-ghost { background: transparent !important; box-shadow: inset 0 0 0 1.5px var(--vg-muted); }
 .vg-lg-diamond { width: 8px; height: 8px; background: var(--vg-person); transform: rotate(45deg); }
 .vg-lg-ghost { width: 9px; height: 9px; border-radius: 50%; border: 1.5px dashed var(--vg-muted); }
-.vg-pad { padding: var(--ds-space-1) var(--ds-space-4); }
 .vg-wrap { flex-wrap: wrap; }
 .vg-gaprow { display: flex; align-items: flex-start; gap: var(--ds-space-1); }
 .vg-gaprow .vg-gap { flex: 1; }
@@ -378,12 +367,11 @@
 .vg-inspector.is-resizing { transition: none; user-select: none; }
 
 /* ---------- compact (local-graph side pane) ---------- */
-.is-compact .vg-side, .is-compact .vg-searchbtn, .is-compact .vg-presetbtn, .is-compact .vg-lassobtn, .is-compact .vg-toggle,
+.is-compact .vg-side, .is-compact .vg-searchbtn, .is-compact .vg-lassobtn, .is-compact .vg-toggle,
 .is-compact .vg-legend, .is-compact .vg-status, .is-compact .vg-inspector, .is-compact .vg-focusbar, .is-compact .vg-vision { display: none !important; }
 .is-compact .vg-app { grid-template-columns: minmax(0, 1fr) !important; }
 .is-compact .vg-compact-only { display: inline-flex; }
 .is-compact .vg-toolbar { top: 6px; left: 6px; right: 6px; }
-.is-compact .vg-seglabel { display: none; }
 
 /* ---------- neural view: HUD over a dark field ---------- */
 .vg-hud, .vg-vision { display: none; }
@@ -420,10 +408,9 @@
 .vg-root .vg-visbtn:hover { background: color-mix(in srgb, var(--vg-hud) 15%, transparent); }
 .vg-root .vg-visbtn[aria-pressed="true"] { background: var(--vg-hud); color: var(--vg-hud-night); }
 /* glass chrome in neural mode */
-.vg-root.is-neural .vg-toolbar > .vg-ibtn, .is-neural .vg-seg, .vg-root.is-neural .vg-searchbtn, .vg-root.is-neural .vg-menuwrap > .vg-ibtn, .is-neural .vg-status, .is-neural .vg-focusbar {
+.vg-root.is-neural .vg-toolbar > .vg-ibtn, .is-neural .vg-seg, .vg-root.is-neural .vg-searchbtn, .is-neural .vg-status, .is-neural .vg-focusbar {
   background: rgba(4, 14, 32, .62); border-color: color-mix(in srgb, var(--vg-hud) 32%, transparent); color: var(--vg-hud-text);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, .3), 0 0 18px color-mix(in srgb, var(--vg-hud) 14%, transparent); }
-.is-neural .vg-presetname { color: var(--vg-hud-text); }
 .is-neural .vg-status { font-family: var(--vg-mono); letter-spacing: .05em; top: auto; bottom: 48px; }
 .is-neural .vg-legend { display: none; }
 .vg-root.is-neural .vg-segbtn { color: #9cc9ee; }
@@ -435,7 +422,7 @@
 
 /* ---------- touch + phones ---------- */
 .is-mobile .vg-toolbar { top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); }
-.vg-root.is-mobile .vg-toolbar > .vg-ibtn, .vg-root.is-mobile .vg-menuwrap > .vg-ibtn, .vg-root.is-mobile .vg-searchbtn { height: 40px; min-width: 40px; }
+.vg-root.is-mobile .vg-toolbar > .vg-ibtn, .vg-root.is-mobile .vg-searchbtn { height: 40px; min-width: 40px; }
 .vg-root.is-mobile .vg-seg .vg-ibtn, .vg-root.is-mobile .vg-segbtn { height: 36px; min-width: 36px; }
 .vg-root.is-mobile .vg-item { padding: var(--ds-space-4) var(--ds-space-4); }
 .vg-root.is-mobile .vg-btn { padding: var(--ds-space-4) var(--ds-space-5); }
@@ -458,7 +445,7 @@
 /* the library scenes draw tappable labels 24 px tall: the tap area grows to 40 px, the look stays */
 .vg-root.is-mobile .vgv-labels button { position: relative; }
 .vg-root.is-mobile .vgv-labels button::after { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: 40px; transform: translateY(-50%); }
-.vg-root.is-mobile :is(.vg-btn, .vg-btn-sm, .vg-mx-cell, .vg-mx-name, .vg-tl-label, .vg-rv-chip, .vg-sandel, .vg-autobtn, .vg-dockbtn, .vg-visbtn, .vg-chip) { min-height: var(--vg-tap); }
+.vg-root.is-mobile :is(.vg-btn, .vg-btn-sm, .vg-mx-cell, .vg-mx-name, .vg-tl-label, .vg-rv-chip, .vg-autobtn, .vg-dockbtn, .vg-visbtn, .vg-chip) { min-height: var(--vg-tap); }
 .vg-root.is-mobile :is(.vg-ibtn, .vg-tab, .vg-searchbtn) { min-width: var(--vg-tap); min-height: var(--vg-tap); }
 .vg-root.is-mobile :is(.vg-viewhelp, .vg-visbtn, .vg-side .vg-input, .vg-mx-cell) { min-width: var(--vg-tap); min-height: var(--vg-tap); }
 .vg-root.is-mobile .vg-linkbtn { display: inline-flex; align-items: center; min-height: var(--vg-tap); }   /* a link-style button in a sentence */
@@ -479,7 +466,6 @@
   .vg-sheet-handle::after { content: ""; position: absolute; left: 50%; top: 10px; width: 38px; height: 4px; margin-left: calc(-1 * var(--ds-space-6)); border-radius: var(--ds-r-2xs); background: var(--vg-line); }
   .vg-inspector { padding-bottom: max(var(--ds-space-7), env(safe-area-inset-bottom)); transition: height var(--ds-base) var(--ds-ease); }
   .vg-side { padding-bottom: env(safe-area-inset-bottom); }
-  .vg-seglabel { display: none; }
   .vg-root .vg-segbtn { padding: 0 var(--ds-space-4); }
   .is-neural .vg-hud-title { display: none; }
   .is-neural .vg-hud-tele { bottom: 52px; left: 12px; max-width: calc(100% - 24px); }
@@ -491,10 +477,9 @@
 /* a phone's width: the Next pill keeps its dot and count and drops its word, so seven buttons fit one row without lying over each other */
 @container vg (max-width: 400px) {
   .vg-nextbtn small { display: none; }
-  .vg-toolbar > .vg-menuwrap { flex: none; }
 }
 @container vg (max-width: 460px) {
-  .vg-presetbtn, .vg-zoomin, .vg-zoomout { display: none !important; }
+  .vg-zoomin, .vg-zoomout { display: none !important; }
   .vg-toolbar { gap: var(--ds-space-2); }
   .vg-root .vg-inspector .ds-card { padding: var(--ds-space-2) var(--ds-space-3); } .vg-inspector .ds-card b { font-size: var(--vg-fs); }   /* compact: what the note needs stays near the top */
   .vg-fb-depth > .vg-muted { display: none; }
@@ -612,8 +597,6 @@
 .vg-ft-row { display: flex; gap: var(--ds-space-4); align-items: flex-start; padding: var(--ds-space-3) var(--ds-space-2); border-bottom: 1px solid color-mix(in srgb, var(--vg-line) 50%, transparent); font-size: var(--vg-fs-sm); }
 .vg-ft-dot { flex: none; width: 8px; height: 8px; border-radius: var(--ds-r-pill); margin-top: var(--ds-space-3); }
 .vg-ft-main { display: flex; flex-direction: column; gap: var(--ds-space-1); min-width: 0; }
-.vg-ft-more { margin: var(--ds-space-4) 0; }
-.vg-ft-more > summary { cursor: pointer; font-size: var(--vg-fs-sm); font-weight: 600; padding: var(--ds-space-2) 0; }
 /* duplicates */
 .vg-dp { border: 1px solid var(--vg-line); border-radius: var(--vg-r-sm); padding: var(--ds-space-4); margin: var(--ds-space-4) 0; }
 .vg-dp-why { font-size: var(--vg-fs-xs); color: var(--vg-muted); margin-bottom: var(--ds-space-2); }
@@ -630,14 +613,10 @@
 .vg-cd-files span { font-family: var(--vg-mono); font-size: var(--ds-fs-xs); padding: 1px var(--ds-space-3); border-radius: var(--ds-r-pill); background: var(--vg-hover); }
 @container vg (max-width: 760px) {
   .vg-lens { left: 6px; right: 6px; }
-  .vg-lensbtn .vg-presetname { display: none; }
   .vg-tl-row { grid-template-columns: 42% 1fr; }
 }
 
-/* review card, saved views */
-.vg-rv { margin: var(--ds-space-2) 0; display: flex; flex-direction: column; gap: var(--ds-space-1); padding: var(--ds-space-1) var(--ds-space-3) var(--ds-space-2); }
-.vg-rv-title { font-size: var(--vg-fs); line-height: 1.35; overflow-wrap: anywhere; }
-.vg-td-main .vg-rv-title, .vg-td-main .vg-item-sub { display: block; }   /* the reason under its title, not run into it */
+/* saved views */
 .vg-root .vg-nextbtn { display: inline-flex; align-items: center; gap: var(--ds-space-3); flex: 0 1 auto; min-width: 0; max-width: 300px; height: 30px; padding: 0 var(--ds-space-4); border: 1px solid color-mix(in srgb, var(--vg-accent) 40%, var(--vg-line)); border-radius: var(--ds-r-pill); background: var(--ds-accent-soft); font-size: var(--vg-fs-sm); white-space: nowrap; overflow: hidden; cursor: pointer; box-shadow: none; }
 .vg-root .vg-nextbtn:hover { border-color: var(--vg-accent); background: var(--ds-accent-soft); }
 .vg-nextbtn small { color: var(--vg-accent-text); font-size: var(--ds-fs-xs); font-weight: var(--ds-w-bold); } .vg-nextbtn b { font-weight: var(--ds-w-medium); overflow: hidden; text-overflow: ellipsis; }
@@ -647,7 +626,6 @@
 .vg-toolhist .vg-historybtns { display: inline-flex; gap: 0; } .vg-toolhist .vg-historybtn:disabled { opacity: 0.4; }
 @container vg (max-width: 760px) { .vg-toolhist { display: none; } } .is-mobile .vg-toolhist { display: none; }
 .vg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* for screen readers: Obsidian shows any aria-label as a hover tooltip */
-.vg-rv .vg-ins-actions { margin: var(--ds-space-4) 0 var(--ds-space-1); }
 .vg-savedrow { display: flex; align-items: flex-start; gap: var(--ds-space-1); }
 .vg-savedform { display: flex; gap: var(--ds-space-3); }
 .vg-savedform .vg-input { flex: 1; min-width: 0; }
@@ -671,16 +649,15 @@
 .vg-root .vg-autobtn { padding: var(--ds-space-3) var(--ds-space-4); font: 600 var(--ds-fs-2xs)/1.2 var(--vg-mono); color: rgba(207, 233, 255, .55); border-radius: var(--ds-r-md); white-space: nowrap; display: inline-flex; }
 .vg-root .vg-autobtn[aria-pressed="true"] { color: var(--vg-hud-text); background: rgba(125, 211, 252, .14); }
 .is-placing .vg-cv { cursor: crosshair !important; }
-.vg-root.is-cosmos .vg-toolbar > .vg-ibtn, .is-cosmos .vg-seg, .vg-root.is-cosmos .vg-searchbtn, .vg-root.is-cosmos .vg-menuwrap > .vg-ibtn, .is-cosmos .vg-status {
+.vg-root.is-cosmos .vg-toolbar > .vg-ibtn, .is-cosmos .vg-seg, .vg-root.is-cosmos .vg-searchbtn, .is-cosmos .vg-status {
   background: rgba(6, 12, 30, .65); border-color: var(--vg-hud-line); color: var(--vg-hud-text); }
-.is-cosmos .vg-presetname { color: var(--vg-hud-text); }
 .vg-root.is-cosmos .vg-segbtn { color: var(--vg-hud-text); }
 .vg-root.is-cosmos .vg-segbtn[aria-pressed="true"] { background: var(--vg-hud-gold); color: var(--vg-hud-gold-ink); }
 @container vg (max-width: 760px) {
   .vg-root .vg-dockbtn { min-width: 44px; padding: var(--ds-space-2) var(--ds-space-3); }
   .is-cosmos.has-inspector .vg-dock { display: none; }
 }
-.is-compact .vg-lensbtn, .is-compact [data-view="cosmos"], .is-compact .vg-dock, .is-compact .vg-lens { display: none !important; }
+.is-compact [data-view="cosmos"], .is-compact .vg-dock, .is-compact .vg-lens { display: none !important; }
 
 
 /* phones: compact dock, collapsed missions above it */
@@ -725,8 +702,6 @@
 .vg-lib.is-lapse :is(.vgv-controls, .vgv-line) { visibility: hidden; }   /* the bar lies over them; they keep their room, so the picture stays put */
 .vg-timebar input { flex: 1; accent-color: var(--vg-hud-gold); }
 .vg-root .vg-time-play { color: var(--vg-hud-gold-soft); width: 24px; justify-content: center; }
-.vg-nova { background: color-mix(in srgb, #fb923c 14%, transparent); }
-.vg-nova > span:first-child { color: #fb923c; }
 .vg-ins-h .vg-taskload { margin-left: auto; text-transform: none; letter-spacing: 0; }
 .is-ship .vg-cv { cursor: crosshair !important; }
 
@@ -763,41 +738,19 @@
 .vg-s-task { display: flex; gap: var(--ds-space-3); align-items: flex-start; font-size: var(--font-ui-small); }
 .vg-s-task label { display: flex; gap: var(--ds-space-3); align-items: flex-start; flex: 1; min-width: 0; cursor: pointer; }
 .vg-s-task .vg-s-task-cancel { flex: none; font-size: var(--font-ui-smaller); padding: 0 var(--ds-space-3); height: auto; }
-.vg-s-quest { font-size: var(--font-ui-small); padding: var(--ds-space-1) 0; }
-.vg-s-quest.is-done { color: var(--text-muted); text-decoration: line-through; }
 .vg-s-open { margin-top: var(--ds-space-4); }
 
 /* map views: subway, terrain, city */
 .vg-lg-attn, .vg-lg-attn-name::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: var(--ds-r-pill); border: 2px solid var(--ring, var(--vg-warn)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring, var(--vg-warn)) 45%, transparent); }
 .vg-lg-stn { display: inline-block; width: 9px; height: 9px; border-radius: var(--ds-r-pill); background: #fff; border: 2px solid #2563eb; }
 .vg-lg-stn.is-x { border-color: #111; width: 11px; height: 11px; }
-.vg-lg-fog { display: inline-block; width: 14px; height: 8px; border-radius: var(--ds-r-2xs); background: linear-gradient(90deg, #9e744e, #d6d6d6); }
-.vg-lg-bld { display: inline-block; width: 7px; height: 13px; background: #2563eb; border-radius: var(--ds-r-2xs); }
-.vg-lg-bld.is-stale { background: #5e626d; }
-.vg-lg-win { display: inline-block; width: 5px; height: 6px; background: #ffd977; box-shadow: 0 0 4px #ffd977; }
-.vg-lg-lot { display: inline-block; width: 12px; height: 8px; border: 1px dashed #9aa3b5; }
 /* the city is always a night scene: keep the floating labels readable over it */
 .vg-root[data-map="subway"] .vg-legend { background: color-mix(in srgb, var(--vg-panel) 88%, transparent); }
 
-/* phones and narrow panes: seven view buttons don't fit, so the row scrolls sideways (icons only) */
-.vg-viewseg { min-width: 0; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
-.vg-viewseg::-webkit-scrollbar { display: none; }
-.vg-viewseg .vg-segbtn { flex: none; }
+/* phones and narrow panes */
 @container vg (max-width: 760px) {
   .vg-toolbar { min-width: 0; }
-  .vg-viewseg { flex: 0 1 auto; max-width: min(58%, 300px); }
 }
-.is-mobile .vg-viewseg { max-width: min(60%, 300px); }
-@container vg (max-width: 760px) {
-  /* a soft fade on the scrolling view row hints there's more to the right */
-  .vg-viewseg { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
-}
-
-/* Maps menu: one toolbar button for Subway, Terrain, City, Garden and Palace */
-.vg-root .vg-caret { font-size: var(--ds-fs-2xs); color: var(--vg-muted); margin-left: -1px; }
-.vg-root .vg-mapsicon { display: inline-flex; }
-.vg-root .vg-mapmenu { width: 300px; max-height: min(70vh, 560px); overflow-y: auto; }
-.vg-root .vg-mapitem b { display: inline-flex; align-items: center; gap: var(--ds-space-3); }
 
 /* today strip: one line about what this view says right now, and one thing to do */
 .vg-root .vg-today { position: absolute; z-index: 3; top: var(--vg-under-bar); left: 50%; transform: translateX(-50%); width: max-content; max-width: min(760px, calc(100% - 24px));
@@ -826,26 +779,7 @@
   background: color-mix(in srgb, var(--vg-raised) 90%, transparent); border: 1px solid var(--vg-border); border-radius: var(--ds-r-lg); backdrop-filter: blur(10px); }
 /* the Views menu stays clickable over an open view; long menus scroll */
 .has-lens .vg-toolbar { z-index: 6; }
-.vg-lensmenu { width: 320px; max-height: min(70vh, 560px); overflow-y: auto; }
-/* Alchemy lens */
-.vg-al-table { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: var(--ds-space-3); margin: var(--ds-space-3) 0; }
-.vg-al-el { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: var(--ds-space-3) var(--ds-space-4); min-height: 84px; cursor: pointer; text-align: left;
-  border: 1px solid color-mix(in srgb, var(--el) 55%, transparent); border-radius: var(--vg-r-sm); background: color-mix(in srgb, var(--el) 14%, transparent); color: inherit; }
-.vg-al-el:hover { background: color-mix(in srgb, var(--el) 26%, transparent); }
-.vg-al-el b { font-size: 1.5em; line-height: 1.1; }
-.vg-al-el span { font-size: var(--vg-fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-.vg-al-el small { font-size: var(--ds-fs-2xs); opacity: .75; }
-.vg-al-key { display: inline-block; width: 9px; height: 9px; border-radius: var(--ds-r-2xs); margin-right: var(--ds-space-2); background: var(--el); }
-.vg-al-stages { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--ds-space-3); }
-.vg-al-stage { display: flex; flex-direction: column; padding: var(--ds-space-4); border-radius: var(--vg-r-sm); border-top: 3px solid var(--el); background: var(--vg-hover); }
-.vg-al-stage b { font-size: 1.4em; }
-@media (max-width: 560px) { .vg-al-stages { grid-template-columns: repeat(2, 1fr); } }
-
 /* ---------- Views picker: graphs, maps, lenses and styles behind one button ---------- */
-.vg-root .vg-pickbtn { gap: var(--ds-space-3); padding: 0 var(--ds-space-4); }
-.vg-root .vg-pickicon { display: inline-flex; }
-.vg-pickname { font-size: var(--vg-fs-sm); font-weight: 600; color: var(--vg-fg); white-space: nowrap; }
-.is-neural .vg-pickname, .is-cosmos .vg-pickname { color: var(--vg-hud-text); }
 .vg-picker { position: absolute; z-index: 9; width: min(540px, calc(100% - 16px)); max-height: min(72vh, 640px); display: flex; flex-direction: column;
   background: var(--vg-raised); color: var(--vg-fg); border: 1px solid var(--vg-line); border-radius: var(--ds-r-lg); box-shadow: var(--vg-shadow); overflow: hidden;
   animation: vg-sheet-in var(--ds-base) var(--ds-ease); }
@@ -887,11 +821,6 @@
 @container vg (max-width: 340px) { .vg-pick-sheet .vg-tiles { grid-template-columns: 1fr; } .vg-pick-sheet .vg-tile { flex-direction: row; min-height: 56px; } }
 /* narrow panes: the Views button stands in for the 2D/3D row and the tool buttons (they're in the sheet) */
 /* narrow and phone: the picker sheet carries the tools, so the Tools button goes */
-@container vg (max-width: 760px) { .vg-viewseg, .vg-toolsbtn { display: none !important; } }
-.is-mobile .vg-viewseg, .is-mobile .vg-toolsbtn { display: none !important; }
-.vg-root .vg-toolsmenu { width: 300px; }
-.vg-root .vg-toolsmenu .vg-mitem b { display: inline-flex; gap: var(--ds-space-3); align-items: center; }
-.vg-root.is-mobile .vg-pickbtn { padding: 0 var(--ds-space-5); }
 /* long toasts wrap: a rounded card, not a stretched pill */
 .vg-toast { border-radius: var(--ds-r-lg); max-width: min(520px, calc(100% - 24px)); }
 /* sidebar: "Not for me" on quests and missions */
@@ -905,7 +834,6 @@
 .vg-st-row > .vg-item { flex: 1 1 0; min-width: 0; }   /* the note's name gives way, so its buttons stay beside it */
 .vg-st-tasks { flex-basis: 100%; }
 .vg-st-tasks:empty { display: none; }
-.vg-st-records > summary { cursor: pointer; list-style: revert; }
 
 /* tasks under a quest or mission (same task list as the inspector) */
 
@@ -926,11 +854,6 @@
 
 /* outside the cosmos the missions panel sits under the status pill, and leaves out the cosmos-only theme picker */
 
-.vg-root .vg-sandel { display: inline-flex; align-items: center; gap: var(--ds-space-3); padding: var(--ds-space-2) var(--ds-space-4); border-radius: var(--ds-r-sm); font-size: var(--vg-fs-xs); background: transparent; box-shadow: none; border: 1px solid transparent; color: var(--vg-fg); }
-.vg-root .vg-sandel[aria-pressed="true"] { border-color: var(--vg-accent); background: color-mix(in srgb, var(--vg-accent) 18%, transparent); }
-.vg-root .vg-sandel i { width: 10px; height: 10px; border-radius: var(--ds-r-2xs); border: 1px solid rgba(255,255,255,.25); }
-.vg-root .vg-sandsize { display: inline-flex; align-items: center; gap: var(--ds-space-3); font-size: var(--vg-fs-xs); color: var(--vg-muted); padding: 0 var(--ds-space-3); }
-.vg-root .vg-sandsize input { width: 70px; }
 /* a narrow pane's inspector is a bottom sheet: the palette moves up under the toolbar so both stay usable */
 /* a lens drawer and the missions panel share the right side: the panel steps aside while a lens is open */
 /* Panels that are flex columns with a height cap (the picker, the lens drawer): their header, tab and tool rows keep
@@ -939,9 +862,6 @@
 .vg-picker-tab { white-space: nowrap; }
 /* Toolbar items keep their width; the view button cuts its name with "…" instead of spilling into the next button */
 .vg-toolbar > *:not(.vg-spacer) { flex: none; }
-.vg-toolbar > .vg-menuwrap { min-width: 0; flex: 0 1 auto; }
-.vg-root .vg-pickbtn { max-width: 100%; overflow: hidden; }
-.vg-root .vg-pickname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Dungeon: the game takes the whole pane while it is being played; the graph's controls come back on pause */
 .vg-root[data-map="dungeon"] .vg-cv { cursor: crosshair; }
@@ -973,7 +893,6 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
 /* in a narrow pane the Biggest gap strip spans the width at the same height: the help button and its card sit under it */
 @container (max-width: 760px) { .vg-root .vg-viewhelp:not([hidden]), .vg-root.is-neural .vg-viewhelp:not([hidden]) { top: calc(var(--vg-under-bar) + var(--vg-today-h, 0px)); } .vg-root .vg-viewcard:not([hidden]), .vg-root.is-neural .vg-viewcard:not([hidden]) { top: calc(var(--vg-under-bar) + var(--vg-today-h, 0px) + 44px); max-height: calc(100% - var(--vg-under-bar) - var(--vg-today-h, 0px) - 44px - 64px); } }
 .vg-viewcard dl { margin: 0; } .vg-viewcard dt { font-weight: 700; margin-top: var(--ds-space-4); } .vg-viewcard dt:first-child { margin-top: 0; } .vg-viewcard dd { margin: 1px 0 0; opacity: .9; }
-.vg-sci-bar { flex: 0 0 48px; height: 6px; margin: var(--ds-space-4) var(--ds-space-3) 0 0; border-radius: var(--ds-r-pill); background: var(--vg-line); overflow: hidden; } .vg-sci-bar i { display: block; height: 100%; background: var(--vg-accent); }
 
 /* the shared parts inside the lenses: a timeline's strips line up with its axis, so its show more doesn't indent */
 .vg-tl .ds-more-body { padding-left: 0; }
