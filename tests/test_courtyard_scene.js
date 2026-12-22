@@ -79,6 +79,8 @@ const D = "window.vaultGraph._debug", H = `${D}.scenes().courtyard.api.handle()`
       const bare = await ev(`(() => { const all = [...document.querySelectorAll(".vg-lib .vgv-line, .vg-lib .vgv-legend, .vg-lib .vgv-controls > div:not(:has(button))")], fg = getComputedStyle(document.querySelector(".vg-lib .vgv-frame")).color;
         return { n: all.length, bad: all.filter(e => { const s = getComputedStyle(e); return s.color !== fg || s.backgroundColor === "rgba(0, 0, 0, 0)"; }).map(e => e.innerText.slice(0, 40)) }; })()`);
       ok(bare.n >= 3 && !bare.bad.length, `${at}: every line of words over the picture has a backing and the full text colour (${bare.n} blocks; without: ${bare.bad.join(" | ") || "none"})`);
+      const dots = await ev(`[...document.querySelectorAll(".vg-lib .vgv-legend > span:not(.vgv-mark) > i")].map(e => getComputedStyle(e).boxShadow)`);
+      ok(dots.length >= 4 && dots.every(s => s !== "none"), `${at}: every colour in the key has an outline, so a pale or dark one shows on the backing (${dots.filter(s => s === "none").length} of ${dots.length} without)`);
       ok(/least cared for/i.test(frame.hint) && frame.buttons.includes("Open the first"), `${at}: a next step with its button (${frame.hint} | ${frame.buttons.join(", ")})`);
 
       // ---- every building of every yard: on screen, clear of the words, apart, whole ----------------------------------------
