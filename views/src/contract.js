@@ -24,6 +24,9 @@ export const SCAN_SHAPE = { guide: "string", where: "string", notes: "array" };
 export const WEB_SHAPE = { ids: "array", level: "array", edges: "array", stats: "object" };
 // inputs.subway (Subway): the host's flat map. lines name their stops in track order; every stop has a station with its place seen from above.
 export const SUBWAY_SHAPE = { lines: "array", stations: "array" };
+// inputs.weather (Weather): how busy each topic is against its usual, as air pressure over the host's flat map. field.at holds the pressure
+// row by row (w a row, h rows, cell apart, from x0 y0), iso its contour lines, wind a coarser grid of [u, v] pairs. All in the map's units.
+export const WEATHER_SHAPE = { topics: "array", fronts: "array", field: "object", iso: "array", wind: "object", notes: "array" };
 export const THEME_TOKENS = ["bg", "fg", "muted", "accent", "warn", "palette"];
 
 const typeOf = v => (Array.isArray(v) ? "array" : v === null ? "null" : typeof v);
@@ -87,6 +90,20 @@ export function checkInputs(view, data, inputs) {
     if (noneOf(data, w.ids)) out.push("inputs.web names no note that is in data.nodes: it is from other data");
     for (const k of ["mean", "maxLevel", "incoherence"]) if (typeof w.stats[k] !== "number") out.push(`inputs.web.stats.${k} should be number, is ${typeOf(w.stats[k])}`);
     if (out.length) return out;
+  }
+  if (view === "weather") {
+    const w = inp.weather;
+    if (typeOf(w) !== "object") return out.concat(`inputs.weather should be object, is ${typeOf(w)}`);
+    part(out, "inputs.weather", w, WEATHER_SHAPE);
+    if (out.length) return out;
+    for (const [name, at, per] of [["field", w.field.at, 1], ["wind", w.wind.uv, 2]]) {
+      const { w: across, h: down } = w[name];
+      if (!Array.isArray(at) || !(across > 1) || !(down > 1) || at.length !== across * down * per) out.push(`inputs.weather.${name} should hold ${per === 1 ? "one number" : "two numbers"} for each place of its w by h grid`);
+    }
+    if (w.topics.some(t => typeof t.name !== "string" || [t.x, t.y, t.a].some(v => !Number.isFinite(v)))) out.push("inputs.weather.topics[] should be { c: number, name: string, x: number, y: number, a: number, ratio: number, storm: boolean }");
+    const known = new Set(w.topics.map(t => t.c)), lost = w.fronts.filter(f => !known.has(f.a) || !known.has(f.b)).length;
+    if (lost) out.push(`${lost} fronts of inputs.weather name a topic that is not in its topics`);
+    if (noneOf(data, w.notes.map(n => n.id))) out.push("inputs.weather names no note that is in data.nodes: it is from other data");
   }
   if (view === "subway") {
     if (typeOf(inp.subway) !== "object") return out.concat(`inputs.subway should be object, is ${typeOf(inp.subway)}`);

@@ -1,0 +1,68 @@
+// Weather: the layout on a hand-made map (known answers), then the real dev page in headless Chrome. Rain falls only on a
+// storm, clouds gather only over busy topics, the ground's height is the pressure, every name stands clear of the clouds, a
+// still picture has everything in it, and a topic, a front and a note each answer a press.
+//   node tests/test_weather.js [--shots dir]
+import { checks, openDev, skip } from "./kit.js";
+import { weatherLayout, state, times, RADIUS, RELIEF, BUSY } from "../src/scenes/weather.js";
+import { puffs, bolt } from "../src/models/clouds.js";
+
+const NAME = "weather", { ok, same, done } = checks(NAME);
+const N = id => ({ id, name: id, cluster: 0, folder: "", outlinks: 0, inlinks: 0, mentions: 0, bc: 0, recent: 0, words: 100, age: 1, tasks: 0, isolated: false });
+// a map 400 by 200 with a valley of -1 at x 100 and a hill of 1 at x 300
+const CELL = 10, W = 41, H = 21, press = (x, y) => Math.exp(-((x - 300) ** 2 + (y - 100) ** 2) / 1800) - Math.exp(-((x - 100) ** 2 + (y - 100) ** 2) / 1800);
+const field = { at: Array.from({ length: W * H }, (_, k) => press((k % W) * CELL, Math.floor(k / W) * CELL)), w: W, h: H, cell: CELL, x0: 0, y0: 0 };
+const topic = (c, x, a, storm = false) => ({ c, name: "T" + c, x, y: 100, a, ratio: 2 ** a, storm });
+const map = { field, iso: [{ lv: -0.48, seg: [60, 100, 60, 110] }], wind: { w: 2, h: 2, cell: 400, uv: [1, 0, 1, 0, 1, 0, 1, 0] }, fronts: [{ a: 0, b: 1, m: 3, kind: "cold" }],
+  topics: [topic(0, 100, 1.5, true), topic(1, 300, -1), topic(2, 200, 0.1), topic(3, 160, 0.6)], notes: [{ id: "a", c: 0, x: 100, y: 100 }, { id: "b", c: 1, x: 300, y: 100 }, { id: "gone", c: 1, x: 300, y: 90 }] };
+const data = { nodes: [N("a"), N("b")], links: [], clusters: [], wanted: [] }, L = weatherLayout(data, map), of = c => L.topics.find(t => t.c === c);
+
+same("storm, quiet, steady and busy are told apart", [0, 1, 2, 3].map(c => state(map.topics[c])), ["storm", "quiet", "steady", "busy"]);
+same("just under the bar is steady, on it is not", [BUSY - 0.01, BUSY, -BUSY].map(a => state({ a })), ["steady", "busy", "quiet"]);
+same("how much busier, in words", [times({ ratio: 3.14 }), times({ ratio: 11.2 })], ["3.1× usual", "11× usual"]);
+same("clouds stand over the busy topics and the storm, nowhere else", L.clouds.map(c => [c.c, c.storm]), [[0, true], [3, false]]);
+ok(of(0).y < -RELIEF * 0.9 && of(1).y > RELIEF * 0.9 && Math.abs(of(2).y) < RELIEF * 0.3, `low pressure is a valley and high pressure a hill (${L.topics.map(t => t.y.toFixed(2))})`);
+ok(L.topics.every(t => Math.abs(L.ground(t.x, t.z) - t.y) < 1e-9) && Math.abs(of(0).y + L.rise) < 0.02, "a topic stands on the ground, as deep as its pressure is low");
+same("a note the data does not have is left out", L.notes.map(n => n.id), ["a", "b"]);
+same("the strongest weather comes first", L.topics.map(t => t.c), [0, 1, 3, 2]);
+ok(Math.abs(Math.max(...L.half) - RADIUS) < 1e-9 && L.notes.every(n => Math.abs(n.x) < L.half[0] && Math.abs(n.z) < L.half[1]), "the land fits the view and every note stands on it");
+ok(L.half[1] / L.half[0] > 0.3 && L.s > (2 * RADIUS) / 400 + 1e-6, "bare land round the edge is cropped");
+ok(L.clouds.every(c => { for (let a = 0; a < 6.28; a += 0.3) if (L.ground(c.at[0] + Math.cos(a) * c.r, c.at[2] + Math.sin(a) * c.r) > c.at[1] - 1) return false; return true; }), "no cloud touches a hill");
+{ const f = L.fronts[0]; ok(f.along[0] * f.to[0] + f.along[1] * f.to[1] === 0 && f.to[0] > 0.99, "a front stands across the way between its two topics"); }
+{ const quiet = weatherLayout({ ...data, nodes: [N("a")] }, { ...map, field: { ...field, at: field.at.map(() => 0) }, iso: [], topics: [topic(2, 200, 0)], fronts: [] });
+  ok(quiet.clouds.length === 0 && quiet.notes.every(n => n.y === 0), "calm: flat land and no cloud"); }
+{ const big = puffs({ r: 2, tall: 4, storm: true, seed: 4 }), small = puffs({ r: 1, tall: 0.7, seed: 4 }), wide = (l, lo, hi) => Math.max(...l.filter(p => p.y >= lo && p.y < hi).map(p => Math.hypot(p.x, p.z) + p.rx));
+  ok(wide(big, 3.2, 9) > wide(big, 1.6, 2.6) * 1.2, "a storm cloud spreads out at its top"); ok(Math.max(...small.map(p => p.y + p.ry)) < 1.2, "a fair cloud stays low");
+  same("a cloud looks the same every time", puffs({ r: 1, tall: 1, seed: 9 }), puffs({ r: 1, tall: 1, seed: 9 })); }
+{ const b = bolt([1, 2], 5, 0, 3); same("lightning goes from the cloud to the ground", [b[0][1], b[b.length - 1][1], b[0][0], b[b.length - 1][2]].map(v => +v.toFixed(6)), [5, 0, 1, 2]); }
+
+const page = await openDev();
+if (!page) { done(); skip(NAME); } else {
+  const V = "window.__views", api = `${V}.api`, buttons = t => page.ev(`[...document.querySelectorAll('button[title^="${t}"]')].map(b => b.textContent)`);
+  same("the sample mounts", await page.mount("weather"), null); await page.drawn();
+  const S = await page.ev(`(() => { const L = ${api}.layout(); return { clouds: L.clouds.map(c => [c.c, c.storm]), states: L.topics.map(t => [t.c, t.state]), rain: ${api}.rain() }; })()`);
+  same("the sample's clouds are its busy and stormy topics", S.clouds.map(c => c[0]).sort(), S.states.filter(t => t[1] === "busy" || t[1] === "storm").map(t => t[0]).sort());
+  ok(S.clouds.some(c => c[1]) && S.rain > 0, "a storm rains"); await page.shot("open");
+  ok(await page.ev(`${api}.bolts().every(Boolean) && ${api}.lamps()[0] > 0`), "without motion the lightning stands in the picture");
+  // every topic's name is above the top of its cloud on the screen
+  const above = await page.ev(`(() => { const L = ${api}.layout(), box = document.querySelector("canvas").getBoundingClientRect(); return [...document.querySelectorAll('button[title^="Light the notes of "]')].filter(b => b.offsetWidth).map(b => { const t = L.topics.find(q => b.title === "Light the notes of " + q.name), c = L.clouds.find(k => k.c === t.c); if (!c) return null; const top = ${V}.pageAt([c.at[0], c.at[1] + c.tall, c.at[2]]), r = b.getBoundingClientRect(); return [t.name, Math.round(r.bottom), Math.round(top.y)]; }).filter(Boolean); })()`);
+  ok(above.length > 0 && above.every(([, bottom, top]) => bottom <= top + 6), `names stand above their clouds (${JSON.stringify(above)})`);
+
+  const names = await buttons("Light the notes of ");
+  await page.ev(`document.querySelector('button[title^="Light the notes of "]').click()`); await page.drawn();
+  const first = await page.ev(`(() => { const L = ${api}.layout(), t = L.topics.find(q => q.c === ${api}.picked()); return { name: t.name, notes: t.notes.length, chip: document.body.innerText.includes("Topic: " + t.name), open: document.querySelectorAll('button[title^="Open "]').length }; })()`);
+  ok(names.length > 2 && first.chip && first.open > 1, `a topic's name lights its notes and names them (${JSON.stringify(first)})`); await page.shot("topic");
+  const lit = await page.ev(`(() => { const L = ${api}.layout(); return L.topics.find(q => q.c === ${api}.picked()).notes.map(n => n.id); })()`), pin = await page.find("note");
+  ok(pin, "a note can be pressed"); await page.click(pin); ok(lit.includes(await page.ev("window.__opened")), "only the lit topic's notes answer, and a press opens one");
+
+  same("the sample mounts again", await page.mount("weather"), null); await page.drawn();
+  const front = await page.find("front"); ok(front, "a front can be pressed"); await page.click(front);
+  ok(await page.ev(`${api}.front() != null && /shared daily note/.test(document.body.innerText)`), "and says which two topics it joins"); await page.shot("front");
+
+  // another week: the storm passes, and the picture follows
+  const calm = await page.ev(`(() => { const w = structuredClone(window.__WEATHER); w.topics.forEach(t => { t.a = 0; t.ratio = 1; t.storm = false; }); w.field.at = w.field.at.map(() => 0); w.iso = []; w.fronts = []; ${V}.update({ weather: w }); return { rain: ${api}.rain(), clouds: ${api}.layout().clouds.length }; })()`); await page.drawn();
+  same("a calm week has no rain and no clouds", calm, { rain: 0, clouds: 0 });
+  ok(await page.ev("/Calm: every topic is near its usual/.test(document.body.innerText)"), "and says it is calm"); await page.shot("calm");
+  same("with no topics it says what it needs", [await page.mount("weather", { weather: { ...map, topics: [], fronts: [], iso: [], notes: [] } }), await page.ev("/daily notes usually name it/.test(document.body.innerText)")], [null, true]);
+  same("no errors on the page", await page.errors(), []);
+  await page.close(); done();
+}

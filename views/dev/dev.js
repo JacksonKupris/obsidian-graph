@@ -1,5 +1,5 @@
 // The dev page: what a host does, in the least code. /dev.html?view=city|cas9|genome|cones|loadpaths|modes|slime&guide=text
-// window.__DATA is the sample graph and window.__FOLD the sample fold, window.__WEB the sample Food web, window.__SUBWAY the sample Subway map (build.js puts them in the page).
+// window.__DATA is the sample graph and window.__FOLD the sample fold, window.__WEB the sample Food web, window.__SUBWAY the sample Subway map, window.__WEATHER the sample Weather (build.js puts them in the page).
 // For the tests: window.__views (the mounted view), __opened, __actions, __tilts, __error, and __mount(view, inputs, data) to mount again.
 (() => {
   const V = VaultGraphViews, host = document.getElementById("host"), q = new URLSearchParams(location.search);
@@ -19,7 +19,7 @@
   };
   window.__scanFor = scanFor;
   // the views whose extra input is made for the sample graph: another graph can't be drawn with it (scripts/look3d.js skips them)
-  const NEEDS = { genome: { input: "fold", global: "__FOLD" }, foodweb: { input: "web", global: "__WEB" }, subway: { input: "subway", global: "__SUBWAY" } };
+  const NEEDS = { genome: { input: "fold", global: "__FOLD" }, foodweb: { input: "web", global: "__WEB" }, subway: { input: "subway", global: "__SUBWAY" }, weather: { input: "weather", global: "__WEATHER" } };
   window.__needs = NEEDS;
   window.__mount = (view, inputs, data) => {
     if (window.__views) window.__views.dispose();

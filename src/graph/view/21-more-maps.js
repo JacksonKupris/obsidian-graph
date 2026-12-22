@@ -7,18 +7,6 @@
     const out = {}; Object.entries(acc).forEach(([c, a]) => { if (a.n >= (minSize || 1)) out[c] = [a.x / a.n, a.y / a.n, a.n]; });
     return out;
   }
-  function contourSegs(E, gw, gh, lv, x0, y0, cell) {   // marching squares: [x1, y1, x2, y2, ...] in world units
-    const seg = [];
-    for (let j = 0; j < gh - 1; j++) for (let i = 0; i < gw - 1; i++) {
-      const a = E[j * gw + i], b = E[j * gw + i + 1], c = E[(j + 1) * gw + i + 1], d = E[(j + 1) * gw + i];
-      const idx = (a > lv ? 8 : 0) | (b > lv ? 4 : 0) | (c > lv ? 2 : 0) | (d > lv ? 1 : 0);
-      if (idx === 0 || idx === 15) continue;
-      const T = [i + (lv - a) / (b - a), j], Rr = [i + 1, j + (lv - b) / (c - b)], B = [i + (lv - d) / (c - d), j + 1], Lf = [i, j + (lv - a) / (d - a)];
-      const pairs = { 1: [Lf, B], 2: [B, Rr], 3: [Lf, Rr], 4: [T, Rr], 5: [Lf, T, B, Rr], 6: [T, B], 7: [Lf, T], 8: [Lf, T], 9: [T, B], 10: [T, Rr, Lf, B], 11: [T, Rr], 12: [Lf, Rr], 13: [B, Rr], 14: [Lf, B] }[idx];
-      for (const p of pairs) seg.push(x0 + p[0] * cell, y0 + p[1] * cell);
-    }
-    return seg;
-  }
   function strokeSegs(seg) { ctx.beginPath(); for (let i = 0; i < seg.length; i += 4) { ctx.moveTo(seg[i], seg[i + 1]); ctx.lineTo(seg[i + 2], seg[i + 3]); } ctx.stroke(); }
   const worldTransform = (dpr, R) => { const o = scr(0, 0, R); ctx.setTransform(dpr * cam.k, 0, 0, dpr * cam.k, dpr * o.x, dpr * o.y); };
   // the box round some points, padded; no points (an empty vault) gives a small box round the origin, never Infinity
@@ -45,37 +33,25 @@
   // than usual over the last three weeks is a low (busy, L), quieter than usual a high (calm, H). A storm is a
   // sudden burst (last week well above usual). Isobars join equal pressure; fronts mark topics that come up together.
   function weatherLayout(geo) {
-    const T0 = timelineData(), cut = st.timeAt ? Math.max(4, T0.weeks.filter(w => w <= st.timeAt).length) : T0.weeks.length;   // time-lapse: weather as of that week
-    const T = { weeks: T0.weeks.slice(0, cut), clusters: Object.fromEntries(Object.entries(T0.clusters).map(([c, v]) => [c, v.slice(0, cut)])) }, cen = topicCentres(geo, 3), W0 = T.weeks.length;
-    const tops = Object.entries(cen).map(([c, [x, y, n]]) => {
-      const s = T.clusters[c] || [], last3 = s.slice(-3), base = s.slice(0, Math.max(1, W0 - 3));
-      const r = last3.reduce((a, b) => a + b, 0) / Math.max(1, last3.length), b = base.reduce((a, v) => a + v, 0) / Math.max(1, base.length);
-      const a = Math.max(-2, Math.min(2, Math.log2((r + 0.5) / (b + 0.5)))), lastW = s[s.length - 1] || 0;
-      return { c: +c, x, y, n, a, ratio: (r + 0.5) / (b + 0.5), recent: r, base: b, storm: lastW >= 4 && lastW >= 2.5 * (b + 0.5), sig: 90 + 14 * Math.sqrt(n) };
-    });
-    const [x0, y0, x1, y1] = bounds([...geo.values()], 220), CELL = Math.max(10, Math.sqrt((x1 - x0) * (y1 - y0) / 26000));
-    const gw = Math.ceil((x1 - x0) / CELL) + 1, gh = Math.ceil((y1 - y0) / CELL) + 1, E = new Float32Array(gw * gh);
-    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) { const x = x0 + i * CELL, y = y0 + j * CELL; let v = 0;
-      for (const t of tops) { const d2 = (x - t.x) ** 2 + (y - t.y) ** 2; v -= t.a * Math.exp(-d2 / (2 * t.sig * t.sig)); } E[j * gw + i] = v; }
-    let lo = Infinity, hi = -Infinity; for (const v of E) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
-    const iso = []; for (let lv = Math.ceil(lo / 0.12) * 0.12; lv < hi; lv += 0.12) if (Math.abs(lv) > 1e-6) iso.push({ lv, seg: contourSegs(E, gw, gh, lv, x0, y0, CELL) });
+    const T = timelineData(), cut = st.timeAt ? Math.max(4, T.weeks.filter(w => w <= st.timeAt).length) : T.weeks.length;   // time-lapse: weather as of that week
+    const tops = Object.entries(topicCentres(geo, 3)).map(([c, [x, y, n]]) => ({ c: +c, x, y, n, ...VGScience.topicWeather((T.clusters[c] || []).slice(0, cut), cut) }));
+    const map = VGScience.pressureMap(tops, bounds([...geo.values()], 220)), { E, gw, gh, lo, hi } = map;
     const off = document.createElement("canvas"); off.width = gw; off.height = gh;
     const oc = off.getContext("2d"), img = oc.createImageData(gw, gh);
     for (let k = 0; k < E.length; k++) { const v = Math.max(-1, Math.min(1, E[k] / Math.max(0.3, Math.max(-lo, hi))));
       const NIGHT = [11, 18, 32], c = v < 0 ? [226, 62, 72].map((x, i) => NIGHT[i] + (x - NIGHT[i]) * Math.pow(-v, 1.25) * 0.85) : [46, 118, 232].map((x, i) => NIGHT[i] + (x - NIGHT[i]) * Math.pow(v, 1.25) * 0.75);   // storms glow out of the dark
       img.data.set([c[0], c[1], c[2], 255], k * 4); }
     oc.putImageData(img, 0, 0);
-    const byC = Object.fromEntries(tops.map(t => [t.c, t]));
-    const fronts = (DATA.pairs || []).filter(([a, b, l, m]) => m >= 2 && byC[a] && byC[b]).sort((p, q) => q[3] - p[3]).slice(0, 7).map(([a, b, l, m]) => ({ a: byC[a], b: byC[b], m }));
-    return { pos: geo, tops, iso, img: off, x0, y0, w: gw * CELL, h: gh * CELL, fronts, E, gw, gh, CELL };
+    return { ...map, pos: geo, tops, weeks: cut, img: off, fronts: VGScience.weatherFronts(tops, DATA.pairs) };
   }
+  // what the library's 3D takes: the same map, with the notes standing where they stand here. All of today's notes, also during a
+  // time-lapse: the scene itself leaves out the ones not written yet
+  const weatherShown = () => { const w = mapCache.weather; return VGScience.weatherForViews(w, w.tops, w.fronts, asToday(() => nodes.filter(n => !special(n) && !n.ghost && mapShown(n) && w.pos.has(n.id))).map(n => { const [x, y] = w.pos.get(n.id); return { id: n.id, c: n.cluster, x, y }; }), shortName); };
   function drawWeather(now) {
     const { dpr, R, litSet, font, k } = mapFrame(), Wd = mapCache.weather;
-    const gl3 = glOn() && !!Wd, heightAt = (x, y) => { const i = Math.round((x - Wd.x0) / Wd.CELL), j = Math.round((y - Wd.y0) / Wd.CELL); return i < 0 || j < 0 || i >= Wd.gw || j >= Wd.gh ? 0 : -Wd.E[j * Wd.gw + i] * WEATHER_RELIEF; }, on3 = (x, y, up = 0) => (gl3 ? proj(x, y, heightAt(x, y) - up, R) : scr(x, y, R));
-    if (!gl3) { ctx.fillStyle = "#0b1220"; ctx.fillRect(0, 0, W, H); } if (!Wd) return;
-    if (gl3) drawWeatherGL(Wd, R);
-    else { worldTransform(dpr, R); ctx.imageSmoothingEnabled = true; ctx.drawImage(Wd.img, Wd.x0, Wd.y0, Wd.w, Wd.h);
-    Wd.iso.forEach(c => { ctx.strokeStyle = c.lv < 0 ? "rgba(254,178,178,.28)" : "rgba(147,197,253,.24)"; ctx.lineWidth = (Math.abs(c.lv) % 0.48 < 0.01 ? 1.6 : 0.8) / k; strokeSegs(c.seg); }); }
+    ctx.fillStyle = "#0b1220"; ctx.fillRect(0, 0, W, H); if (!Wd) return;
+    worldTransform(dpr, R); ctx.imageSmoothingEnabled = true; ctx.drawImage(Wd.img, Wd.x0, Wd.y0, Wd.w, Wd.h);
+    Wd.iso.forEach(c => { ctx.strokeStyle = c.lv < 0 ? "rgba(254,178,178,.28)" : "rgba(147,197,253,.24)"; ctx.lineWidth = (Math.abs(c.lv) % 0.48 < 0.01 ? 1.6 : 0.8) / k; strokeSegs(c.seg); });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // surface wind: round the lows and highs along the isobars, leaning 25 degrees in towards low pressure (Buys Ballot's law)
     const wind = (x, y) => { const i = Math.round((x - Wd.x0) / Wd.CELL), j = Math.round((y - Wd.y0) / Wd.CELL);
@@ -88,13 +64,13 @@
     wx.parts.forEach(q => { const v = wind(q.x, q.y); q.life -= wdt;
       if (!v || q.life <= 0 || Math.hypot(v[0], v[1]) < 0.01) { q.x = Wd.x0 + Math.random() * Wd.w; q.y = Wd.y0 + Math.random() * Wd.h; q.life = 2500 + Math.random() * 3500; return; }
       const m = Math.hypot(v[0], v[1]), sp = 0.4 + 1.2 * Math.min(1, m * 4), ux = v[0] / m, uy = v[1] / m; q.x += ux * sp * wdt * 0.06; q.y += uy * sp * wdt * 0.06;
-      const L = 6 + 14 * Math.min(1, m * 4), a = on3(q.x, q.y, 3), b = on3(q.x - ux * L, q.y - uy * L, 3); if (a && b) { ctx.moveTo(b.x, b.y); ctx.lineTo(a.x, a.y); } });   // a streak, longer in stronger wind
+      const L = 6 + 14 * Math.min(1, m * 4), a = scr(q.x, q.y, R), b = scr(q.x - ux * L, q.y - uy * L, R); ctx.moveTo(b.x, b.y); ctx.lineTo(a.x, a.y); });   // a streak, longer in stronger wind
     ctx.stroke();
     // fronts: two topics that keep coming up together. Warm (red, half-moons) when both are heating up,
     // cold (blue, triangles) when one is heating and one cooling, stationary (alternating) otherwise
     Wd.fronts.forEach(f => {
-      const a = on3(f.a.x, f.a.y), b = on3(f.b.x, f.b.y); if (!a || !b) return; const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
-      const nx = -dy / L, ny = dx / L, half = Math.min(90, L * 0.35) * 1, kind = f.a.a > 0.2 && f.b.a > 0.2 ? "warm" : (f.a.a > 0.2) !== (f.b.a > 0.2) ? "cold" : "still";
+      const a = scr(f.a.x, f.a.y, R), b = scr(f.b.x, f.b.y, R), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
+      const nx = -dy / L, ny = dx / L, half = Math.min(90, L * 0.35) * 1, kind = f.kind;
       const p0 = [mx - nx * half, my - ny * half], p1 = [mx + nx * half, my + ny * half], col = kind === "warm" ? "#dc2626" : kind === "cold" ? "#2563eb" : "#7c3aed";
       ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(...p0); ctx.lineTo(...p1); ctx.stroke();
       for (let t = 0.1; t < 0.95; t += 0.2) { const x = p0[0] + (p1[0] - p0[0]) * t, y = p0[1] + (p1[1] - p0[1]) * t, sgn = dx * 0 + 1, kd = kind === "still" ? (Math.round(t * 5) % 2 ? "warm" : "cold") : kind;
@@ -106,13 +82,13 @@
     dots(n => !special(n) && !n.ghost, () => "rgba(226,232,240,.55)", () => Math.max(1.4, 1.8 * Math.sqrt(k)), R);
     // clouds drift round busy topics; a storm's clouds are darker and spin faster
     Wd.tops.forEach(t => { if (t.a < 0.35 && !t.storm) return;
-      const p = on3(t.x, t.y, gl3 ? 90 : 0); if (!p) return; const puffs = t.storm ? 6 : 3, spin = (reducedMotion() ? 0 : now) / (t.storm ? 2600 : 9000);
+      const p = scr(t.x, t.y, R), puffs = t.storm ? 6 : 3, spin = (reducedMotion() ? 0 : now) / (t.storm ? 2600 : 9000);
       for (let i = 0; i < puffs; i++) { const a = spin + i / puffs * 2 * Math.PI, rr = (t.storm ? 46 : 60) * Math.sqrt(k), x = p.x + Math.cos(a) * rr, y = p.y + Math.sin(a) * rr * 0.6, cr = (t.storm ? 30 : 26) * Math.sqrt(k);
         const g = ctx.createRadialGradient(x, y, 0, x, y, cr); g.addColorStop(0, t.storm ? "rgba(203,213,225,.42)" : "rgba(255,255,255,.2)"); g.addColorStop(1, "rgba(255,255,255,0)");
         ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, cr, cr * 0.65, 0, 0, 2 * Math.PI); ctx.fill(); } });
     // pressure centres: L for busy, H for quiet; storms get rain and lightning
     Wd.tops.slice().sort((a, b) => Math.abs(b.a) - Math.abs(a.a)).forEach(t => {
-      const p = on3(t.x, t.y, gl3 ? 14 : 0); if (!p) return; const lit = !litSet || nodes.some(n => n.cluster === t.c && litSet.has(n.id));
+      const p = scr(t.x, t.y, R), lit = !litSet || nodes.some(n => n.cluster === t.c && litSet.has(n.id));
       ctx.globalAlpha = lit ? 1 : 0.3;
       if (t.storm && !reducedMotion()) { ctx.strokeStyle = "rgba(125,211,252,.6)"; ctx.lineWidth = 1;
         for (let i = 0; i < 26; i++) { const h = hash(t.c + "r" + i), x = p.x + ((h % 160) - 80) * Math.sqrt(k), y0 = p.y - 60 + (((h >>> 8) % 120) + now / 6) % 120 * Math.sqrt(k);
