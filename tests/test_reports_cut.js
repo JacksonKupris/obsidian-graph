@@ -58,16 +58,19 @@ const rest = text.replace(moved[0], ""); secs.forEach(s => assert.ok(rest.includ
   await tab.close();
   // every report fits its panel on a computer and on a phone: nothing runs off the side, no tag is cut and no two dates touch
   for (const [w, h, mobile] of [[1280, 900, false], [390, 844, true]]) {
-    const t = await openPage({ html: env.pageWith("", env.data()), mobile });
+    const t = await openPage({ html: env.pageWith("guideScan: async () => ({ hits: [], near: null }),", env.data()), mobile });
     try {
       await t.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile });
       if (!await t.waitFor(`window.vaultGraph && ${D} ? 1 : 0`, 30000)) throw new Error(`${w}px: the graph didn't mount`);
       let tags = 0, dates = 0, rows = 0;
+      // a rules file with a dozen saved searches (Jackson's has that many): their buttons take a second line, the form keeps its width
+      await t.ev(`void (VGRules.RULES.guides = Array.from({ length: 12 }, (_, i) => ({ name: "Retired tag number " + i, seq: "tech" + i })))`);
       for (const [k, name] of Object.entries(REPORTS)) {
         await t.ev(`${D}.openLens(${JSON.stringify(k)})`); check(await t.waitFor(`${D}.chartsSettled() ? 1 : 0`, 15000), `${w}px: ${name} never settled`);
         const r = await t.ev(`(() => { const b = document.querySelector(".vg-lens-body"), box = x => x.getBoundingClientRect(), T = [...b.querySelectorAll(".vg-tl-tag")].filter(x => box(x).width), M = [...b.querySelectorAll(".vg-tl-months > span")].map(x => { const g = document.createRange(); g.selectNodeContents(x); return g.getBoundingClientRect(); });
           return { over: b.scrollWidth - b.clientWidth, none: [...b.querySelectorAll('[data-sec]')].filter(x => /None\\.$/.test(x.textContent.replace(/Search notes\\s*$/, '').trim())).length, rows: b.querySelectorAll('.vg-st-row').length, wrapped: [...b.querySelectorAll('.vg-st-row')].filter(x => { const i = x.querySelector('.vg-item'), c = x.querySelector('.vg-sugg-acts'); return i && c && box(c).width && box(c).top >= box(i).bottom - 2; }).length, tags: T.length, cut: T.filter(x => { const p = box(x.closest(".vg-tl-label")), q = box(x); return q.right > p.right + 1 || q.bottom > p.bottom + 1; }).length, dates: M.length, touch: M.filter((m, i) => i && m.left < M[i - 1].right + 2).length }; })()`);
         tags += r.tags; dates += r.dates;
+        if (k === "guide") check(await t.ev(`document.querySelectorAll(".vg-guide [data-guide-preset]").length`) === 12, `${w}px: ${name} didn't draw its form with the saved searches, so its fit wasn't tested`);
         check(r.over <= 1, `${w}px: ${name} runs ${r.over}px off the side`); check(!r.none, `${w}px: ${name} draws ${r.none} sections with nothing in them`); check(!r.wrapped, `${w}px: ${name} drops the buttons under ${r.wrapped} rows`); rows += r.rows;
         check(!r.cut, `${w}px: ${name} cuts off ${r.cut} tags`); check(!r.touch, `${w}px: ${name} has ${r.touch} dates touching`);
       }
