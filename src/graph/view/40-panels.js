@@ -28,19 +28,28 @@
   const gapRow = g => `<div class="vg-gaprow">${VGParts.item({ cls: "vg-gap", attrs: `data-a="${g.a}" data-b="${g.b}"`, lead: `<span class="vg-dots"><span class="vg-dot" style="background:${colorOf(g.a)}"></span><span class="vg-dot" style="background:${colorOf(g.b)}"></span></span>`, title: `<span>${esc(clusterName(g.a))} <span class="vg-muted">↔</span> ${esc(clusterName(g.b))}</span>`, sub: VGShared.gapWhy(g) })}
       ${opts.writeNote ? `<button class="vg-ibtn vg-bridgebtn" data-a="${g.a}" data-b="${g.b}" title="Draft a bridge note for this gap" aria-label="Draft bridge note">${icon("bridge", 15)}</button>` : ""}</div>`;
   const wordFor = (n, one, many) => plural(n, one, many).replace(/^\S+ /, "");   // the word alone, for when the number sits apart from it
+  let changeGo = {};   // what each row of the card opens, by its key
   function renderChanges() {
-    const c = DATA.changes || {};
-    if (!c.since) return "";   // the first analysis has no earlier one to compare with: no card rather than an empty one
-    const line = (n, one, many) => n ? `<li>${plural(n, one, many).replace(/^\d+/, "<b>$&</b>")}</li>` : "";
-    const pairName = p => p.split("|").map(id => byId[id] ? byId[id].name : VGShared.nameOf(id)).join(" ↔ ");
-    const body = `<ul class="vg-changes">
-      ${c.linked_delta ? `<li><b>${c.linked_delta > 0 ? "+" : ""}${c.linked_delta}</b> ${wordFor(Math.abs(c.linked_delta), "linked note")}</li>` : ""}
-      ${line((c.acted || []).length, "suggestion acted on", "suggestions acted on")}${line((c.gaps_closed || []).length, "gap closed", "gaps closed")}${line((c.gaps_new || []).length, "new gap", "new gaps")}
-      ${line((c.new_clusters || []).length, `new topic: ${esc((c.new_clusters || []).join(", "))}`, `new topics: ${esc((c.new_clusters || []).join(", "))}`)}${line((c.new_notes || []).length, "new note", "new notes")}
-      ${line((c.active || []).length, "note now named in daily notes", "notes now named in daily notes")}${line((c.quiet || []).length, "note no longer named in daily notes", "notes no longer named in daily notes")}</ul>` +
-      ((c.acted || []).length ? VGParts.section({ title: "Acted on", count: c.acted.length, body: sideList(c.acted.map(p => `<div class="vg-item-sub vg-pad">${esc(pairName(p))}</div>`), "more") }) : "") +
-      ((c.quiet || []).length ? VGParts.section({ title: "No longer named in daily notes", count: c.quiet.length, body: sideList(c.quiet.filter(id => byId[id]).map(id => noteRow(id))) }) : "");
-    return card(`Since ${esc(c.since)}`, "what changed since the last analysis", body);
+    const c = DATA.changes || {}, mine = VGRules.sinceVisit(nodes, visit.before), has = id => byId[id];
+    changeGo = {};
+    const row = (key, title, sub, go) => { changeGo[key] = go; return VGParts.item({ cls: "vg-chrow", attrs: `data-ch="${key}"`, title: esc(title), sub: esc(sub) }); };
+    const firstOf = (names, n) => names.slice(0, n).join(", ") + (names.length > n ? ` and ${names.length - n} more` : "");
+    const notesRow = (key, ids, one, many) => ids.length ? row(key, plural(ids.length, one, many), firstOf(ids.map(id => byId[id].name), 3), () => pickMany(ids)) : "";
+    const seen = visit.before ? VGParts.section({ title: `Since you last opened this · ${VGShared.shortDate(visit.before)}`, body:
+      (notesRow("made", mine.made.map(n => n.id), "new note", "new notes") + notesRow("edited", mine.edited.map(n => n.id), "note changed", "notes changed")) || `<div class="vg-empty">No notes added or changed.</div>` }) : "";
+    const pairs = (key, list, one, many) => { const ps = (list || []).map(p => p.split("|")); return ps.length ? row(key, plural(ps.length, one, many), firstOf(ps.map(p => p.map(id => has(id) ? byId[id].name : VGShared.nameOf(id)).join(" ↔ ")), 2), () => pickMany([...new Set(ps.flat())].filter(has))) : ""; };
+    const gaps = (key, n, one, many) => n ? row(key, plural(n, one, many), "topics that barely link", () => openLens("matrix")) : "";
+    const topics = c.new_clusters || [], d = c.linked_delta || 0;
+    const rows = !c.since ? "" : [
+      d ? row("linked", `${Math.abs(d)} ${d > 0 ? "more" : "fewer"} linked ${Math.abs(d) === 1 ? "note" : "notes"}`, "notes with at least one link", () => openLens("write", null, VGRules.LINK_WORDS.unlinked)) : "",
+      visit.before ? "" : notesRow("new", (c.new_notes || []).filter(has), "new note", "new notes"),   // the part above already lists them
+      pairs("acted", c.acted, "suggestion acted on", "suggestions acted on"),
+      topics.length ? row("topics", plural(topics.length, "new topic", "new topics"), topics.join(", "), () => (setTab("clusters", "insights"), true)) : "",
+      gaps("closed", (c.gaps_closed || []).length, "gap closed", "gaps closed"), gaps("opened", (c.gaps_new || []).length, "new gap", "new gaps"),
+      notesRow("active", (c.active || []).filter(has), "note now named in daily notes", "notes now named in daily notes"),
+      notesRow("quiet", (c.quiet || []).filter(has), "note no longer named in daily notes", "notes no longer named in daily notes")].join("");
+    const last = c.since ? VGParts.section({ title: `Since the analysis of ${VGShared.shortDate(c.since)}`, body: rows || `<div class="vg-empty">Nothing changed.</div>` }) : "";
+    return seen || last ? card("What changed", "", seen + last) : "";   // nothing earlier to compare with: no card rather than an empty one
   }
   // ---- Upkeep: the vault-upkeep part of the one list of next steps (VGRules.todayList). HQ and the sidebar show the whole list;
   // the graph uses it to say which notes need attention, and keeps the day's three picks the sidebar draws.
@@ -143,6 +152,7 @@
       unlinked: () => openLens("write", null, VGRules.LINK_WORDS.unlinked),   // the list, each with its fix: Islands is every note with no links, the number on the tile
     };
     panel.querySelectorAll("[data-stat]").forEach(b => b.onclick = () => { if (!STAT_GO[b.dataset.stat]()) closeDrawer(true); });
+    panel.querySelectorAll("[data-ch]").forEach(b => b.onclick = () => { if (!changeGo[b.dataset.ch]()) closeDrawer(true); });
     panel.querySelectorAll(".vg-maprow").forEach(e => e.onclick = () => showMocMissing(e.dataset.moc));
     
     panel.querySelectorAll(".vg-unmapped").forEach(e => e.onclick = () => focusClusters([+e.dataset.c]));

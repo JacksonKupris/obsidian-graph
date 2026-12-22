@@ -347,9 +347,6 @@
 .vg-dot.is-ghost { background: transparent !important; box-shadow: inset 0 0 0 1.5px var(--vg-muted); }
 .vg-lg-diamond { width: 8px; height: 8px; background: var(--vg-person); transform: rotate(45deg); }
 .vg-lg-ghost { width: 9px; height: 9px; border-radius: 50%; border: 1.5px dashed var(--vg-muted); }
-.vg-changes { margin: 0; padding: 0 var(--ds-space-4) var(--ds-space-2) var(--ds-space-7); font-size: var(--vg-fs-sm); display: grid; gap: var(--ds-space-1); }
-.vg-changes b { font-variant-numeric: tabular-nums; }
-.vg-pad { padding: var(--ds-space-1) var(--ds-space-4); }
 .vg-wrap { flex-wrap: wrap; }
 .vg-gaprow { display: flex; align-items: flex-start; gap: var(--ds-space-1); }
 .vg-gaprow .vg-gap { flex: 1; }
