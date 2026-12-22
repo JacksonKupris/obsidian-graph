@@ -30,11 +30,11 @@ assert.strictEqual(R.rollbackNote("0.6.155", "0.6.155", true), null, "the latest
 assert.strictEqual(R.rollbackNote("0.6.150", null, true), null, "latest unknown (offline): no guess");
 
 // --- the updater, with the app stood in
-function world({ running = "0.6.85", latest = "0.6.86", serve = good, failOn, auto, release, app } = {}) {
-  const disk = { "p/main.js": "OLD", "p/manifest.json": manifest(running), "p/styles.css": "OLD" }, notices = [], calls = [], settings = auto === undefined ? {} : { autoUpdate: auto };
+function world({ running = "0.6.85", latest = "0.6.86", serve = good, failOn, auto, release, app, disk: onDisk, window: win, timers } = {}) {
+  const disk = onDisk || { "p/main.js": "OLD", "p/manifest.json": manifest(running), "p/styles.css": "OLD" }, notices = [], calls = [], settings = auto === undefined ? {} : { autoUpdate: auto };
   const rel = release || { tag_name: latest, assets: R.FILES.map(f => ({ name: f, browser_download_url: "u/" + f })) };
   const ctx = {
-    window: { setInterval: () => 1 }, setTimeout: fn => fn(), Date, console, apiVersion: app,
+    window: win || { setInterval: () => 1 }, setTimeout: fn => (timers ? timers.push(fn) : (fn(), 1)), clearTimeout: id => { if (timers) timers[id - 1] = null; }, Date, console, apiVersion: app,
     Notice: class { constructor(m) { notices.push(m); } },
     requestUrl: async ({ url }) => {
       if (failOn && url.includes(failOn)) throw new Error("Request failed, status 500");
@@ -43,13 +43,13 @@ function world({ running = "0.6.85", latest = "0.6.86", serve = good, failOn, au
   };
   vm.runInNewContext(src, ctx);
   const plugin = {
-    manifest: { id: "jk-vault-graph", version: running, dir: "p" }, settings, saveSettings: async () => calls.push("saved"),
+    manifest: { id: "jk-vault-graph", version: running, dir: "p" }, settings, readJson: async p => (p in disk ? JSON.parse(disk[p]) : null), saveSettings: async () => calls.push("saved"),
     app: { vault: { adapter: {
       write: async (p, t) => { disk[p] = t; }, exists: async p => p in disk, remove: async p => { delete disk[p]; },
-      rename: async (a, b) => { disk[b] = disk[a]; delete disk[a]; } } },
+      rename: async (a, b) => { if (!(a in disk)) throw new Error(`no such file: ${a}`); disk[b] = disk[a]; delete disk[a]; } } },
       plugins: { loadManifests: async () => calls.push("manifests"), disablePlugin: async () => calls.push("off"), enablePlugin: async () => calls.push("on") },
       workspace: { onLayoutReady: fn => fn() } },
-    addCommand: c => calls.push("command:" + c.id), registerInterval: () => calls.push("interval"),
+    addCommand: c => calls.push("command:" + c.id), registerInterval: () => calls.push("interval"), unload: [], register: fn => plugin.unload.push(fn),
   };
   return { up: new ctx.VaultGraphUpdater(plugin), plugin, disk, notices, calls };
 }
@@ -69,6 +69,24 @@ function world({ running = "0.6.85", latest = "0.6.86", serve = good, failOn, au
   assert.strictEqual(await w.up.check({ manual: true }), "failed");
   assert.deepStrictEqual(["main.js", "manifest.json", "styles.css"].map(f => w.disk["p/" + f]).map(x => x === undefined ? "MISSING" : /0\.6\.86/.test(x) ? "NEW" : "old"), ["old", "old", "old"], "a failed swap leaves the running version whole");
   assert.ok(!Object.keys(w.disk).some(k => /\.(new|old)$/.test(k)), "a failed swap leaves no .new or .old file");
+  // a reload leaves the old copy of the plugin behind: two copies in one app never update the same folder at once (2026-12-22:
+  // both ran, one deleted the main.js the other had moved aside, and Obsidian Sync deleted it on every device)
+  for (let lead = 0; lead < 60; lead++) {   // every way the two can interleave: the second starts `lead` steps after the first
+    const window = { setInterval: () => 1 }, a = world({ window }), b = world({ window, disk: a.disk }), one = a.up.check();
+    for (let i = 0; i < lead; i++) await null;
+    await Promise.all([one, b.up.check()]);
+    assert.deepStrictEqual(Object.keys(a.disk).sort(), ["p/main.js", "p/manifest.json", "p/styles.css"], `two copies updating at once (${lead} steps apart) left the folder incomplete`);
+    assert.strictEqual(a.disk["p/main.js"], good("0.6.86")["main.js"]);
+  }
+  // a copy that was turned off: its waiting check is cancelled, and one already under way writes nothing
+  { const timers = []; w = world({ timers }); w.up.start(); assert.strictEqual(timers.filter(Boolean).length, 1, "start() must plan a check"); w.plugin.unload.forEach(f => f()); assert.strictEqual(timers.filter(Boolean).length, 0, "turning the plugin off must cancel its planned check"); }
+  { const timers = []; w = world({ timers }); w.up.start(); const going = w.up.check(); w.plugin.unload.forEach(f => f()); assert.strictEqual(await going, "off"); assert.strictEqual(w.disk["p/main.js"], "OLD"); assert.strictEqual(w.notices.length, 0); }
+  // the new version is already in the folder (put there by the install script): it is started, not written again
+  w = world({ disk: { "p/main.js": "PUT THERE", "p/manifest.json": manifest("0.6.86"), "p/styles.css": "x" } });
+  assert.strictEqual(await w.up.check(), "updated"); assert.strictEqual(w.disk["p/main.js"], "PUT THERE"); assert.ok(w.calls.includes("on"));
+  // putting the old files back never deletes the only copy of one
+  w = world(); { const ad2 = w.plugin.app.vault.adapter, real = ad2.rename; ad2.rename = async (a, b) => { if (b.endsWith("styles.css") && a.endsWith(".new")) { delete w.disk["p/main.js.old"]; throw new Error("gone"); } return real(a, b); }; }
+  assert.strictEqual(await w.up.check({ manual: true }), "failed"); assert.ok("p/main.js" in w.disk, "a failed swap deleted the only main.js");
   // the same version: nothing is written, and the automatic check stays quiet
   w = world({ latest: "0.6.85" });
   assert.strictEqual(await w.up.check(), "current");
