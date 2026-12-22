@@ -20,6 +20,20 @@ try {
   ok(/\d+ notes · \d+ bars · \d+ ground notes · load [\d.]+/.test(await text(".vgv-stat")), `the stat line before a pick: ${await text(".vgv-stat")}`);
   await page.shot("loadpaths");
 
+  // the lamps must not wash out what the colours say: on screen, each kind of bar leans to its own colour. A bar can be
+  // clicked a little beside it, where the river shows, so this reads the quarter of the points that lean most
+  const over = (await page.grid(5)).filter(p => p.key && p.key.kind === "bar"), lean = await ev(`(async () => {
+    const at = ${JSON.stringify(over.map(p => [p.x, p.y, +p.key.id]))}, force = ${A}.solved().force, cv = document.querySelector("#host canvas"), r = cv.getBoundingClientRect();
+    const img = new Image(); img.src = ${V}.snapshot(); await img.decode();
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0);
+    const out = { pushed: [], pulled: [] };
+    for (const [px, py, b] of at) { const d = x.getImageData(Math.round((px - r.left) / r.width * img.width), Math.round((py - r.top) / r.height * img.height), 1, 1).data; out[force[b] < 0 ? "pushed" : "pulled"].push(d[0] - d[2]); }
+    const share = (a, f) => a.sort((p, q) => p - q)[Math.floor(a.length * f)]; return { n: [out.pushed.length, out.pulled.length], pushed: share(out.pushed, 0.75), pulled: share(out.pulled, 0.25) }; })()`);
+  ok(lean.n[0] > 10 && lean.n[1] > 10 && lean.pushed > 60 && lean.pulled < -60, `pushed bars look red and pulled ones blue under the lamps (red minus blue): ${JSON.stringify(lean)}`);
+  const held = await ev(`(() => { const a = ${A}, t = a.truss(), tasks = new Map(window.__DATA.nodes.map(n => [n.id, n.tasks || 0])); return { hung: a.hung().map(w => t.ids[w.i]).sort(), want: t.ids.filter(id => tasks.get(id) > 0).sort(), still: JSON.stringify(a.drawn()) === JSON.stringify(a.rest().pos) }; })()`);
+  ok(held.want.length > 0, "the sample has notes with open tasks"); same("a weight hangs from each of them and from no other", held.hung, held.want);
+  ok(held.still, "without motion the frame is drawn at rest");
+
   const note = await page.find("note");
   ok(!!note, "a note is on screen to click");
   if (note) {
@@ -29,6 +43,10 @@ try {
     ok(/bars? carrying/.test(await text(".vgv-stat")), `the stat line gives its bars: ${await text(".vgv-stat")}`);
     await page.shot("loadpaths-selected");
   }
+  await ev(`${V}.update({ selected: null }); window.__opened = null`);
+  const load = await page.find("weight");
+  ok(!!load, "a weight is on screen to click");
+  if (load) { await page.click(load); same("a click on a weight opens the note it hangs from", await ev("window.__opened"), load.id); }
   await ev("window.__opened = null");
   const bar = await page.find("bar");
   ok(!!bar, "a bar is on screen to click");

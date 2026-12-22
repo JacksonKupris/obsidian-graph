@@ -34,6 +34,12 @@ try {
   const sa = await ev("window.__m.snapshot().slice(-300)"); await sleep(900); const sb = await ev("window.__m.snapshot().slice(-300)");
   ok(sa !== sb, "the slime mould's finished backbone still moves: light streams along the carrying links");
   await ev("window.__m.dispose(); window.__el.remove()");
+  // load paths: with motion the frame opens unloaded and swings to rest; without it, it is at rest from the start
+  const offRest = `(() => { const a = window.__m.api, r = a.rest().pos; return Math.max(...a.drawn().map((p, i) => Math.hypot(...p.map((x, k) => x - r[i][k])))); })()`;
+  await ev(`window.__rig("loadpaths", true)`); const falls = await ev(offRest); await sleep(4500); const lands = await ev(offRest); await ev("window.__m.dispose(); window.__el.remove()");
+  await ev(`window.__rig("loadpaths", false)`); const rests = await ev(offRest); await ev("window.__m.dispose(); window.__el.remove()");
+  ok(falls > 0.2 && lands === 0 && rests === 0, `the frame settles under its weights and stops (${[falls, lands, rests].map(x => x.toFixed(2))})`);
+
   // heat clock: the hand's bead breathes with motion on, and stays at one size with it off
   const breath = async motion => { await ev(`window.__rig("clock", ${motion})`); await sleep(300); const a = await ev("window.__m.api.beadScale()"); await sleep(1200); const b = await ev("window.__m.api.beadScale()"); await ev("window.__m.dispose(); window.__el.remove()"); return a !== b; };
   ok(await breath(true), "the heat clock's hand breathes with motion on");
