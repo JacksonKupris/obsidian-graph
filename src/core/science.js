@@ -239,7 +239,6 @@ const VGScienceMake = () => {
   // ---- two-way links: pairs of notes that link to each other, and what the web's incoherence would be without the links in drops ([from, to] indexes)
   function twoWayPairs(g) { const has = new Set(g.edges.map(([a, b]) => a * g.n + b)); return g.edges.filter(([a, b]) => a < b && has.has(b * g.n + a)); }
   function incoherenceWithout(g, drops) { const off = new Set(drops.map(([a, b]) => a * g.n + b)); return trophic(g.adj.map((a, i) => a.filter(j => !off.has(i * g.n + j)))).incoherence; }
-  // ---- vitals: the findings worth acting on, each from the method its report uses. rows: taskLives' rows; notes: { id, name, age, stale };
   // ---- CRISPR-Cas9 as a search of a note's text. A guide finds its exact sequence. A site counts only where the required
   // neighbour (the PAM: guide.before / guide.after) sits right beside it. Sequences a few letters off are the off-targets:
   // reported apart (near), never as matches. A note is read line by line into what each line is (frontmatter, code, task,
