@@ -12,6 +12,9 @@ import { build } from "../build.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BREAKS = [
+  { what: "the last atom's tooltip stays over the new one", file: "src/scenes/atom.js", from: "model = new Group(); frame.tip(null);", to: "model = new Group();", test: "test_atom.js" },
+  { what: "a full shell's electrons crowd into one another", file: "src/scenes/atom.js", from: "(j / s.ids.length) * Math.PI * 2 + k * 0.7 + starts[k]", to: "(j / s.ids.length) * Math.PI * 0.5 + k * 0.7 + starts[k]", test: "test_atom.js" },
+  { what: "the atom's flat rings still lean", file: "src/scenes/atom.js", from: "ring(RADII[k], leans(flat)[k], { flat,", to: "ring(RADII[k], TILT[k], { flat: false,", test: "test_atom.js" },
   { what: "Genome fold shades nothing", file: "src/scenes/genome.js", from: "Math.min(1, near / 8)", to: "0", test: "test_genome.js" },
   { what: "Genome fold loses its loop rings", file: "src/scenes/genome.js", from: "const clasps = [l.a, l.b]", to: "const clasps = [l.a]", test: "test_genome.js" },
   { what: "Genome fold draws a day off its place", file: "src/scenes/genome.js", from: "m.makeScale(r, r, r).setPosition(...G.beads[i]);", to: "m.makeScale(r, r, r).setPosition(...cell(i, i));", test: "test_genome.js" },
