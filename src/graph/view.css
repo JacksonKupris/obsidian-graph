@@ -985,8 +985,11 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
 .vg-lib .vgv-frame { top: var(--vg-under-bar) !important; }
 .vg-root:not(.is-triaging):not(.has-lens):has(.vg-today:not([hidden])) .vg-lib .vgv-frame { top: var(--vg-under-today) !important; }
 .vg-lib .vgv-stat { display: none !important; }
-/* a view that says what it shows in a line (the courtyard) starts that line under the status pill, which sits at the frame's top right */
+/* the status pill sits at the frame's top right, at most 45% wide: the view's key stops before it. Where that would squeeze the key
+   (a narrow pane), and for a view that says what it shows in a line (the courtyard), the key starts under the pill instead */
+.vg-lib .vgv-legend { max-width: calc(55% - 24px); }
 .vg-lib .vgv-head:has(> .vgv-line:not(:empty)) { top: 46px !important; }
+@container vg (max-width: 1099px) { .vg-lib .vgv-head { top: 46px !important; } .vg-lib .vgv-legend { max-width: none; } }
 /* the triage bar sits over the top of the picture: the frame (its Key button and legend) starts below it */
 .vg-root.is-triaging .vg-lib .vgv-frame { top: calc(var(--vg-under-bar) + 50px) !important; }
 .vg-lib[hidden] { display: none; }
