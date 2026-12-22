@@ -16,7 +16,7 @@ const legend = `[...document.querySelectorAll(".vg-lib .vgv-mark")].length`;
     assert.ok(flagged > 0, "the sample vault must have flagged notes");
     const seen = [];
     for (const view of ["slime", "loadpaths", "modes", "cones"]) {
-      await tab.ev(`window.vaultGraph._debug.openView(${JSON.stringify(view)})`); await tab.waitFor(rings, 30000); await sleep(500);
+      await tab.ev(`window.vaultGraph._debug.openView(${JSON.stringify(view)})`); await tab.waitFor(`${rings} > 0 ? 1 : 0`, 30000); await sleep(1200);   // a slow computer takes longer to draw the first frame; then let the view settle
       const n = await tab.ev(rings);
       assert.ok(n > 0, view + ": flagged notes must be ringed by the library (saw " + n + " of " + flagged + " flagged)");
       assert.strictEqual(await tab.ev(legend), 1, view + ": one legend item explains the ring");
