@@ -2,7 +2,7 @@
 // that carries a lot grows thicker, one that carries little thins and dies. What is left is the efficient backbone of the links.
 // Every tube starts the same. Each step: flow is solved for a unit going from one hub to another (Kirchhoff: what comes into a
 // note goes out), then each tube's width moves toward the flow it carried, dD/dt = |Q| - D. Pure (no screen), so tests check it.
-import { joinedNotes, springLayout } from "./network.js";
+import { joinedNotes, springLayout, spread } from "./network.js";
 
 // Pressure at every note for a unit of flow entering at src and leaving at sink, tubes with conductance cond[e] between the
 // notes of bars[e]. The sink is held at 0 and the rest solved directly (Gaussian elimination, partial pivoting): vaults here are
@@ -60,12 +60,12 @@ export function backbone(D, cut = 0.1) {
 // The food is the vault's hub notes (its maps, at most `hubMax`, the ones with most members), so a new hub is a new place
 // the mould is fed (fed: "hubs"). A vault with fewer than two hubs is fed at its `hubs` most important notes (fed: "top").
 // Every pair is fed at least once. returns { ids, bars, pos, hubs, fed, D, frames, kept, share }
-export const HUB_MAX = 24;
+export const HUB_MAX = 24, DISH = 20;   // DISH: the farthest a note is laid from the middle
 export function vaultSlime(nodes, links, { max = 80, hubs = 6, hubMax = HUB_MAX, steps = 200 } = {}) {
   const { ids, bars, own } = joinedNotes(nodes, links, { max, hubs: hubMax }), maps = ids.map((id, i) => (own.get(id).moc ? i : -1)).filter(i => i >= 0), fed = maps.length >= 2 ? "hubs" : "top";
   const plain = ids.map((_, i) => i).filter(i => !maps.includes(i)), food = fed === "hubs" ? maps : plain.slice(0, Math.min(hubs, plain.length)), pairs = [];
   for (let a = 0; a < food.length; a++) for (let b = a + 1; b < food.length; b++) pairs.push([food[a], food[b]]);
   const g = pairs.length ? grow(ids.length, bars, { pairs, steps: Math.max(steps, pairs.length) }) : { D: bars.map(() => 1), frames: [Float32Array.from(bars.map(() => 1))] };
   const { share, kept } = backbone(g.D);
-  return { ids, bars, pos: springLayout(ids, bars), hubs: food, fed, D: g.D, frames: g.frames, share, kept };
+  return { ids, bars, pos: ids.length ? spread(springLayout(ids, bars), { reach: DISH }) : [], hubs: food, fed, D: g.D, frames: g.frames, share, kept };
 }

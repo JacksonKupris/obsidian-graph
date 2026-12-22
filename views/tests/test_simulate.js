@@ -108,4 +108,8 @@ ok(candidates(40, path.slice(0, 3), { max: 50, seed: 4 }).length === 50 && JSON.
   const secs = (Date.now() - t0) / 1000;
   ok(secs < 5, `one step on a view-sized vault in pieces takes seconds, not minutes (${secs.toFixed(1)} s)`);
 }
+{ // the simulation is one press on a phone: the size the view really uses must be quick, not only right
+  const r = rng(5), n = 80, bars = [...Array(n - 1)].map((_, i) => [i, i + 1]).concat([...Array(270)].map(() => [Math.floor(r() * n), Math.floor(r() * n)]).filter(([a, b]) => a !== b));
+  const hubs = [...Array(24).keys()], took = [1, 2, 3].map(() => { const t = performance.now(); simulate(n, bars, hubs, { skip: hubs }); return performance.now() - t; });
+  ok(Math.min(...took) < 400, `five links tested in a vault the size a view shows, in ${Math.round(Math.min(...took))} ms`); }
 done();
