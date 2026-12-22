@@ -18,6 +18,8 @@ try {
   ok(hubs.length === 4 && hubs.every(h => / MOC\.md$/.test(h)), `the hubs are the sample vault's hub notes in the joined set (${hubs.map(h => h.split("/").pop())})`);
   same("it starts growing", [await ev(`${A}.step()`) < await ev(`${A}.steps()`), await ev(`${A}.playing()`)], [true, true]);
 
+  { const flash = []; for (let i = 0; i < 3; i++) { const p = await page.pixels(); flash.push(p.burnt / (p.w * p.h)); await wait(60); }
+    ok(Math.max(...flash) < 0.003, `no white flash as it opens (at most ${(Math.max(...flash) * 100).toFixed(2)}% pure white)`); }
   await ev(`${A}.hold()`); await page.drawn();
   const pic = await page.pixels();
   ok(pic.lit > 1500 && pic.colours > 4, `the tubes are drawn (${pic.lit} pixels, ${pic.colours} colour groups)`);
@@ -25,7 +27,15 @@ try {
   const start = await ev(`${A}.widths()`);
   ok(start.every(w => Math.abs(w - 1) < 1e-6), "at the start every tube has the same width");
   ok(/^\d+ of \d+ links carry on · fed by \d+ hubs · step 0 of \d+$/.test(await text(".vgv-stat")), `the stat line: ${await text(".vgv-stat")}`);
+  const feelers = () => ev(`${A}.feelers()`);
+  ok(await feelers() > ids.length, `while it searches the mould puts out feelers (${await feelers()})`);
   await page.shot("slime-start");
+  // a vein is as thick as the solver says at every step, not only at the end
+  for (const step of [0, 3, 9, await ev(`${A}.steps()`)]) {
+    await ev(`${A}.setStep(${step})`); await page.drawn();
+    const w = await ev(`${A}.widths()`), g = await ev(`${A}.girths()`), top = Math.max(...await ev(`${A}.final()`)), off = w.map((x, i) => Math.abs(g[i] - (0.045 + 0.33 * Math.sqrt(Math.min(1, x / top)))));
+    ok(Math.max(...off) < 1e-3, `step ${step}: every vein is as thick as its flow says (furthest off ${Math.max(...off).toFixed(4)})`);
+  }
 
   await ev(`${A}.setStep(${A}.steps())`); await page.drawn();
   const end = await ev(`${A}.widths()`), fin = await ev(`${A}.final()`);
@@ -33,7 +43,18 @@ try {
   const peak = Math.max(...end), carried = end.filter(w => w / peak >= 0.1).length;
   ok(carried >= 1 && carried < end.length, `some links carry on and some fade (${carried} of ${end.length})`);
   same("and the stat line counts them", await ev(`${A}.carrying()`), carried);
+  same("the feelers are gone once it has settled, so none is taken for a link", await feelers(), 0);
+  { const p = await page.pixels(); ok(p.burnt / (p.w * p.h) < 0.003, `the finished mould has no burnt-out white (${(p.burnt / (p.w * p.h) * 100).toFixed(2)}%)`); }
   await page.shot("slime-end");
+  await ev("window.__opened = null");
+  const vein = await page.find("link");
+  ok(!!vein, "a link is on screen to click");
+  if (vein) {
+    await page.click(vein); await page.drawn();
+    same("a click on a link picks it and opens no note", [await ev(`${A}.link()`), await ev("window.__opened")], [+vein.id, null]);
+    ok(/^.+ to .+ · (carries \d+% as much as the busiest link|fading: .+)$/.test(await text(".vgv-stat")), `the stat line says what it carries: ${await text(".vgv-stat")}`);
+    await ev(`${V}.update({ selected: ${JSON.stringify(ids[0])} })`); same("picking a note lets the link go", await ev(`${A}.link()`), null); await ev(`${V}.update({ selected: null })`);
+  }
 
   ok(await page.press("Back to tubes of equal width") && await ev(`${A}.step()`) === 0, "Start goes back to tubes of equal width");
   ok(await page.press("Let the mould grow") && await ev(`${A}.playing()`), "Play sets it growing");
@@ -75,6 +96,13 @@ try {
   const rows = async () => ev(`[...document.querySelectorAll(".vgv-insights > div")].map(r => ({ text: r.firstChild.textContent, buttons: [...r.querySelectorAll("button")].map(b => b.textContent) })).filter(r => r.buttons[0] === "Add link" || /^No (link|more)/.test(r.text))`);
   const found = await rows();
   ok(found.length >= 1, `Simulate lists a result (${found.length} rows)`);
+  same("each row's link is laid over the mould", (await ev(`${A}.offers()`)).length, found.length);
+  await ev(`window.__opened = null; [...document.querySelectorAll(".vgv-insights button")].find(b => b.textContent === "Show").click()`); await wait(1200); await page.drawn();
+  same("Show points at the link in the dish and opens no note", [await ev(`${A}.shown()`), await ev("window.__opened")], [0, null]);
+  await page.shot("slime-shown");
+  ok(!(await ev(`(() => { const c = document.querySelector(".vgv-insights"); return c && c.offsetParent !== null && c.offsetHeight > 0; })()`)), "the card is out of the way of the link");
+  ok(await ev(`[...document.querySelectorAll("button")].some(b => /^Add a link between /.test(b.title) && b.textContent === "Add this link")`), "and the link itself offers to be added");
+  await page.press("Find links that would shorten the routes between your hubs, and test each against random links");
   const first = found[0];
   ok(first.buttons[0] === "Add link" && found.length >= 2, `the sample vault has links worth adding, so Add and Decline are really pressed (${found.length} rows)`);
   ok(first.buttons[0] === "Add link" ? /^Link .+ to .+: routes between your hubs get [0-9]+% shorter[.] A random link would do this about 1 in [0-9]+ times[.]$/.test(first.text) && first.buttons.join() === "Add link,Decline,Show"
