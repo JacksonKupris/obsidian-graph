@@ -256,7 +256,7 @@
     if (d && d.moved && d.orbit && !d.node && Math.abs(d.vy) + Math.abs(d.vp) > 0.004) { cam.spin = { y: d.vy, p: d.vp }; kick(); }
     if (!d || d.moved || d.longPress) return;
     const [x, y] = local(e), badge = st.layers.attention ? ringBadgeAt(x, y) : null;
-    if (badge) { st.multi = new Set(badge.ids); select(null); showMulti(); dirty = true; kick(); return; }   // a count badge: the notes behind it, as a selection
+    if (badge) { pickMany(badge.ids); return; }   // a count badge: the notes behind it, as a selection
     const n = hit(x, y);
     if (d.touch) {   // double-tap focuses (dblclick doesn't fire reliably for touch)
       const now = performance.now();
@@ -308,10 +308,12 @@
     const ids = pickable().filter(n => { const p = P.get(n.id); return p && p.a > 0.2 && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1 && !n.ghost; }).map(n => n.id);
     setLassoMode(false);
     if (!ids.length) return;
-    st.multi = new Set(ids); select(null); showMulti(); dirty = true; kick();
+    pickMany(ids);
   }
   function setLassoMode(on) { st.lasso = on; $(".vg-lassobtn").setAttribute("aria-pressed", on); syncSelects(); root.classList.toggle("is-lasso", on); if (on) toast("Drag a box around the notes to select"); }
   $(".vg-lassobtn").onclick = () => setLassoMode(!st.lasso);
+  // several notes as one selection: a lasso, a ring's number, a reason in the key
+  function pickMany(ids) { st.multi = new Set(ids); select(null); showMulti(); dirty = true; kick(); }
   function clearMulti() { if (!st.multi) return; st.multi = null; const box = $(".vg-inspector"); box.hidden = true; root.classList.remove("has-inspector"); dirty = true; kick(); }
   function showMulti() {
     $(".vg-inspector").dataset.id = "";   // not a single note: the next note shown starts at the top
@@ -356,12 +358,15 @@
   root.ownerDocument.addEventListener("visibilitychange", onHidden);   // all three removed in destroy()
   holdKeys({ up: k => { const d = SCENES[st.view]; if (d && d.key) d.key(k, false); },
     all: () => Object.values(SCENES).forEach(d => d.release && d.release()) });
-  function setLegendOpen(on) { root.classList.toggle("legend-open", on); $(".vg-legend-key").setAttribute("aria-expanded", String(on)); const a = $(".vg-lg-attn-set"); if (a) a.setAttribute("aria-expanded", String(on)); }
+  function setLegendOpen(on) { root.classList.toggle("legend-open", on); $(".vg-legend-key").setAttribute("aria-expanded", String(on)); const a = $(".vg-lg-attn-head"); if (a) a.setAttribute("aria-expanded", String(on)); }
   const toggleLegend = () => setLegendOpen(!root.classList.contains("legend-open"));
   $(".vg-legend-key").onclick = toggleLegend;
   // the needs-attention entry opens the ring names (a popover on a desktop, the open Key on a phone): the same state, so Escape and a second click close both
-  $(".vg-legend").addEventListener("click", e => { const a = e.target.closest(".vg-lg-attn-set"); if (a) { toggleLegend(); a.focus({ preventScroll: true }); } });   // focus stays on the entry so Escape reaches the key handler
-  $(".vg-legend").addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.closest(".vg-lg-attn-set")) { e.preventDefault(); toggleLegend(); } });
+  $(".vg-legend").addEventListener("click", e => {
+    const why = e.target.closest("[data-why]"); if (why) { setLegendOpen(false); pickMany(nodes.filter(n => reasonsOf(n.id).includes(why.dataset.why)).map(n => n.id)); return; }   // a reason: the notes ringed for it, as a selection
+    if (e.target.closest(".vg-lg-attn-names")) return;
+    if (e.target.closest(".vg-lg-attn-set")) { toggleLegend(); $(".vg-lg-attn-head").focus({ preventScroll: true }); } });   // focus stays on the entry so Escape reaches the key handler
+  $(".vg-legend").addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.closest(".vg-lg-attn-head")) { e.preventDefault(); toggleLegend(); } });
   // One step back: closes the topmost layer. Escape runs it, and so does a phone's back gesture (handle.back). Returns 1 when
   // it closed something, 2 when it only left a text field (the key goes on to the host), 0 when there was nothing to close.
   function goBack(typingIn) {
@@ -383,10 +388,11 @@
     else if (st.path) clearPath();
     else if (st.focus && !st.quietFocus) exitFocus();
     else if (st.multi) clearMulti();
-    else if (st.selected) { const tied = st.highlightTied === st.selected; if (!stepBackNote()) { select(null); if (tied) clearHighlight(); } }
+    else if (st.selected) { if (!stepBackNote()) closeNote(); }
     else if (st.highlight) dismissHighlight();
     else if (!$(".vg-inspector").hidden && $(".vg-inspector .vg-ins-close")) $(".vg-inspector .vg-ins-close").click();   // any other panel in the inspector (Cosmos's Populate proposal)
     else if (st.ship) setShip(false);
+    else if (tabBack) setTab(tabBack);
     else if (root.classList.contains("vg-side-open")) root.classList.remove("vg-side-open");
     else return 0;
     if (drawerBack) { drawerBack = false; if (drawerMode()) root.classList.add("vg-side-open"); }
@@ -634,9 +640,9 @@
   // one entry, so the legend stays on one line: a dot per reason present, the labels in its tooltip
   const attentionLegend = () => {
     if (!st.layers.attention || !attentionOf().size) return "";
-    const seen = new Set(); for (const ks of attnWhy.values()) ks.forEach(k => seen.add(k));
-    const looks = [...seen].map(k => VGActions.reasonLook(k));
-    return `<span class="vg-lg-item vg-lg-attn-set" role="button" tabindex="0" aria-expanded="${root.classList.contains("legend-open")}" title="A number groups the flagged notes that sit close together on screen; zoom in or widen the pane to split it. A ring says why a note needs attention: ${looks.map(l => l.label).join(", ")}"><span class="vg-lg-dots">${looks.map(l => `<i class="vg-lg-attn" style="--ring:${l.color}"></i>`).join("")}</span>needs attention · reasons<span class="vg-lg-attn-names">${looks.map(l => `<span class="vg-lg-attn-name" style="--ring:${l.color}">${l.label}</span>`).join("")}<span class="vg-lg-attn-note">A number groups the flagged notes that sit close together; zoom in or widen the pane to split it.</span></span></span>`;
+    const tally = new Map(); for (const ks of attnWhy.values()) ks.forEach(k => tally.set(k, (tally.get(k) || 0) + 1));
+    const looks = [...tally].sort((a, b) => b[1] - a[1]).map(([key, n]) => ({ key, n, ...VGActions.reasonLook(key) }));
+    return `<span class="vg-lg-item vg-lg-attn-set"><span class="vg-lg-attn-head" role="button" tabindex="0" aria-expanded="${root.classList.contains("legend-open")}" title="A number groups the flagged notes that sit close together on screen; zoom in or widen the pane to split it. A ring says why a note needs attention: ${looks.map(l => l.label).join(", ")}"><span class="vg-lg-dots">${looks.map(l => `<i class="vg-lg-attn" style="--ring:${l.color}"></i>`).join("")}</span>needs attention · reasons</span><span class="vg-lg-attn-names">${looks.map(l => `<button type="button" class="vg-lg-attn-name" data-why="${esc(l.key)}" style="--ring:${l.color}" title="${esc(`Show the ${plural(l.n, "note")}`)}">${esc(l.label)} · ${l.n}</button>`).join("")}<span class="vg-lg-attn-note">A number groups the flagged notes that sit close together; zoom in or widen the pane to split it.</span></span></span>`;
   };
   // A scene's own counts (alchemy's reactions, the food web's levels) go in the status pill like every other view's,
   // instead of text painted on the canvas where the banner or legend can cover it

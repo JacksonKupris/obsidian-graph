@@ -93,6 +93,13 @@ const VGActions = (() => {
   // What a note needs, each paired with the action that fixes it, so a surface shows the problem and its fix together
   // (the inspector's "Needs attention"). test(n, c): the problem is there, whatever this surface can do about it;
   // text(n, c): the problem as a fact; fix: an ACTIONS key, offered when that action can run here.
+  // "Broken link: Old Plan", "3 broken links: Old Plan, Parts and 1 more"; only the count when the analysis kept no names
+  function brokenText(n) {
+    const to = n.broken_to || [], more = n.broken - Math.min(2, to.length);
+    if (!to.length) return plural(n.broken, "broken link");
+    const names = to.slice(0, 2), list = more > 0 ? `${names.join(", ")} and ${more} more` : names.join(" and ");
+    return `${n.broken === 1 ? "Broken link" : plural(n.broken, "broken link")}: ${list}`;
+  }
   const PROBLEMS = [
     { key: "unmapped", ring: "#38bdf8", label: "not on its map", fix: "map", test: (n, c) => { const m = mapOf(c, n); return !!m && !VGRules.onMap(m, n.id); },
       text: (n, c) => `Not listed in ${mapOf(c, n).title}, its topic's map` },
@@ -102,7 +109,7 @@ const VGActions = (() => {
     { key: "orphan", ring: "#e879f9", label: "nothing links here", fix: "link", test: n => n.inlinks === 0, text: () => "Nothing links here" },
     { key: "deadend", ring: "#fb923c", label: "links nowhere", fix: "link", test: n => n.outlinks === 0, text: () => "Links to no other note" },
     { key: "refs", ring: "#94a3b8", label: "no references", minor: true, fix: "reference", test: n => n.refs === false, text: () => "No references" },
-    { key: "broken", ring: "#ef4444", label: "broken link", fix: "open", test: n => n.broken > 0, text: n => plural(n.broken, "broken link") },
+    { key: "broken", ring: "#ef4444", label: "broken link", fix: "open", test: n => n.broken > 0, text: brokenText },
     { key: "stub", ring: "#94a3b8", label: "short note", minor: true, fix: "open", test: (n, c) => n.words != null && n.words < (((c.data || {}).quality || {}).stub_words || 0), text: n => `${plural(n.words, "word")} so far` },
   ];
   // Each problem has one look in every view: its ring colour and its legend label. A note with two problems gets a ring split in two colours.

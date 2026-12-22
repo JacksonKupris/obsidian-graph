@@ -30,6 +30,23 @@ try {
     const hit = await ev(`(() => { const e = [...document.querySelectorAll(".vgv-rings > div")].find(x => x.style.display !== "none" && x.style.width); const r = e.getBoundingClientRect(); return ${V}.keyAt(r.left + r.width / 2, r.top + r.height / 2); })()`);
     same("an overlay laid out lower than the canvas: the ring is still centred on its note", hit && hit.id, note.key.id);
   }
+  // a ringed note's name stands beside its ring, not under the line (Atom flat, 2026-12-21: rings struck through the names)
+  let named = 0;
+  for (const view of ["atom", "city", "cosmos", "station", "subway", "foodweb", "genome", "loadpaths"]) for (const tilted of [false, true]) {
+    if (await page.mount(view) !== null) { ok(false, `${view} mounts`); continue; }
+    await page.drawn();
+    if (!await ev(`(() => { const a = ${V}.api; return !a.tilt || a.tilt(${tilted}) === ${tilted}; })()`)) continue;
+    await page.drawn();
+    await ev(`${V}.mark(Object.fromEntries(window.__DATA.nodes.map(n => [n.id, 1])))`); await page.drawn(); await page.drawn();
+    const r = await ev(`(() => { const rings = new Map([...document.querySelectorAll(".vgv-rings > div")].filter(e => e.style.display !== "none").map(e => [e.dataset.note, e.getBoundingClientRect()]));
+      const out = { seen: 0, struck: [] };
+      for (const e of document.querySelectorAll(".vgv-frame [data-note]")) { if (e.closest(".vgv-rings") || e.style.display === "none") continue; const c = rings.get(e.dataset.note); if (!c) continue; out.seen++;
+        const b = e.getBoundingClientRect(), x = c.left + c.width / 2, y = c.top + c.height / 2, dx = Math.max(b.left - x, 0, x - b.right), dy = Math.max(b.top - y, 0, y - b.bottom);
+        if (Math.hypot(dx, dy) < c.width / 2 - 1.5) out.struck.push(e.textContent + " " + Math.round(b.top) + "-" + Math.round(b.bottom) + " ring " + Math.round(c.top) + "-" + Math.round(c.bottom)); }
+      return out; })()`);
+    named += r.seen; same(`${view}${tilted ? "" : " flat"}: no ring strikes through its own note's name (${r.seen} names)`, r.struck, []);
+  }
+  ok(named > 10, `there were ringed notes with names to look at (${named})`);
   // the animation stopping or restarting rebuilds the labels: the rings must survive it (they were thrown away with the old labels)
   if (await page.mount("slime") === null) {
     await page.drawn();

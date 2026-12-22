@@ -8,7 +8,7 @@
 .vg-root button.ds-card, .vg-hq button.ds-card { cursor: pointer; transition: border-color var(--ds-fast) var(--ds-ease), background var(--ds-fast) var(--ds-ease); }
 .vg-root button.ds-card:hover, .vg-hq button.ds-card:hover { border-color: var(--ds-accent); background: var(--ds-hover); }
 .vg-root button.ds-card[aria-expanded="true"], .vg-hq button.ds-card[aria-expanded="true"] { border-color: var(--ds-accent); background: var(--ds-accent-soft); }
-.ds-card.is-warn b { color: var(--ds-warn); } .ds-card.is-accent b { color: var(--ds-accent-text); } .ds-card.is-danger b { color: var(--ds-danger); }
+.ds-card.is-warn b { color: color-mix(in srgb, var(--ds-warn) 65%, var(--ds-text)); } .ds-card.is-accent b { color: var(--ds-accent-text); } .ds-card.is-danger b { color: color-mix(in srgb, var(--ds-danger) 65%, var(--ds-text)); }
 
 .ds-detail { margin: calc(-1 * var(--ds-space-1)) 0 var(--ds-space-5); padding: var(--ds-space-4) var(--ds-space-5); font-size: var(--ds-fs-sm); line-height: 1.45; background: var(--ds-bg); border: 1px solid var(--ds-accent); border-radius: var(--ds-r-sm); animation: vg-ds-fade var(--ds-base) var(--ds-ease); }
 .ds-detail p { margin: 0 0 var(--ds-space-4); color: var(--ds-muted); }
