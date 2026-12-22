@@ -12,9 +12,15 @@ import { build } from "../build.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BREAKS = [
+<<<<<<< HEAD
   { what: "the last atom's tooltip stays over the new one", file: "src/scenes/atom.js", from: "model = new Group(); frame.tip(null);", to: "model = new Group();", test: "test_atom.js" },
   { what: "a full shell's electrons crowd into one another", file: "src/scenes/atom.js", from: "(j / s.ids.length) * Math.PI * 2 + k * 0.7 + starts[k]", to: "(j / s.ids.length) * Math.PI * 0.5 + k * 0.7 + starts[k]", test: "test_atom.js" },
   { what: "the atom's flat rings still lean", file: "src/scenes/atom.js", from: "ring(RADII[k], leans(flat)[k], { flat,", to: "ring(RADII[k], TILT[k], { flat: false,", test: "test_atom.js" },
+=======
+  { what: "Genome fold shades nothing", file: "src/scenes/genome.js", from: "Math.min(1, near / 8)", to: "0", test: "test_genome.js" },
+  { what: "Genome fold loses its loop rings", file: "src/scenes/genome.js", from: "const clasps = [l.a, l.b]", to: "const clasps = [l.a]", test: "test_genome.js" },
+  { what: "Genome fold draws a day off its place", file: "src/scenes/genome.js", from: "m.makeScale(r, r, r).setPosition(...G.beads[i]);", to: "m.makeScale(r, r, r).setPosition(...cell(i, i));", test: "test_genome.js" },
+>>>>>>> origin/main
   { what: "a host's color-mix() colours reach the 3D drawing unread", file: "src/contract.js", from: "out[k] = Array.isArray(v) ? v.map(plain) : plain(v);", to: "out[k] = v;", test: "test_theme_colours.js" },
   { what: "every model opens far too small", file: "src/stage.js", from: "fitK = hi / homeDist;", to: "fitK = (3 * hi) / homeDist;", test: "test_pass_rules.js" },
   { what: "the model is centred on the pane, under the buttons", file: "src/stage.js", from: "H - (top + tall / 2)];", to: "H - H / 2];", test: "test_pass_rules.js" },
@@ -174,6 +180,8 @@ const BREAKS = [
   { what: "a Weather front cannot be pressed", file: "src/scenes/weather.js", from: "else if (k.kind === \"front\") pair(+k.id);", to: "", test: "test_weather.js" },
   { what: "a storm cloud has no anvil", file: "src/models/clouds.js", from: "r * 1.15, r * 0.2, 0.42", to: "r * 0.4, r * 0.2, 0.42", test: "test_weather.js" },
   { what: "Weather keeps the bare land round its map", file: "src/scenes/weather.js", from: "crop(w.field, w.notes)", to: "w.field", test: "test_weather.js" },
+  { what: "nothing is dimmed for standing on a stale base note", file: "src/scenes/foodweb.js", from: "t.onStale = rotten.has(t.n.id) && !t.endangered", to: "t.onStale = false", test: "test_foodweb.js" },
+  { what: "the Food web's dots stand still", file: "src/scenes/foodweb.js", from: "(i * 0.618 + t * 0.22) % 1", to: "(i * 0.618) % 1", test: "test_foodweb.js" },
   { what: "the Food web calls a note endangered however few notes rest on it", file: "src/scenes/foodweb.js", from: "reliedOn >= RELIED && stale(n)", to: "reliedOn >= 0 && stale(n)", test: "test_foodweb.js" },
   { what: "the Atom puts a note two links away on the first shell", file: "src/scenes/atom.js", from: "dist.get(id) === k + 1", to: "dist.get(id) >= k + 1", test: "test_atom.js" },
   { what: "modules on a full Station ring stand in each other", file: "src/scenes/station.js", from: "Math.min(1.05 * m.size, 0.86 * 2 * RING * Math.sin(Math.PI / Math.max(n, 3)))", to: "1.05 * m.size", test: "test_station.js" },
