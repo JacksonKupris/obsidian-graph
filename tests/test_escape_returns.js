@@ -21,6 +21,7 @@ const OPENS = [["the broken links tile", '[data-stat="broken"]'], ["the topics t
         check(hit, `${w}px: ${what} exists (the test can't fail without it)`); if (!hit) continue;
         await sleep(900);
         const during = await state();
+        if (mobile && during.ins) check(await tab.ev(`(() => { const t = document.querySelector(".vg-today"); return !!t && !t.hidden && t.getClientRects().length === 0; })()`), `${w}px: with ${what} opening a panel, the today strip leaves the graph (persona pass R11)`);
         check(JSON.stringify(during) !== JSON.stringify(before), `${w}px: ${what} changes something`);
         for (let i = 0; i < 2; i++) {
           const now = await state(); if (!now.lens && !now.ins && !now.multi && !now.hl && now.tab === before.tab) break;

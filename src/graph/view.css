@@ -258,10 +258,11 @@
     border-top: 1px solid var(--vg-line); border-radius: var(--ds-r-lg) var(--ds-r-lg) 0 0; box-shadow: var(--vg-shadow); animation-name: vg-sheet-in; }
   .vg-searchbtn { min-width: 0; } .vg-searchbtn span, .vg-searchbtn kbd, .vg-presetname { display: none; }
   .vg-legend { max-width: calc(100% - 20px); bottom: 42px; } .vg-status { max-width: calc(100% - 20px); }
-  .has-inspector .vg-legend, .has-inspector .vg-status { display: none; }
+  .has-inspector .vg-legend, .has-inspector .vg-status, .vg-root.has-inspector .vg-today { display: none; }   /* a note fills half the screen: the rest is the graph */
 }
 /* the banner (up to 760px, centred) and the status pill (about 150 to 250px, at the right) share one edge: under 1600px wide they would touch,
    so the overlays pinned under the toolbar (status pill, floor bar) go under the banner instead of behind it */
+.vg-side .ds-cards > :first-child:nth-last-child(odd) { grid-column: 1 / -1; }   /* two to a row in the sidebar: an odd count gives the first the whole row, so no hole is left */
 @container vg (max-width: 1599px) { .vg-root:has(.vg-today:not([hidden])) .vg-status { top: var(--vg-under-today); } }
 /* an open inspector narrows the canvas: the today banner then reaches the status pill and floor bar, so they go under it */
 .vg-root.has-inspector:has(.vg-today:not([hidden])) .vg-status { top: var(--vg-under-today); }
@@ -269,10 +270,10 @@
 /* a phone has no room for the legend beside the graph: a Key button opens it above the button (Escape or a second tap closes it) */
 .vg-legend-key { display: none; position: absolute; left: 10px; bottom: calc(42px + var(--vg-bottom, 0px)); z-index: 2; }
 /* the ring names: folded until the needs-attention entry is clicked, then a card above the legend on a desktop and a list inside the open Key on a phone (below) */
-.vg-lg-attn-set { cursor: pointer; min-height: 24px; } .vg-lg-attn-head { display: inline-flex; align-items: center; gap: var(--ds-space-3); }
+.vg-lg-attn-set { cursor: pointer; min-height: 24px; } .vg-lg-attn-head { display: inline-flex; align-items: center; gap: var(--ds-space-3); min-height: 24px; }
 .vg-root button.vg-lg-attn-name { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: var(--ds-space-3); min-height: 24px; padding: 0 var(--ds-space-2); border-radius: var(--vg-r-sm); font-size: var(--vg-fs-xs); color: var(--vg-text); cursor: pointer; }
 .vg-root button.vg-lg-attn-name:hover, .vg-root button.vg-lg-attn-name:focus-visible { background: color-mix(in srgb, var(--vg-accent) 18%, transparent); } .vg-root button.vg-lg-attn-name:focus-visible { outline: 2px solid var(--vg-accent); }
-.vg-root.is-mobile button.vg-lg-attn-name { min-height: var(--vg-tap, 40px); }
+.vg-root.is-mobile button.vg-lg-attn-name, .vg-root.is-mobile .vg-lg-attn-head { min-height: var(--vg-tap, 40px); }
 .vg-lg-attn-names { display: none; }
 .vg-lg-attn-note { flex-basis: 100%; opacity: 0.8; }
 .vg-root.legend-open .vg-lg-attn-names { display: flex; flex-wrap: wrap; gap: var(--ds-space-2) var(--ds-space-5); position: absolute; left: 0; bottom: calc(100% + 6px); width: max-content; max-width: 420px; padding: var(--ds-space-4) var(--ds-space-4); border: 1px solid var(--vg-line); border-radius: var(--ds-r-md); background: var(--vg-panel); white-space: normal; cursor: default; }

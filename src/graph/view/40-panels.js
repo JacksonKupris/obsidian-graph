@@ -161,7 +161,7 @@
     const stat = (value, label, tone, go, title) => ({ value, label, tone, title, data: { stat: go } });
     const broken = brokenNotes().length;   // what to mend comes first; no tile when nothing is broken
     const html =
-      `${VGParts.cards([...(broken ? [stat(broken, broken === 1 ? "note with broken links" : "notes with broken links", "warn", "broken", "List the notes that link to a note that doesn't exist")] : []),
+      `${VGParts.cards([...(broken ? [stat(broken, broken === 1 ? "note with broken links" : "notes with broken links", "danger", "broken", "List the notes that link to a note that doesn't exist")] : []),
         stat(linked, "linked notes", "", "all", "Search notes, most connecting first"), stat(DATA.clusters.length, "topics", "", "topics", "List the topics"),
         stat(DATA.gaps.length, "topic gaps", DATA.gaps.length ? "accent" : "", "gaps", "Open Topic pairs: pairs of topics that barely link"), stat(iso, "unlinked notes", iso > linked * 0.25 ? "warn" : "", "unlinked", "Open a list of the notes with no links")])}` +
       renderChanges() + renderMaps() +
