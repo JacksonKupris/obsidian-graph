@@ -3,7 +3,8 @@
 // it says what it needs.
 //   node tests/test_subway.js [--shots dir]
 import { checks, openDev, skip } from "./kit.js";
-import { subwayLayout, legs, RADIUS, R_MIN, R_MAX, CONNECTS } from "../src/scenes/subway.js";
+import { subwayLayout, legs, squeeze, tubeOf, RADIUS, R_MIN, R_MAX, CONNECTS, GAP_MIN, GAP_MAX } from "../src/scenes/subway.js";
+import { rounded, along, tunnel } from "../src/models/tunnel.js";
 import { check, checkInputs } from "../src/contract.js";
 
 const NAME = "subway", { ok, same, done } = checks(NAME);
@@ -17,13 +18,23 @@ same("a line with fewer than two known stops is left out", L.lines.map(l => l.na
 ok(L.lines[0].y > L.lines[1].y && L.lines[1].y === 0, `each line has its own level, the largest topic on top (${L.lines.map(l => l.y)})`);
 same("a note on two lines stands on both", [st("c").lines, st("c").ys], [[0, 1], [L.lines[0].y, 0]]);
 same("a note two lines share, or a bridge note, connects topics", L.stations.filter(s => s.connects).map(s => s.id).sort(), ["c", "e"]);
+// tunnels on two levels never touch, from the closest levels to the furthest apart
+ok(Array.from({ length: 58 }, (_, i) => GAP_MIN + i * 0.1).filter(g => g <= GAP_MAX).every(g => tubeOf(g) * 2 < g), "a tunnel is thinner than the way to the next level");
+{ const g = tunnel(L.lines[0].path, { r: tubeOf(L.gap), y: L.lines[0].y, shell: "#fff", lining: "#000", rim: "#fff", bed: "#222", rail: "#ccc" }); g.computeBoundingBox();
+  ok(g.boundingBox.min.y > L.lines[1].y + tubeOf(L.gap) && [...g.attributes.position.array].every(Number.isFinite), "the upper tunnel is drawn above the top of the lower one"); }
+{ const near = squeeze([0, 1, 2, 3, 100]), v = [0, 1, 2, 3, 100].map(near);
+  ok(v.every((x, i) => !i || x > v[i - 1]) && v[4] - v[3] < 20, `a far-off place comes nearer and the order stays (${v})`); }
+{ const bend = rounded([[0, 0], [10, 0], [10, 10]], () => 2);
+  ok(!bend.some(p => p[0] === 10 && p[1] === 0) && bend[0].join() === "0,0" && bend[bend.length - 1].join() === "10,10", "a corner is rounded, the ends stay");
+  same("a track that turns back keeps its corner", rounded([[0, 0], [10, 0], [0, 0]]), [[0, 0], [10, 0], [0, 0]]);
+  same("half way along a straight track", along([[0, 0], [10, 0]]).at(5).at, [5, 0]); }
 ok(st("b").r > st("a").r, "a note named in recent dailies is bigger");
 ok(Math.max(...L.stations.map(s => Math.hypot(s.x, s.z))) <= RADIUS + 1e-6, "the map fits the radius");
 ok(L.lines.every(l => l.track.every(p => p[1] === l.y)), "a line's track stays on its level");
 // a real map: 16 lines, busy notes packed close together beside one far-off pair
 {
   const ids = Array.from({ length: 48 }, (_, i) => "n" + i), busy = { nodes: ids.map(id => N(id, { recent: 30 })), links: [], clusters: [], wanted: [] };
-  const at = ids.map((id, i) => ({ id, x: i < 46 ? (i % 8) * 12 : 300 + (i - 46) * 40, y: i < 46 ? Math.floor(i / 8) * 12 : 300 }));
+  const at = ids.map((id, i) => ({ id, x: i < 46 ? (i % 8) * 3 : 300 + (i - 46) * 40, y: i < 46 ? Math.floor(i / 8) * 12 : 300 }));
   const real = subwayLayout(busy, { lines: Array.from({ length: 16 }, (_, c) => ({ c, name: "L" + c, stops: ids.slice(c * 3, c * 3 + 3) })), stations: at });
   const by = new Map(real.stations.map(s => [s.id, s]));
   const touching = real.lines.flatMap(l => l.stops.slice(1).map((id, i) => [by.get(l.stops[i]), by.get(id)])).filter(([p, q]) => p.r * (p.connects ? CONNECTS : 1) + q.r * (q.connects ? CONNECTS : 1) > Math.hypot(p.x - q.x, p.z - q.z));
@@ -65,8 +76,21 @@ try {
   ok(!!name && await page.press(name), `a line's name can be pressed (${name})`);
   ok((await ev(`${A}.only()`)) !== null && / · \d+ stations$/.test(await text(".vgv-stat")), "which shows that line alone");
   await page.shot("subway-line");
+  // every station of the line shown alone is named, no name on another and none on the track
+  await page.drawn();
+  const named = await ev(`(() => { const a = ${A}, l = a.layout().lines[a.only()], by = new Map(a.layout().stations.map(s => [s.id, s]));
+    const r = [...document.querySelectorAll(".vgv-labels button")].filter(b => b.title.startsWith("Open ") && b.getClientRects().length && getComputedStyle(b).visibility !== "hidden").map(b => b.getBoundingClientRect());
+    const hit = (p, q) => p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1;
+    const on = l.path.map(p => ${V}.pageAt([p[0], l.y, p[1]])).filter(p => p && r.some(b => p.x > b.left && p.x < b.right && p.y > b.top && p.y < b.bottom)).length;
+    return [r.length === l.stops.length, r.some((p, i) => r.some((q, j) => j > i && hit(p, q))), on]; })()`);
+  same("every station of that line is named, no name on another or on the track", named, [true, false, 0]);
   ok(await page.press(`Line: ${await ev(`${A}.layout().lines[${A}.only()].name`)}. Clear`), "the chip offers the way back");
   same("to every line", [await ev(`${A}.only()`), await text(".vgv-stat")], [null, all]);
+
+  // trains: on lines named lately, none on a quiet one
+  same("quiet lines mount", await page.mount("subway", { subway: { lines: [{ c: 0, name: "Busy", stops: ["a", "b"] }, { c: 1, name: "Quiet", stops: ["c", "d"] }], stations: map.stations } }, data), null);
+  const cars = await ev(`${A}.trains()`);
+  ok(cars[0] > 0 && cars[1] === 0, `trains run where notes are named lately, not on a quiet line (${cars})`);
 
   // one small topic far from the rest, as on a real map: the opening view still holds every station
   const ids = Array.from({ length: 150 }, (_, i) => "m" + i), many = { nodes: ids.map(id => N(id)), links: [], clusters: [], wanted: [] };
