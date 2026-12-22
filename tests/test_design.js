@@ -31,7 +31,7 @@ for (const [file, text] of Object.entries(files)) {
   eachDecl(text, "box-shadow", (v, i, line) => { if (/\d{2,}px/.test(v) && /rgba/.test(v) && !/9999px|is-neural|vg-hud/.test(line)) at(i, `box-shadow ${v} isn't on the scale`); });
   // colour: from the theme. What may be literal: a name in a token block, a mask, a game's or a legend's own swatches
   text.split("\n").forEach((line, n) => { const i = n + 1;
-    if (!/#[0-9a-f]{3,8}\b/i.test(line) || /^\s*--/.test(line) || /--vg-hud[\w-]*:/.test(line) || /mask-image/.test(line) || /is-neural|\.vg-lg-|is-thermal|vg-nova|vg-ms-|vg-ach|vg-visbtn/.test(line)) return;
+    if (!/#[0-9a-f]{3,8}\b/i.test(line) || /^\s*--/.test(line) || /--vg-hud[\w-]*:/.test(line) || /mask-image/.test(line) || /is-neural|\.vg-lg-|is-thermal|vg-ms-|vg-ach|vg-visbtn/.test(line)) return;
     if ((line.match(/#[0-9a-f]{3,8}\b/gi) || []).every(h => /^#(fff|000)$/i.test(h)) && /vg-track|vg-toast|vg-visbtn/.test(line)) return;
     at(i, `a literal colour: ${line.trim().slice(0, 90)}`); });
   // nothing here reaches outside the plugin's own elements

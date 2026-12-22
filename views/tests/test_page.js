@@ -75,6 +75,9 @@ try {
   ok(b.atoms > 11000, `the benchmark draws the Cas9 model (${b.atoms} atoms)`);
   same("a sphere an atom: 80 triangles each at medium", b.triangles, b.atoms * 80);
   ok(b.fps > 0 && b.frames > 0 && b.worstMs > 0, `the benchmark measured frames (${b.fps} fps over ${b.frames} frames)`);
+  // no time left after the first frame, as on a very slow computer
+  const slow = await ev(`(async () => { const d = document.createElement("div"); d.style.cssText = "position:fixed;inset:0"; document.body.appendChild(d); try { return await ${GLOBAL}.bench({ host: d, detail: "medium", pbr: true, warmup: 0, run: 0 }); } catch (e) { return { error: e.message }; } })()`);
+  ok(slow.frames > 0 && slow.fps > 0, `a benchmark that runs out of time still measures a frame (${slow.fps} fps over ${slow.frames})`);
   ok(typeof b.gpu === "string" && b.gpu.length > 0, "the benchmark names the GPU");
   same("a bad detail is rejected with the choices", await ev(`${GLOBAL}.bench({ host: ${el}, detail: "ultra" }).then(() => "no error", e => e.message)`), "bench: detail is one of low, medium, high");
   same("no errors in the page", await page.errors(), []);

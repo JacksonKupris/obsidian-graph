@@ -6,37 +6,31 @@ What Vault Graph already does, and where. "Lens" and "scene" below are code word
 
 | Job | Owner | Where |
 |---|---|---|
-| What to do next | Today list (`VGRules.todayList`), one next step (`hqNextStep`) | `src/core/rules.js`, `src/core/actions.js` |
-| Whether a plan item is already done | `planDoneWords`, `hqPlanDone` (by the words, across standups) | `src/core/rules.js` |
+| What to do next | Today list (`VGRules.todayList`), one next step (`hqNextOf`) | `src/core/rules.js`, `src/core/actions.js` |
+| Whether a plan item is already done | `planDoneWords` (by the words, across standups) | `src/core/rules.js` |
 | A todo's done date, however it's ticked | `VGRules.taskLine`, `taskEdit`; the editor's ticks through `registerDoneDates` | `src/core/rules.js`, `src/plugin/` |
 | What works with nothing else installed | `tests/test_no_python.js`; a view that needs a desktop's data says so through `needsAnalysis` | `tests/`, `src/graph/view/60-lenses.js` |
 | Save a view | `snapshotView` / `applySaved`; in Cosmos it keeps the bodies and switches too (`restoreSky`) | `src/graph/view/40-panels.js`, `src/graph/view/50-cosmos.js` |
 | The written reports | `VGEngine.gapsReport`, `mapReport`, `stateNote`; the commands `gaps-report`, `map-report`, `state-note`; ticked map rows through `applyMapRows` | `src/core/engine.js`, `src/plugin/` |
 | Change a note, with Undo | The plugin's write actions (`WRITE_ACTIONS`), run through `VGActions.run` | `src/plugin/`, `src/core/actions.js` |
-| Open tasks from earlier days | Sweep (by day, by heading, one at a time, Move) | `src/hq/60-sweep.js` |
-| Going through a list one by one | `walkHtml` | `src/hq/30-work.js` |
+| Open tasks from earlier days | HQ Today: one line that clears a few now, the rest by system behind More | `src/hq/30-today.js` |
+| Going through a list one by one | `review` (Plan my day, old and urgent, waiting on approval) | `src/hq/30-today.js`, `src/hq/35-extras.js` |
 | A game of the same tasks | Triage Run | `src/graph/scenes/triage.js` |
-| Are things getting better | Vitals, with a daily sample in shared state | `VGScience.vitals`, `src/hq/20-home.js` |
-| The day's end | Wrap up; `VGRules.forStandup` decides what stays out | `src/hq/10-shared.js` |
-| A week back | Weekly review | `src/hq/25-cockpit.js` |
+| The day's end | End of day; `VGRules.forStandup` decides what stays out | `src/hq/35-extras.js` |
+| A week back | The week's bars on Today, a week and a month ago beside them; Finished lists any day | `src/hq/35-extras.js`, `src/hq/50-past.js` |
 | The tasks as a queue, what's unusually old, how long tasks last, what is planned and never done, and where the pile is | Work in progress report (Little's law, aging WIP, location quotient) | `src/graph/view/62-science.js` |
 | What your weeks went to | Your week report (Hill numbers, each topic by week, top topics by month) | `src/graph/view/62-science.js` |
 | One tag, word or line everywhere it occurs, look-alikes apart; its repair previewed, ticked note by note, then written inside one folder or tag | Find and replace report: `VGScience.guideScan` finds; `guideCuts` and `guideApply` cut exact sites only (never code or a look-alike, never a line changed since the preview). The plugin's `guideApply` write action copies each original to `.trash/Guide Scan <id>/`, writes a report note and adds the run to the shared file's `guideLog`. Presets are the rules file's `guides`; `guide_whole_vault` lifts the folder-or-tag limit | `src/core/science.js`, `src/plugin/45-tasks-and-maps.js`, `src/graph/view/62-science.js`, `tests/test_guide_scan.js` |
 | Find and replace as the molecule: Cas9 and its guide RNA on DNA, atom by atom, turned by hand. Every note in the scan's folder or tag is a base pair; the enzyme sits on a note the guide matches, matches are gold, look-alikes lilac | Cas9, a library view: the real complex (PDB 5F9R, surface atoms packed by `views/scripts/cas9_model.cjs`), the DNA carried on as B-DNA springs; the scan is handed over by `scanForViews`, scope by `VGShared.scopeHas` | `src/graph/scenes/library.js`, `views/src/scenes/cas9.js`, `views/src/models/cas9.js`, `tests/test_cas9.js`, `views/tests/test_cas9.js` |
-| Journal days folded in space: days that name the same notes sit together, far-apart days sharing notes joined by loops | Genome fold scene: `VGScience.genomeFold` (contact map, balancing, distances, classical MDS, insulation borders, loops) on `DATA.strand`; drawn as a `space: true` scene (real 3D shared by `enterSpace`/`laySpace`) | `src/core/science.js`, `src/graph/scenes/genome.js`, `src/graph/view/20-maps.js`, `tests/test_genome.js` |
-| Old notes, old version numbers, and docs their code has moved past | Out of date report (`VGScience.debtRanks`, the rules file's `drift`); Vitals and Weekly review read the same list; `ref_lint.py` owns URL rules in the vault | `src/graph/view/60-lenses.js`, `src/graph/view/62-science.js`, `src/plugin/` |
+| Journal days folded in space: days that name the same notes sit together, far-apart days sharing notes joined by loops | Genome fold scene: `VGScience.genomeFold` (contact map, balancing, distances, classical MDS, insulation borders, loops) on `DATA.strand`; drawn by the library | `src/core/science.js`, `src/graph/scenes/library.js`, `views/src/scenes/genome.js`, `tests/test_genome.js` |
+| Old notes, old version numbers, and docs their code has moved past | Out of date report (`VGScience.debtRanks`, the rules file's `drift`); `ref_lint.py` owns URL rules in the vault | `src/graph/view/60-lenses.js`, `src/graph/view/62-science.js`, `src/plugin/` |
 | Likely duplicates, notes in the wrong folder, pairs that link to each other, and notes with no way up | Cleanup report (`VGRules.wayUp`, `twoWayPairs`), and `adopt` on Today | `src/graph/view/60-lenses.js`, `src/graph/view/62-science.js`, `src/core/rules.js` |
 | What counts as reliance | `VGRules.writtenLinks`, from `generated_link_sections` | `src/core/rules.js` |
 | Notes to write, links to add, what each map lists and misses, and notes no daily note mentions | What's missing report (`VGRules.unmentioned`), `write` and `map` on Today | `src/graph/view/60-lenses.js`, `src/core/rules.js` |
-| Work on a project | HQ Projects (cards, board, drawer) | `src/hq/40-projects.js` |
-| Who open work is about | HQ People | `src/hq/20-home.js` |
-| Time spent | Focus sessions | `src/hq/35-session.js` |
-| What got done when | Calendar | `src/hq/27-calendar.js` |
-| Find anything | Search and the palette | `src/hq/50-search.js`, `src/hq/65-palette.js` |
-| Say what a note knows | From your notes (rail), Peek | `src/hq/10-shared.js`, `src/hq/45-peek.js` |
-| What changed in an update | `VGRules.NEWS`, shown on Home until Got it | `src/core/rules.js`, `src/hq/20-home.js` |
-| Undo after the message has gone | Recent changes | `src/hq/60-sweep.js`, `src/plugin/` |
-| Sync's limit | `syncStorage`, on Automations and in Vitals | `src/plugin/`, `src/hq/20-home.js` |
+| Work on a project | HQ Work: every live project by stage, its detail in the panel | `src/hq/40-work.js` |
+| Work on one task with a clock | Focus | `src/hq/35-extras.js` |
+| What got done when | HQ Finished: days as a strip, and the update to copy for a standup | `src/hq/50-past.js` |
+| Find anything | HQ's command box; Search in the graph | `src/hq/70-frame.js`, `src/graph/view/` |
 | Long jobs without blocking | A worker from `VGScienceMake` | `src/core/science.js` |
 | The notes as pictures | Scenes and map views | `src/graph/scenes/`, `src/graph/view/` |
 

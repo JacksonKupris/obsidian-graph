@@ -30,15 +30,6 @@ const { fails, check } = checks();
   yes(D.mocs.filter(m => m.nav).every(m => !by.has(m.id)), "navigation maps are not nodes");
   yes(!VGRules.todayList(D, {}).some(it => (it.ids || []).some(id => by.get(id) && by.get(id).moc && !own.has(id))), "no suggestion treats a hub as a plain note");
 }
-// One next step: the Do next card shows the note the step points at, never a different one (Home said "start the standup" beside a card about something else)
-{
-  const job = { key: "job|1", group: "needs", kind: "job" }, td = { key: "t1", group: "today", kind: "task" }, nd = { key: "n1", group: "needs", kind: "review" }, fo = { key: "f1", group: "today", kind: "task" }, list = [td, nd, job];
-  check("a job step points at the job", VGRules.nextItem({ key: "job" }, list, []) === job, true);
-  check("a focus step points at the first starred note", VGRules.nextItem({ key: "do" }, list, [fo]) === fo, true);
-  check("a plan step points at the first note of today", VGRules.nextItem({ key: "plan" }, list, []) === td, true);
-  check("a needs step points at the first note waiting on you", VGRules.nextItem({ key: "needs" }, list.filter(i => i !== job), []) === nd, true);
-  check("standup, wrap up and capture are steps of their own: no note", [VGRules.nextItem({ key: "standup" }, list, [fo]), VGRules.nextItem({ key: "wrap" }, list, [fo]), VGRules.nextItem({ key: "capture" }, [], [])].every(x => x === null), true);
-}
 
 // ---- 1. rules
 const old = { id: "a/Plan.md", name: "Plan", tags: [], age: R.stale_days + 1 };
@@ -272,12 +263,10 @@ check("adopt done once linked", [VGRules.questDone({ kind: "adopt", id: "c.md" }
     const hq2 = { ...hq, standups: [P(0, "2026-10-23", "Fix the service-alarm steps.", "**Count** the stickers", "Brand new", "Ticked in a journal")], journals: [{ date: "2026-10-22", path: "j.md", tasks: [{ mark: "x", text: "Ticked in a journal ✅ 2026-10-22" }] }] };
     const oldKey = text => `plan|Sys/Standups/Daily Standup 2026-10-20.md|0|${text}`;
     const plans = (marks, d = day) => Q.todayList({ nodes: [], links: [], hq: hq2 }, { today: d, now, review: { hq: marks } }).filter(i => i.kind === "plan").map(i => i.title);
-    const doneOf = (marks, d = day) => Q.hqPlanDone({ hq: hq2 }, { today: d, review: { hq: marks } }).map(i => [i.title, i.doneOn]);
     const m = { [oldKey("Fix the service alarm steps")]: "done:2026-10-21", [oldKey("Count the stickers")]: "done:2026-10-10" };
     check("hq: the same words done on an older standup stay done; hyphens and bold don't matter; too long ago they come back", plans(m), ["Count the stickers", "Brand new"]);
-    check("hq: what the plan leaves out is listed, with its day", doneOf(m), [["Fix the service-alarm steps.", "2026-10-21"], ["Ticked in a journal", "2026-10-22"]]);
-    const k = Q.hqPlanDone({ hq: hq2 }, { today: day, review: { hq: m } })[0].key, back = { ...m, [k]: `open:${day}` };
-    check("hq: Bring back returns it to the plan and off the done list", [plans(back).includes("Fix the service-alarm steps."), doneOf(back).length], [true, 1]);
+    const k = Q.todayList({ nodes: [], links: [], hq: hq2 }, { today: day, now }).find(i => i.title === "Fix the service-alarm steps.").key, back = { ...m, [k]: `open:${day}` };
+    check("hq: Bring back returns it to the plan", [plans(m), plans(back)].map(l => l.includes("Fix the service-alarm steps.")), [false, true]);
     const next = { ...hq2, standups: [P(0, "2026-10-27", "Fix the service alarm steps"), ...hq2.standups] };
     check("hq: brought back stays back when the next standup repeats it", Q.todayList({ nodes: [], links: [], hq: next }, { today: "2026-10-28", now, review: { hq: back } }).filter(i => i.kind === "plan").map(i => i.title), ["Fix the service alarm steps"]);
     const again = { ...back, [`plan|${next.standups[0].path}|0|Fix the service alarm steps`]: "done:2026-10-28" };
@@ -468,8 +457,8 @@ for (const f of ["view.js", "plugin.js", "hq"]) {
     check("plugin id isn't the published vault-graph", R.files.content_log.split("/")[2] === "vault-graph", false);
     [["plugin.js", plugin]].forEach(([f, t]) => t.split(/\r?\n/).forEach((l, i) => {
       if (/["'`/]content-log\.json/.test(l.replace(/(\/\/|#).*$/, ""))) fails.push(`${f}:${i + 1} names the content log's path (use the rules' "files")`); }));
-    // scenes use the shared topic helpers (topicNotes, topicBusy, topicPair, topicsWithNotes, daylight, topicLabel), not their own copies
-    scenes.forEach(([f, t]) => [[/n\.cluster === c(\.id)?\b/, "topicNotes"], [/DATA\.(pairs|gaps)\b/, "topicPair"], [/getHours\(\)/, "daylight"], [/reduce\(\(s, n\) => s \+ activity\(n\)/, "topicBusy"], [/l\.kind === "(gap|similar)"[^;]*l\.kind === "(gap|similar)"|near_dupes/, "reactionsAmong"]]
+    // scenes use the shared topic helpers (topicNotes, topicBusy, topicsWithNotes, daylight, topicLabel), not their own copies
+    scenes.forEach(([f, t]) => [[/n\.cluster === c(\.id)?\b/, "topicNotes"], [/getHours\(\)/, "daylight"], [/reduce\(\(s, n\) => s \+ activity\(n\)/, "topicBusy"], [/l\.kind === "(gap|similar)"[^;]*l\.kind === "(gap|similar)"|near_dupes/, "reactionsAmong"]]
       .forEach(([re, helper]) => { if (re.test(t)) fails.push(`graph/scenes/${f} repeats what ${helper}() does`); }));
     // the shared parts (UI settings, gridDims, chance) aren't rewritten by a view or scene: a square grid, a random
     // event per frame, or the selection colour as a literal
