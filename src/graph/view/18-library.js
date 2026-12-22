@@ -7,6 +7,11 @@
   function libDrop() { if (LIBV.handle) LIBV.handle.dispose(); LIBV.handle = null; LIBV.key = null; }   // the next draw mounts the library view again
   // mounts it again where it is: the same angle, and the picked note in the middle
   function libAgain() { LIBV.turn = LIBV.handle.keep(); LIBV.again = true; libDrop(); }
+  // The browser took the view's 3D away. It usually gives it back; when it hasn't, the view is mounted again on a new canvas.
+  function libLost(e) {
+    const was = LIBV.handle;
+    setTimeout(() => { if (destroyed || LIBV.handle !== was || !e.target.getContext("webgl2").isContextLost()) return; libAgain(); dirty = true; kick(); }, GL.RETRY);
+  }
   function libHide() {
     if (!LIBV.host || LIBV.host.hidden) return;
     LIBV.host.hidden = true; cv.style.visibility = ""; LIBV.key = null;   // the library's canvas stays mounted: the next visit starts where this one stopped
@@ -55,7 +60,7 @@
   // Mount the library's view for `key` (once, and again when the data it was built from changed), show it, keep it level
   // with the pane and with the selection, and put its stat line in the status. inputs() is what the view takes beyond the data.
   function libDraw(key, libView, inputs, remounted, live) {
-    if (!LIBV.host) { LIBV.host = document.createElement("div"); LIBV.host.className = "vg-lib"; wrap.insertBefore(LIBV.host, wrap.firstChild); }
+    if (!LIBV.host) { LIBV.host = document.createElement("div"); LIBV.host.className = "vg-lib"; wrap.insertBefore(LIBV.host, wrap.firstChild); LIBV.host.addEventListener("webglcontextlost", libLost, true); }
     const arrived = LIBV.key !== key;
     if (arrived) {
       if (LIBV.handle && LIBV.handle.view !== libView) libDrop();

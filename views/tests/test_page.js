@@ -26,6 +26,13 @@ try {
   await page.mount("city");
   same("the failure line is gone after a good mount", await ev(`document.getElementById("said").textContent`), "");
 
+  // browsers keep about 16 3D canvases and drop the oldest, so a closed view gives its own back at once
+  const was = `(window.__was = [...document.querySelectorAll("canvas")].map(c => c.getContext("webgl2")).filter(g => g && !g.isContextLost()), window.__was.length)`;
+  same("one view, one 3D canvas", await ev(was), 1);
+  await page.mount("loadpaths");
+  same("a closed view gives its 3D canvas back", await ev("window.__was.map(g => g.isContextLost())"), [true]);
+  await page.mount("city");
+
   // views whose extra input is made for the sample graph, so a run on other data can't draw them (npm run look3d)
   same("the page lists the views that need their own input", await ev("Object.keys(window.__needs || {}).sort().join()"), "foodweb,genome,subway,weather");
   for (const [view, need] of Object.entries(await ev("window.__needs || {}"))) ok(await ev(`!!window.${need.global}`), `${view}: the page has its ${need.input}`);
