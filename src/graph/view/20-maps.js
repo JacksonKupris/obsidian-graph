@@ -51,8 +51,10 @@
     legend: item => item(`<i class="vg-lg-line" style="height:4px;background:${colorOf(0)}"></i>`, "line = topic") + item(`<i class="vg-lg-stn"></i>`, "note") + (mapCache.subway && [...mapCache.subway.stations.values()].some(interchange) ? item(`<i class="vg-lg-stn is-x"></i>`, "connects topics") : ""),
     today() { if (!mapCache.subway) return null; const sum = l => l.stops.reduce((a, id) => a + (byId[id].recent || 0), 0), L = topBy(mapCache.subway.lines, sum);
       return L ? { text: `Busiest line: ${clusterName(L.c)} · ${sum(L)} mentions in daily notes, last 30 days`, label: "Show it", run: () => focusClusters([L.c]) } : null; } });
-  scene("weather", { realGround: true, name: "Weather", icon: "cloud", menu: "see", hint: "Topics your daily notes name more than usual (L, storms) or less (H) this week",
+  scene("weather", { name: "Weather", icon: "cloud", menu: "see", hint: "Topics your daily notes name more than usual (L, storms) or less (H) this week",
     toast: "Weather — L is a topic busier than usual in your daily notes, H a quiet one; storms are this week's bursts, fronts join topics that come up together",
+    // 3D is the library's Weather: this same pressure as land under a sky. live: it is worked out again as a time-lapse reaches another week.
+    deep: { view: "weather", live: () => mapCache.weather.weeks, inputs: () => ({ weather: weatherShown() }) },
     layout: geo => weatherLayout(geo), draw: now => drawWeather(now),
     legend: item => item("<b style='color:#b91c1c'>L</b>", "busier than usual") + item("<b style='color:#1d4ed8'>H</b>", "quieter") + item("⛈", "burst this week") + item("<i class='vg-lg-line' style='border-color:#dc2626'></i>", "front = come up together"),
     today() { const t = mapCache.weather && topBy(mapCache.weather.tops, x => x.a);
@@ -211,11 +213,8 @@
   // A game has no switch: it's already first-person.
   const isGame = () => !!(SCENES[st.view] && SCENES[st.view].game);
   // why real 3D can't run here, in the words the button says (null: it can). Views drawn with WebGL ask; nothing fakes it.
-  const why3D = (v = st.view) => { const d = SCENES[v] || {}; if (!d.realGround && !d.deep) return null;
-    if (d.realGround && (opts.compact || opts.embed)) return "Open the graph in its own tab for 3D weather";
+  const why3D = (v = st.view) => { const d = SCENES[v] || {}; if (!d.deep) return null;
     return GL.ok() ? null : "3D needs WebGL, which isn't available here"; };
-  const weather3D = () => st.view === "weather" && st.angles.weather === "tilt3d" && !why3D();   // real ground
-  const layWeather = () => { const on = weather3D(); if (on === st.three && !on) return; st.three = on; cam.spin = null; animateTo(on ? { yaw: 0, pitch: -0.95 } : { yaw: 0, pitch: 0, d: 0 }, 700); cv.style.cursor = on ? "grab" : "default"; if (on) afterMorph(() => fit(mapFitPred(), 700), 750); };
   // A scene in real space (space: true): its layout gives each note [x, y, z], it draws through proj(), and it opens in 3D
   // with the graph's own camera (drag turns it, the wheel zooms, fit frames it). 2D is the same shape seen from above.
   const SPACE_HOME = { yaw: 0.6, pitch: -0.35 };
@@ -239,7 +238,7 @@
     if (isoAngle()) { const own = SCENES[v].iso; st.angles[v] = d === "2d" ? "flat" : own === true || own === "flat" ? "iso" : own; fit(null); }   // a view that opens flat is raised at the usual angle
     else if (neural()) { st.angles.neural = d === "2d" ? "flat" : "3d"; layNeural(); brainLayout(true); }
     else if (isSpace()) { st.angles[v] = d === "2d" ? "flat" : "3d"; laySpace(); }
-    else { st.angles[v] = d === "3d" ? "tilt3d" : "flat"; if (v === "weather") layWeather(); }
+    else { st.angles[v] = d === "3d" ? "tilt3d" : "flat"; }
     syncDim(); persistSoon(); dirty = true; kick();
   }
   function layNeural() { st.three = st.angles.neural !== "flat"; if (!st.three) { cam.spin = null; animateTo({ yaw: 0, pitch: 0 }, 500); } cv.style.cursor = st.three ? "grab" : "default"; }

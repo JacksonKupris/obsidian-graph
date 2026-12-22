@@ -42,15 +42,16 @@
       const NIGHT = [11, 18, 32], c = v < 0 ? [226, 62, 72].map((x, i) => NIGHT[i] + (x - NIGHT[i]) * Math.pow(-v, 1.25) * 0.85) : [46, 118, 232].map((x, i) => NIGHT[i] + (x - NIGHT[i]) * Math.pow(v, 1.25) * 0.75);   // storms glow out of the dark
       img.data.set([c[0], c[1], c[2], 255], k * 4); }
     oc.putImageData(img, 0, 0);
-    return { ...map, pos: geo, tops, img: off, fronts: VGScience.weatherFronts(tops, DATA.pairs) };
+    return { ...map, pos: geo, tops, weeks: cut, img: off, fronts: VGScience.weatherFronts(tops, DATA.pairs) };
   }
+  // what the library's 3D takes: the same map, with the notes standing where they stand here. All of today's notes, also during a
+  // time-lapse: the scene itself leaves out the ones not written yet
+  const weatherShown = () => { const w = mapCache.weather; return VGScience.weatherForViews(w, w.tops, w.fronts, asToday(() => nodes.filter(n => !special(n) && !n.ghost && mapShown(n) && w.pos.has(n.id))).map(n => { const [x, y] = w.pos.get(n.id); return { id: n.id, c: n.cluster, x, y }; }), shortName); };
   function drawWeather(now) {
     const { dpr, R, litSet, font, k } = mapFrame(), Wd = mapCache.weather;
-    const gl3 = glOn() && !!Wd, heightAt = (x, y) => { const i = Math.round((x - Wd.x0) / Wd.CELL), j = Math.round((y - Wd.y0) / Wd.CELL); return i < 0 || j < 0 || i >= Wd.gw || j >= Wd.gh ? 0 : -Wd.E[j * Wd.gw + i] * WEATHER_RELIEF; }, on3 = (x, y, up = 0) => (gl3 ? proj(x, y, heightAt(x, y) - up, R) : scr(x, y, R));
-    if (!gl3) { ctx.fillStyle = "#0b1220"; ctx.fillRect(0, 0, W, H); } if (!Wd) return;
-    if (gl3) drawWeatherGL(Wd, R);
-    else { worldTransform(dpr, R); ctx.imageSmoothingEnabled = true; ctx.drawImage(Wd.img, Wd.x0, Wd.y0, Wd.w, Wd.h);
-    Wd.iso.forEach(c => { ctx.strokeStyle = c.lv < 0 ? "rgba(254,178,178,.28)" : "rgba(147,197,253,.24)"; ctx.lineWidth = (Math.abs(c.lv) % 0.48 < 0.01 ? 1.6 : 0.8) / k; strokeSegs(c.seg); }); }
+    ctx.fillStyle = "#0b1220"; ctx.fillRect(0, 0, W, H); if (!Wd) return;
+    worldTransform(dpr, R); ctx.imageSmoothingEnabled = true; ctx.drawImage(Wd.img, Wd.x0, Wd.y0, Wd.w, Wd.h);
+    Wd.iso.forEach(c => { ctx.strokeStyle = c.lv < 0 ? "rgba(254,178,178,.28)" : "rgba(147,197,253,.24)"; ctx.lineWidth = (Math.abs(c.lv) % 0.48 < 0.01 ? 1.6 : 0.8) / k; strokeSegs(c.seg); });
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     // surface wind: round the lows and highs along the isobars, leaning 25 degrees in towards low pressure (Buys Ballot's law)
     const wind = (x, y) => { const i = Math.round((x - Wd.x0) / Wd.CELL), j = Math.round((y - Wd.y0) / Wd.CELL);
@@ -63,12 +64,12 @@
     wx.parts.forEach(q => { const v = wind(q.x, q.y); q.life -= wdt;
       if (!v || q.life <= 0 || Math.hypot(v[0], v[1]) < 0.01) { q.x = Wd.x0 + Math.random() * Wd.w; q.y = Wd.y0 + Math.random() * Wd.h; q.life = 2500 + Math.random() * 3500; return; }
       const m = Math.hypot(v[0], v[1]), sp = 0.4 + 1.2 * Math.min(1, m * 4), ux = v[0] / m, uy = v[1] / m; q.x += ux * sp * wdt * 0.06; q.y += uy * sp * wdt * 0.06;
-      const L = 6 + 14 * Math.min(1, m * 4), a = on3(q.x, q.y, 3), b = on3(q.x - ux * L, q.y - uy * L, 3); if (a && b) { ctx.moveTo(b.x, b.y); ctx.lineTo(a.x, a.y); } });   // a streak, longer in stronger wind
+      const L = 6 + 14 * Math.min(1, m * 4), a = scr(q.x, q.y, R), b = scr(q.x - ux * L, q.y - uy * L, R); ctx.moveTo(b.x, b.y); ctx.lineTo(a.x, a.y); });   // a streak, longer in stronger wind
     ctx.stroke();
     // fronts: two topics that keep coming up together. Warm (red, half-moons) when both are heating up,
     // cold (blue, triangles) when one is heating and one cooling, stationary (alternating) otherwise
     Wd.fronts.forEach(f => {
-      const a = on3(f.a.x, f.a.y), b = on3(f.b.x, f.b.y); if (!a || !b) return; const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
+      const a = scr(f.a.x, f.a.y, R), b = scr(f.b.x, f.b.y, R), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1;
       const nx = -dy / L, ny = dx / L, half = Math.min(90, L * 0.35) * 1, kind = f.kind;
       const p0 = [mx - nx * half, my - ny * half], p1 = [mx + nx * half, my + ny * half], col = kind === "warm" ? "#dc2626" : kind === "cold" ? "#2563eb" : "#7c3aed";
       ctx.strokeStyle = col; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(...p0); ctx.lineTo(...p1); ctx.stroke();
@@ -81,13 +82,13 @@
     dots(n => !special(n) && !n.ghost, () => "rgba(226,232,240,.55)", () => Math.max(1.4, 1.8 * Math.sqrt(k)), R);
     // clouds drift round busy topics; a storm's clouds are darker and spin faster
     Wd.tops.forEach(t => { if (t.a < 0.35 && !t.storm) return;
-      const p = on3(t.x, t.y, gl3 ? 90 : 0); if (!p) return; const puffs = t.storm ? 6 : 3, spin = (reducedMotion() ? 0 : now) / (t.storm ? 2600 : 9000);
+      const p = scr(t.x, t.y, R), puffs = t.storm ? 6 : 3, spin = (reducedMotion() ? 0 : now) / (t.storm ? 2600 : 9000);
       for (let i = 0; i < puffs; i++) { const a = spin + i / puffs * 2 * Math.PI, rr = (t.storm ? 46 : 60) * Math.sqrt(k), x = p.x + Math.cos(a) * rr, y = p.y + Math.sin(a) * rr * 0.6, cr = (t.storm ? 30 : 26) * Math.sqrt(k);
         const g = ctx.createRadialGradient(x, y, 0, x, y, cr); g.addColorStop(0, t.storm ? "rgba(203,213,225,.42)" : "rgba(255,255,255,.2)"); g.addColorStop(1, "rgba(255,255,255,0)");
         ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, y, cr, cr * 0.65, 0, 0, 2 * Math.PI); ctx.fill(); } });
     // pressure centres: L for busy, H for quiet; storms get rain and lightning
     Wd.tops.slice().sort((a, b) => Math.abs(b.a) - Math.abs(a.a)).forEach(t => {
-      const p = on3(t.x, t.y, gl3 ? 14 : 0); if (!p) return; const lit = !litSet || nodes.some(n => n.cluster === t.c && litSet.has(n.id));
+      const p = scr(t.x, t.y, R), lit = !litSet || nodes.some(n => n.cluster === t.c && litSet.has(n.id));
       ctx.globalAlpha = lit ? 1 : 0.3;
       if (t.storm && !reducedMotion()) { ctx.strokeStyle = "rgba(125,211,252,.6)"; ctx.lineWidth = 1;
         for (let i = 0; i < 26; i++) { const h = hash(t.c + "r" + i), x = p.x + ((h % 160) - 80) * Math.sqrt(k), y0 = p.y - 60 + (((h >>> 8) % 120) + now / 6) % 120 * Math.sqrt(k);

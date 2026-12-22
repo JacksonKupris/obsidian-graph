@@ -42,10 +42,6 @@ void main() { vec3 q = turn(pos - u_c); q.z -= u_cam.w; v_n = turn(nor); v_fold 
 precision highp float; in vec3 v_n; in float v_fold; flat in float v_lobe; in float v_d; uniform vec3 u_tint; uniform vec3 u_light; uniform float u_act[6]; uniform float u_pass; out vec4 o;
 void main() { vec3 N = normalize(v_n); float facing = abs(N.z), fres = pow(1.0 - facing, 2.1), act = u_act[int(v_lobe + 0.5)], relief = 0.45 + 0.55 * max(dot(N, normalize(u_light)) * (N.z < 0.0 ? 1.0 : -1.0), 0.0), sulcus = mix(0.18, 1.0, smoothstep(0.08, 0.62, v_fold));
   float groove = 1.0 - smoothstep(0.12, 0.42, v_fold); vec3 c = mix(u_tint * (0.28 + 1.0 * relief) + vec3(1.0, 0.55, 0.3) * act * 0.25, u_tint * 0.05, groove); float a = (0.022 + fres * 0.17 + relief * relief * 0.07 + act * 0.03 + groove * 0.26) * (u_pass > 0.5 ? 1.0 : 0.35); a *= 1.0 - smoothstep(0.55, 0.8, v_d) * 0.5; o = vec4(c * a, a); }`;
-    const TERRAIN_FS = `#version 300 es
-precision highp float; in vec3 v_n; in float v_fold; flat in float v_lobe; in float v_d; uniform vec3 u_light; out vec4 o;
-void main() { vec3 N = normalize(v_n); N = normalize(vec3(N.xy, -abs(N.z))); /* a slope past the line of sight shades on smoothly */ float v = clamp(v_fold, -1.0, 1.0), lit = 0.45 + 0.75 * max(dot(N, normalize(u_light)), 0.0), w = fwidth(v * 9.0), bar = 1.0 - smoothstep(0.0, 1.6 * w, abs(fract(v * 9.0 - 0.5) - 0.5));
-  vec3 night = vec3(0.045, 0.075, 0.13), c = v < 0.0 ? mix(night, vec3(0.86, 0.22, 0.26), pow(-v, 1.1)) : mix(night, vec3(0.16, 0.42, 0.9), pow(v, 1.1)); c = c * lit + vec3(1.0) * bar * 0.13; c = mix(c, vec3(0.043, 0.07, 0.125), smoothstep(0.55, 0.8, v_d) * 0.7); o = vec4(c, 1.0); }`;
     const compile = (vs, fs, names, bound) => {
       const mk = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
       const p = gl.createProgram(); gl.attachShader(p, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
@@ -58,7 +54,7 @@ void main() { vec3 N = normalize(v_n); N = normalize(vec3(N.xy, -abs(N.z))); /* 
         el = document.createElement("canvas"); el.className = "vg-gl"; el.setAttribute("aria-hidden", "true"); el.hidden = true; wrap.insertBefore(el, cv);
         gl = el.getContext("webgl2", { alpha: false, antialias: true, depth: true, powerPreference: "low-power" }); if (!gl) { el.remove(); el = null; return false; }
         el.addEventListener("webglcontextlost", e => { e.preventDefault(); dead = true; dirty = true; kick(); });
-        el.addEventListener("webglcontextrestored", () => { if (!gl) return; dead = false; mesh = null; meshes.clear(); build(); dirty = true; kick(); });
+        el.addEventListener("webglcontextrestored", () => { if (!gl) return; dead = false; mesh = null; build(); dirty = true; kick(); });
         build(); return true;
       } catch (e) { console.warn("Vault Graph: no WebGL, drawing on the 2D canvas", e); if (el) el.remove(); el = null; gl = null; return false; }
     }
@@ -67,7 +63,6 @@ void main() { vec3 N = normalize(v_n); N = normalize(vec3(N.xy, -abs(N.z))); /* 
       P.lit = compile(QUAD_VS, LIT_FS, [...base, "u_light", "u_bg", "u_dark"], sprite); P.glow = compile(QUAD_VS, GLOW_FS, [...base, "u_add"], sprite);
       P.line = compile(LINE_VS, LINE_FS, ["u_size", "u_bg", "u_add"], ["c", "a", "b", "col", "w", "dash"]);
       P.mesh = compile(MESH_VS, MESH_FS, ["u_size", "u_rot", "u_c", "u_cam", "u_focal", "u_range", "u_home", "u_tint", "u_light", "u_act", "u_pass"], ["pos", "nor", "fold", "lobe"]);
-      P.terrain = compile(MESH_VS, TERRAIN_FS, ["u_size", "u_rot", "u_c", "u_cam", "u_focal", "u_range", "u_home", "u_light"], ["pos", "nor", "fold", "lobe"]);
       quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
       inst = gl.createBuffer(); lineBuf = gl.createBuffer(); P.lineQuad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, P.lineQuad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, -1, 1, -1, 0, 1, 1, 1]), gl.STATIC_DRAW);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND);
@@ -114,25 +109,15 @@ void main() { vec3 N = normalize(v_n); N = normalize(vec3(N.xy, -abs(N.z))); /* 
       [["pos", 3, 0], ["nor", 3, 12], ["fold", 1, 24], ["lobe", 1, 28]].forEach(([n, k, off]) => { const l = pr.a[n]; if (l >= 0) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, k, gl.FLOAT, false, 32, off); gl.vertexAttribDivisor(l, 0); } });
       gl.enable(gl.CULL_FACE); gl.cullFace(o.front ? gl.BACK : gl.FRONT); gl.frontFace(gl.CW); gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_INT, 0); gl.disable(gl.CULL_FACE); drew.mesh++;
     }
-    // a height field: data is x, y, z, normal, value per point on a w by h grid, the value -1 to 1
-    function field(key, build, o) {
-      let m = meshes.get(key); if (!m) { for (const [, old] of meshes) { gl.deleteBuffer(old.vbo); gl.deleteBuffer(old.ibo); } meshes.clear(); const { data, w, h } = build(), index = new Uint32Array((w - 1) * (h - 1) * 6); let t = 0; for (let j = 0; j < h - 1; j++) for (let i = 0; i < w - 1; i++) { const a = j * w + i; index[t++] = a; index[t++] = a + w; index[t++] = a + 1; index[t++] = a + 1; index[t++] = a + w; index[t++] = a + w + 1; }
-        m = { vbo: gl.createBuffer(), ibo: gl.createBuffer(), count: t }; gl.bindBuffer(gl.ARRAY_BUFFER, m.vbo); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ibo); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW); meshes.set(key, m); }
-      const pr = P.terrain; gl.useProgram(pr.p); gl.uniform2f(pr.u.u_size, el.width / sizeScale, el.height / sizeScale); gl.uniform4f(pr.u.u_rot, o.rot[0], o.rot[1], o.rot[2], o.rot[3]); gl.uniform3f(pr.u.u_c, cam.cx, cam.cy, cam.cz); gl.uniform4f(pr.u.u_cam, cam.k, cam.tx, cam.ty, cam.d || 0); gl.uniform1f(pr.u.u_focal, UI.size.focal); gl.uniform1f(pr.u.u_range, DEPTH_RANGE); gl.uniform1f(pr.u.u_home, glHome); gl.uniform3fv(pr.u.u_light, o.light);
-      gl.blendFunc(gl.ONE, gl.ZERO); gl.depthMask(true); gl.bindBuffer(gl.ARRAY_BUFFER, m.vbo); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.ibo);
-      [["pos", 3, 0], ["nor", 3, 12], ["fold", 1, 24], ["lobe", 1, 28]].forEach(([n, k, off]) => { const l = pr.a[n]; if (l >= 0) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, k, gl.FLOAT, false, 32, off); gl.vertexAttribDivisor(l, 0); } });
-      gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0); drew.mesh++;
-    }
-    const meshes = new Map();
     let sizeScale = 1;
     function begin(rgb, scale) {
       const w = Math.max(1, Math.round(W * scale)), h = Math.max(1, Math.round(H * scale)); sizeScale = scale; if (el.width !== w || el.height !== h) { el.width = w; el.height = h; el.style.width = W + "px"; el.style.height = H + "px"; }
       bg = rgb; gl.viewport(0, 0, w, h); gl.depthMask(true); gl.clearColor(rgb[0], rgb[1], rgb[2], 1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); drew = { sprites: 0, lines: 0, mesh: 0 };
     }
-    return { ok, begin, sprites, lines, brain, field, show(on) { if (el) el.hidden = !on; }, info: () => ({ ok: !!gl && !dead, ...drew, renderer: gl ? gl.getParameter(gl.VERSION) : null }), pixel(x, y) { const d = new Uint8Array(4); gl.readPixels(Math.round(x * sizeScale), el.height - 1 - Math.round(y * sizeScale), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, d); return [...d]; }, flushRead() { gl.finish(); }, destroy() { if (gl) { const x = gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } if (el) el.remove(); el = null; gl = null; } };
+    return { ok, begin, sprites, lines, brain, show(on) { if (el) el.hidden = !on; }, info: () => ({ ok: !!gl && !dead, ...drew, renderer: gl ? gl.getParameter(gl.VERSION) : null }), pixel(x, y) { const d = new Uint8Array(4); gl.readPixels(Math.round(x * sizeScale), el.height - 1 - Math.round(y * sizeScale), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, d); return [...d]; }, flushRead() { gl.finish(); }, destroy() { if (gl) { const x = gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } if (el) el.remove(); el = null; gl = null; } };
   })();
   // used where it pays: the 3D graph and the 3D brain, in a pane big enough to look at
-  const glWanted = () => !opts.compact && !opts.embed && st.three && (st.view === "3d" || neural() || st.view === "weather");
+  const glWanted = () => !opts.compact && !opts.embed && st.three && (st.view === "3d" || neural());
   const glOn = () => glWanted() && GL.ok();
 
   // what the frame sends: grown as needed, and reused so a frame makes no garbage
@@ -194,12 +179,6 @@ void main() { vec3 N = normalize(v_n); N = normalize(vec3(N.xy, -abs(N.z))); /* 
     return { order, badges };
   }
 
-  // ---- Weather in 3D: the pressure field as ground, a low a valley and a high a hill, so the slope you see is what drives the wind
-  const WEATHER_RELIEF = 48;
-  function drawWeatherGL(Wd, R) {
-    GL.begin([0.043, 0.07, 0.125], glScale());
-    GL.field(Wd, () => { const { E, gw: w, gh: h, CELL, x0, y0 } = Wd, top = Math.max(0.3, ...E.map(Math.abs)), data = new Float32Array(w * h * 8); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = j * w + i, o = k * 8, dx = -(E[j * w + Math.min(w - 1, i + 1)] - E[j * w + Math.max(0, i - 1)]) * WEATHER_RELIEF, dy = -(E[Math.min(h - 1, j + 1) * w + i] - E[Math.max(0, j - 1) * w + i]) * WEATHER_RELIEF, nz = 2 * CELL, L = Math.hypot(dx, dy, nz); data[o] = x0 + i * CELL; data[o + 1] = y0 + j * CELL; data[o + 2] = -E[k] * WEATHER_RELIEF;   /* z runs away from the camera: low pressure sinks */ data[o + 3] = dx / L; data[o + 4] = dy / L; data[o + 5] = -nz / L; data[o + 6] = E[k] / top; data[o + 7] = 0; } return { data, w, h }; }, { rot: R, light: worldLight(R) });
-  }
   // ---- the brain: real anatomy and a real neuron model. See src/core/science.js for both and tests/test_science.js for what holds them.
   // The network: each note a neuron, each link a synapse. Spikes take the time the axon takes: 300 units is the brain's 84 mm half
   // length, and conduction is 3 m/s short range, up to 12 m/s for the long myelinated tracts. Slowed 25 times so you can follow one.
