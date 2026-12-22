@@ -1,7 +1,7 @@
 // Slime mould network, the maths: known answers for the Physarum solver (two routes, a bridge, symmetry, Kirchhoff), and the vault.
 //   node tests/test_physarum.js
 import { checks } from "./kit.js";
-import { pressures, flows, grow, backbone, vaultSlime } from "../src/physarum.js";
+import { pressures, flows, grow, backbone, vaultSlime, DISH } from "../src/physarum.js";
 
 const { ok, same, done } = checks("physarum"), near = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
 
@@ -57,6 +57,16 @@ same("with no hub notes the mould is fed at the most important notes", [V.hubs, 
   ok(many.hubs.length === 24 && many.frames.length > 1, `at most 24 hubs feed the mould (${many.hubs.length})`); }
 ok(JSON.stringify(vaultSlime(nodes, links, { hubs: 3 }).D) === JSON.stringify(V.D), "the same vault grows the same way");
 const big = vaultSlime(Array.from({ length: 300 }, (_, i) => N("m" + i, { inlinks: i % 9 })), Array.from({ length: 299 }, (_, i) => link("m" + i, "m" + (i + 1))), { max: 60 });
+// the limit on notes never leaves a hub alone: the notes that join it to the rest are kept before more important ones
+{ const crowd = Array.from({ length: 40 }, (_, i) => N("c" + String(i).padStart(2, "0"), { inlinks: 50 })), ring = crowd.map((c, i) => link(c.id, crowd[(i + 1) % 40].id));
+  const far = [N("Hub A", { moc: true }), N("Hub B", { moc: true }), N("only", { inlinks: 1 })], ties = [link("Hub A", "c00", "moc"), link("Hub B", "only", "moc"), link("only", "c30")];
+  const D = vaultSlime(crowd.concat(far), ring.concat(ties), { max: 20 }), next = D.ids.map(() => []); D.bars.forEach(([i, j]) => { next[i].push(j); next[j].push(i); });
+  const seen = new Set([D.hubs[0]]); for (const i of seen) next[i].forEach(j => seen.add(j));
+  ok(D.hubs.length === 2 && D.hubs.every(h => seen.has(h)) && D.ids.length <= 20, `both hubs are joined, within the limit (${D.ids.length} notes, ${seen.size} reached)`);
+  ok(D.ids.includes("only"), "through the one note that joins the second hub, though 40 others are more important"); }
+{ const r = big.pos.map(p => Math.hypot(...p)), near = big.pos.map((p, i) => Math.min(...big.pos.map((q, j) => (i === j ? 99 : Math.hypot(p[0] - q[0], p[1] - q[1])))));
+  ok(Math.max(...r) <= DISH + 1e-6 && r.filter(x => x > DISH * 0.7).length >= big.pos.length * 0.35, `the notes fill the dish to its edge (farthest ${Math.max(...r).toFixed(1)} of ${DISH})`);
+  ok(Math.min(...near) > DISH * 0.12, `and none sits on another (closest ${Math.min(...near).toFixed(1)})`); }
 same("at most `max` notes", big.ids.length, 60);
 same("fewer than two notes: no tubes", vaultSlime([N("a")], []).bars.length, 0);
 done();

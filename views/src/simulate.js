@@ -51,13 +51,17 @@ export function scorer(n, bars, hubs) {
   const pairs = []; for (let a = 0; a < hubs.length; a++) for (let b = a + 1; b < hubs.length; b++) pairs.push([hubs[a], hubs[b]]);
   const apart = (a, b) => comp[a] !== comp[b], now = (a, b) => (apart(a, b) ? n : R(a, b));
   const mean = f => (pairs.length ? pairs.reduce((s, [a, b]) => s + f(a, b), 0) / pairs.length : 0);
+  const base = mean(now);
   return {
-    base: mean(now),
+    base,
     after: ([i, j]) => {
       if (apart(i, j)) return mean((a, b) => (comp[a] === comp[i] && comp[b] === comp[j] ? R(a, i) + 1 + R(j, b)
         : comp[a] === comp[j] && comp[b] === comp[i] ? R(a, j) + 1 + R(i, b) : now(a, b)));
-      const r = R(i, j);
-      return mean((a, b) => { if (apart(a, b) || comp[a] !== comp[i]) return now(a, b); const d = G(a, i) - G(a, j) - G(b, i) + G(b, j); return R(a, b) - (d * d) / (1 + r); });
+      if (!pairs.length) return 0;
+      // d is v(a) - v(b) with v(h) = G(h, i) - G(h, j), and d^2 summed over every pair of k hubs is k * sum(v^2) - sum(v)^2: one pass over the hubs, not one per pair
+      let k = 0, sum = 0, squares = 0;
+      for (const h of hubs) { if (comp[h] !== comp[i]) continue; const v = G(h, i) - G(h, j); k++; sum += v; squares += v * v; }
+      return base - (k * squares - sum * sum) / (1 + R(i, j)) / pairs.length;
     },
   };
 }
