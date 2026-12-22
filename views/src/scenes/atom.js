@@ -15,13 +15,17 @@ import { tag } from "../veil.js";
 export const SHELLS = [8, 18, 32], RADII = [6, 9, 12], NUCLEONS = 40, PROTON = "#ef4444", NEUTRON = "#60a5fa";
 // each ring leans 1.15 from facing the home view, the three turned a third of a half-turn apart: the atom of the textbook picture
 const TILT = [[1.15, 0, 0.3, "ZXY"], [1.15, 0, 0.3 + Math.PI / 3, "ZXY"], [1.15, 0, 0.3 + (2 * Math.PI) / 3, "ZXY"]], GOLDEN = 2.399963, BALL = 0.95;
+// seen flat, from straight above, the shells lie on the floor as circles round the nucleus, like the atom drawn on paper
+const LAID = SHELLS.map(() => [Math.PI / 2, 0, 0]);
+const leans = flat => (flat ? LAID : TILT);
 
 // Who is where. Pure (no GPU), so tests check it.
 //   centre (id, or null when nothing links) · protons (notes linking to it) · neutrons (notes it links to)
 //   shells [{ all (how many notes are that many links away), ids (the ones shown) }] · dist(id) links from the centre
 //   within (notes within three links) · linked (notes with any link) · unreached [ids no chain of links reaches] · far { id, d }
+//   (flat: the shells lie level, for the picture from straight above)
 //   electrons [{ id, shell, at: [x, y, z], r }] · nucleus [{ at, proton }] · nucleusR
-export function atomLayout(data, want) {
+export function atomLayout(data, want, flat = false) {
   const { own, adj } = adjacency(data.nodes, data.links), imp = importanceOf(data.nodes);
   const rank = (p, q) => imp(own.get(q)) - imp(own.get(p)) || (p < q ? -1 : 1);
   const linked = [...own.keys()].filter(id => adj.get(id).size).sort(rank);
@@ -43,14 +47,14 @@ export function atomLayout(data, want) {
   }
   const v = new Vector3(), electrons = [];
   shells.forEach((s, k) => {
-    const e = new Euler(...TILT[k]);
+    const e = new Euler(...leans(flat)[k]);
     s.ids.forEach((id, j) => {
       const a = (j / s.ids.length) * Math.PI * 2 + k * 0.7; v.set(RADII[k] * Math.cos(a), RADII[k] * Math.sin(a), 0).applyEuler(e);
       electrons.push({ id, shell: k, at: [v.x, v.y, v.z], r: 0.5 + 0.5 * Math.sqrt(Math.max(0, imp(own.get(id)))) });
     });
   });
   // a place on each ring between two electrons, for the ring's label
-  const gaps = shells.map((s, k) => { const a = (0.5 / Math.max(1, s.ids.length)) * Math.PI * 2 + k * 0.7 + Math.PI; v.set(RADII[k] * Math.cos(a), RADII[k] * Math.sin(a), 0).applyEuler(new Euler(...TILT[k])); return [v.x, v.y, v.z]; });
+  const gaps = shells.map((s, k) => { const a = (0.5 / Math.max(1, s.ids.length)) * Math.PI * 2 + k * 0.7 + Math.PI; v.set(RADII[k] * Math.cos(a), RADII[k] * Math.sin(a), 0).applyEuler(new Euler(...leans(flat)[k])); return [v.x, v.y, v.z]; });
   const far = reach[reach.length - 1];
   return { centre, own, protons, neutrons, shells, electrons, gaps, nucleus, nucleusR: BALL * (1 + 0.92 * Math.cbrt(Math.max(shown, 1))), dist: id => (dist.has(id) ? dist.get(id) : null),
     within: reach.filter(id => dist.get(id) >= 1 && dist.get(id) <= SHELLS.length).length, linked: linked.length, unreached: linked.filter(id => !dist.has(id)), far: { id: far, d: dist.get(far) } };
@@ -62,8 +66,8 @@ export const atom = {
   id: "atom", name: "Atom", hint: "One note as an atom: its links are the nucleus, the notes one, two and three links away its shells",
   time: true, drift: 0.08, home: { yaw: 0.25, pitch: 0.2, dist: 33, min: 10, max: 160, minPitch: -1.4 }, stage: { light: "camera", fog: [70, 240], ambient: 0.55, glow: { strength: 0.9, radius: 0.7, threshold: 0.5 } },
   actions: ["graph"],
-  build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
-    let L = atomLayout(data, inputs.selected), model = null, fx = null, tails = null, cloud = null, halos = [];
+  build({ stage, orbit, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
+    let flat = !orbit.tilted, L = atomLayout(data, inputs.selected, flat), model = null, fx = null, tails = null, cloud = null, halos = [];
     if (!L.centre) return tooFew(frame, onAction, plural(data.nodes.length, "note"), ["The Atom needs notes that link to one another.", "No written links yet."]);
     const name = id => L.own.get(id).name, colour = id => theme.palette[(L.own.get(id).cluster || 0) % theme.palette.length], back = [];
     const shiny = () => new MeshPhongMaterial({ color: "#ffffff", specular: "#777777", shininess: 55 });
@@ -76,7 +80,7 @@ export const atom = {
       // a soft glow round the nucleus, so it reads as the heart of the atom
       halos = [[1.35, 0.16], [1.9, 0.07]].map(([f, o]) => { const g = new Mesh(new SphereGeometry(L.nucleusR * f, 32, 16), new MeshBasicMaterial({ color: NEUTRON, transparent: true, opacity: o, blending: AdditiveBlending, depthWrite: false, side: BackSide })); model.add(g); return g; });
       // lights running round each shell, three to a shell, quicker the closer in
-      const rot = TILT.map(t => new Euler(...t)), lamp = new Vector3();
+      const rot = leans(flat).map(t => new Euler(...t)), lamp = new Vector3();
       fx = sparks(9, (i, t) => { const k = Math.floor(i / 3), a = t * (0.9 - 0.25 * k) + ((i % 3) * Math.PI * 2) / 3; return lamp.set(RADII[k] * Math.cos(a), RADII[k] * Math.sin(a), 0).applyEuler(rot[k]).toArray(); }, { size: 5, color: "#bfdcff" });
       model.add(fx.object);
       // each light drags a tail behind it, fading with distance
@@ -89,13 +93,13 @@ export const atom = {
       L.shells.forEach((s, k) => {
         // the inner shell is the boldest and the outer the faintest, a ring in the topic-neutral blue-grey
         const ring = new Mesh(new TorusGeometry(RADII[k], 0.16 - 0.04 * k, 8, 160), new MeshBasicMaterial({ color: mix(NEUTRON, theme.fg, 0.35 + 0.15 * k), transparent: true, opacity: s.ids.length ? 0.85 - 0.2 * k : 0.25 }));
-        ring.rotation.set(...TILT[k]); model.add(ring);
+        ring.rotation.set(...leans(flat)[k]); model.add(ring);
       });
       model.add(tag(copies(ball(), shiny(), L.electrons, (e, i, m) => { m.makeScale(e.r, e.r, e.r).setPosition(...e.at); return colour(e.id); }), L.electrons.map(e => e.id)));
       stage.scene.add(model);
-      const labels = [{ text: clip(name(L.centre), 34), at: [0, L.nucleusR, 0], strong: true, dy: -18, run: () => onOpen(L.centre), title: `Open ${name(L.centre)}` }];
+      const labels = [{ text: clip(name(L.centre), 34), at: flat ? [0, 0, -L.nucleusR] : [0, L.nucleusR, 0], strong: true, dy: -18, run: () => onOpen(L.centre), title: `Open ${name(L.centre)}` }];
       L.shells.forEach((s, k) => { if (s.ids.length) labels.push({ text: `${AWAY[k]} (${s.ids.length < s.all ? `${s.ids.length} of ${s.all}` : s.all})`, at: L.gaps[k], color: theme.muted, dy: 14 }); });
-      for (const e of L.electrons.filter(e => e.shell === 0).slice(0, 4)) labels.push({ note: e.id, text: clip(name(e.id), 22), at: e.at, dy: -16, run: () => pick(e.id), title: `Open ${name(e.id)}` });
+      for (const e of L.electrons.filter(e => e.shell === 0).slice(0, flat ? SHELLS[0] : 4)) labels.push({ note: e.id, text: clip(name(e.id), 22), at: e.at, dy: -16, run: () => pick(e.id), title: `Open ${name(e.id)}` });
       frame.labels(labels); frame.stat(stat());
       const loose = L.unreached[0], out = [];
       out.push({ text: `${L.within} of ${plural(L.linked - 1, "other linked note")} are within three links of ${name(L.centre)}.${L.far.d > 3 ? ` The farthest, ${name(L.far.id)}, is ${L.far.d} links away.` : ""}`, ...(L.far.d > 3 ? { label: "Open farthest", run: () => pick(L.far.id) } : {}) });
@@ -107,12 +111,12 @@ export const atom = {
         legend: [{ color: PROTON, text: "a note that links to it" }, { color: NEUTRON, text: "a note it links to" }, { color: theme.palette[0], text: "electron = a note, shell = links away, colour = topic" }], insights: out,
       });
       frame.controls({ lines: ["Pick an electron to make it the nucleus"], buttons: [
-        { label: "‹ Back", title: "Back to the note before", off: !back.length, run: () => { L = atomLayout(data, back.pop()); draw(); invalidate(); } },
+        { label: "‹ Back", title: "Back to the note before", off: !back.length, run: () => { L = atomLayout(data, back.pop(), flat); draw(); invalidate(); } },
         { label: name(L.centre), title: `Open ${name(L.centre)}`, wide: true, run: () => onOpen(L.centre) },
       ] });
     }
     // an electron (or any linked note the host selects) becomes the nucleus
-    function centreOn(id) { if (id === L.centre || !L.own.has(id)) return; const next = atomLayout(data, id); if (next.centre !== id) return; back.push(L.centre); L = next; draw(); }
+    function centreOn(id) { if (id === L.centre || !L.own.has(id)) return; const next = atomLayout(data, id, flat); if (next.centre !== id) return; back.push(L.centre); L = next; draw(); }
     function pick(id) { centreOn(id); invalidate(); onOpen(id); }
     stage.sky({ top: "#02050f", haze: "#0b1432", stars: 500, starColor: "#cfe0ff" });   // deep space behind the atom
     draw();
@@ -123,6 +127,7 @@ export const atom = {
       update(next) { if ("selected" in next && next.selected) centreOn(next.selected); },
       stat, today: () => null,
       api: { layout: () => L, centre: () => L.centre, back: () => back.length },
+      relabel() { flat = !orbit.tilted; L = atomLayout(data, L.centre, flat); draw(); },   // laid flat or stood up: the shells change their lean
       tick(t) { if (fx) fx.tick(t); if (tails) tails.tick(t); if (cloud) cloud.tick(t); halos.forEach((h, i) => h.scale.setScalar(1 + 0.05 * Math.sin(t * 1.6 + i))); },
       dispose() { if (model) scrap(stage.scene, model); },
     };
