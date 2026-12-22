@@ -11,7 +11,9 @@
 //                                       with its button and a Close; list(null) closes it
 //   card(open)                          open or close that card
 //   chip(text, clear)                   a filter in force, with its way out; chip(null) takes it away
-//   labels([{ text, at, color, dy, run, title, strong, note }])   names pinned to points of the scene, first wins a clash; note: the id of the note it names
+//   labels([{ text, at, color, dy, run, title, strong, note, spots }], things)   names pinned to points of the scene, first wins a clash; note: the id of the
+//                                       note it names; things [{ id, at, r }]: what is drawn there. A name keeps clear of its own thing, and a label with
+//                                       spots [at...] stands beside the first of them, on the side away from `from`, where it covers no thing and no other name
 //   tip(text, x, y)                     at a point of the canvas; tip(null) hides it
 //   makeFrame(el, theme, { picture: true })  for a view that paints the whole pane: its lines and legend get a backing
 //   place(stage)                        every frame: moves the labels to where their points are now
@@ -20,6 +22,7 @@ import { project } from "./pick.js";
 const css = (el, style) => { Object.assign(el.style, style); return el; };
 
 const MOST = 12;   // marks: this many rings at most; the rest are one count that opens the list
+const ROOM = 14;   // pixels between a caption and the nearest thing
 const FAINT = "0.35";   // a ring whose note is behind something solid
 export function makeFrame(el, t, { picture = false } = {}) {
   if (getComputedStyle(el).position === "static") el.style.position = "relative";
@@ -83,7 +86,7 @@ export function makeFrame(el, t, { picture = false } = {}) {
   // so a point projected onto the canvas is moved by this before it is drawn here
   const origin = stage => { const c = stage.canvas.getBoundingClientRect(), o = root.getBoundingClientRect(); return { x: c.left - o.left, y: c.top - o.top }; };
   let held = null;
-  let pinned = [], info = null, cardOpen = false, lastControls = {}, markText = null, picked = null;
+  let pinned = [], drawn = [], info = null, cardOpen = false, lastControls = {}, markText = null, picked = null;
   // the host's marked notes: a ring on each and one legend item (see rings, mark)
   const ringEls = [], ringed = new Map();   // ringed: id -> { x, y, r }, where each ring is drawn now
   let marked = [], listOpen = false;   // every marked note the view shows, the most wrong first
@@ -178,8 +181,8 @@ export function makeFrame(el, t, { picture = false } = {}) {
       chipEl.style.display = text ? "flex" : "none";
       if (text) button(chipEl, { label: `${text}  ✕`, title: `${text}. Clear`, run: clear }, { borderRadius: "18px", fontWeight: "400" });
     },
-    labels(list) {
-      labelsEl.replaceChildren();
+    labels(list, things = []) {
+      labelsEl.replaceChildren(); drawn = things;
       pinned = list.map(l => {
         const style = { position: "absolute", left: "0", top: "0", whiteSpace: "nowrap", color: l.color || t.fg, textShadow: halo, font: `${l.strong ? "700 15px" : "12px"} system-ui, sans-serif`, willChange: "transform", background: backing, borderRadius: "5px", padding: "1px 5px" };
         const n = l.run ? button(labelsEl, { label: l.text, title: l.title, run: l.run }, Object.assign(style, { minHeight: LABEL_MIN + "px", minWidth: LABEL_MIN + "px", padding: "3px 5px", border: "none", background: backing, touchAction: "none" })) : make("div", style, labelsEl);
@@ -217,8 +220,21 @@ export function makeFrame(el, t, { picture = false } = {}) {
       fold();
       const W = root.clientWidth, H = root.clientHeight, taken = [];
       const o = origin(stage);
+      const discs = new Map();   // id -> { x, y, r }: where each thing is drawn now, its ring included
+      for (const d of drawn) { const p = project(stage, d.at); if (p) discs.set(d.id, { x: p.x + o.x, y: p.y + o.y, r: d.r * p.px + 2 }); }
+      for (const [id, c] of ringed) if (!discs.has(id) || discs.get(id).r < c.r) discs.set(id, c);
+      const over = (c, x, y, w, h) => x < c.x + c.r && x + w > c.x - c.r && y < c.y + c.r && y + h > c.y - c.r;
       for (const { l, n, w, h } of pinned) {
-        const p = project(stage, l.at);
+        // with a choice of spots: the one it has while that covers nothing (so it doesn't hop about as the view turns), else the first that does, else none
+        const beside = s => {
+          const p = project(stage, s), c = p && project(stage, l.from); if (!c) return p;
+          const far = Math.hypot(p.x - c.x, p.y - c.y) || 1;
+          return { ...p, x: p.x + (p.x - c.x) / far * (w / 2 + 4), y: p.y + (p.y - c.y) / far * (h / 2 + 4) };
+        };
+        // room: how far it stays from every thing, so it isn't read as the name of one
+        const free = room => s => { const p = beside(s); if (!p) return false; const x = p.x + o.x - w / 2, y = p.y + o.y - h / 2; return y > headEl.offsetTop + headEl.offsetHeight + 6 && y < H - 110 && x > 6 && x + w < W - 6 && ![...discs.values()].some(c => over({ ...c, r: c.r + room }, x, y, w, h)) && !taken.some(r => x < r[0] + r[2] && x + w > r[0] && y < r[1] + r[3] && y + h > r[1]); };
+        const at = !l.spots ? l.at : l.spot && free(ROOM)(l.spot) ? l.spot : (l.spot = l.spots.find(free(ROOM)) || (l.spot && free(0)(l.spot) ? l.spot : l.spots.find(free(0))));
+        const p = at && (l.spots ? beside(at) : project(stage, at));
         if (p) { p.x += o.x; p.y += o.y; }
         let show = !!p && !away(l.note) && p.x > -w && p.x < W + w && p.y > -h && p.y < H + h, x = 0, y = 0;
         if (show) {
@@ -226,13 +242,20 @@ export function makeFrame(el, t, { picture = false } = {}) {
           x = Math.max(6, Math.min(W - w - 6, l.side === "right" ? p.x + (l.dx || 0) : p.x - w / 2));
           const low = Math.max(34, headEl.offsetTop + headEl.offsetHeight + 6), fits = v => Math.max(low, Math.min(H - 110, v));
           y = fits(p.y + (l.dy || 0) - h / 2);
-          // a ringed note's name stands clear of its own ring: over it, or under it where there's no room over it
-          const c = l.note && ringed.get(l.note);
-          if (c && x < c.x + c.r && x + w > c.x - c.r && y < c.y + c.r && y + h > c.y - c.r) {
-            const over = c.y - c.r - h - 1, under = c.y + c.r + 1;
-            if (l.side === "right") x = Math.max(6, Math.min(W - w - 6, c.x + c.r + 2)); else y = fits(over >= low && (l.dy || 0) <= 0 ? over : under);
+          // a note's name stands clear of its own thing and ring: over it, or under it where there's no room over it
+          const c = l.note && discs.get(l.note);
+          if (c && over(c, x, y, w, h)) {
+            const above = c.y - c.r - h - 1, under = c.y + c.r + 1;
+            if (l.side === "right") x = Math.max(6, Math.min(W - w - 6, c.x + c.r + 2)); else y = fits(above >= low && (l.dy || 0) <= 0 ? above : under);
           }
           const hit = () => taken.find(r => x < r[0] + r[2] && x + w > r[0] && y < r[1] + r[3] && y + h > r[1]);
+          // where it would cover another name or another thing, the other sides of its own are tried: over, under, right, left
+          const clear = () => !hit() && !drawn.some(d => discs.has(d.id) && over(discs.get(d.id), x, y, w, h));
+          if (c && drawn.length && l.side !== "right" && !clear()) {
+            const was = [x, y], mid = c.x - w / 2;
+            const sides = [[mid, c.y - c.r - h - 1], [mid, c.y + c.r + 1], [c.x + c.r + 2, c.y - h / 2], [c.x - c.r - w - 2, c.y - h / 2]];
+            if (!sides.some(([a, b]) => { x = Math.max(6, Math.min(W - w - 6, a)); y = fits(b); return clear(); })) [x, y] = was;
+          }
           // a label that must be read (stack) moves below what it would cover, rather than going
           for (let tries = 0, r = hit(); l.stack && r && tries < 3; tries++, r = hit()) y = r[1] + r[3] + 2;
           // judged on the whole pixels it is drawn at

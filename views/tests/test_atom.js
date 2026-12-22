@@ -45,6 +45,24 @@ try {
   ok(/ · \d+ links? in · \d+ out · \d+, \d+, \d+ notes one, two and three links away$/.test(await text(".vgv-stat")), `the stat line: ${await text(".vgv-stat")}`);
   ok((await text(".vgv-legend")).includes("a note that links to it"), "the legend explains the red balls");
   await page.shot("atom");
+  // what each name covers: its own ball for a note's name, any ball for a shell's caption
+  const covers = () => ev(`(() => {
+    const L = ${A}.layout(), balls = L.electrons.map(e => { const p = ${V}.pageAt(e.at); return { id: e.id, x: p.x, y: p.y, px: e.r * p.px }; });
+    const shown = [...document.querySelectorAll(".vgv-labels > *")].filter(n => n.style.display !== "none").map(n => ({ text: n.textContent, note: n.dataset.note, b: n.getBoundingClientRect() }));
+    const gap = (b, e) => Math.hypot(Math.max(b.left - e.x, 0, e.x - b.right), Math.max(b.top - e.y, 0, e.y - b.bottom)) - e.px;
+    const on = (b, e) => e.x > b.left && e.x < b.right && e.y > b.top && e.y < b.bottom;
+    const names = shown.filter(s => s.note), captions = shown.filter(s => / links? away/.test(s.text));
+    return { names: names.length, captions: captions.length, near: captions.filter(s => balls.some(e => gap(s.b, e) < 10)).map(s => s.text), filled: L.shells.filter(s => s.ids.length).length, others: names.filter(s => balls.some(e => on(s.b, e))).map(s => s.text), over: [...names.filter(s => balls.some(e => e.id === s.note && gap(s.b, e) < 0)), ...captions.filter(s => balls.some(e => gap(s.b, e) < 0))].map(s => s.text) };
+  })()`);
+  for (const tilted of [true, false]) {
+    await ev(`${V}.tilt(${tilted})`); await page.drawn();
+    const c = await covers(), how = tilted ? "stood up" : "flat";
+    ok(c.names > 0 && c.filled > 1 && c.captions === c.filled, `${how}: names and a caption for each filled shell are shown (${c.names} names, ${c.captions} of ${c.filled} captions)`);
+    same(`${how}: none of them covers its ball`, c.over, []);
+    if (!tilted) { same("flat: no name covers another note's ball", c.others, []); same("flat: no caption stands so near a ball that it reads as its name", c.near, []); ok(c.names === 8, `flat: every note one link away is named (${c.names} of 8)`); }
+    await page.shot("atom-" + (tilted ? "3d" : "2d"));
+  }
+  await ev(`${V}.tilt(true)`); await page.drawn();
   const first = await ev(`${A}.centre()`), shell = await ev(`${A}.layout().shells[0].ids`);
   ok(shell.length > 0, `the nucleus has a first shell (${shell.length})`);
   let note = null;
