@@ -34,7 +34,7 @@ for (const mobile of [false, true]) {
   try {
     for (const view of await page.ev("VaultGraphViews.VIEWS.map(v => v.id)")) {
       // Food web draws a web the host works out from written link direction; the dev page only has the sample vault's, which names other notes
-      if (view === "foodweb" || view === "subway") { console.log(`SKIPPED ${size} ${view}: needs what the host works out for it`); continue; }
+      if (view === "foodweb" || view === "subway" || view === "weather") { console.log(`SKIPPED ${size} ${view}: needs what the host works out for it`); continue; }
       const err = await page.mount(view, undefined, data);
       // Genome draws a fold the host computes from the journals; without it the view refuses the data, which is not a defect
       if (err && err.includes("inputs.fold")) { console.log(`SKIPPED ${size} ${view}: needs the host's fold`); continue; }

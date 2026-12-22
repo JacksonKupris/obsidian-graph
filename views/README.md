@@ -17,6 +17,7 @@ Two hosts load the same build:
 | `modes` | Natural splits | The vault as a drum skin: notes are masses on a sheet, written links are springs, and the sheet rings in the shapes the links allow. Amber swings up, blue down, the dark line between is still. Mode 1 is the cleanest cut into two halves; the arrows step through faster modes. | none | `graph` (when too few notes are joined) |
 | `slime` | Slime mould | The written links as tubes a slime mould grows between the most important notes: tubes thicken where flow between the hubs is high and thin where it is not, leaving the backbone. Simulate lists the links that would shorten the routes between the hubs, each tested against random links (`add-link` and `decline-link` carry `{ from, to }` note ids; the view writes nothing; `inputs.declined`, a list of `{ from, to }`, keeps declined links out of the list). Press Play to watch it grow. | (the selection) | `graph`, `add-link`, `decline-link` |
 | `city` | City | A town by day, or a neon city at night (`inputs.night`; the view's Night / Day button asks the host with `onAction("look", { night })`, and the host mounts it again). Each topic is a district and each note a building in its topic's colour. Height is how much the vault leans on the note, lit windows how recently it was edited, a grey or dark building is stale, a crane stands on a note written this week, a beacon is an open task, a town hall is the topic's map, and a stall is a note in no topic. The old id `cyberpunk` opens it at night (`RETIRED`). |
+| `weather` | Weather | How busy each topic is against its usual, as land: valleys are busier, hills are quieter, clouds stand over busy topics and rain falls where mentions burst this week. Needs `inputs.weather`, worked out by the host (`src/contract.js`). |
 | `subway` | Subway | Each topic as a line of its notes, one line to a level; a note two lines share stands on both, joined by a shaft. Needs `inputs.subway`, the host's flat map (`src/contract.js`). |
 | `foodweb` | Food web | Which notes feed which, as layers in space. A note rests on the notes it links to, so the notes everything rests on sit at the base and logs and plans on top; height is the note's trophic level. A red sphere is a stale note that 4 or more notes rest on. Pick a note: yellow lines go to what rests on it, blue to what it rests on. | `inputs.web` (the plugin's `VGScience.webForViews`; `fixtures/sample-web.json` from `scripts/sample_web.cjs`) | `graph` |
 | `atom` | Atom | One note as an atom to turn in the hand. The nucleus is the note: a red ball for each note that links to it, a blue ball for each note it links to. Each shell holds the notes one, two and three written links away (at most 8, 18 and 32, the most relied-on first). Pick an electron and it becomes the nucleus; Back returns. | `inputs.selected` (optional: the nucleus) | `graph` |
@@ -55,7 +56,7 @@ views.dispose();                    // takes the canvas and the frame out and fr
 
 Data or inputs that don't fit are refused with a message naming each problem; `check(data)` and `checkInputs(view, data, inputs)` return the same list without mounting.
 
-The plugin owns the data shape. `fixtures/sample-graph.json` is a copy of the plugin's `fixtures/sample-graph.json`, and `fixtures/sample-fold.json` is the plugin's fold of it. To update them, copy the graph over, run `node scripts/sample_fold.cjs <the plugin's folder>` and `npm test`. A changed shape fails `tests/test_contract.js` until `src/contract.js` and the views are brought along.
+The plugin owns the data shape. `fixtures/sample-graph.json` is a copy of the plugin's `fixtures/sample-graph.json`, and `fixtures/sample-fold.json` is the plugin's fold of it. To update them, copy the graph over, run `node scripts/sample_fold.cjs`, `node scripts/sample_weather.cjs` and `npm test`. A changed shape fails `tests/test_contract.js` until `src/contract.js` and the views are brought along.
 
 ## Layout
 
@@ -73,7 +74,7 @@ The plugin owns the data shape. `fixtures/sample-graph.json` is a copy of the pl
 | `src/bench.js`, `bench/bench.js` | The phone benchmark and its page. |
 | `dev/dev.js` | The dev page's host code. |
 | `build.js` | The build. |
-| `scripts/` | `mutate.cjs` (mutation testing, also run by the plugin: [docs/mutation-testing.md](../docs/mutation-testing.md)), `cas9_model.cjs` (rebuild the Cas9 model from the crystal structures), `sample_fold.cjs` (rebuild the sample fold). |
+| `scripts/` | `mutate.cjs` (mutation testing, also run by the plugin: [docs/mutation-testing.md](../docs/mutation-testing.md)), `cas9_model.cjs` (rebuild the Cas9 model from the crystal structures), `sample_fold.cjs` and `sample_weather.cjs` (rebuild the sample fold and weather with the plugin's own maths, through `plugin_science.cjs`). |
 | `tests/` | `run.js` runs every `test_*.js`, several side by side (`--jobs=1` for one at a time; a test that writes `dist/` goes in its `ALONE` list). `kit.js` is what they share (the checks, the dev page in headless Chrome). `can_fail.js` proves the tests can fail. `cdp.cjs` drives Chrome; it is a copy of the plugin repository's `tests/cdp.js`. |
 
 ## Runbook
@@ -160,7 +161,7 @@ The graphs ship inside the plugin: one pull request holds a change and its built
 ### Rebuild the Cas9 model or the sample fold
 Both outputs are committed, so this is only for changing them.
 - `node scripts/cas9_model.cjs` writes `src/models/cas9-model.js` from the public crystal structures 5F9R and 1BNA. It downloads the two files to `.out/pdb/` the first time (needs the internet once; offline, put the files there yourself, as the script's header says). `--print` shows the numbers and writes nothing.
-- `node scripts/sample_fold.cjs <the plugin's folder>` writes `fixtures/sample-fold.json` with the plugin's own fold maths. It needs a clone of the plugin (default `../vault-graph`) and says so if it isn't there.
+- `node scripts/sample_fold.cjs` and `node scripts/sample_weather.cjs` write `fixtures/sample-fold.json` and `fixtures/sample-weather.json` with the plugin's own maths (`../src/core/science.js`), and stop with the reason if a function they need is gone.
 
 ### Offline
 Build, dev page, tests and the benchmark all work offline after `npm install`. `npm install`, `git push`, `npm run release` and the first run of `scripts/cas9_model.cjs` need the internet.

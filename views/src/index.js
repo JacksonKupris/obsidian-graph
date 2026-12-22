@@ -20,13 +20,14 @@ import { city } from "./scenes/city.js";
 import { clock } from "./scenes/clock.js";
 import { foodweb } from "./scenes/foodweb.js";
 import { subway } from "./scenes/subway.js";
+import { weather } from "./scenes/weather.js";
 import { atom } from "./scenes/atom.js";
 import { station } from "./scenes/station.js";
 import { reactor } from "./scenes/reactor.js";
 import { cosmos } from "./scenes/cosmos.js";
 import { courtyard } from "./courtyard/scene.js";
 
-const SCENES = { cas9, genome, cones, loadpaths, modes, slime, clock, foodweb, subway, city, atom, station, reactor, cosmos };
+const SCENES = { cas9, genome, cones, loadpaths, modes, slime, clock, foodweb, subway, weather, city, atom, station, reactor, cosmos };
 // time: its notes can be left out one by one (hide), so a host can play the vault growing in it
 export const VIEWS = Object.values(SCENES).map(s => ({ id: s.id, name: s.name, hint: s.hint, actions: s.actions || [], under: (s.home.minPitch || 0) < 0, time: !!s.time }));
 // Views drawn flat on a 2D pixel canvas, with their own runner (scene.mount): the same handle as a 3D view, but nothing to

@@ -3,7 +3,7 @@
   // plugin's. This is the one host side of it: the data, the selection and the theme go in, and what it asks for comes back (a
   // note opened, the stat line, the Today strip, the actions it names). It is used two ways: a scene that is only the
   // library's (src/graph/scenes/library.js, lib: true), and the 3D of a view whose 2D the plugin draws (deep: { view, inputs() }).
-  const LIBV = { host: null, key: null, handle: null, selected: undefined, size: "", marked: undefined, past: null, turn: null, again: false };
+  const LIBV = { host: null, key: null, handle: null, selected: undefined, size: "", marked: undefined, past: null, live: undefined, turn: null, again: false };
   function libDrop() { if (LIBV.handle) LIBV.handle.dispose(); LIBV.handle = null; LIBV.key = null; }   // the next draw mounts the library view again
   // mounts it again where it is: the same angle, and the picked note in the middle
   function libAgain() { LIBV.turn = LIBV.handle.keep(); LIBV.again = true; libDrop(); }
@@ -23,12 +23,16 @@
   const notYet = () => { const s = DATA.strand, day = st.timeAt || "";
     return [...nodes.filter(n => !replay.shown.has(n.id)).map(n => n.id), ...(s && s.paths ? s.paths.filter((p, i) => s.days[i] > day && !byId[p]) : [])]; };
   // a view mounted part way through a time-lapse is built from the whole vault, like any other, and then leaves notes out
-  function ofNow(inputs) {
-    if (!replay) return inputs();
-    const was = { replay, at: st.timeAt, map: mapCache[st.view] };
-    replay = null; st.timeAt = null;
+  const ofNow = inputs => (!replay ? inputs() : asToday(() => {
+    const was = mapCache[st.view];
     try { mapCache[st.view] = SCENES[st.view].layout(geography()); return inputs(); }
-    finally { replay = was.replay; st.timeAt = was.at; mapCache[st.view] = was.map; }
+    finally { mapCache[st.view] = was; }
+  }));
+  // runs f as if no time-lapse were open
+  function asToday(f) {
+    const was = { replay, at: st.timeAt };
+    replay = null; st.timeAt = null;
+    try { return f(); } finally { replay = was.replay; st.timeAt = was.at; }
   }
   const libTheme = () => ({ bg: css("--vg-bg") || undefined, fg: css("--vg-fg") || undefined, muted: css("--vg-muted") || undefined, accent: css("--vg-accent") || undefined, palette: PALETTE });
   // a note the library names: the shared detail when it is in the graph, the note itself otherwise (a journal day)
@@ -50,7 +54,7 @@
   };
   // Mount the library's view for `key` (once, and again when the data it was built from changed), show it, keep it level
   // with the pane and with the selection, and put its stat line in the status. inputs() is what the view takes beyond the data.
-  function libDraw(key, libView, inputs, remounted) {
+  function libDraw(key, libView, inputs, remounted, live) {
     if (!LIBV.host) { LIBV.host = document.createElement("div"); LIBV.host.className = "vg-lib"; wrap.insertBefore(LIBV.host, wrap.firstChild); }
     const arrived = LIBV.key !== key;
     if (arrived) {
@@ -58,7 +62,7 @@
       if (!LIBV.handle) {
         LIBV.host.innerHTML = "";
         LIBV.handle = VaultGraphViews.mountViews(LIBV.host, { view: libView, data: DATA, inputs: ofNow(inputs), onOpen: libOpen, onAction: (a, d) => (LIB_ACTIONS[a] || (() => {}))(d), onTilt: on => setDim(on ? "3d" : "2d"), theme: libTheme(), motion: true });
-        LIBV.selected = undefined; LIBV.size = ""; LIBV.marked = undefined; LIBV.past = null;
+        LIBV.selected = undefined; LIBV.size = ""; LIBV.marked = undefined; LIBV.past = null; LIBV.live = replay || !live ? undefined : live();   // part way through a time-lapse it is mounted as of today (ofNow)
       }
       LIBV.key = key; LIBV.host.hidden = false; LIBV.tilted = undefined;
     }
@@ -72,11 +76,13 @@
     if (size !== LIBV.size) {
       LIBV.size = size; LIBV.handle.resize();
       // a view built for the pane's old shape (the Heat clock's dials, side by side or stacked) is mounted again; once, never in a loop
-      if (!remounted && !LIBV.handle.fits()) { libAgain(); return libDraw(key, libView, inputs, true); }
+      if (!remounted && !LIBV.handle.fits()) { libAgain(); return libDraw(key, libView, inputs, true, live); }
     }
     // the same rings as the plugin's own views (drawAttention), drawn by the library over its notes; attentionOf() is a new Map whenever the notes change
     const want = st.layers.attention ? attentionOf() : null;
     if (want !== LIBV.marked) { LIBV.marked = want; LIBV.handle.mark(want, "needs attention"); }
+    // a picture that is another one each week (Weather) is worked out again when the time-lapse reaches the next
+    if (live && live() !== LIBV.live) { LIBV.live = live(); LIBV.handle.update(inputs()); }
     // a time-lapse leaves out what wasn't there yet; the point in time is the count of notes shown so far
     const past = replay && replay.k < replay.order.length ? replay.k : null;
     if (past !== LIBV.past) { LIBV.past = past; LIBV.handle.hide(past === null ? null : notYet()); }

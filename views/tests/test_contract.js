@@ -87,6 +87,12 @@ same("a food web and a subway of this data are fine", [checkInputs("foodweb", da
 same("a food web of other data is refused", checkInputs("foodweb", data, { web: web(theirs) }), ["inputs.web names no note that is in data.nodes: it is from other data"]);
 same("a subway of other data is refused", checkInputs("subway", data, { subway: track(theirs) }), ["inputs.subway has no station that is in data.nodes: it is from other data"]);
 
+const sky = (ids, over = {}) => ({ topics: [{ c: 0, name: "a", x: 0, y: 0, a: 1, ratio: 2, storm: false }], fronts: [], field: { at: [0, 0, 0, 0], w: 2, h: 2, cell: 10, x0: 0, y0: 0 }, iso: [], wind: { w: 2, h: 2, cell: 10, uv: Array(8).fill(0) }, notes: ids.map(id => ({ id, c: 0, x: 0, y: 0 })), ...over });
+same("weather of this data is fine", checkInputs("weather", data, { weather: sky(mine) }), []);
+same("weather of other data is refused", checkInputs("weather", data, { weather: sky(theirs) }), ["inputs.weather names no note that is in data.nodes: it is from other data"]);
+same("a pressure map with places missing is refused", checkInputs("weather", data, { weather: sky(mine, { field: { at: [0], w: 2, h: 2, cell: 10, x0: 0, y0: 0 } }) }), ["inputs.weather.field should hold one number for each place of its w by h grid"]);
+same("a front to an unknown topic is refused", checkInputs("weather", data, { weather: sky(mine, { fronts: [{ a: 0, b: 9, m: 2, kind: "warm" }] }) }), ["1 fronts of inputs.weather name a topic that is not in its topics"]);
+
 same("the theme has every token", Object.keys(theme()).sort(), [...THEME_TOKENS].sort());
 same("a host's colour wins", theme({ accent: "#ff0000" }).accent, "#ff0000");
 
