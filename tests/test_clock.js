@@ -45,9 +45,12 @@ const shotsAt = process.argv.indexOf("--shots"), SHOTS = shotsAt > 0 ? process.a
     await shot("lifted");
     await tab.ev(`${q('[data-dim="2d"]')}.click()`); await sleep(1500);
     check(await pressed() === "2d" && !(await tab.ev(`${A}.tilt()`)), "2D lays it flat again");
-    const cell = await tab.ev(`(() => { const h = ${A}; for (let y = 100; y < innerHeight - 60; y += 5) for (let x = 60; x < innerWidth - 60; x += 5) { const k = h.keyAt(x, y); if (k && k.kind === "ring" && (document.elementFromPoint(x, y) || {}).tagName === "CANVAS") return { id: k.id, x, y }; } return null; })()`);
+    // a slow computer may still be laying it flat: go on once two looks agree, and click well inside a cell, not on its edge
+    const pose = () => tab.ev(`JSON.stringify([${A}.turn(), ${A}.keyAt(innerWidth / 2 + 90, innerHeight / 2 + 60)])`);
+    for (let i = 0, a = await pose(); i < 20; i++) { await sleep(250); const b = await pose(); if (a === b) break; a = b; }
+    const cell = await tab.ev(`(() => { const h = ${A}; for (let y = 100; y < innerHeight - 60; y += 5) for (let x = 60; x < innerWidth - 60; x += 5) { const k = h.keyAt(x, y); const inside = k && [[-4, 0], [4, 0], [0, -4], [0, 4]].every(([a, b]) => { const o = h.keyAt(x + a, y + b); return o && o.id === k.id; }); if (inside && k.kind === "ring" && (document.elementFromPoint(x, y) || {}).tagName === "CANVAS") return { id: k.id, x, y }; } return null; })()`);
     check(!!cell, "a cell is on screen to click");
-    if (cell) { await click(cell); check((await tab.ev(`${A}.api.focus()`)) === cell.id, "a click on a cell picks its topic"); }
+    if (cell) { await click(cell); const got = await tab.ev(`${A}.api.focus()`); check(got === cell.id, `a click on a cell picks its topic (${got}, want ${cell.id})`); }
     // Triage: from the view's own action, oldest wait first
     const waiting = data.nodes.filter(n => !n.person && !n.ghost && n.tasks > 0);
     check(waiting.length >= 2, "the sample has notes with open tasks to triage");

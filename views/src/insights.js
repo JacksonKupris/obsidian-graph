@@ -3,18 +3,19 @@
 // Each returns { about, insights: [{ text, label, note?, bar?, show? }] }; `note` is an index into the view's notes.
 import { sideOf } from "./modes.js";
 import { plural } from "./text.js";
+import { sagWords } from "./truss.js";
 
 const degree = (n, bars) => { const d = new Array(n).fill(0); for (const [i, j] of bars) { d[i]++; d[j]++; } return d; };
 
 // Load paths: each written link is a bar, a note a joint, the most linked notes the ground. A note held by few links sags most.
 export function loadInsights({ n, bars, ground, sag, sagging, weakest, busiest, carry }, name) {
   const deg = degree(n, bars), out = [];
-  if (sag[sagging] > 0) out.push({ text: `${name(sagging)} sags most (${sag[sagging].toFixed(2)}). It is held by ${plural(deg[sagging], "link")}; link it to a note near the ground notes and it stiffens.`, label: "Open note", note: sagging });
+  if (sag[sagging] > 0) out.push({ text: `${name(sagging)} sags most, ${sagWords(sag, sagging)}. It is held by ${plural(deg[sagging], "link")}; link it to a note near the ground notes and it stiffens.`, label: "Open note", note: sagging });
   if (weakest >= 0) out.push({ text: `${name(bars[weakest][0])} – ${name(bars[weakest][1])} is closest to buckling: it is pushed hardest, so if that link goes its notes lose their support. A second route between them takes the load.`, label: "Show link", bar: weakest });
   if (busiest >= 0) out.push({ text: `${name(bars[busiest][0])} – ${name(bars[busiest][1])} carries the most (${carry[busiest].toFixed(1)}). Everything leaning on it is one edit from sagging.`, label: "Show link", bar: busiest });
   const thin = deg.map((d, i) => [d, i]).filter(([d, i]) => d === 1 && !ground.includes(i)).length;
   if (thin) out.push({ text: `${plural(thin, "note")} hang from a single link. Each is a note to link from a second place.`, label: "Show worst", note: sagging });
-  return { plain: "Picture your notes as a bridge. Links are the beams and notes are the joints. A note held up by only one beam droops, and a beam doing all the carrying is the one that snaps first.", about: "Each written link is a steel bar and each note a joint; the most linked notes are the ground. Load is the notes' weight. A note sags when few links hold it, and a link carries more when more notes lean on it.", insights: out };
+  return { plain: "Picture your notes as a bridge. Links are the beams and notes are the joints. A note held up by only one beam droops, and a beam doing all the carrying is the one that snaps first.", about: "Each written link is a steel bar and each note a joint; the most linked notes are the ground. Load is the notes' weight, and an iron weight hangs from each note with open tasks: the bigger, the more tasks. A note sags when few links hold it, and a link carries more when more notes lean on it.", insights: out };
 }
 
 // Normal modes: the sheet rings in the shapes the links allow; a mode is a cut of the vault, and few links crossing it means a clean cut.
