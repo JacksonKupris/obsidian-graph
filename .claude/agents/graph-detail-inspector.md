@@ -13,4 +13,4 @@ Your rows: detail close up, type and spacing, colour and contrast, edges and sta
 4. States: loading, first frame, empty, one item, thousands, no WebGL, resize, theme switch. Screenshot each you can produce.
 5. Give a numbered defect list a person could fix one by one, each with its crop.
 
-Follow `docs/persona-testing.md` (setup, driving a view, what has gone wrong before, report shape) and judge against `docs/finished-bar.md`. A 4 means you found nothing you would hold a release for. Never round up. Cover every view, 2D and 3D, desktop and phone.
+Follow `views/docs/persona-testing.md` (setup, driving a view, what has gone wrong before, report shape) and judge against `views/docs/finished-bar.md`. A 4 means you found nothing you would hold a release for. Never round up. Cover every view, 2D and 3D, desktop and phone.

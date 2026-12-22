@@ -306,7 +306,6 @@
   // ---- the polish every view shares (first made for Neural): signal pulses along the links of recently active notes,
   // the wave that runs out from a selected note, and the rotating selection reticle. They draw over whatever a view
   // drew, from where it put each note (P), so a map view or scene gets them with no code of its own (polishLayer).
-  // A scene can turn one off: scene(key, { polish: { pulses: false, wave: false, reticle: false } }).
   const along = (a, b, c, u) => {   // a point u (0-1) along a link, straight or bent through c
     const cx = c ? c.x : (a.x + b.x) / 2, cy = c ? c.y : (a.y + b.y) / 2;
     return [(1 - u) * (1 - u) * a.x + 2 * (1 - u) * u * cx + u * u * b.x, (1 - u) * (1 - u) * a.y + 2 * (1 - u) * u * cy + u * u * b.y];
@@ -377,13 +376,13 @@
   }
   // all three over a map view or scene, along straight links between the notes it drew, in topic colours
   function polishLayer(now) {
-    const off = (SCENES[st.view] && SCENES[st.view].polish) || {}, colOf = n => colorOf(n.cluster), straight = () => null;
+    const colOf = n => colorOf(n.cluster), straight = () => null;
     const inLinks = visLinks.filter(l => l.kind === "link" && P.has(l.s.id) && P.has(l.t.id)), inSet = new Set(inLinks);
     ctx.save(); ctx.globalCompositeOperation = "source-over";
-    if (off.pulses !== false) drawPulses(now, inLinks, inSet, lit(), straight, colOf);
-    if (off.wave !== false) { drawWaveLinks(now, inLinks, straight, colOf);
-      if (wave) for (const id of wave.dist.keys()) { const p = P.get(id); if (p && byId[id]) waveFlash(byId[id], p, Math.min(10, p.r || 6), colOf, now); } }
-    if (off.reticle !== false) drawReticle(now, UI.colour.selected);
+    drawPulses(now, inLinks, inSet, lit(), straight, colOf);
+    drawWaveLinks(now, inLinks, straight, colOf);
+      if (wave) for (const id of wave.dist.keys()) { const p = P.get(id); if (p && byId[id]) waveFlash(byId[id], p, Math.min(10, p.r || 6), colOf, now); }
+    drawReticle(now, UI.colour.selected);
     ctx.restore();
   }
   function drawNeural(now) {

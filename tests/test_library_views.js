@@ -73,23 +73,6 @@ const env = require("./env");
       ok((await tab.ev(`${api}.handle().api.selected()`)) === other, "a note the plugin selects is marked in the library's view");
     }
 
-    // Cas9: a Guide scan's result reaches the library as its scan, and the library finds the same sites the plugin's own Cas9 does
-    ok(await tab.ev(`!!${D}.scenes()["cas9-lib"]`), "the plugin has a scene for the library's Cas9");
-    const own = `${D}.scenes().cas9.api`, lib = `${D}.scenes()["cas9-lib"].api`;
-    await tab.ev(`${D}.setView("cas9")`); await sleep(1200); await calm();
-    const ids = await tab.ev(`(() => { const ids = ${own}.layout().all.map(n => n.id); window.__guideNotes = ids.map((id, i) => [id, i % 9 === 4 ? "the fleet word" : i === 7 || i === 30 ? "a fleat" : "nothing"]); return ids; })()`);
-    await tab.ev(`${D}.openLens("guide")`); await sleep(300);
-    await tab.ev(`(() => { const f = document.querySelector(".vg-guide"); f.querySelector('[data-guide="seq"]').value = "fleet"; f.querySelector('[data-guide="mismatches"]').value = "1"; f.requestSubmit(); })()`); await sleep(600);
-    await tab.ev(`${D}.closeLens()`); await sleep(200);
-    await tab.ev(`${D}.setView("cas9")`); await sleep(1200); await calm();
-    const ownSites = await tab.ev(`${own}.layout().sites.map(n => n.id)`);
-    ok(ownSites.length === ids.filter((_, i) => i % 9 === 4).length && ownSites.length > 3, `the plugin's own Cas9 has the scan's ${ownSites.length} sites (the test's own premise)`);
-    await tab.ev(`${D}.setView("cas9-lib")`); await sleep(1900); await calm();
-    const libSites = await tab.ev(`${lib}.handle().api.layout().sites.map(s => s.id || s)`);
-    ok(JSON.stringify(libSites) === JSON.stringify(ownSites), `the library's Cas9 has the same sites as the plugin's: ${libSites.length} of ${ownSites.length}`);
-    ok(/fleet/.test(await tab.ev(`${lib}.handle().stat()`)), `its stat line names the guide: ${await tab.ev(`${lib}.handle().stat()`)}`);
-    ok((await tab.ev(`${lib}.scanForViews(null)`)) === null, "before a scan the scan input is null");
-
     // Light cones: a menu view that exists only in the library; a real click on a note selects it and lights its cones
     ok(await tab.ev(`!!${D}.scenes().cones && ${D}.views().includes("cones") && !${D}.scenes().cones.hidden`), "Light cones is a view in the menu");
     await tab.ev(`${D}.setView("cones")`); await sleep(1900); await calm();

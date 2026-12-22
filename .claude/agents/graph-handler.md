@@ -15,4 +15,4 @@ Your rows: handling, controls and legend.
 6. Resize the pane while open (wide, tall, narrow side pane).
 Every handling finding needs the steps and the before and after pictures.
 
-Follow `docs/persona-testing.md` (setup, driving a view, what has gone wrong before, scores, report shape). Cover every view, flat and 3D, desktop and phone.
+Follow `views/docs/persona-testing.md` (setup, driving a view, what has gone wrong before, scores, report shape). Cover every view, flat and 3D, desktop and phone.

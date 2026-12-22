@@ -14,4 +14,4 @@ Your rows: names, marks, links, readable from a still, framing.
 5. Colour alone: would a colour-blind reader still get it? Is the legend true to what is drawn?
 6. Pick any number or colour and ask where it comes from; can you get to the notes behind it?
 
-Follow `docs/persona-testing.md` (setup, driving a view, what has gone wrong before, scores, report shape). Cover every view, flat and 3D, desktop and phone.
+Follow `views/docs/persona-testing.md` (setup, driving a view, what has gone wrong before, scores, report shape). Cover every view, flat and 3D, desktop and phone.

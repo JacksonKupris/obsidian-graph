@@ -63,12 +63,12 @@ npm run queue                 # open pull requests and their checks, merged-not-
 npm run install-release       # install the latest release (or -- 0.6.15, -- --vault <dir>) into a vault
 ```
 
-Setting up a computer, branches and pull requests, `npm run sync`: [CONTRIBUTING.md](CONTRIBUTING.md). Releasing, failed runs and working offline: [RELEASING.md](RELEASING.md). Mutation testing (tests that can't fail): [docs/mutation-testing.md](docs/mutation-testing.md).
+Setting up a computer, branches and pull requests, `npm run sync`: [CONTRIBUTING.md](CONTRIBUTING.md). Releasing, failed runs and working offline: [RELEASING.md](RELEASING.md). Mutation testing (tests that can't fail): [docs/mutation-testing.md](docs/mutation-testing.md). Photographing every view in your own Obsidian: [docs/looking-at-views.md](docs/looking-at-views.md). Clicking real notes in every view: [docs/audit-nodes.md](docs/audit-nodes.md).
 
 ```sh
 npm run page -- --data <graph.json> [--rules <file>]   # the standalone graph page, in .out/
 npm run sample -- --analyse   # regenerate fixtures/ with the plugin's own analysis
-node scripts/cas9_model.js    # rebuild the Cas9 scene's model (src/graph/view/14-cas9-model.js) from PDB 5F9R and 1BNA; --print: the numbers only
+node views/scripts/cas9_model.cjs    # rebuild the Cas9 view's model (views/src/models) from PDB 5F9R and 1BNA; --print: the numbers only
 ```
 
 Slower checks, by hand: `node tests/click_all.js [--mobile]` (every control, about 5 minutes), `node tests/layout_random.js`, `node tests/shots.js [--mobile]`, `node tests/polish_loop.js [--full]`. Each takes `--vault` too. They need Chrome.
