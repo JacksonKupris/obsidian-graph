@@ -258,10 +258,11 @@
     border-top: 1px solid var(--vg-line); border-radius: var(--ds-r-lg) var(--ds-r-lg) 0 0; box-shadow: var(--vg-shadow); animation-name: vg-sheet-in; }
   .vg-searchbtn { min-width: 0; } .vg-searchbtn span, .vg-searchbtn kbd, .vg-presetname { display: none; }
   .vg-legend { max-width: calc(100% - 20px); bottom: 42px; } .vg-status { max-width: calc(100% - 20px); }
-  .has-inspector .vg-legend, .has-inspector .vg-status { display: none; }
+  .has-inspector .vg-legend, .has-inspector .vg-status, .vg-root.has-inspector .vg-today { display: none; }   /* a note fills half the screen: the rest is the graph */
 }
 /* the banner (up to 760px, centred) and the status pill (about 150 to 250px, at the right) share one edge: under 1600px wide they would touch,
    so the overlays pinned under the toolbar (status pill, floor bar) go under the banner instead of behind it */
+.vg-side .ds-cards > :first-child:nth-last-child(odd) { grid-column: 1 / -1; }   /* two to a row in the sidebar: an odd count gives the first the whole row, so no hole is left */
 @container vg (max-width: 1599px) { .vg-root:has(.vg-today:not([hidden])) .vg-status { top: var(--vg-under-today); } }
 /* an open inspector narrows the canvas: the today banner then reaches the status pill and floor bar, so they go under it */
 .vg-root.has-inspector:has(.vg-today:not([hidden])) .vg-status { top: var(--vg-under-today); }
@@ -269,7 +270,10 @@
 /* a phone has no room for the legend beside the graph: a Key button opens it above the button (Escape or a second tap closes it) */
 .vg-legend-key { display: none; position: absolute; left: 10px; bottom: calc(42px + var(--vg-bottom, 0px)); z-index: 2; }
 /* the ring names: folded until the needs-attention entry is clicked, then a card above the legend on a desktop and a list inside the open Key on a phone (below) */
-.vg-lg-attn-set { cursor: pointer; min-height: 24px; }
+.vg-lg-attn-set { cursor: pointer; min-height: 24px; } .vg-lg-attn-head { display: inline-flex; align-items: center; gap: var(--ds-space-3); min-height: 24px; }
+.vg-root button.vg-lg-attn-name { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: var(--ds-space-3); min-height: 24px; padding: 0 var(--ds-space-2); border-radius: var(--vg-r-sm); font-size: var(--vg-fs-xs); color: var(--ds-text); cursor: pointer; }
+.vg-root button.vg-lg-attn-name:hover, .vg-root button.vg-lg-attn-name:focus-visible { background: color-mix(in srgb, var(--vg-accent) 18%, transparent); } .vg-root button.vg-lg-attn-name:focus-visible { outline: 2px solid var(--vg-accent); }
+.vg-root.is-mobile button.vg-lg-attn-name, .vg-root.is-mobile .vg-lg-attn-head { min-height: var(--vg-tap, 40px); }
 .vg-lg-attn-names { display: none; }
 .vg-lg-attn-note { flex-basis: 100%; opacity: 0.8; }
 .vg-root.legend-open .vg-lg-attn-names { display: flex; flex-wrap: wrap; gap: var(--ds-space-2) var(--ds-space-5); position: absolute; left: 0; bottom: calc(100% + 6px); width: max-content; max-width: 420px; padding: var(--ds-space-4) var(--ds-space-4); border: 1px solid var(--vg-line); border-radius: var(--ds-r-md); background: var(--vg-panel); white-space: normal; cursor: default; }
@@ -986,8 +990,11 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
 .vg-lib .vgv-frame { top: var(--vg-under-bar) !important; }
 .vg-root:not(.is-triaging):not(.has-lens):has(.vg-today:not([hidden])) .vg-lib .vgv-frame { top: var(--vg-under-today) !important; }
 .vg-lib .vgv-stat { display: none !important; }
-/* a view that says what it shows in a line (the courtyard) starts that line under the status pill, which sits at the frame's top right */
+/* the status pill sits at the frame's top right, at most 45% wide: the view's key stops before it. Where that would squeeze the key
+   (a narrow pane), and for a view that says what it shows in a line (the courtyard), the key starts under the pill instead */
+.vg-lib .vgv-legend { max-width: calc(55% - 24px); }
 .vg-lib .vgv-head:has(> .vgv-line:not(:empty)) { top: 46px !important; }
+@container vg (max-width: 1179px) { .vg-lib .vgv-head { top: 46px !important; } .vg-lib .vgv-legend { max-width: none; } }
 /* the triage bar sits over the top of the picture: the frame (its Key button and legend) starts below it */
 .vg-root.is-triaging .vg-lib .vgv-frame { top: calc(var(--vg-under-bar) + 50px) !important; }
 .vg-lib[hidden] { display: none; }

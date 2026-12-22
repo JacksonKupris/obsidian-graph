@@ -9,6 +9,16 @@ const D = "window.vaultGraph._debug";
     if (!await tab.waitFor(`window.vaultGraph && ${D} ? 1 : 0`, 30000)) throw new Error("the graph didn't mount");
     const cards = await tab.ev(`[...document.querySelectorAll("[data-stat]")].map(b => b.dataset.stat)`);
     check(cards.includes("unlinked") && cards.includes("gaps"), "the unlinked and gaps stat cards exist (the test can't fail without them), got " + cards);
+    // what to mend leads: the first tile counts the notes with broken links and opens exactly those (persona pass R2)
+    const holes = await tab.ev(`(() => { const g = document.querySelector("[data-stat]").closest(".ds-cards").getBoundingClientRect(), rows = {}; document.querySelectorAll("[data-stat]").forEach(b => { const r = b.getBoundingClientRect(); rows[Math.round(r.top)] = Math.max(rows[Math.round(r.top)] || 0, r.right); }); return Object.values(rows).filter(x => g.right - x > 4).length; })()`);
+    check(holes === 0, "every row of tiles is full, whatever their number: " + holes + " with a hole");
+    const want = await tab.ev(`${D}.nodes.filter(n => !n.ghost && n.broken > 0).length`);
+    check(want > 0, "the sample vault has notes with broken links (the test can't fail without them)");
+    const lead = await tab.ev(`(() => { const b = document.querySelector("[data-stat]"); const t = b.textContent; if (b.dataset.stat === "broken") b.click(); return [b.dataset.stat, parseInt(t.replace(/\\D/g, ""), 10), t]; })()`); await sleep(500);
+    check(lead[0] === "broken" && lead[1] === want, `the first tile counts the ${want} notes with broken links: ${JSON.stringify(lead)}`);
+    const got = await tab.ev(`(() => { const m = ${D}.st.multi; return m ? [m.size, [...m].every(id => ${D}.nodes.find(n => n.id === id).broken > 0), !document.querySelector(".vg-inspector").hidden] : null; })()`);
+    check(got && got[0] === want && got[1] && got[2], "the tile opens the list of those notes: " + JSON.stringify(got));
+    await tab.ev(`${D}.st.multi = null, ${D}.select(null), 1`); await sleep(200);
     await tab.ev(`document.querySelector('[data-stat="unlinked"]').click()`); await sleep(600);
     const open = await tab.ev(`({ lens: !document.querySelector(".vg-lens").hidden, rows: document.querySelectorAll(".vg-lens-body .vg-sugg").length, title: (document.querySelector(".vg-lens-title")||{}).textContent })`);
     check(open.lens && open.rows > 0, "the unlinked card should open a list of those notes: " + JSON.stringify(open));

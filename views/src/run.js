@@ -59,7 +59,7 @@ export function runScene(el, def, o) {
   const follow = () => { const k = seat && placeOf(seat.id); if (!k) return; const [a, b] = [k.at, seat.at]; if (a.some((v, i) => v !== b[i])) { orbit.carry(a[0] - b[0], a[1] - b[1], a[2] - b[2]); seat.at = [...a]; } };
   const forget = () => { seat = before = null; };
   const tiltTo = on => { forget(); leaving = stage.framing(); orbit.tilt(on); if (scene.relabel) scene.relabel(); refit(); };
-  const settle = () => { if (stage.changed() || crowded()) refit(); stage.framed(leaving, leaving ? orbit.along : 1); if (orbit.along === 1) leaving = null; orbit.apply(); if (scene.frame) scene.frame(); frame.place(stage, veil.hides); ring(); };
+  const settle = () => { if (stage.changed() || crowded()) refit(); stage.framed(leaving, leaving ? orbit.along : 1); if (orbit.along === 1) leaving = null; orbit.apply(); if (scene.frame) scene.frame(); ring(); frame.place(stage, veil.hides); };
   const draw = () => {
     raf = 0; if (dead) return;
     if (moving) { const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; if (scene.tick) scene.tick(now / 1000, dt); follow(); if (!orbit.step(dt) && def.drift && !hovering && orbit.tilted) orbit.set({ yaw: orbit.yaw + dt * def.drift }); }

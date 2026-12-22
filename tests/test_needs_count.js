@@ -22,6 +22,10 @@ const D = "window.vaultGraph._debug";
     const a = squash(await section(both));
     check(a === "Needs attention 1|broken,(Could also add),refs", "a problem and a gap: only the problem is counted, the gap listed after: " + a);
     const b = squash(await section(gap));
+    const row = async (n, broken, to) => { await tab.ev(`(() => { const n = ${D}.nodes.find(x => x.id === ${JSON.stringify(n.id)}); n.broken = ${broken}; n.broken_to = ${JSON.stringify(to)}; ${D}.select(null); })()`); await section(n);
+      return tab.ev(`document.querySelector('.vg-inspector [data-problem="broken"] span').textContent`); };
+    for (const [n, to, said] of [[1, ["Old Plan"], "Broken link: Old Plan"], [2, ["Old Plan", "Parts"], "2 broken links: Old Plan and Parts"], [4, ["Old Plan", "Parts", "C", "D"], "4 broken links: Old Plan, Parts and 2 more"], [2, [], "2 broken links"]]) {
+      const got = await row(both, n, to); check(got === said, `the row names the broken links: "${got}", want "${said}"`); }
     check(b === "Could add 1|refs", "gaps alone don't say the note needs attention: " + b);
   } catch (e) { fails.push(e.message); }
   await tab.close();

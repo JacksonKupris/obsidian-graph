@@ -31,10 +31,12 @@
     E.topics.forEach(t => t.members.forEach(r => at.set(r, t.id)));
     const words = r => (VGShared.stripFrontmatter(E.raw[r] || "").match(/[A-Za-z0-9]+/g) || []).length;
     const day = t => VGRules.localDay(new Date(t));
-    const nodes = E.notes.map(r => { const f = this.fileAt(r), st = f instanceof TFile ? f.stat : { ctime: Date.now(), mtime: Date.now() };
+    // what a note links to that doesn't exist, attachments aside: how many, and their names, so a problem row can say which
+    const missing = r => Object.keys(unresolved[r] || {}).filter(t => !VGEngine.isAttachment(t));
+    const nodes = E.notes.map(r => { const gone = missing(r), f = this.fileAt(r), st = f instanceof TFile ? f.stat : { ctime: Date.now(), mtime: Date.now() };
       return { id: r, name: f instanceof TFile ? f.basename : VGShared.nameOf(r), cluster: at.has(r) ? at.get(r) : -1, bc: Math.round((E.bc[r] || 0) * 1e5) / 1e5,
         folder: r.includes("/") ? r.slice(0, r.lastIndexOf("/")) : "", mentions: 0, recent: 0, inlinks: 0, outlinks: 0,
-        broken: Object.keys(unresolved[r] || {}).filter(t => !VGEngine.isAttachment(t)).length, tasks: 0, words: words(r), age: 0, refs: false, isolated: !E.graph[r], tags: VGEngine.nodeTags(E.tags[r] || []),
+        broken: gone.length, ...(gone.length ? { broken_to: gone.map(t => VGShared.nameOf(t)) } : {}), tasks: 0, words: words(r), age: 0, refs: false, isolated: !E.graph[r], tags: VGEngine.nodeTags(E.tags[r] || []),
         born: VGRules.bornDate(f instanceof TFile ? f.basename : r, f instanceof TFile && this.app.metadataCache.getFileCache ? (this.fmOf(f) || {}).created : null, day(st.ctime)), edited: day(st.mtime) }; });
     const links = [];
     for (const [r, nb] of Object.entries(E.graph)) for (const [t, w] of Object.entries(nb)) if (VGEngine.pyCmp(r, t) < 0) links.push({ source: r, target: t, w, kind: "link" });

@@ -85,7 +85,7 @@ export function makeFrame(el, t, { picture = false } = {}) {
   let held = null;
   let pinned = [], info = null, cardOpen = false, lastControls = {}, markText = null, picked = null;
   // the host's marked notes: a ring on each and one legend item (see rings, mark)
-  const ringEls = [];
+  const ringEls = [], ringed = new Map();   // ringed: id -> { x, y, r }, where each ring is drawn now
   let marked = [], listOpen = false;   // every marked note the view shows, the most wrong first
   const markLegend = () => {
     const old = legendEl.querySelector(".vgv-mark"); if (old) old.remove();
@@ -154,10 +154,11 @@ export function makeFrame(el, t, { picture = false } = {}) {
         if (had > MOST || all.length > MOST) { drawCard(); this.controls(lastControls); }
       }
       while (ringEls.length < shown.length) { const e = make("div", { position: "absolute", left: "0", top: "0", borderRadius: "50%", boxSizing: "border-box", willChange: "transform" }, ringsEl); ringEls.push(e); }
-      const off = origin(stage);
+      const off = origin(stage); ringed.clear();
       ringEls.forEach((e, i) => {
         if (!shown[i]) { e.style.display = "none"; return; }
         const { it, p } = shown[i], d = 2 * (Math.max(4, Math.min(24, it.r * p.px)) + 4) + (it.n > 1 ? 8 : 0);
+        ringed.set(it.id, { x: p.x + off.x, y: p.y + off.y, r: d / 2 }); e.dataset.note = it.id;
         css(e, { display: "", opacity: (it.seen || [it.at]).every(p => stage.behind(p, it.r)) ? FAINT : "1", width: d + "px", height: d + "px", border: `2px solid ${t.warn}`, boxShadow: it.n > 1 ? `inset 0 0 0 2px transparent, inset 0 0 0 3.5px ${t.warn}` : "none", transform: `translate(${Math.round(p.x + off.x - d / 2)}px, ${Math.round(p.y + off.y - d / 2)}px)` });
       });
     },
@@ -183,6 +184,7 @@ export function makeFrame(el, t, { picture = false } = {}) {
         const style = { position: "absolute", left: "0", top: "0", whiteSpace: "nowrap", color: l.color || t.fg, textShadow: halo, font: `${l.strong ? "700 15px" : "12px"} system-ui, sans-serif`, willChange: "transform", background: backing, borderRadius: "5px", padding: "1px 5px" };
         const n = l.run ? button(labelsEl, { label: l.text, title: l.title, run: l.run }, Object.assign(style, { minHeight: LABEL_MIN + "px", minWidth: LABEL_MIN + "px", padding: "3px 5px", border: "none", background: backing, touchAction: "none" })) : make("div", style, labelsEl);
         if (!l.run) n.textContent = l.text;
+        if (l.note) n.dataset.note = l.note;
         return { l, n, w: n.offsetWidth + 1, h: n.offsetHeight };   // offsetWidth drops the part of a pixel the text takes
       });
     },
@@ -222,7 +224,14 @@ export function makeFrame(el, t, { picture = false } = {}) {
         if (show) {
           // centred on its point (or to its right, side: "right"), kept on the page and clear of the stat line and the buttons
           x = Math.max(6, Math.min(W - w - 6, l.side === "right" ? p.x + (l.dx || 0) : p.x - w / 2));
-          y = Math.max(Math.max(34, headEl.offsetTop + headEl.offsetHeight + 6), Math.min(H - 110, p.y + (l.dy || 0) - h / 2));
+          const low = Math.max(34, headEl.offsetTop + headEl.offsetHeight + 6), fits = v => Math.max(low, Math.min(H - 110, v));
+          y = fits(p.y + (l.dy || 0) - h / 2);
+          // a ringed note's name stands clear of its own ring: over it, or under it where there's no room over it
+          const c = l.note && ringed.get(l.note);
+          if (c && x < c.x + c.r && x + w > c.x - c.r && y < c.y + c.r && y + h > c.y - c.r) {
+            const over = c.y - c.r - h - 1, under = c.y + c.r + 1;
+            if (l.side === "right") x = Math.max(6, Math.min(W - w - 6, c.x + c.r + 2)); else y = fits(over >= low && (l.dy || 0) <= 0 ? over : under);
+          }
           const hit = () => taken.find(r => x < r[0] + r[2] && x + w > r[0] && y < r[1] + r[3] && y + h > r[1]);
           // a label that must be read (stack) moves below what it would cover, rather than going
           for (let tries = 0, r = hit(); l.stack && r && tries < 3; tries++, r = hit()) y = r[1] + r[3] + 2;

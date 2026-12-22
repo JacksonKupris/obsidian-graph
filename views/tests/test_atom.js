@@ -21,6 +21,9 @@ same("only written links count: not a person's, not a similar note's", [L.dist("
 same("notes no chain of links reaches are named", L.unreached.slice().sort(), ["x", "y"]);
 same("the farthest note and how far", [L.far.id, L.far.d, L.within, L.linked], ["f", 3, 5, 8]);
 ok(L.electrons.every(e => Math.abs(Math.hypot(...e.at) - RADII[e.shell]) < 1e-6), "an electron stands on its shell's ring");
+{ const F = atomLayout(data, "c", true);
+  ok(F.electrons.length === L.electrons.length && F.electrons.every(e => Math.abs(e.at[1]) < 1e-9 && Math.abs(Math.hypot(...e.at) - RADII[e.shell]) < 1e-9), "laid flat, every note lies on the floor at its shell's distance");
+  ok(L.electrons.some(e => Math.abs(e.at[1]) > 1), "stood up, they don't"); }
 same("with no note wanted, the most relied-on linked note is the nucleus", atomLayout(data).centre, "c");
 same("a note with no links can't be the nucleus", atomLayout(data, "z").centre, "c");
 same("nothing linked: no nucleus", atomLayout({ ...data, links: [] }).centre, null);

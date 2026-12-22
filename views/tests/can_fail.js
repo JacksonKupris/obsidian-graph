@@ -109,6 +109,8 @@ const BREAKS = [
   { what: "a loop's dot takes the press meant for the day under it", file: "src/pick.js", from: "if (d <= r && it.under)", to: "if (d <= r && it.never)", test: "test_genome.js" },
   { what: "the genome fold's knots run into each other", file: "src/scenes/genome.js", from: "reached += 2 * r + GAP;", to: "reached += r * 0.4;", test: "test_genome.js" },
   { what: "laid flat, Genome fold is still the strand", file: "src/scenes/genome.js", from: "relabel() { flat = !orbit.tilted;", to: "relabel() { flat = false;", test: "test_genome.js" },
+  { what: "laid flat, Atom's shells keep their lean", file: "src/scenes/atom.js", from: "(flat ? LAID : TILT)", to: "(TILT)", test: "test_atom.js" },
+  { what: "a ring strikes through its note's name", file: "src/frame.js", from: "const c = l.note && ringed.get(l.note);", to: "const c = null;", test: "test_marks.js" },
   { what: "a square of the grid picks other days than its own", file: "src/scenes/genome.js", from: "a = Math.min(i, j), b = Math.max(i, j); show(", to: "a = 0, b = Math.max(i, j); show(", test: "test_genome.js" },
   { what: "the genome fold's lights stop moving", file: "src/scenes/genome.js", from: "tick(t) { clock = t; for (const f of lights) f.tick(t); },", to: "tick() {},", test: "test_motion.js" },
   { what: "the slime mould's light stops streaming", file: "src/scenes/slime.js", from: "tick(now) { for (const f of lights) f.tick(now); },", to: "tick() {},", test: "test_motion.js" },

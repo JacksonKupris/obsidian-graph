@@ -27,6 +27,8 @@ const { fails, check } = checks();
     const py = env.data(), pyNotes = py.nodes.filter(n => !n.ghost && !n.person && !n.moc), notes = data.nodes.filter(n => !n.ghost && !n.person && !n.moc);
     check("the engine's notes are the analysis's", notes.map(n => n.id).sort(), pyNotes.map(n => n.id).sort());
     check("every note in a topic is in one the data lists", notes.filter(n => n.cluster >= 0 && !data.clusters.some(c => c.id === n.cluster)).map(n => n.id), []);
+    { const bad = notes.filter(n => n.broken > 0); check("the sample has broken links to name", bad.length > 0, true);
+      check("every broken link is named", bad.filter(n => !Array.isArray(n.broken_to) || n.broken_to.length !== n.broken || n.broken_to.some(t => !t)).map(n => n.id), []); }
     check("topics found", data.clusters.length > 0, true);
     check("links between notes", data.links.filter(l => l.kind === "link").length > 0, true);
     check("tags without Obsidian's #", data.nodes.flatMap(n => n.tags || []).filter(t => String(t).startsWith("#")), []);
