@@ -46,6 +46,20 @@ try {
   const many = [...Array.from({ length: 50 }, (_, i) => N("n" + i, { age: i % 30 })), ...Array.from({ length: 15 }, (_, i) => N("c" + i, { age: 400, inlinks: i + 1 }))];
   same("a full core mounts", await page.mount("reactor", undefined, { ...data, nodes: many }), null);
   same("the stat line counts them all and says what is drawn", await text(".vgv-stat"), `50 notes edited in 30 days, ${FUEL} drawn · none went stale · ${CONTROL} of 15 control rods drawn`);
+  same("the board in the hall says the same numbers", await ev(`${A}.board()`), ["50 edited", "0 went stale", "15 control rods"]);
+  // the wall is solid, so its opening has to stay on the viewer's side however the model is turned
+  for (const yaw of [0, 1.6, 3.1, 4.6]) {
+    await ev(`${V}.turn({ yaw: ${yaw}, pitch: 0.4 })`); await page.drawn();
+    const hall = await ev(`${A}.hall()`);
+    ok(hall.off < 0.02 && hall.roof, `turned to ${yaw}, the opening faces the viewer and the roof is on (${JSON.stringify(hall)})`);
+  }
+  await ev(`${V}.turn({ pitch: 1 })`); await page.drawn();
+  same("looked down on, the roof is off", (await ev(`${A}.hall()`)).roof, false);
+  // two topics with edits, three notes to two: the busier one's pump turns faster
+  same("the small vault mounts", await page.mount("reactor", undefined, data), null);
+  const pumps = await ev(`${A}.pumps()`);
+  ok(pumps.length === 2 && pumps[0] > pumps[1] && pumps[1] > 0, `a busier topic has a faster pump (${pumps.map(v => v.toFixed(1)).join(", ")})`);
+  await page.mount("reactor", undefined, { ...data, nodes: many }); await page.drawn();
   ok(!/\bk (is|=)|get k\b|no k\b/.test(await text(".vgv-frame")), "no ratio called k is on screen");
   await page.mount("reactor", undefined, aged); await page.drawn();
   ok((await text(".vgv-legend")).includes("control rod = a stale note others link to"), "the legend explains the control rods");
