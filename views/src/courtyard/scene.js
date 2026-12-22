@@ -41,7 +41,7 @@ export const courtyard = {
     cv.className = "vgv-courtyard";
     Object.assign(cv.style, { position: "absolute", left: "0", top: "0", imageRendering: "pixelated", touchAction: "none", display: "block" });
     el.appendChild(cv);
-    const frame = makeFrame(el, o.theme), g = cv.getContext("2d");
+    const frame = makeFrame(el, o.theme, { picture: true }), g = cv.getContext("2d");
     // the scene under the sky, drawn each frame at native size, then tinted by the time of day and lit
     const under = document.createElement("canvas"), u = under.getContext("2d");
     let model = o.inputs.model, selected = o.inputs.selected || null, yi = 0, dead = false, raf = 0;

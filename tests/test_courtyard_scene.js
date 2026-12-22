@@ -75,6 +75,10 @@ const D = "window.vaultGraph._debug", H = `${D}.scenes().courtyard.api.handle()`
       ok(frame.pill.includes(frame.stat), `${at}: the status pill shows it (${frame.pill})`);
       ok(frame.lineShown && frame.line.length > 40 && !/courtyard/i.test(frame.line), `${at}: a one-line explanation, not by its own name (${frame.line})`);
       ok(frame.legend >= 4 && (frame.legendShown || frame.key), `${at}: a legend of ${frame.legend} items${mobile ? ", folded behind Key" : ""}`);
+      // the words lie on a painted sky and road: each block has the frame's backing and the theme's full text colour
+      const bare = await ev(`(() => { const all = [...document.querySelectorAll(".vg-lib .vgv-line, .vg-lib .vgv-legend, .vg-lib .vgv-controls > div:not(:has(button))")], fg = getComputedStyle(document.querySelector(".vg-lib .vgv-frame")).color;
+        return { n: all.length, bad: all.filter(e => { const s = getComputedStyle(e); return s.color !== fg || s.backgroundColor === "rgba(0, 0, 0, 0)"; }).map(e => e.innerText.slice(0, 40)) }; })()`);
+      ok(bare.n >= 3 && !bare.bad.length, `${at}: every line of words over the picture has a backing and the full text colour (${bare.n} blocks; without: ${bare.bad.join(" | ") || "none"})`);
       ok(/least cared for/i.test(frame.hint) && frame.buttons.includes("Open the first"), `${at}: a next step with its button (${frame.hint} | ${frame.buttons.join(", ")})`);
 
       // ---- every building of every yard: on screen, clear of the words, apart, whole ----------------------------------------
