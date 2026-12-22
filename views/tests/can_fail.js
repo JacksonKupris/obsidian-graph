@@ -12,6 +12,9 @@ import { build } from "../build.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BREAKS = [
+  { what: "Cas9's surface closes over the guide", file: "src/models/cas9-scenery.js", from: "&& !inWindow(x, y, z) ? 1 : 0", to: "? 1 : 0", test: "test_cas9.js" },
+  { what: "Cas9's Surface button leaves the atoms showing", file: "src/scenes/cas9.js", from: "smooth = on;", to: "smooth = false;", test: "test_cas9.js" },
+  { what: "Cas9's DNA loses rungs", file: "src/models/cas9-scenery.js", from: "rungs: count };", to: "rungs: count - 1 };", test: "test_cas9.js" },
   { what: "a host's color-mix() colours reach the 3D drawing unread", file: "src/contract.js", from: "out[k] = Array.isArray(v) ? v.map(plain) : plain(v);", to: "out[k] = v;", test: "test_theme_colours.js" },
   { what: "every model opens far too small", file: "src/stage.js", from: "fitK = hi / homeDist;", to: "fitK = (3 * hi) / homeDist;", test: "test_pass_rules.js" },
   { what: "the model is centred on the pane, under the buttons", file: "src/stage.js", from: "H - (top + tall / 2)];", to: "H - H / 2];", test: "test_pass_rules.js" },

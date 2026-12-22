@@ -4,8 +4,24 @@
 // drag turns it without opening anything, and the host's selection moves the enzyme.
 //   node tests/test_cas9.js [--shots dir]
 import { checks, openDev, skip } from "./kit.js";
+import { CAS9_MODEL } from "../src/models/cas9-model.js";
+import { cas9Parts } from "../src/models/cas9.js";
+import { surfaceArrays, SURFACE } from "../src/models/cas9-scenery.js";
 
 const NAME = "cas9", { ok, same, done } = checks(NAME);
+
+// the atoms are where the structure file puts them, and the surface is cut open in front of the guide
+{ const A = cas9Parts(), raw = atob(CAS9_MODEL.atoms);
+  let moved = 0;
+  for (let i = 0; i < raw.length; i++) if (Math.abs(A.xyz[i] - (raw.charCodeAt(i) * CAS9_MODEL.q + CAS9_MODEL.lo[i % 3])) > 1e-4) moved++;
+  same("every atom is where the structure file puts it", [moved, A.xyz.length], [0, raw.length]);
+  const S = surfaceArrays(A, A.held), g = A.held;
+  let inFront = 0;
+  for (let i = 0; i < S.position.length; i += 3) if (S.position[i + 2] < g[2] && Math.hypot(S.position[i] - g[0], S.position[i + 1] - g[1]) < SURFACE.window - SURFACE.step) inFront++;
+  ok(S.index.length / 3 > 4000 && S.index.length / 3 < 90000, "the surface is one skin of a size a phone can draw (" + S.index.length / 3 + " triangles)");
+  same("nothing of it stands in front of the guide", inFront, 0);
+}
+
 const page = await openDev();
 if (!page) skip(NAME);
 const { ev } = page, V = "window.__views", A = `${V}.api`;
@@ -28,7 +44,7 @@ try {
   ok(["Cas9 protein", "RNA = the guide", "DNA = your notes"].every(t => key.includes(t)) && !key.includes("gold"), `the key names the three colours on screen: ${key}`);
   same("nothing to offer on the today strip", await ev(`${V}.today()`), null);
   const drew = await ev(`${A}.drew()`);
-  ok(drew.atoms > 11330 && drew.pairs === L.near.length + L.far.length && drew.fine > 0, `the model and the arms are drawn (${drew.atoms} spheres, ${drew.pairs} pairs on the arms)`);
+  ok(drew.atoms > 11000 && drew.pairs === L.near.length + L.far.length && drew.rungs === drew.pairs, `the model and the arms are drawn (${drew.atoms} atoms, a rung for each of ${drew.pairs} pairs)`);
   let pic = await page.pixels();
   ok(pic.lit > 20000, `the model fills a good part of the canvas (${pic.lit} pixels)`);
   ok(pic.white > 5000 && pic.orange > 300 && pic.blue > 1000, `white protein, orange RNA and blue DNA are on screen: ${JSON.stringify(pic)}`);
@@ -78,6 +94,19 @@ try {
     same("a click on an unmatched pair opens its note", await ev("window.__opened"), other.key.id);
     same("and leaves Cas9 on its site", (await layout()).site, L.site);
   }
+
+  // ---- the soft surface: the match inside can still be seen from the opening view
+  await ev(`${V}.reset && ${V}.reset()`);
+  ok(await page.press("Show the protein as one surface, cut open over the guide"), "Surface is there to press");
+  same("the protein is one surface", await ev(`${A}.smooth()`), true);
+  await page.mount("cas9", { scan });
+  await ev(`${A}.surface(true)`); await page.drawn();
+  L = await layout();
+  ok(!!(await page.find("note", L.site)), "the match inside the enzyme can be picked from the opening view");
+  ok((await page.pixels()).gold > 30, "and is gold there");
+  await page.shot("cas9-surface");
+  ok(await page.press("Show the protein atom by atom"), "Atoms puts them back");
+  same("they are back", await ev(`${A}.smooth()`), false);
 
   // ---- stepping
   const at0 = (await layout()).site, i0 = want.indexOf(at0);
