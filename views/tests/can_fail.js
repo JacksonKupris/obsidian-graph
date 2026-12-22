@@ -12,6 +12,9 @@ import { build } from "../build.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BREAKS = [
+  { what: "Cas9's surface closes over the guide", file: "src/models/cas9-scenery.js", from: "&& !inWindow(x, y, z) ? 1 : 0", to: "? 1 : 0", test: "test_cas9.js" },
+  { what: "Cas9's Surface button leaves the atoms showing", file: "src/scenes/cas9.js", from: "smooth = on;", to: "smooth = false;", test: "test_cas9.js" },
+  { what: "Cas9's DNA loses rungs", file: "src/models/cas9-scenery.js", from: "rungs: count };", to: "rungs: count - 1 };", test: "test_cas9.js" },
   { what: "the last atom's tooltip stays over the new one", file: "src/scenes/atom.js", from: "model = new Group(); frame.tip(null);", to: "model = new Group();", test: "test_atom.js" },
   { what: "a full shell's electrons crowd into one another", file: "src/scenes/atom.js", from: "(j / s.ids.length) * Math.PI * 2 + k * 0.7 + starts[k]", to: "(j / s.ids.length) * Math.PI * 0.5 + k * 0.7 + starts[k]", test: "test_atom.js" },
   { what: "the atom's flat rings still lean", file: "src/scenes/atom.js", from: "ring(RADII[k], leans(flat)[k], { flat,", to: "ring(RADII[k], TILT[k], { flat: false,", test: "test_atom.js" },
