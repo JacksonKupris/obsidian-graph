@@ -4,7 +4,9 @@
     const tabs = $$(".vg-tab"), i = tabs.indexOf(e.target), step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
     if (i < 0 || !step) return; const to = tabs[(i + step + tabs.length) % tabs.length]; setTab(to.dataset.tab); to.focus(); e.preventDefault(); e.stopPropagation();
   });
-  function setTab(name) {
+  let tabBack = null;   // the tab a count tile was pressed on: Escape goes back to it
+  function setTab(name, from) {
+    tabBack = from && from !== name ? from : null;
     st.tab = name;
     $$(".vg-tab").forEach(t => { const on = t.dataset.tab === name; t.setAttribute("aria-selected", on); t.tabIndex = on ? 0 : -1; });
     $$(".vg-panel").forEach(p => p.hidden = p.dataset.panel !== name);
@@ -157,8 +159,10 @@
     const { linked, unlinked: iso } = VGRules.noteCounts(nodes);
     // each count is a button that shows what it counts: the whole graph, the topics, the gaps, the unlinked notes
     const stat = (value, label, tone, go, title) => ({ value, label, tone, title, data: { stat: go } });
+    const broken = brokenNotes().length;   // what to mend comes first; no tile when nothing is broken
     const html =
-      `${VGParts.cards([stat(linked, "linked notes", "", "all", "Search notes, most connecting first"), stat(DATA.clusters.length, "topics", "", "topics", "List the topics"),
+      `${VGParts.cards([...(broken ? [stat(broken, broken === 1 ? "note with broken links" : "notes with broken links", "warn", "broken", "List the notes that link to a note that doesn't exist")] : []),
+        stat(linked, "linked notes", "", "all", "Search notes, most connecting first"), stat(DATA.clusters.length, "topics", "", "topics", "List the topics"),
         stat(DATA.gaps.length, "topic gaps", DATA.gaps.length ? "accent" : "", "gaps", "Open Topic pairs: pairs of topics that barely link"), stat(iso, "unlinked notes", iso > linked * 0.25 ? "warn" : "", "unlinked", "Open a list of the notes with no links")])}` +
       renderChanges() + renderMaps() +
       card("Gaps", (opts.writeNote ? "related topics that barely link · draft a bridge note" : "related topics that barely link") + " · " + VGShared.GAP_RANK,
@@ -177,8 +181,9 @@
     wire(panel); wireNext(panel);
     panel.querySelectorAll(".vg-gap").forEach(e => e.onclick = () => focusClusters([+e.dataset.a, +e.dataset.b]));
     const STAT_GO = {
+      broken: () => pickMany(brokenNotes()),
       all: () => (openPalette(), true),   // the notes themselves, most connected first
-      topics: () => (setTab("clusters"), true),   // true: what it opens is in this panel, so a phone's drawer stays open
+      topics: () => (setTab("clusters", "insights"), true),   // true: what it opens is in this panel, so a phone's drawer stays open
       gaps: () => openLens("matrix"),
       unlinked: () => openLens("write", null, VGRules.LINK_WORDS.unlinked),   // the list, each with its fix: Islands is every note with no links, the number on the tile
     };
@@ -260,10 +265,10 @@
   // from (the head of the Today list), skipping notes this pass has already shown. It sits in every inspector (note, ghost,
   // person, map), so every view that selects a note through select() has it.
   // The queue: notes with broken links first (the most first), then the Today list's notes, each once
+  const brokenNotes = () => nodes.filter(n => !n.ghost && n.broken > 0).sort((a, b) => b.broken - a.broken).map(n => n.id);
   function notesToVisit(from) {
     const seen = st.nextSeen || (st.nextSeen = new Set()); if (from) seen.add(from);
-    const broken = nodes.filter(n => !n.ghost && n.broken > 0).sort((a, b) => b.broken - a.broken).map(n => n.id);
-    return [...new Set([...broken, ...todayItems().flatMap(it => it.ids || [])])].filter(id => byId[id] && !seen.has(id));
+    return [...new Set([...brokenNotes(), ...todayItems().flatMap(it => it.ids || [])])].filter(id => byId[id] && !seen.has(id));
   }
   function addNextControl(id) {
     const box = $(".vg-inspector"); if (!id || box.hidden || box.querySelector(".vg-next")) return;
@@ -341,7 +346,7 @@
       <div class="vg-ins-sec"><div class="vg-ins-h">Linked notes <span class="vg-count">${nb[id].size}</span></div>
       ${Object.entries(groups).sort((a, b) => b[1].length - a[1].length).map(([c, ms]) =>
         groupHtml(c, ms, ms.length <= 8)).join("") || `<div class="vg-empty">No links to other knowledge notes.</div>`}</div>`;
-    box.querySelector(".vg-ins-close").onclick = () => select(null);
+    box.querySelector(".vg-ins-close").onclick = closeNote;
     VGParts.wire(box);
     wireAddToMap(box);
     const tl = box.querySelector(".vg-taskload");
@@ -476,7 +481,7 @@
       <div class="vg-ins-actions vg-wrap"><span class="vg-noteacts"></span></div>
       <div class="vg-ins-sec"><div class="vg-ins-h">Notes it lists <span class="vg-count">${listed.length}</span></div>
       ${listed.slice(0, 60).map(i => `<div class="vg-sugg">${noteRow(i, clusterById[byId[i].cluster] ? esc(clusterName(byId[i].cluster)) : "")}</div>`).join("")}</div>`;
-    box.querySelector(".vg-ins-close").onclick = () => select(null);
+    box.querySelector(".vg-ins-close").onclick = closeNote;
     noteActions(n, box.querySelector(".vg-noteacts"), ["open", "copy", "current", "archive"]);
     wire(box); wireSheet(box);
   }
@@ -494,7 +499,7 @@
       <div class="vg-ins-sec"><div class="vg-ins-h">Maps</div>${m.clusters.map(c => `<button class="vg-chip is-btn" data-c="${c}" style="--c:${colorOf(c)}">${esc(clusterById[c] ? clusterName(c) : "?")} · ${(clusterById[c] || { size: 0 }).size - (m.missing[c] || []).length}/${(clusterById[c] || { size: 0 }).size}</button>`).join(" ")}</div>
       <div class="vg-ins-sec"><div class="vg-ins-h">In the topic, not in the map <span class="vg-count">${miss.length}</span></div>
       ${miss.slice(0, 40).map(i => `<div class="vg-sugg">${noteRow(i, rankLine(i))}${canAddToMap() ? `<span class="vg-sugg-acts"><button class="vg-btn vg-btn-sm" data-addmap="${esc(n.id)}" data-note="${esc(i)}">${icon("plus", 12)} Add</button></span>` : ""}</div>`).join("") || `<div class="vg-empty">Everything in this topic is listed.</div>`}</div>`;
-    box.querySelector(".vg-ins-close").onclick = () => select(null);
+    box.querySelector(".vg-ins-close").onclick = closeNote;
     noteActions(n, box.querySelector(".vg-noteacts"), ["open", "copy", "current", "archive"]);
     box.querySelector('[data-act="missing"]').onclick = () => showMocMissing(n.id);
     const all = box.querySelector('[data-act="addall"]'); if (all) all.onclick = async () => { if (await addToMap(n.id, miss.slice(0, 10), all)) select(n.id); };
@@ -531,7 +536,7 @@
       <div class="vg-ins-actions">${opts.writeNote && n.creatable && !n.created ? `<button class="vg-btn vg-btn-primary" data-act="create">${icon("file", 14)} Create note</button>` : ""}
         ${n.created ? `<span class="vg-muted">Created in ${FOLDERS.inbox}</span>` : ""}${!n.creatable ? `<span class="vg-muted">The name has characters a file can't use — rename the links first.</span>` : ""}</div>
       <div class="vg-ins-sec"><div class="vg-ins-h">Linked from</div>${n.from.filter(id => byId[id]).map(id => noteRow(id)).join("")}</div>`;
-    box.querySelector(".vg-ins-close").onclick = () => select(null);
+    box.querySelector(".vg-ins-close").onclick = closeNote;
     const c = box.querySelector('[data-act="create"]');
     if (c) c.onclick = async () => {
       const md = `---\ncreated: ${today()}\n---\n# ${n.name}\n\n` +
@@ -552,7 +557,7 @@
       <div class="vg-ins-actions vg-noteacts"></div>
       <div class="vg-ins-sec"><div class="vg-ins-h">Topics</div>${Object.entries(groups).sort((a, b) => b[1].length - a[1].length).map(([c, ms]) =>
         groupHtml(c, ms, true)).join("")}</div>`;
-    box.querySelector(".vg-ins-close").onclick = () => select(null);
+    box.querySelector(".vg-ins-close").onclick = closeNote;
     noteActions(n, box.querySelector(".vg-noteacts"), ["open", "copy"]);
     wire(box); wireSheet(box);
   }
@@ -645,6 +650,7 @@
   function reveal(id) {
     if (isCosmos() && !st.paused) setPaused(true, true);   // hold still while you look
     const n = byId[id]; if (!n) return;
+    const was = st.selected && st.noteFrame || frameNow();
     if (!baseVisible(n)) {
       st.hidden.delete(id); st.hiddenClusters.delete(n.cluster);
       if (n.isolated) { st.isolated = true; $(".vg-isolated").checked = true; }
@@ -654,16 +660,26 @@
     }
     if (st.focusDist && !st.focusDist.has(id)) { st.focus = null; st.focusDist = null; $(".vg-focusbar:not(.vg-pathbar)").hidden = true; if (!neural()) cam.cx = cam.cy = cam.cz = 0; }
     closeDrawer(true);
-    rebuild(false); select(id); setTimeout(() => centreOn(id, neural() ? 1.8 : 2.5), 30);
+    rebuild(false); select(id); setTimeout(() => { centreOn(id, neural() ? 1.8 : 2.5); was.to = frameNow().cam; st.noteFrame = was; }, 30);
   }
   function wire(el) {
     el.querySelectorAll("[data-id]").forEach(d => d.onclick = () => reveal(d.dataset.id));
     el.querySelectorAll("[data-open]").forEach(d => d.onclick = e => { e.stopPropagation(); if (opts.openNote) opts.openNote(d.dataset.open, e.ctrlKey || e.metaKey); });
   }
+  // where the map is, or is on its way to: what a highlight or an opened note goes back to
+  const frameNow = () => ({ view: st.view, fit: lastFit, turn: cam.turn, cam: Object.fromEntries(TWEEN_KEYS.map(k => [k, tween ? tween.to[k] : cam[k]])) });
+  function returnTo(b) { lastFit = b.fit; cam.turn = b.turn; animateTo(b.cam, 400); }
+  // closing a note (its ×, Escape, the back gesture) undoes what opening it did: the map row's lights, and the move to the note unless the person has moved the map since
+  function closeNote() {
+    const tied = st.highlightTied === st.selected, b = st.noteFrame, now = frameNow();
+    select(null); st.noteFrame = null;
+    if (tied) dismissHighlight();
+    else if (b && b.view === st.view && TWEEN_KEYS.every(k => Math.abs(now.cam[k] - b.to[k]) <= 1e-3 * Math.max(1, Math.abs(b.to[k])))) returnTo(b);
+  }
   // where the map was before something was lit up, so Clear and Escape can go back to it
-  function setHighlight(set, labelText) { if (set && !st.highlight) st.beforeLit = { view: st.view, fit: lastFit, turn: cam.turn, cam: Object.fromEntries(TWEEN_KEYS.map(k => [k, cam[k]])) }; st.highlight = set; st.highlightLabel = labelText; if (isCosmos() && set && !st.paused) setPaused(true, true); renderStatus(); dirty = true; kick(); }
+  function setHighlight(set, labelText) { if (set && !st.highlight) st.beforeLit = frameNow(); st.highlight = set; st.highlightLabel = labelText; if (isCosmos() && set && !st.paused) setPaused(true, true); renderStatus(); dirty = true; kick(); }
   // the person's Clear and Escape: put the lights out and, if lighting them up reframed the map, return to where it was
-  function dismissHighlight() { const b = st.beforeLit; clearHighlight(); if (b && b.view === st.view && b.fit !== lastFit) { lastFit = b.fit; cam.turn = b.turn; animateTo(b.cam, 400); } }
+  function dismissHighlight() { const b = st.beforeLit; clearHighlight(); if (b && b.view === st.view && b.fit !== lastFit) returnTo(b); }
   function clearHighlight() { st.beforeLit = null; st.highlightTied = null; if (st.autoPaused && !st.selected) setPaused(false); st.highlight = null; st.highlightLabel = null; markLists(); renderStatus(); dirty = true; kick(); }
   function focusClusters(ids) {
     ids.forEach(c => st.hiddenClusters.delete(c));
