@@ -65,7 +65,7 @@ const mix = (a, b, f) => new Color(a).lerp(new Color(b), f);
 
 export const foodweb = {
   id: "foodweb", name: "Food web", hint: "Which notes feed which: the notes everything rests on at the base, logs and plans on top, stale ones others rest on in red",
-  time: true, home: { yaw: 0.6, pitch: 0.24, dist: 46, min: 10, max: 130 }, stage: { fog: [60, 190], ambient: 0.8, lit: true, sun: 2.4, toSun: [Math.sin(-0.1) * 0.7, 0.9, Math.cos(-0.1) * 0.7], around: 0.7 },
+  time: true, home: { yaw: 0.6, pitch: 0.27, dist: 46, min: 10, max: 130 }, stage: { fog: [60, 190], ambient: 0.8, lit: true, sun: 2.4, toSun: [Math.sin(-0.1) * 0.7, 0.9, Math.cos(-0.1) * 0.7], around: 0.7 },
   actions: ["graph"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
     const box = stage.canvas.getBoundingClientRect(), upright = box.width ? Math.max(1, Math.min(1.8, box.height / box.width)) : 1;   // a phone held upright has room for a taller stack
