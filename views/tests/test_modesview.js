@@ -27,7 +27,24 @@ try {
   if (still) { same("notes on the nodal line share one colour", new Set(still.rest).size, 1); ok(!still.moving.includes(still.rest[0]), "and no note counted up or down has it"); }
   await ev(`${A}.setMode(0)`);
 
+  // sand marks the still lines and nothing else: held, every grain is at rest on zero movement, and it stays put
   await ev(`${A}.hold(0.25)`); await page.drawn();
+  const sandOff = () => ev(`(() => { const s = ${A}.sand(), out = []; for (let i = 0; i < s.length; i += 3) out.push(Math.abs(${A}.still(s[i], s[i + 2]))); return out; })()`);
+  for (const k of [0, 2]) {
+    await ev(`${A}.setMode(${k})`); await page.drawn();
+    const off = await sandOff();
+    ok(off.length > 100 && Math.max(...off) <= 0.021, `mode ${k + 1}: ${off.length} grains of sand, the farthest from stillness ${Math.max(0, ...off).toFixed(3)}`);
+  }
+  await ev(`${A}.setMode(0)`); await page.drawn();
+  const grains = await ev(`${A}.sand()`); await wait(300); await page.drawn();
+  same("held, the sand does not move", await ev(`${A}.sand()`), grains);
+  same("the legend says what the sand is", /sand: rests where nothing moves/.test(await ev("document.body.textContent")), true);
+
+  // the skin is stretched in a rim that does not move
+  ok(await ev(`${A}.rim()`) >= 12, "a rim with tension lugs around the skin");
+  const edge = await ev(`(() => { const h = ${A}.sheetHeights(), side = Math.round(Math.sqrt(h.length)); return h.filter((_, i) => i < side || i >= h.length - side || i % side === 0 || i % side === side - 1); })()`);
+  ok(edge.length > 100 && Math.max(...edge.map(Math.abs)) < 1e-6, `and the skin is held still all round it (${edge.length} points)`);
+
   const full = await ev(`${A}.sheetHeights()`);
   ok(Math.max(...full.map(Math.abs)) > 1, `held at the top of a swing the sheet is lifted and pressed (${Math.min(...full).toFixed(1)} to ${Math.max(...full).toFixed(1)})`);
   const pic = await page.pixels();
@@ -55,6 +72,26 @@ try {
   await wait(1500);
   same("then it rings again", await ev(`${A}.moving()`), true);
   ok(await page.press("Hold the sheet still") && !(await ev(`${A}.moving()`)), "Hold stills it again");
+
+  // picking a note strikes the skin there: a ripple that says it is one, and dies into the mode
+  await page.press("Let the sheet ring");
+  await ev(`${V}.update({ selected: ${JSON.stringify(ids[1])} })`); await page.drawn();
+  ok(await ev(`${A}.struck() != null`), "picking a note strikes the skin");
+  ok((await text(".vgv-controls")).includes("the ripple is an opening effect"), "and the ripple is labelled as an opening effect");
+  await wait(2600); await page.drawn();
+  same("the ripple dies away", await ev(`${A}.struck()`), null);
+  ok(!(await text(".vgv-controls")).includes("opening effect"), "and its label goes with it");
+  await ev(`${V}.update({ selected: null })`); await page.press("Hold the sheet still");
+
+  // springs are drawn as coils only from close up
+  same("from the opening distance a spring is a line", await ev(`${A}.coiled()`), false);
+  const mid = (await page.grid(20)).find(p => !p.key);
+  for (let i = 0; i < 9; i++) await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: mid.x, y: mid.y, deltaX: 0, deltaY: -120 });
+  await wait(600); await page.drawn();
+  same("close up it is a coil", await ev(`${A}.coiled()`), true);
+  await page.shot("modes-close");
+  for (let i = 0; i < 9; i++) await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: mid.x, y: mid.y, deltaX: 0, deltaY: 120 });
+  await wait(600); await page.drawn();
   ok(await page.press("Next mode (faster)"), "the next-mode button is there to press");
   same("it steps to mode 2", await ev(`${A}.mode()`), 1);
   ok(/^Mode 2 of/.test(await text(".vgv-stat")), `and the stat line follows: ${await text(".vgv-stat")}`);
