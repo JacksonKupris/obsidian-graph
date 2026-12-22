@@ -528,7 +528,8 @@ export const courtyard = {
         layerAt: id => { const l = layers.find(x => x.id === id); return l ? offOf(l.rate) : null; },
         // a whole frame as the loop draws it (life and weather stepped, then painted); a pixel read after each makes the
         // browser finish drawing it, so the time is the whole frame, not its queueing
-        time(n = 30) { const one = () => { if (life) life.step(1 / FPS); stepFall(1 / FPS); paint(); g.getImageData(0, 0, 1, 1); }; one(); const t = performance.now(); for (let i = 0; i < n; i++) one(); return { frame: (performance.now() - t) / n, compose: composeMs }; },
+        // the middle one of n frames: one frame held up by another program says nothing about the drawing
+        time(n = 30) { const one = () => { if (life) life.step(1 / FPS); stepFall(1 / FPS); paint(); g.getImageData(0, 0, 1, 1); }; one(); const took = Array.from({ length: n }, () => { const t = performance.now(); one(); return performance.now() - t; }).sort((a, b) => a - b); return { frame: took[n >> 1], compose: composeMs }; },
         listing: () => frame.listing(),
         chevrons: () => { const b = cv.getBoundingClientRect(), s = view.scale; return chevrons().map(c => ({ dir: c.dir, x: b.left + c.x * s, y: b.top + c.y * s, w: c.w * s, h: c.h * s })); },
         // a fixed clock and weather (a test, or a picture of golden hour in the rain); still: hold the life where it is

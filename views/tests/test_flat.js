@@ -61,8 +61,10 @@ try {
   await ev(`window.__rig = view => { const el = document.createElement("div"); el.style.cssText = "position:fixed;left:0;top:0;width:500px;height:400px"; document.body.appendChild(el);
     window.__m = VaultGraphViews.mountViews(el, { view, data: window.__DATA, motion: true, onOpen() {}, onAction() {} }); window.__el = el; return window.__m.view; }`);
   for (const view of ["atom", "station"]) {
-    await ev(`window.__rig(${JSON.stringify(view)}); window.__m.tilt(false)`); await sleep(900);   // the move itself takes about half a second
-    const a = await ev("window.__m.turn().yaw"); await sleep(600);
+    await ev(`window.__rig(${JSON.stringify(view)}); window.__m.tilt(false)`);
+    // the move takes about half a second, longer on a slow machine: wait until two looks agree. A view that kept turning never would
+    let a = NaN; for (let k = 0; k < 20; k++) { await sleep(500); const y = await ev("window.__m.turn().yaw"); if (y === a) break; a = y; }
+    await sleep(600);
     same(`${view}: flat, it doesn't turn by itself`, await ev("window.__m.turn().yaw"), a);
     await ev("window.__m.tilt(true)"); await sleep(1200);
     ok(await ev("window.__m.turn().yaw") !== a, `${view}: back in 3D it turns by itself again`);
