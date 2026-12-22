@@ -36,7 +36,7 @@ const env = require("./env");
       for (const b of bd) { assert.ok(b.ids.length >= 2 && b.ids.every(id => flagged.has(id)), view + ": a badge groups flagged notes: " + JSON.stringify(b)); badged += b.ids.length; }
       const lg = await tab.ev(`document.querySelector(".vg-legend").textContent`);
       const why = await tab.ev(`(() => { const s = new Set(); window.vaultGraph._debug.attention().forEach(x => x.why.forEach(k => s.add(VGActions.reasonLook(k).label))); return [...s].sort(); })()`);
-      const sw = await tab.ev(`(() => { const e = document.querySelector(".vg-legend .vg-lg-attn-set"); return e ? { dots: e.querySelectorAll(".vg-lg-attn").length, title: e.title, text: e.textContent } : null; })()`);
+      const sw = await tab.ev(`(() => { const e = document.querySelector(".vg-legend .vg-lg-attn-set"); return e ? { dots: e.querySelectorAll(".vg-lg-attn").length, title: e.querySelector(".vg-lg-attn-head").title, text: e.textContent } : null; })()`);
       assert.ok(why.length > 0 && sw && /needs attention/.test(sw.text) && sw.dots === why.length && why.every(l => sw.title.includes(l)), view + ": one legend entry with a dot per reason present and every label in its tooltip: " + JSON.stringify({ sw, why }));
       // the ring is really painted: the pixel on its rim is the warning colour
       const hit = await tab.ev(`(() => { const W = VGActions.PROBLEMS.map(p => [1, 3, 5].map(i => parseInt(p.ring.slice(i, i + 2), 16))), cv = document.querySelector(".vg-cv"), g = cv.getContext("2d"), s = cv.width / cv.clientWidth, b = cv.getBoundingClientRect();

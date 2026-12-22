@@ -13,7 +13,7 @@ const env = require("./env");
       await tab.ev(`window.vaultGraph._debug.openView(${JSON.stringify(view)})`); await sleep(1200);
       await tab.ev(`(() => { const r = document.querySelector(".vg-root"); if (!r.classList.contains("legend-open")) document.querySelector(".vg-legend-key").click(); })()`); await sleep(300);
       const r = await tab.ev(`(() => { const e = document.querySelector(".vg-legend .vg-lg-attn-set"); if (!e) return null;
-        const tip = (e.getAttribute("title") || "").replace(/^[^:]*: /, "").split(", ").filter(Boolean);
+        const tip = (e.querySelector(".vg-lg-attn-head").getAttribute("title") || "").replace(/^[^:]*: /, "").split(", ").filter(Boolean);
         return { text: e.innerText.replace(/\\s+/g, " ").trim(), tip }; })()`);
       assert.ok(r && r.tip.length, view + ": the needs-attention entry is in the legend with its reasons");
       for (const label of r.tip) assert.ok(r.text.includes(label), view + ': the open Key names "' + label + '" in visible text: "' + r.text + '"');

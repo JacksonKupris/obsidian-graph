@@ -15,8 +15,8 @@ const env = require("./env");
       await tab.ev(`window.vaultGraph._debug.openView(${JSON.stringify(view)})`); await sleep(1200); await endTour();
       const info = () => tab.ev(`(() => { const e = document.querySelector(".vg-legend .vg-lg-attn-set"); if (!e) return null;
         const n = e.querySelector(".vg-lg-attn-names"), b = n.getBoundingClientRect(), p = document.querySelector(".vg-root").getBoundingClientRect();
-        return { tip: (e.getAttribute("title") || "").replace(/^[^:]*: /, "").split(", ").filter(Boolean), names: n.innerText.replace(/\\s+/g, " ").trim(),
-          shown: n.getClientRects().length > 0, inside: b.left >= p.left - 1 && b.right <= p.right + 1 && b.top >= p.top - 1, expanded: e.getAttribute("aria-expanded"), role: e.getAttribute("role") }; })()`);
+        return { tip: (e.querySelector(".vg-lg-attn-head").getAttribute("title") || "").replace(/^[^:]*: /, "").split(", ").filter(Boolean), names: n.innerText.replace(/\\s+/g, " ").trim(),
+          shown: n.getClientRects().length > 0, inside: b.left >= p.left - 1 && b.right <= p.right + 1 && b.top >= p.top - 1, expanded: e.querySelector(".vg-lg-attn-head").getAttribute("aria-expanded"), role: e.querySelector(".vg-lg-attn-head").getAttribute("role") }; })()`);
       let r = await info();
       assert.ok(r && r.tip.length, view + ": the needs-attention entry is in the legend with its reasons");
       assert.ok(!r.shown, view + ": the names stay folded until asked for, so the legend keeps one row");

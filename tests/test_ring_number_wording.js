@@ -12,7 +12,7 @@ const env = require("./env");
     for (const view of ["2d", "3d", "neural"]) {
       await tab.ev(`window.vaultGraph._debug.openView(${JSON.stringify(view)})`); await sleep(1200);
       const r = await tab.ev(`(() => { const e = document.querySelector(".vg-legend .vg-lg-attn-set"); if (!e) return null;
-        const c = e.cloneNode(true); c.querySelector(".vg-lg-attn-names").remove(); return { names: e.querySelector(".vg-lg-attn-names").textContent, text: c.innerText.replace(/\\s+/g, " ").trim(), title: e.getAttribute("title") || "" }; })()`);
+        const c = e.cloneNode(true); c.querySelector(".vg-lg-attn-names").remove(); return { names: e.querySelector(".vg-lg-attn-names").textContent, text: c.innerText.replace(/\\s+/g, " ").trim(), title: e.querySelector(".vg-lg-attn-head").getAttribute("title") || "" }; })()`);
       assert.ok(r, view + ": the needs-attention entry is in the legend");
       assert.ok(/groups the flagged notes/.test(r.names) && /zoom/.test(r.names), view + ": the opened ring list says what a number groups: " + r.names);
       assert.ok(r.text.length < 60, view + ": the always-visible legend row stays short, so it cannot cover the pane centre: " + r.text);
