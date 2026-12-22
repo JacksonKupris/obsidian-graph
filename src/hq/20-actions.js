@@ -15,8 +15,11 @@
   }
   // after a write that changes the item, it leaves at once and the next one takes the keyboard
   async function settle(key, running) {
+    const held = sel && sel.key === key ? sel : null;
+    if (held) { sel = null; render(); }
     const ok = await running;
-    if (ok) { takeOff(key); if (sel && sel.key === key) sel = null; relist(); render(); if (opts.onNext) opts.onNext(); }
+    if (!ok && held && !sel) { sel = held; render(); }
+    if (ok) { takeOff(key); relist(); render(); if (opts.onNext) opts.onNext(); }
     return ok;
   }
   const run = (it, which) => settle(it.key, which === "main" ? VGActions.runToday(it, ctx()) : VGActions.runMore(which, it, ctx()));
@@ -35,6 +38,17 @@
   const WORK = new Set(["task", "plan", "carried"]);
   // cancelling a task: the same one action from its row, its panel and the c key
   const cancelFor = it => (WORK.has(it.kind) && it.line !== undefined && api.setTasksStatus ? () => settle(it.key, VGActions.runBatch([it], "-", ctx())) : null);
+  async function doneEarlier(it) {
+    const y = now(); y.setDate(y.getDate() - 1);
+    const when = field("The day it was done", VGRules.localDay(y)); when.type = "date"; when.max = day();
+    const picked = await new Promise(resolve => {
+      let out = null;
+      const d = openDialog("Already done", [node(`<p><b>${esc(it.title)}</b></p>`), node('<p class="vg-hq-rest">The day it was done. It stays out of today\'s standup.</p>'), when,
+        footer(button("Mark done", () => { out = when.value; d.close(); }, { primary: true }), button("Cancel", () => d.close()))], when);
+      d.box.onclosed = () => resolve(out);
+    });
+    if (picked) await settle(it.key, VGActions.runBatch([it], "x", ctx(), "", picked));
+  }
   // [label, key, run] for any item
   // the actions in view for one item, the same on the panel and in Plan my day: the first four, plus Cancel task
   // so an old task can always be dropped in one step; every other action is behind More. skip leaves out actions by key letter.
@@ -54,6 +68,7 @@
     if (WORK.has(it.kind) && api.planLine) out.push(["Add to tomorrow's plan", "", async () => { const ok = await api.planLine(VGRules.plainTask(it.text || it.title)); toast(ok ? "In tomorrow's plan" : "Couldn't find that heading in the standup", null, !ok); }]);
     if (WORK.has(it.kind) && api.hqMark) out.push(["Someday", "s", () => mark(it, SOMEDAY, "Moved to Someday")]);
     if (cancelFor(it)) out.push(["Cancel task", "c", cancelFor(it)]);
+    if (cancelFor(it)) out.push(["Already done", "", () => doneEarlier(it)]);
     VGActions.todayMore(it, c).filter(m => ["later", "nextweek", "snooze", "delegate", "reject", "file", "reviewed", "rows"].includes(m.key))
       .forEach(m => out.push([m.label, "", () => run(it, m.key)]));
     if (open && !VGActions.todayOpens(it)) out.push(open);
@@ -66,11 +81,13 @@
   const setState = (p, status) => keep(p, { status, group: VGRules.statusGroup(status) });
   async function projectStatus(p, status, words) {
     const before = p.status;
+    if (sel && sel.path === p.path && VGRules.statusGroup(status) === "closed") sel = null;
     await api.setProjectStatus(p.path, status); setState(p, status); relist(); render();
     toast(`${words}: ${p.title}`, async () => { await api.setProjectStatus(p.path, before); setState(p, before); relist(); render(); });
   }
   // the usual next steps, one press each; a project that has stopped changes its stage instead of getting a "step"
   const STEPS = ["Write it up", "Get approval", "Build it", "Test it", "Release it", "Waiting on someone"];
+  const steps = (...buttons) => { const g = node('<div class="vg-hq-steps"></div>'); g.append(...buttons); return g; };
   function nextStep(p, then) {
     return new Promise(resolve => {
       let goOn = false;
@@ -81,11 +98,11 @@
       };
       const stage = async (status, words) => { goOn = true; d.close(); await projectStatus(p, status, words); };
       // a stage typed as a step means the stage
-      const STAGE_WORDS = [[/^(done|finished|complete[d]?)\.?$/i, "done", "Finished"], [/^(cancel+ed|dropped|drop it)\.?$/i, "cancelled", "Dropped"], [/^(parked|on hold)\.?$/i, "on-hold", "On hold"]];
+      const STAGE_WORDS = [[/^(done|finished|complete[d]?)\.?$/i, "complete", "Finished"], [/^(cancel+ed|dropped|drop it)\.?$/i, "cancelled", "Dropped"], [/^(parked|on hold)\.?$/i, "on-hold", "On hold"]];
       const typed = said => { const s = api.setProjectStatus && STAGE_WORDS.find(x => x[0].test(said)); return s ? stage(s[1], s[2]) : save(said); };
       const choices = node('<div class="vg-hq-steps"></div>');
       STEPS.forEach(s => choices.append(button(s, () => save(s), { on: p.next === s })));
-      const stopped = api.setProjectStatus ? tools(button("Finished", () => stage("done", "Finished")), button("Put on hold", () => stage("on-hold", "On hold")), button("Drop", () => stage("cancelled", "Dropped"))) : null;
+      const stopped = api.setProjectStatus ? steps(button("Finished", () => stage("complete", "Finished")), button("Put on hold", () => stage("on-hold", "On hold")), button("Drop", () => stage("cancelled", "Dropped"))) : null;
       const own = field("Or write your own (Done, Dropped or On hold changes the project's stage)", STEPS.includes(p.next) ? "" : p.next);
       own.onkeydown = e => { if (e.key === "Enter" && own.value.trim()) { e.preventDefault(); typed(own.value.trim()); } };
       const keepIt = button("Save", () => typed(own.value.trim()), { primary: true });
@@ -105,10 +122,11 @@
     if (waitingOn(p)) return [
       ...(can ? [["Mark approved", "a", () => projectStatus(p, "in-progress", "Approved")]] : []),
       ["Copy approval request", "y", () => copyText(`Can you approve "${p.title}"?`)],
+      ...(can ? [["Finished", "d", () => projectStatus(p, "complete", "Finished")]] : []),
     ];
     return [
       ...(api.setProjectNext ? [[p.next ? "Change next step" : "Add next step", "n", () => nextStep(p)]] : []),
-      ...(can ? [["Put on hold", "s", () => projectStatus(p, "on-hold", "On hold")], ["Finished", "d", () => projectStatus(p, "done", "Finished")]] : []),
+      ...(can ? [["Put on hold", "s", () => projectStatus(p, "on-hold", "On hold")], ["Finished", "d", () => projectStatus(p, "complete", "Finished")]] : []),
     ];
   }
   // a pile in the order worth looking at: urgent and faults first, a machine's repeats last and only the newest of each

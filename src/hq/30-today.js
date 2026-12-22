@@ -20,9 +20,9 @@
   const layoutName = k => (LAYOUTS.some(l => l[0] === k) ? k : "todo");
   let layout = layoutName(opts.layout);
   function setLayout(k) { layout = layoutName(k); sel = null; if (opts.onLayout) opts.onLayout(k); render(); }
-  const parts = () => ({ mine: todays().filter(inSystem), done: doneRows().filter(x => x.day === day()), pile: carried(), picks: suggestions() });
+  const parts = () => ({ mine: todays().filter(inSystem), done: doneRows().filter(x => x.day === day()), shown: counted(doneRows()).filter(x => x.day === day()), pile: carried(), picks: suggestions() });
   const pickRows = p => p.picks.map(({ it, why }, n) => taskRow(it, { sub: why, first: !n && !p.quiet, action: api.hqFocus ? ["+ Today", () => choose(it, true)] : undefined }));
-  const doneFold = p => (p.done.length ? [fold("done", `Done today (${p.done.length})`, p.done.map(doneRow))] : []);
+  const doneFold = p => (p.shown.length ? [fold("done", `Done today (${p.shown.length})`, p.shown.map(doneRow))] : []);
   // the backlog is one line: clear a few now. Everything else about it waits behind "More".
   const CLEAR = 10;
   const clearSome = pile => review(reviewOrder(pile).slice(0, CLEAR), "Older tasks");
@@ -54,7 +54,7 @@
   const weight = it => (it.urgent ? 8 : 0) - (MACHINE.test(it.title) ? 10 : 0) + SIGNALS.reduce((n, s) => n + (s[0].test(it.title) ? s[1] : 0), 0);
   const firstOf = mine => mine.find(isChosen) || [...mine].sort((a, b) => weight(b) - weight(a))[0];
   const reasonFor = it => (isChosen(it) ? "chosen for today" : it.urgent ? "marked urgent" : (SIGNALS.find(s => s[0].test(it.title)) || [])[2] || (it.kind === "task" ? "first on today's list" : "from Later"));
-  const oneWhy = picks => (picks.every(x => x.why === picks[0].why) ? picks[0].why : "");
+  const oneWhy = picks => (picks.length && picks.every(x => x.why === picks[0].why) ? picks[0].why : "");   // none suggested: no shared reason
   function leadSheet(it, p) {
     if (!it) return sheet([kick(NAME.today), empty("Nothing left on today's list. ", ["Add a task", openAdd])], "vg-hq-lead");
     const all = actionsFor(it).filter(a => a[0] !== "Move to top"), lead = row(it, { chip: true }), bar = node('<div class="vg-hq-acts"></div>');
@@ -94,7 +94,7 @@
       const recent = jumpBackIn(kick);
       const grid = node('<div class="vg-hq-front"></div>');
       grid.append(columnOf(leadSheet(lead, p), place("today", [today]), needs && sheet(needs, "vg-hq-needsbox"), later),
-        columnOf(weekSheet(), newsSheet(), recent.length && sheet(recent, "vg-hq-recent")));
+        columnOf(epicsSheet(), weekSheet(), newsSheet(), recent.length && sheet(recent, "vg-hq-recent")));
       if (!grid.lastElementChild.childElementCount) grid.lastElementChild.remove();
       return [grid];
     },
@@ -115,7 +115,7 @@
   SCREEN.today = main => {
     const p = parts();
     const front = true, date = now().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-    main.append(title(NAME.today, front ? [date, ...(p.done.length ? [`${p.done.length} done today`] : []), ...(p.mine.length ? [`${p.mine.length} to go`] : [])].join(" · ") :`${date} · ${plural(p.done.length, "thing")} done so far`));
+    main.append(title(NAME.today, front ? [date, ...(p.shown.length ? [`${p.shown.length} done today`] : []), ...(p.mine.length ? [`${p.mine.length} to go`] : [])].join(" · ") :`${date} · ${plural(p.done.length, "thing")} done so far`));
     if (front) {
       const w = weatherCard(), sub = main.lastElementChild.querySelector("p");
       if (w) sub.append(w);   // its " · " is drawn by hq.css, so a wrapped line never ends in a stray dot
@@ -127,6 +127,12 @@
       main.append(bar);
     }
     main.append(...DRAW[layout](p));
+    const every = [...p.pile, ...p.mine.filter(x => x.kind === "task" || x.kind === "carried")].filter((x, i, all) => all.findIndex(y => y.key === x.key) === i).sort((a, b) => (b.age || 0) - (a.age || 0));
+    if (every.length) {
+      const open = folds.has("oldest");
+      main.append(button(open ? "Hide the list of older tasks" : `Older tasks, oldest first (${every.length})`, () => { if (open) folds.delete("oldest"); else folds.add("oldest"); render(); }, { link: true, key: "oldest" }));
+      if (open) main.append(sheet(every.map(it => taskRow(it, { chip: true, right: it.age ? plural(it.age, "day") : "" })), "vg-hq-oldest"));
+    }
     const someday = VGRules.hqPutOff(DATA, { review: STATE.review, today: day() }).filter(it => String(marks()[it.key]) === SOMEDAY);
     if (someday.length) main.append(fold("someday", `Someday (${someday.length})`, someday.map(it => row(it, { action: ["Bring back", async () => { await api.hqMark(it.key, null); relist(); render(); toast("Brought back"); }] }))));
   };

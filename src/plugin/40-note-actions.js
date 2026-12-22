@@ -301,7 +301,7 @@
       setTaskField: (notePath, line, text, key, value) => this.setTaskField(notePath, line, text, key, value),
       completeTask: (notePath, line, text) => this.completeTask(notePath, line, text),
       logWork: text => this.logWork(text),
-      setTasksStatus: (rows, status) => this.setTasksStatus(rows, status),
+      setTasksStatus: (rows, status, day) => this.setTasksStatus(rows, status, day),
       moveTasks: (items, to) => this.moveTasks(items, to),
       recentChanges: () => this.recentChanges(),
       version: () => this.manifest.version,

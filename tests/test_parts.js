@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The shared interface parts (src/core/parts.js): what they write, cards opening what's behind them on a real page, Task survival built
+// The shared interface parts (src/core/parts.js): what they write, cards opening what's behind them on a real page, Work in progress built
 // from them as the pattern, and no view writing its own again.
 //   node tests/test_parts.js [--vault [dir]]        exit 0 = pass
 const assert = require("assert"), fs = require("fs"), path = require("path");
@@ -33,35 +33,34 @@ assert(P.cards([{ value: "<b>", label: "'" }]).includes("&lt;b&gt;") && P.row({ 
   check(P.nextButton({ label: "A", chip: true }).includes("data-nextstep") && P.nextButton().includes("data-nextstep"), "nextButton makes the next-step control");
   check(!/sciFacts = [^\n]*<div/.test(build.viewSource()) && !/sciRead = [^\n]*<p/.test(build.viewSource()), "the science views' cards and notes should come from VGParts"); }
 
-// ---- on a real page: Task survival's cards open what's behind them. 80 tasks: half finished over time, half still open.
+// ---- on a real page: Work in progress's cards open what's behind them. 80 tasks, one in eight still open and older than the rest ever took.
 (async () => {
   const history = [], day = d => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
-  for (let i = 0; i < 80; i++) { const age = 10 + i * 3, done = i % 2 === 0, t = `Part test task number ${i} ${i % 3 ? "" : "[[A note]]"}`;
+  for (let i = 0; i < 80; i++) { const age = 10 + i * 3, done = i % 8 !== 0, t = `Part test task number ${i} ${i % 3 ? "" : "[[A note]]"}`;
     history.push({ date: day(age), path: `Daily/${day(age)}.md`, tasks: [{ mark: done ? "x" : " ", text: `${t}${done ? ` ✅ ${day(Math.max(0, age - (i % 25) - 1))}` : ""}`, line: 1 }] }); }
   const OPEN = "openNote: path => { location.href"; let html = env.pageWith(`taskHistory: async () => ${env.inlineJson(history)},`); assert(html.includes(OPEN), "the page doesn't open notes the way this test expects"); html = html.replace(OPEN, "openNote: path => { (window.__opened = window.__opened || []).push(path); return; location.href");
   const tab = await openPage({ html });
   try {
     await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000); await sleep(600);
-    await tab.ev(`window.vaultGraph._debug.openLens("survival")`);
+    await tab.ev(`window.vaultGraph._debug.openLens("flowlens")`);
     const body = `document.querySelector(".vg-lens:not([hidden]) .vg-lens-body")`;
-    check(await tab.waitFor(`${body} && ${body}.querySelector(".ds-card") ? 1 : 0`, 15000), "Task survival drew no cards");
+    check(await tab.waitFor(`${body} && ${body}.querySelector(".ds-card") ? 1 : 0`, 15000), "Work in progress drew no cards");
     const ev = f => tab.ev(`(() => { const B = ${body}; ${f} })()`);
     const first = await ev(`const c = B.querySelector("button.ds-card"); c.click(); const d = B.querySelector(".ds-detail"); return { label: c.dataset.cardLabel, open: !!d, rows: d ? d.querySelectorAll(".ds-row").length : 0, exp: c.getAttribute("aria-expanded"), hint: !!(d && d.querySelector("p")) };`);
-    check(first.open && first.exp === "true", `pressing a card opens its panel (${JSON.stringify(first)})`); check(first.rows > 0, `the median's panel lists tasks (${first.rows})`); check(first.hint, "the panel says what the number means");
+    check(first.open && first.exp === "true", `pressing a card opens its panel (${JSON.stringify(first)})`); check(first.rows > 0, `the first card's panel lists tasks (${first.rows})`); check(first.hint, "the panel says what the number means");
     const second = await ev(`const cs = [...B.querySelectorAll("button.ds-card")], c = cs[1]; c.click(); return { panels: B.querySelectorAll(".ds-detail").length, firstClosed: cs[0].getAttribute("aria-expanded") === "false" };`);
     check(second.panels === 1 && second.firstClosed, `one panel at a time (${JSON.stringify(second)})`);
     check(await ev(`B.querySelector(".ds-detail-close").click(); return B.querySelectorAll(".ds-detail").length === 0 && B.querySelectorAll('[aria-expanded="true"]').length === 0;`), "the close button closes it");
     check(await ev(`const c = B.querySelectorAll("button.ds-card")[0]; c.click(); c.click(); return B.querySelectorAll(".ds-detail").length === 0;`), "pressing the card again closes it");
     check(await ev(`const c = B.querySelectorAll("button.ds-card")[0]; c.click(); if (!B.querySelector(".ds-detail")) return false; c.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); return B.querySelectorAll(".ds-detail").length === 0 && document.activeElement === c;`), "Escape closes the open panel and returns to its card");
-    const age = await ev(`const c = B.querySelector(".ds-cards.is-small button.ds-card"); if (!c) return null; c.click(); const d = c.closest(".ds-cards").nextElementSibling; const out = { label: c.dataset.cardLabel, rows: d && d.classList.contains("ds-detail") ? d.querySelectorAll(".ds-row").length : -1 }; const go = d && d.querySelector("button.ds-row"); if (go) go.click(); return out;`);
-    check(age && age.rows > 0, `an age's card lists the tasks at that age (${JSON.stringify(age)})`);
+    await ev(`const c = B.querySelector("button.ds-card"); c.click(); B.querySelector(".ds-detail button.ds-row").click();`);
     check((await tab.ev("(window.__opened || []).length")) === 1, "a task in a panel opens its note");
     const shape = await ev(`const text = B.innerText, more = [...B.querySelectorAll("details.ds-more")]; return { closed: more.every(d => !d.open), labels: more.map(d => d.querySelector("summary").textContent), visibleMethod: /log-rank|Kaplan-Meier curves/.test(text), full: /Kaplan-Meier/.test(B.textContent), rowsShown: [...B.querySelectorAll(":scope .ds-section .ds-rows")][0] ? [...B.querySelectorAll(".ds-section")].pop().querySelector(".ds-rows").children.length : 0 };`);
     check(shape.closed, "long text starts collapsed"); check(!shape.visibleMethod, "the method's wording stays behind a show more"); check(shape.full, "the method's wording is still there");
     check(shape.labels.includes("How to read this"), `there's a how-to-read (${shape.labels})`); check(shape.rowsShown > 0 && shape.rowsShown <= 5, `a long list starts with its first few (${shape.rowsShown})`);
-    // a re-render (changing what's compared) keeps it all working
-    await ev(`B.querySelectorAll("[data-survival-split]")[1].click();`); await sleep(200);
-    check(await ev(`const c = B.querySelector("button.ds-card"); c.click(); return !!B.querySelector(".ds-detail");`), "cards still open after the lens redraws");
+    // a re-render (a task ticked, a link dropped) keeps it all working
+    await tab.ev(`window.vaultGraph._debug.refreshLens()`); await sleep(400);
+    check(await ev(`const c = B.querySelectorAll("button.ds-card")[1]; c.click(); return c.getAttribute("aria-expanded") === "true" && B.querySelectorAll(".ds-detail").length === 1;`), "cards still open after the lens redraws");
     // phone width: nothing wider than the screen
     await tab.send("Emulation.setDeviceMetricsOverride", { width: 400, height: 800, deviceScaleFactor: 2, mobile: true }); await sleep(400);
     const wide = await ev(`return [...B.querySelectorAll(".ds-card, .ds-detail, .ds-more, .ds-row")].filter(e => e.getBoundingClientRect().right > innerWidth + 1).length;`); check(wide === 0, `${wide} parts run off a phone's screen`);
@@ -69,7 +68,7 @@ assert(P.cards([{ value: "<b>", label: "'" }]).includes("&lt;b&gt;") && P.row({ 
 
     // ---- every lens: the same shape. Nothing long shows until asked for, every card opens, and what's in its panel works.
     await tab.ev(`window.__errs = []; window.addEventListener("error", e => window.__errs.push(e.message)); window.addEventListener("unhandledrejection", e => window.__errs.push(String(e.reason && e.reason.message || e.reason)));`);
-    const lenses = await tab.ev(`window.vaultGraph._debug.lenses()`); check(lenses.length >= 20, `only ${lenses.length} lenses to check`);
+    const lenses = await tab.ev(`window.vaultGraph._debug.lenses()`); check(lenses.length === 7, `${lenses.length} reports to check, not 7`);
     let cardsPressed = 0, panelsWired = 0; const VISIBLE_P = 240, VISIBLE_ROWS = 8;
     for (const k of lenses) {
       await tab.ev(`window.vaultGraph._debug.openLens(${JSON.stringify(k)})`); await tab.waitFor(`document.querySelector(".vg-lens-body") && !/^Loading/.test(document.querySelector(".vg-lens-body").textContent) ? 1 : 0`, 30000); await sleep(50);
@@ -85,12 +84,13 @@ assert(P.cards([{ value: "<b>", label: "'" }]).includes("&lt;b&gt;") && P.row({ 
         cardsPressed++; panelsWired += c.rows; check(c.opened && c.text > 2, `${k}: its "${c.label}" card opens nothing`); check(!c.unwired, `${k}: ${c.unwired} rows in "${c.label}" don't respond`);
       }
     }
-    check(cardsPressed >= 15, `only ${cardsPressed} cards pressed across the lenses`);
+    check(cardsPressed >= 10, `only ${cardsPressed} cards pressed across the lenses`);
     const errs = await tab.ev(`window.__errs`); check(!errs.length, `errors while going through the lenses: ${errs.slice(0, 3).join(" | ")}`);
 
-    // ---- a redraw leaves open what was open, whatever the numbers in it do. Task survival redraws when what's compared changes.
-    await tab.ev(`window.vaultGraph._debug.openLens("survival")`); await tab.waitFor(`document.querySelector(".vg-lens-body .ds-card") ? 1 : 0`, 15000);
-    const kept = await ev(`const more = B.querySelector(".ds-section details.ds-more"), label = more.querySelector("summary").textContent; more.open = true; const c = B.querySelector("button.ds-card"); c.click(); B.querySelectorAll("[data-survival-split]")[2].click(); const again = [...B.querySelectorAll("details.ds-more[open]")].map(d => d.querySelector("summary").textContent); return { label, again, panel: B.querySelectorAll(".ds-detail").length };`);
+    // ---- a redraw leaves open what was open, whatever the numbers in it do. A report redraws when a task is ticked or a link is dropped.
+    await tab.ev(`window.vaultGraph._debug.openLens("flowlens")`); await tab.waitFor(`document.querySelector(".vg-lens-body .ds-card") ? 1 : 0`, 15000);
+    const label = await ev(`const more = B.querySelector(".ds-section details.ds-more"), label = more.querySelector("summary").textContent; more.open = true; const c = B.querySelector("button.ds-card"); c.click(); return label;`), again = `const again = [...B.querySelectorAll("details.ds-more[open]")].map(d => d.querySelector("summary").textContent); return { again, panel: B.querySelectorAll(".ds-detail").length };`;
+    await tab.ev(`window.vaultGraph._debug.refreshLens()`); await sleep(400); const kept = { label, ...await ev(again) };
     check(kept.again.includes(kept.label), `a show more closes on a redraw (${JSON.stringify(kept)})`); check(kept.panel === 1, `a card's panel closes on a redraw (${JSON.stringify(kept)})`);
     await tab.ev(`window.vaultGraph._debug.closeLens()`); await sleep(100);
     const side = await tab.ev(`(() => { const P = document.querySelector('[data-panel="insights"]'), stats = P.querySelectorAll("button.ds-card[data-stat]"), hidden = [...P.querySelectorAll("details.ds-more:not([open]) [data-id]")]; if (hidden[0]) hidden[0].click(); return { stats: stats.length, hidden: hidden.length, unwired: hidden.filter(h => !h.onclick).length, opened: !!hidden[0] }; })()`);

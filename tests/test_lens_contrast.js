@@ -11,7 +11,7 @@ const { fails, ok: check } = checks();
     await tab.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
     for (const [name, dark, vars] of [["light", false, FLEXOKI.light], ["dark", true, FLEXOKI.dark]]) {
       await ev(`(() => { const r = document.documentElement.style; Object.entries(${JSON.stringify(vars)}).forEach(([k, v]) => r.setProperty(k, v)); document.body.classList.toggle("theme-dark", ${dark}); })()`);
-      for (const view of ["lens:stale", "lens:attention", "lens:blind"]) {
+      for (const view of ["lens:stale", "lens:attention", "lens:write"]) {
         await ev(`${D}.openView("neural")`); await sleep(400);
         const had = await ev(`!!${D}.openView && (${D}.openView(${JSON.stringify(view)}), 1)`); await sleep(500);
         if (!await ev(`!!document.querySelector(".vg-lens")`)) continue;

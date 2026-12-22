@@ -9,13 +9,13 @@
 const { sleep, finish, openPage } = require("./kit");
 const env = require("./env"), stub = require("./plugin_stub");
 const EXPECT = {
-  missing: ["code"],                                                  // needs git, and the analysis's list of repositories
+  missing: [],
   blank: [],
   thinner: [],
 };
 const THINNER = 0.8;   // under this share of the text the analysis's version has
 // read Obsidian directly (the same on both sides), and the sample has nothing for them to show
-const NOT_COMPARED = { control: "needs six weeks of dated tasks", drift: "the sample names no old versions" };
+const NOT_COMPARED = {};
 
 // every lens's state: what it says, whether it's an empty state, and how much is in it. Async lenses settle first.
 async function readLenses(data, hooks) {

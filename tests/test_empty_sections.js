@@ -13,7 +13,7 @@ const { fails, ok: check } = checks();
     check(await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000), "the graph must mount");
     await tab.ev(`document.querySelectorAll(".vg-tour, .vg-tour-card").forEach(x => x.remove())`);
     const keys = await tab.ev(`window.vaultGraph._debug.allViews().filter(v => /^lens:/.test(v.key)).map(v => v.key)`);
-    check(keys.length > 20, "the sweep must find the lenses: " + keys.length);
+    check(keys.length >= 7, "the sweep must find the lenses: " + keys.length);
     let seen = 0;
     for (const k of keys) {
       await tab.ev(`window.vaultGraph._debug.openView(${JSON.stringify(k)})`); await sleep(300);

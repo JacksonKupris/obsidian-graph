@@ -28,7 +28,7 @@
 
   // how many of this screen's things each side holds: open tasks, live projects, or what was finished
   const SCOPED = { today: () => LIST.filter(it => ["task", "plan", "carried"].includes(it.kind)), work: () => everyLive(), past: () => finished() };
-  const scopeCounts = () => { const all = SCOPED[cur](), personal = all.filter(it => VGRules.isPersonal(it.title)).length; return { work: all.length - personal, personal, all: all.length }; };
+  const scopeCounts = () => { const all = SCOPED[cur](), personal = all.filter(it => VGRules.isPersonalItem(it)).length; return { work: all.length - personal, personal, all: all.length }; };
   function setScope(k) { world.scope = k; saveWorld(); sel = null; render(); }
   function scopeBar() { const n = scopeCounts(); return filters(SCOPES.map(([k, label]) => [`${label} ${n[k]}`, scopeNow() === k, () => setScope(k)])); }
   const once = list => [...new Map(list.map(x => [x.title.toLowerCase(), x])).values()];
@@ -59,7 +59,7 @@
   }
   // the last seven days, one bar each; pressing a bar lists that day on Finished
   function weekSheet() {
-    const rows = doneRows().filter(x => tidy(x) && inSystem(x)), days = lastDays(7);
+    const rows = counted(doneRows()), days = lastDays(7);
     if (!rows.some(x => days.includes(x.day))) return null;
     const today = rows.filter(x => x.day === day()).length;
     const chart = dayChart(days, rows, showDay);

@@ -568,6 +568,17 @@ const VGRules = (() => {
   const OPEN_TASK = /^\s*[-*+] \[ \]/m;
   // which kind of HQ note a path is, or null
   // hasOpen: the note still has an open task. A journal with one stays in HQ however old it is; one with none only for carry_days.
+  // An epic note lists its project notes as links and its journal todos under "Open journal todos" (the vault's
+  // _scripts/epics.py writes it). Read from the note, so the grouping rule lives in one place.
+  function epicParts(text) {
+    const [top, rest = ""] = String(text || "").split(/^## Open journal todos[ \t]*\r?$/m);
+    // the note's "## Related" lines ("- Map: [[..]] · [[..]]"): what a project is linked to
+    const near = (top.split(/^## Related[ \t]*\r?$/m)[1] || "").split(/^## /m)[0];
+    const related = [...near.matchAll(/^- ([A-Za-z]+): (.*)$/gm)].map(m => ({ label: m[1],
+      links: [...m[2].matchAll(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]*))?\]\]/g)].map(l => ({ path: l[1], name: l[2] || VGShared.baseOf(l[1]) })) })).filter(r => r.links.length);
+    return { related, odds: /done journal todos\. Odds and ends\./.test(top), done: Number((top.match(/and (\d+) done journal todos/) || [])[1] || 0), notes: [...top.matchAll(/^- \[\[([^\]|#]+)\|/gm)].map(m => `${m[1]}.md`),
+      todos: [...rest.matchAll(/^- (.*) \(\[\[(\d{4}-\d{2}-\d{2})\]\]\)[ \t]*\r?$/gm)].map(m => ({ text: m[1], day: m[2] })) };
+  }
   function hqKind(path, fm, day, hasOpen) {
     path = String(path); fm = fm || {}; day = day || today();
     if (!H.journal || path.startsWith(R.folders.archive + "/") || path.startsWith(R.folders.templates + "/")) return null;
@@ -691,9 +702,9 @@ const VGRules = (() => {
         const references = value => [].concat(value || []).map(v => String(v).replace(/^\[\[|\]\]$/g, "").split("|")[0]).filter(Boolean);
         hq.projects.push({ path: f.path, name, kind: PROJECT_TYPES[projectType(fm)], title: codeNameWords(titleOf(f.text, f.path).replace(/^(Scope of Work|User Story)\s*[—–:-]\s*/i, "")),
         status: String(fm.status || "").toLowerCase(), group: statusGroup(fm.status), summary: scopeSummary(f.text), estimate: scopeEstimate(f.text), created: String(fm.created || ""),
-        approver: plainTask(fm.approver || fm.waiting_on || "") || H.default_approver || "", document: !!PROJECT_DOCS && PROJECT_DOCS.test(name),
+        approver: plainTask(fm.approver || fm.waiting_on || "") || (!(H.no_approver_paths && new RegExp(H.no_approver_paths).test(f.path)) && H.default_approver) || "", document: !!PROJECT_DOCS && PROJECT_DOCS.test(name),
         tags, systems, tasks, chunks: recallChunks(f.text), parents: references(fm.parent || fm["Parent task"]), related: references(fm.related),
-        updated: String(fm.updated || fm.modified || fm.created || ""), next: stepOf(fm.next) });
+        updated: String(fm.updated || fm.modified || fm.created || ""), next: stepOf(fm.next), ticked: tasksIn(f.text).filter(t => String(t.mark).toLowerCase() === "x").length, ...(projectType(fm) === "epic" ? { epic: epicParts(f.text) } : fm.epic ? { goal: epicParts(f.text) } : {}) });
       }
       else if (kind === "inbox") hq.inbox.push({ path: f.path, name, title: titleOf(f.text, f.path), status: String(fm.status || "").toLowerCase() });
       else if (kind === "backlog") tasksIn(f.text).filter(t => t.mark === " ").forEach(t => hq.backlog.push({ path: f.path, ...t }));
@@ -1468,9 +1479,7 @@ const VGRules = (() => {
   const SCALES = ["character", "line", "note", "folder", "system", "vault", "time"];
   const VIEW_SCALES = { "2d": "vault", "3d": "vault", neural: "system", cosmos: "vault", cosmos3d: "vault", subway: "system", weather: "time", clock: "time", foodweb: "note", cas9: "note", city: "vault", courtyard: "system", atom: "note", station: "system", reactor: "time", dungeon: "folder", genome: "vault",
     cones: "note", loadpaths: "note", slime: "vault", modes: "vault", survivors: "time", triage: "note", wikirace: "note",
-    "lens:flowlens": "time", "lens:control": "note", "lens:survival": "line", "lens:follow": "note", "lens:stale": "note", "lens:twoway": "note", "lens:drift": "time", "lens:guide": "vault", "lens:dupes": "note", "lens:blind": "note", "lens:write": "note", "lens:missing": "note",
-    "lens:blast": "note", "lens:spof": "note", "lens:attention": "note", "lens:river": "time", "lens:timeline": "time", "lens:matrix": "vault", "lens:folders": "folder", "lens:ring": "system", "lens:maptree": "system", "lens:projects": "system", "lens:people": "vault",
-    "lens:code": "character", "lens:path": "note", "lens:adjacent": "note", "lens:netlens": "vault" };
+    "lens:flowlens": "time", "lens:stale": "note", "lens:dupes": "note", "lens:write": "note", "lens:matrix": "vault", "lens:attention": "note", "lens:guide": "vault" };
   const viewScale = key => VIEW_SCALES[String(key).replace(/-lib$/, "")] || null;
   // The next step from the data alone, for a surface with no list of its own (the status bar, the graph).
   function hqNextOf(data, o = {}) {
@@ -1526,8 +1535,12 @@ const VGRules = (() => {
   }
   // what stays out of a standup and a copied update (the rules file's hq.standup_skip): work on the notes themselves, say
   const forStandup = text => !(H.standup_skip && new RegExp(H.standup_skip, "i").test(String(text)));
-  // personal: tagged so, or work on the notes themselves. Work and Personal on the front page, and a copied update, use this one rule.
-  const isPersonal = text => !forStandup(text) || /\(personal\)/i.test(String(text));
+  // personal: tagged so, work on the notes themselves, or a project the rules file names (hq.personal_pattern: Vault HQ, Vault Graph).
+  // Work and Personal on the front page, and a copied update, use this one rule.
+  const isPersonal = text => !forStandup(text) || /\(personal\)/i.test(String(text)) || !!(H.personal_pattern && new RegExp(H.personal_pattern, "i").test(String(text)));
+  // An item (a project, task or card) is personal by its words, or by where its note lives (hq.personal_path, set in a vault's own rules file),
+  // so a plan titled "Atom Detail Plan" still counts. Every Work/Personal filter uses this one rule.
+  const isPersonalItem = it => isPersonal(it && it.title) || !!(it && it.path && H.personal_path && new RegExp(H.personal_path, "i").test(String(it.path)));
   // a machine's own alerts
   const isRoutine = text => /dependabot|usn-\d|security (advisory|updates? waiting)|\bfeed failing\b/i.test(String(text));
   // a copied update leaves out both
@@ -1535,6 +1548,7 @@ const VGRules = (() => {
   // What's new, newest first: since is the first version with it; to is where it lives (a screen, a view, or a report). A release that adds
   // something a person should know adds a line. Compared by number, so 0.6.100 comes after 0.6.99.
   const NEWS = [
+    { since: "0.6.397", text: "The reports are down from 28 to 7: Work in progress, Out of date, Cleanup, What's missing, Topic pairs, Your week, and Find and replace", to: { graph: { lens: "flowlens" } } },
     { since: "0.6.46", text: "Two-way links: table rows and lines of links are labelled as what they are, and a note's only link is never the one to drop", to: { graph: {} } },
     { since: "0.6.46", text: "No way up suggests a note's system map first, then a tag", to: { graph: {} } },
     { since: "0.6.45", text: "Ticking a todo in a note adds today's date, and unticking it takes the date off", to: { screen: "today" } },
@@ -1542,12 +1556,11 @@ const VGRules = (() => {
     { since: "0.6.43", text: "Views: lenses, scenes and maps are one menu now, grouped by what you want to know", to: { graph: {} } },
     { since: "0.6.43", text: "Vitals says what's piling up, which notes name an old version, and how full Sync is", to: { screen: "home" } },
     { since: "0.6.43", text: "Recent changes: every change you can still undo, even after a restart", to: { screen: "today" } },
-    { since: "0.6.43", text: "Unusual weeks: is this week really different, or normal variation?", to: { graph: { lens: "control" } } },
-    { since: "0.6.43", text: "Where your week went: how many topics your daily notes named", to: { graph: { lens: "attention" } } },
-    { since: "0.6.43", text: "Old version numbers: notes naming a version you don't run", to: { graph: { lens: "drift" } } },
+    { since: "0.6.43", text: "Your week: how many topics your daily notes named", to: { graph: { lens: "attention" } } },
+    { since: "0.6.43", text: "Old version numbers: notes naming a version you don't run", to: { graph: { lens: "stale" } } },
     { since: "0.6.43", text: "Work in progress: which open tasks are already unusually old", to: { graph: { lens: "flowlens" } } },
-    { since: "0.6.42", text: "Two-way links, and a parent for notes with no way up", to: { graph: { lens: "twoway" } } },
-    { since: "0.6.42", text: "Stale notes: one view for old notes, and which to review first", to: { graph: { lens: "stale" } } },
+    { since: "0.6.42", text: "Two-way links, and a parent for notes with no way up", to: { graph: { lens: "dupes" } } },
+    { since: "0.6.42", text: "Out of date: one view for old notes, and which to review first", to: { graph: { lens: "stale" } } },
     { since: "0.6.41", text: "Sweep: subtasks stay with their tasks, Move sends them to a project, leftovers get their own group", to: { screen: "today" } },
   ];
   const versionAfter = (a, b) => { const x = String(a).split(".").map(Number), y = String(b || "0").split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
@@ -1603,14 +1616,7 @@ const VGRules = (() => {
   }
   // how many attention marks a pane of this size can hold and still be read: about one per 200 x 200 px, between 10 and 28
   const ringBudget = (w, h) => Math.max(10, Math.min(28, Math.round(w * h / 40000)));
-  // a bar split into shares: the ones under `floor` of the whole are folded into one, so each segment drawn is big enough to press.
-  // One small share stays as it is (a group of one says less than its own name). pairs: [key, count]; returns both lists, biggest first.
-  const foldSmall = (pairs, floor) => {
-    const all = [...pairs].sort((a, b) => b[1] - a[1]), total = all.reduce((s, p) => s + p[1], 0) || 1;
-    const kept = all.filter(p => p[1] / total >= floor), rest = all.filter(p => p[1] / total < floor);
-    return rest.length === 1 ? { kept: all, rest: [] } : { kept, rest };
-  };
-  return { isPersonal, isRoutine, cancelLine, recentNotes, todayPicks, dueOf, highPriority, isChecklist, noRefsValue, settleRefs, pathScore, sectionWords, whenWords, placeWords, jobWords, hqBriefLines, ringClusters, ringBudget, foldSmall, errorIsElsewhere, ENGINE_PARTS, engineOwns, applyEngineNotes, applyEngineTopics, mocNode, hqJournalDate, hqStandupDate, twoWayDrop, taskEdit, noteTaskEdits, NEWS, newsSince, versionAfter, areaOfText, inDaily, standupsInUse, formatPattern, formatDate, wayUp, unmentioned, createdFromLine, bareLinkLine, LINK_KINDS, linkKindOf, forStandup, workNews, taskRowsOf, writtenLinks, plainSnippet, whyWords, hqPutOff, hqPlanDone, taskWords, noteCounts, LINK_WORDS, journalOf, statusWords, codeNameWords, hqThreads, hqBrief, FOCUS_MAX, focusKeys, hqFocusItems, doneToday, addTaskLine, addProjectTask, hqPeople, reactionNudge, canHideKind, kindWords, kindName, nameDate, bornDate, HQ: H, PROJECT_TYPES, STATUS_CHOICES: H.status_choices || [], projectType, projectStatusTag, withStatusTag, tagsOf, openTaskLines, closeMark, TASK_LINE, taskLine, completionStamp, hasCompletion, stampsDone, addWorkLine, reportRows, plainRow, plainRowFull, stripAnsi, taskField, plainTask, inlineField, frontOf, tasksIn, itemsUnder, scopeSummary, scopeEstimate, hqJournalDate, dailyNotePath, canonicalDailyPath, canonicalJournalPath, canonicalJournal, hqKind, hqGather, hqJobs, hqProjects, hqProjectSearch, fuzzyScore, todayGroup, TODAY_GROUP, statusGroup,
+  return { isPersonal, isPersonalItem, isRoutine, cancelLine, recentNotes, todayPicks, dueOf, highPriority, isChecklist, noRefsValue, settleRefs, pathScore, sectionWords, whenWords, placeWords, jobWords, hqBriefLines, ringClusters, ringBudget, errorIsElsewhere, ENGINE_PARTS, engineOwns, applyEngineNotes, applyEngineTopics, mocNode, hqJournalDate, hqStandupDate, twoWayDrop, taskEdit, noteTaskEdits, NEWS, newsSince, versionAfter, areaOfText, inDaily, standupsInUse, formatPattern, formatDate, wayUp, unmentioned, createdFromLine, bareLinkLine, LINK_KINDS, linkKindOf, forStandup, workNews, taskRowsOf, writtenLinks, plainSnippet, whyWords, hqPutOff, hqPlanDone, taskWords, noteCounts, LINK_WORDS, journalOf, statusWords, codeNameWords, hqThreads, hqBrief, FOCUS_MAX, focusKeys, hqFocusItems, doneToday, addTaskLine, addProjectTask, hqPeople, reactionNudge, canHideKind, kindWords, kindName, nameDate, bornDate, HQ: H, PROJECT_TYPES, STATUS_CHOICES: H.status_choices || [], projectType, projectStatusTag, withStatusTag, tagsOf, openTaskLines, closeMark, TASK_LINE, taskLine, completionStamp, hasCompletion, stampsDone, addWorkLine, reportRows, plainRow, plainRowFull, stripAnsi, taskField, plainTask, inlineField, frontOf, tasksIn, itemsUnder, scopeSummary, scopeEstimate, hqJournalDate, dailyNotePath, canonicalDailyPath, canonicalJournalPath, canonicalJournal, hqKind, hqGather, hqJobs, hqProjects, hqProjectSearch, fuzzyScore, todayGroup, TODAY_GROUP, statusGroup,
     RULES: R, NEXT_NOTE, WELL_LINKED, nextView, nextItem, SCALES, VIEW_SCALES, viewScale, folders: R.folders, files: R.files, mergeShared, sharedSnapshot, GUIDE_LOG_KEEP, ledgerAdd, applyLedgers, ledgerDismissed, ledgerMoves, movedPath, followMoves, ledgerMoved, followLedgers, systemLabel, triageFrom, triageDeck, triagePoints, FOE_KINDS, foeStats, foeKind, wikiraceRoute, wikiraceScore, hqCalendar, monthShift, sessionMinutes, sessionAdded, minutesWords, BOARD_GROUPS, statusForGroup, hqNextStep, hqNextOf, reportTitle, hqSearchQuery, hqSearchPasses, notePreview, previewParts, parseDay, weekReview, weekStart, projectMinutes, focusByProject, linkedByName, isRecord, isStale, localDay, today, safeName, stem, pairKey, dismissKey, onMap, mapForCluster, isMapCandidate, isHubName, isHub, noteKind, SUGGESTION_KINDS, isSuggestion, isPrivate, isContextNote, contextTopic, claims, mentionNames, trophicLevels, joinsWhenLinked,
     SCENE_WHEN, SCENE_PARTS, sceneSpec, sceneYaml, sceneKey, recallWords, recallChunks, recallNoteDate, recallTimeRange, recallNearTarget, recallSearch, todayList, todayPick, TODAY_KINDS, questDone, missionValid, graph };
   }

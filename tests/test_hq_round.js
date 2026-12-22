@@ -49,7 +49,7 @@ const check = (ok, what) => { if (!ok) fails.push(what); };
 
     // a filter keeps the keyboard
     await ev(`window.vaultHQ.setScreen("work")`);
-    check(await press("Waiting on approval"), "no approval filter");
+    check(await ev(`!!document.querySelector('.vg-hq-stage[data-stage="approval"] .vg-hq-item')`), "no approval stage");
     check(await inside(), "pressing a filter dropped the keyboard");
     await press("All");
 

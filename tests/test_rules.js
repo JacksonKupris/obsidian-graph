@@ -57,8 +57,8 @@ check("custom days", VGRules.isStale({ ...old, age: 40 }, 30), true);
   check("unmentioned: the unmentioned notes, most-linked first", out, ["Many", "Few"]);
   check("unmentioned: none left", VGRules.unmentioned([n("a/Said.md", { mentions: 1 })]).length, 0);
   const lenses = srcOf("view.js");
-  check("the Missing from daily notes lens is listed and uses the shared rule", /missing: \{ menu: "notes", name: "Missing from daily notes"/.test(lenses) && lenses.includes("VGRules.unmentioned(nodes)"), true);
-  check("FEATURES.md lists the lens", /Missing from daily notes/.test(fs.readFileSync(path.join(env.ROOT, "FEATURES.md"), "utf8")), true); }
+  check("What's missing lists the notes no daily note names, by the shared rule", lenses.includes('lensSec("Not in any daily note"') && lenses.includes("VGRules.unmentioned(nodes)"), true);
+  check("FEATURES.md lists the report", /What's missing/.test(fs.readFileSync(path.join(env.ROOT, "FEATURES.md"), "utf8")), true); }
 // a map candidate: a tagged map in a topic folder, never in the archive (the rules file's folder, at any depth)
 const moc = { tags: ["meta/moc"] }, A = R.folders.archive;
 check("a tagged map is a map", VGRules.isMapCandidate("02-Systems/Kiosk/Kiosk.md", moc), true);
@@ -145,6 +145,10 @@ check("adopt done once linked", [VGRules.questDone({ kind: "adopt", id: "c.md" }
   // personal and routine are two separate rules, and a copied update leaves out both, so Work, Personal and a standup never disagree
   const lines = ["Book the dentist (personal)", "Order the printer parts", "Security updates waiting on this PC", "Dependabot weekly: 3 alerts", "Fix the sync (personal) and the label", "", "USN-1234-1: a bug"];
   check("scope: isPersonal and isRoutine are separate", lines.map(x => [VGRules.isPersonal(x), VGRules.isRoutine(x)]), [[true, false], [false, false], [false, true], [false, true], [true, false], [false, false], [false, true]]);
+  check("scope: the vault's own projects are personal without a tag, a work line naming neither is not", ["Vault HQ: fix the Today count", "vault graph 0.6.394 release", "Order the printer parts", "Kiosk graph of renewals"].map(x => VGRules.isPersonal(x)), [true, true, false, false]);
+  const Q = VGRules.mergeRules(env.rules, { hq: { personal_path: "^(Resources/Tools/|Systems/Work/Epics/Projects/Vault, Obsidian and personal tooling/)" } });
+  const P = new Function(`${require("../build").rulesSource(Q)}; return VGRules;`)();
+  check("scope: a note in a folder the vault's rules name is personal whatever its title says", [{ title: "Atom Detail Plan 2026-11-30", path: "Resources/Tools/Plans/Atom Detail Plan 2026-11-30.md" }, { title: "Epic", path: "Systems/Work/Epics/Projects/Vault, Obsidian and personal tooling/Epic.md" }, { title: "Exchange Distribution Groups", path: "Systems/Work/Epics/Projects/Office IT, devices and accounting admin/Exchange.md" }, { title: "Order parts" }].map(x => P.isPersonalItem(x)), [true, true, false, false]);
   check("scope: a copied update is what is neither personal nor routine", lines.every(x => VGRules.workNews(x) === (!VGRules.isPersonal(x) && !VGRules.isRoutine(x))), true);
 }
 
@@ -321,7 +325,7 @@ for (const f of ["view.js", "plugin.js", "hq"]) {
 {
   const src = srcOf("view.js");
   check("only addToMap calls the map write", (src.match(/addToMapAction\(/g) || []).length, 1);
-  check("Add-to-map buttons ask canAddToMap()", (src.match(/opts\.appendSection\b/g) || []).length, 5);   // the comment, canAddToMap, the fallback write, Log update ×2
+  check("Add-to-map buttons ask canAddToMap()", (src.match(/opts\.appendSection\b/g) || []).length, 3);   // the comment, canAddToMap, the fallback write
 }
 
 // ---- 4. one action path: every vault write in the plugin sits in a WRITE_PRIMITIVES method (which records it for
@@ -481,7 +485,7 @@ for (const f of ["view.js", "plugin.js", "hq"]) {
       const defs = [...whole.matchAll(/\b(?:view|scene)\("([\w-]+)", \{/g)].map(m => m[1]);
       const lensBlock = whole.slice(whole.indexOf("const LENSES = {"), whole.indexOf("Object.keys(LENSES).forEach"));
       const lensKeys = [...lensBlock.matchAll(/(\w+): \{ menu: "\w+", name: /g)].map(m => m[1]);
-      check("the view list is there to check", [defs.length >= 14, lensKeys.length >= 25, ["2d", "subway", "clock", "dungeon"].every(k => defs.includes(k))], [true, true, true]);
+      check("the view list is there to check", [defs.length >= 14, lensKeys.length === 7, ["2d", "subway", "clock", "dungeon"].every(k => defs.includes(k))], [true, true, true]);
       defs.filter((k, i) => defs.indexOf(k) !== i).forEach(k => fails.push(`view "${k}" is defined twice`));
       const hints = [...whole.matchAll(/\bhint: "([^"]{12,})"/g)].map(m => m[1]);
       [...new Set(hints)].forEach(h => { const n = whole.split(`"${h}"`).length - 1; if (n !== 1) fails.push(`the hint "${h.slice(0, 40)}…" is written ${n} times (a view's text lives in its definition)`); });
