@@ -8,7 +8,8 @@
   const depth01 = z => Math.max(0, Math.min(1, (z + glHome + DEPTH_RANGE) / (2 * DEPTH_RANGE)));
   const glColor = (() => { const cache = new Map(); let g = null; return col => { let c = cache.get(col); if (c) return c; if (!g) { const e = document.createElement("canvas"); e.width = e.height = 1; g = e.getContext("2d", { willReadFrequently: true }); } g.clearRect(0, 0, 1, 1); g.fillStyle = "#000"; g.fillStyle = col; g.fillRect(0, 0, 1, 1); const d = g.getImageData(0, 0, 1, 1).data; c = [d[0] / 255, d[1] / 255, d[2] / 255]; cache.set(col, c); return c; }; })();
   const GL = (() => {
-    let gl = null, el = null, dead = false, tried = false, P = {}, quad = null, inst = null, lineBuf = null, mesh = null, drew = { sprites: 0, lines: 0, mesh: 0 }, bg = [0, 0, 0];
+    const RETRY = 2000;   // ms to wait for a lost context to be given back
+    let gl = null, el = null, dead = false, lostAt = 0, tried = false, P = {}, quad = null, inst = null, lineBuf = null, mesh = null, drew = { sprites: 0, lines: 0, mesh: 0 }, bg = [0, 0, 0];
     const QUAD_VS = `#version 300 es
 in vec2 c; in vec3 p; in float r; in vec4 col; in float kind; in float dr; uniform vec2 u_size; out vec2 uv; out vec4 v_col; flat out float v_kind; out float v_d; flat out float v_dr; uniform float u_pad; uniform float u_flat;
 void main() { uv = c * u_pad; v_col = col; v_kind = kind; v_d = p.z; v_dr = dr; vec2 px = p.xy + vec2(uv.x, uv.y * (u_flat > 0.0 ? u_flat : 1.0)) * r; gl_Position = vec4(px.x / u_size.x * 2.0 - 1.0, 1.0 - px.y / u_size.y * 2.0, p.z * 2.0 - 1.0, 1.0); }`;
@@ -53,8 +54,9 @@ void main() { vec3 N = normalize(v_n); float facing = abs(N.z), fres = pow(1.0 -
         if (typeof WebGL2RenderingContext === "undefined") return false;
         el = document.createElement("canvas"); el.className = "vg-gl"; el.setAttribute("aria-hidden", "true"); el.hidden = true; wrap.insertBefore(el, cv);
         gl = el.getContext("webgl2", { alpha: false, antialias: true, depth: true, powerPreference: "low-power" }); if (!gl) { el.remove(); el = null; return false; }
-        el.addEventListener("webglcontextlost", e => { e.preventDefault(); dead = true; dirty = true; kick(); });
-        el.addEventListener("webglcontextrestored", () => { if (!gl) return; dead = false; mesh = null; build(); dirty = true; kick(); });
+        const mine = el, redraw = () => { if (mine === el) { dirty = true; kick(); } };
+        el.addEventListener("webglcontextlost", e => { if (mine !== el) return; e.preventDefault(); dead = true; lostAt = performance.now(); redraw(); setTimeout(redraw, RETRY + 100); });
+        el.addEventListener("webglcontextrestored", () => { if (!gl || mine !== el) return; dead = false; mesh = null; build(); dirty = true; kick(); });
         build(); return true;
       } catch (e) { console.warn("Vault Graph: no WebGL, drawing on the 2D canvas", e); if (el) el.remove(); el = null; gl = null; return false; }
     }
@@ -67,7 +69,9 @@ void main() { vec3 N = normalize(v_n); float facing = abs(N.z), fres = pow(1.0 -
       inst = gl.createBuffer(); lineBuf = gl.createBuffer(); P.lineQuad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, P.lineQuad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, -1, 1, -1, 0, 1, 1, 1]), gl.STATIC_DRAW);
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND);
     }
-    const ok = () => !dead && (tried ? !!gl : init());
+    // A lost context usually comes back by itself. When it doesn't (the browser dropped it to make room), start a new one.
+    function again() { lostAt = performance.now(); if (el) el.remove(); el = gl = mesh = null; dead = !init(); }
+    const ok = () => { if (dead && performance.now() - lostAt > RETRY) again(); return !dead && (tried ? !!gl : init()); };
     const bindInst = (a, sizes, stride, offset = 0) => { let at = offset; for (const [name, n] of sizes) { const l = a[name]; if (l >= 0) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, stride, at); gl.vertexAttribDivisor(l, 1); } at += n * 4; } };
     const SPRITE = [["p", 3], ["r", 1], ["col", 4], ["kind", 1], ["dr", 1]], STRIDE = 40;
     function sprites(prog, data, n, o = {}) {
@@ -114,7 +118,7 @@ void main() { vec3 N = normalize(v_n); float facing = abs(N.z), fres = pow(1.0 -
       const w = Math.max(1, Math.round(W * scale)), h = Math.max(1, Math.round(H * scale)); sizeScale = scale; if (el.width !== w || el.height !== h) { el.width = w; el.height = h; el.style.width = W + "px"; el.style.height = H + "px"; }
       bg = rgb; gl.viewport(0, 0, w, h); gl.depthMask(true); gl.clearColor(rgb[0], rgb[1], rgb[2], 1); gl.clearDepth(1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); drew = { sprites: 0, lines: 0, mesh: 0 };
     }
-    return { ok, begin, sprites, lines, brain, show(on) { if (el) el.hidden = !on; }, info: () => ({ ok: !!gl && !dead, ...drew, renderer: gl ? gl.getParameter(gl.VERSION) : null }), pixel(x, y) { const d = new Uint8Array(4); gl.readPixels(Math.round(x * sizeScale), el.height - 1 - Math.round(y * sizeScale), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, d); return [...d]; }, flushRead() { gl.finish(); }, destroy() { if (gl) { const x = gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } if (el) el.remove(); el = null; gl = null; } };
+    return { ok, begin, sprites, lines, brain, show(on) { if (el) el.hidden = !on; }, info: () => ({ ok: !!gl && !dead, ...drew, renderer: gl ? gl.getParameter(gl.VERSION) : null }), pixel(x, y) { const d = new Uint8Array(4); gl.readPixels(Math.round(x * sizeScale), el.height - 1 - Math.round(y * sizeScale), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, d); return [...d]; }, flushRead() { gl.finish(); }, RETRY, destroy() { if (gl) { const x = gl.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } if (el) el.remove(); el = null; gl = null; } };
   })();
   // used where it pays: the 3D graph and the 3D brain, in a pane big enough to look at
   const glWanted = () => !opts.compact && !opts.embed && st.three && (st.view === "3d" || neural());
