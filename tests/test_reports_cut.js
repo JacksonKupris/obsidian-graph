@@ -11,7 +11,7 @@ const OLD = { triage: "stale", debt: "stale", blast: "stale", spof: "stale", dri
   twoway: "dupes", folders: "dupes", blind: "write", missing: "write", maptree: "write", mocalign: "write", timeline: "attention", river: "attention",
   ring: "matrix", projects: "matrix", people: "matrix", path: "matrix", adjacent: "matrix", netlens: "matrix" };
 
-const PICTURES = ["2d", "3d", "neural", "cosmos", "subway", "weather", "foodweb", "cas9", "dungeon", "cas9-lib", "genome", "clock", "city", "courtyard", "atom", "station", "reactor", "cones", "loadpaths", "slime", "modes", "cosmos3d", "survivors", "triage", "wikirace"];
+const PICTURES = ["2d", "3d", "neural", "cosmos", "subway", "weather", "foodweb", "cas9", "dungeon", "genome", "clock", "city", "courtyard", "atom", "station", "reactor", "cones", "loadpaths", "slime", "modes", "cosmos3d", "survivors", "triage", "wikirace"];
 
 // ---- in the source: a button or a link names a report that exists, since only openLens knows the old keys
 const src = path.join(__dirname, "..", "src"), files = fs.readdirSync(src, { recursive: true }).map(String).filter(f => f.endsWith(".js")).map(f => path.join(src, f));

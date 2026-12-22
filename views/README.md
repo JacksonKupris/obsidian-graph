@@ -73,7 +73,7 @@ The plugin owns the data shape. `fixtures/sample-graph.json` is a copy of the pl
 | `src/bench.js`, `bench/bench.js` | The phone benchmark and its page. |
 | `dev/dev.js` | The dev page's host code. |
 | `build.js` | The build. |
-| `scripts/` | `mutate.cjs` (mutation testing, also run by the plugin: [docs/mutation-testing.md](docs/mutation-testing.md)), `cas9_model.cjs` (rebuild the Cas9 model from the crystal structures), `sample_fold.cjs` (rebuild the sample fold). |
+| `scripts/` | `mutate.cjs` (mutation testing, also run by the plugin: [docs/mutation-testing.md](../docs/mutation-testing.md)), `cas9_model.cjs` (rebuild the Cas9 model from the crystal structures), `sample_fold.cjs` (rebuild the sample fold). |
 | `tests/` | `run.js` runs every `test_*.js`, several side by side (`--jobs=1` for one at a time; a test that writes `dist/` goes in its `ALONE` list). `kit.js` is what they share (the checks, the dev page in headless Chrome). `can_fail.js` proves the tests can fail. `cdp.cjs` drives Chrome; it is a copy of the plugin repository's `tests/cdp.js`. |
 
 ## Runbook
@@ -144,7 +144,7 @@ GitHub runs `npm test` on every pull request and every push to `main`, in 8 part
 ```
 npm run mutate -- src/modes.js
 ```
-Mutation testing: every small change to a core file, to see which ones no test notices. GitHub runs it weekly. [docs/mutation-testing.md](docs/mutation-testing.md).
+Mutation testing: every small change to a core file, to see which ones no test notices. GitHub runs it weekly. [docs/mutation-testing.md](../docs/mutation-testing.md).
 
 ### Measure a phone
 ```

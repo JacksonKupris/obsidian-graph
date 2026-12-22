@@ -14,8 +14,8 @@ assert.strictEqual(S.scopeHas({ tag: "project/kiosk" }, "a.md", ["#Project/Kiosk
 assert.strictEqual(S.scopeHas({ path: "Work/a.md" }, "Work/a.md", []), true, "a scope can name one note"); assert.strictEqual(S.scopeHas({ path: "Work/a.md" }, "Work/ab.md", []), false, "and only that note"); assert.strictEqual(S.scopeHas({ path: "Work/a.md", folder: "Other" }, "Work/a.md", []), false, "the path and the folder both have to hold");
 assert.strictEqual(S.scopeHas({ tag: "project/kiosk" }, "a.md", ["project/kiosks"]), false); assert.strictEqual(S.scopeHas({ tag: "project" }, "a.md"), false, "no tags, not in a tag");
 assert.strictEqual(S.scopeHas({ folder: "Work", tag: "x" }, "Work/a.md", ["y"]), false, "a folder and a tag: both");
-// the Guide scan and the Cas9 scene ask the same rule which notes a scan covers
-for (const f of ["plugin/45-tasks-and-maps.js", "graph/scenes/cas9.js"]) assert.ok(fs.readFileSync(path.join(SRC, f), "utf8").includes("VGShared.scopeHas("), `${f} has its own idea of what a scan covers`);
+// the Guide scan and the Cas9 view ask the same rule which notes a scan covers
+for (const f of ["plugin/45-tasks-and-maps.js", "graph/scenes/library.js"]) assert.ok(fs.readFileSync(path.join(SRC, f), "utf8").includes("VGShared.scopeHas("), `${f} has its own idea of what a scan covers`);
 assert.strictEqual(S.escapeHtml(`<a b="c" d='e'>&`), "&lt;a b=&quot;c&quot; d=&#39;e&#39;&gt;&amp;");
 assert.strictEqual(S.escapeHtml(null), ""); assert.strictEqual(S.escapeHtml(undefined), ""); assert.strictEqual(S.escapeHtml(0), "0");
 for (const t of ["a.b*c", "C++ (notes)", "$&", "x|y", "[z]", "a/b", "back\\slash", "{1}", "^q?"]) {

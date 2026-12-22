@@ -175,13 +175,6 @@
   let spots = [];
   const spot = (x, y, w, h, fn, title) => spots.push([x, y, w, h, fn, title]);
   const spotAt = (x, y) => spots.slice().reverse().find(([sx, sy, w, h]) => x >= sx && x <= sx + w && y >= sy && y <= sy + h);   // the one on top
-  // a button a scene draws on the canvas, centred on (x, y): what an empty scene offers next, or a step control. Returns its width.
-  function sceneButton(label, x, y, fn, title, o = {}) {
-    const f = `600 13px ${css("--vg-font") || "system-ui, sans-serif"}`; ctx.font = f; const w = ctx.measureText(label).width + 28, h = 30;
-    ctx.globalAlpha = o.off ? 0.4 : 1; ctx.fillStyle = "#1e293b"; ctx.strokeStyle = "#475569"; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(x - w / 2, y - h / 2, w, h, 6); ctx.fill(); ctx.stroke();
-    haloText(label, x, y, "#e5e7eb", "#1e293b", f, "center", 1); ctx.globalAlpha = 1;
-    labelRects.push([x - w / 2, y - h / 2, w, h]); if (!o.off) spot(x - w / 2, y - h / 2, w, h, fn, title || label); return w;
-  }
   let pressing = false;   // a scene's press() has the pointer
   // ---- isometric kit: 3D for any scene. A scene keeps its flat world layout (x, y as its layout placed the notes)
   // and draws through this instead of scr(): the plane is turned 45° and tilted around the pane's centre, z is height

@@ -18,7 +18,6 @@ export const C9 = {
 // axis } the path runs straight for lead, then winds into a spring of that radius and pitch whose length runs along
 // axis; ease is the length over which the bend comes on. Returns Float64Array rows of 12: o, ex, ey, ez. The frame is
 // carried along the path without twisting, so the only turn about the path is the helix's own.
-// (The plugin's VGScience.helixArm is the same function; it goes from there when its Cas9 view does.)
 export function helixArm(frame, count, step, coil) {
   const out = new Float64Array(count * 12), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
   const turned = (a, b, t) => { const c = Math.cos(t), s = Math.sin(t); return [a.map((v, i) => c * v + s * b[i]), b.map((v, i) => c * v - s * a[i])]; };   // a toward b by t, and b with it
