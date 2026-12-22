@@ -720,6 +720,7 @@
 .is-cosmos .vg-timebar:not([hidden]) { display: flex; position: absolute; z-index: 3; left: 50%; transform: translateX(-50%); bottom: calc(var(--vg-dock-h, 54px) + 24px + var(--vg-bottom, 0px));
   width: min(520px, calc(100% - 20px)); gap: var(--ds-space-4); align-items: center; padding: var(--ds-space-3) var(--ds-space-5); color: var(--vg-hud-gold-soft); font: 600 var(--ds-fs-xs) var(--vg-mono);
   background: var(--vg-hud-panel); border: 1px solid rgba(251, 191, 36, .3); border-radius: var(--ds-r-lg); backdrop-filter: blur(10px); }
+.vg-lib.is-lapse :is(.vgv-controls, .vgv-line) { visibility: hidden; }   /* the bar lies over them; they keep their room, so the picture stays put */
 .vg-timebar input { flex: 1; accent-color: var(--vg-hud-gold); }
 .vg-root .vg-time-play { color: var(--vg-hud-gold-soft); width: 24px; justify-content: center; }
 .vg-nova { background: color-mix(in srgb, #fb923c 14%, transparent); }

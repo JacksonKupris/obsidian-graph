@@ -12,6 +12,7 @@ import { importanceOf, activityOf, staleOf, hash } from "../notes.js";
 import { sparks, copies, span, mix, scrap } from "../models/parts.js";
 import { plural, clip } from "../text.js";
 import { tooFew } from "./few.js";
+import { tag } from "../veil.js";
 
 export const RING = 9, GAP = 1.8, PER_RING = 48, ROCKS = 40, ACTIVE = "#fbbf24";
 
@@ -41,7 +42,7 @@ export function stationLayout(data, cluster) {
 
 export const station = {
   id: "station", name: "Station", hint: "One topic as a ring station: notes its map links are docked, the rest ride the second ring or drift outside",
-  drift: 0.06, home: { yaw: 0.65, pitch: 0.28, dist: 50, min: 12, max: 170, minPitch: -1.4 }, stage: { light: "camera", fog: [80, 260], ambient: 0.5, glow: { strength: 0.8, radius: 0.6, threshold: 0.78 } },
+  time: true, drift: 0.06, home: { yaw: 0.65, pitch: 0.28, dist: 50, min: 12, max: 170, minPitch: -1.4 }, stage: { light: "camera", fog: [80, 260], ambient: 0.5, glow: { strength: 0.8, radius: 0.6, threshold: 0.78 } },
   actions: ["graph"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
     const byId = new Map(data.nodes.map(n => [n.id, n])), topicOf = id => (byId.has(id) ? byId.get(id).cluster : undefined);
@@ -57,7 +58,7 @@ export const station = {
       const lay = (geo, mat, at, turn) => { const o = new Mesh(geo, mat); o.position.set(...at); if (turn) o.rotation.set(...turn); model.add(o); return o; };
       // the hub: a ribbed core with flanges where the rings meet it, a mast with a dish and four gridded solar panels
       const hullDark = mix(hull, "#000000", 0.45), accent = mix(topic, "#ffffff", 0.1), plain = new Vector3(), qq = new Quaternion(), loc = new Matrix4();
-      const put = (geo, mat, items, each) => model.add(copies(geo, mat, items, each));
+      const put = (geo, mat, items, each) => model.add(tag(copies(geo, mat, items, each), items.map(m => m.id ?? null)));   // a module is a note, the rest of the station is always there
       lay(new CylinderGeometry(1.5, 1.5, 7, 28), metal(hull), [0, 0, 0], [Math.PI / 2, 0, 0]);
       lay(new SphereGeometry(1.5, 28, 16), metal(topic), [0, 0, 3.5]); lay(new SphereGeometry(1.5, 28, 16), metal(hullDark), [0, 0, -3.5]);
       lay(new CylinderGeometry(0.22, 0.22, 16, 10), metal(hull), [0, 0, 0], [Math.PI / 2, 0, 0]);
@@ -94,27 +95,28 @@ export const station = {
       put(new BoxGeometry(1, 1, 1), new MeshBasicMaterial(), mods, (m, i, mat) => { stand(m, mat, [0.43 * m.size, 0, 0], [0.03, 0.85 * m.size, 0.14 * m.size]); return m.state === "stale" ? "#3a3f4c" : "#c9a05a"; });
       const at = new Map(L.docked.map(m => [m.id, m.at])), rod = () => new CylinderGeometry(1, 1, 1, 6);
       const faint = () => new MeshPhongMaterial({ color: hull, transparent: true, opacity: 0.35, depthWrite: false });   // links are drawn light so they read behind the model
-      model.add(copies(rod(), faint(), L.docked, (m, i, mat) => { span(mat, [0, 0, GAP], m.at, 0.05); }));
-      model.add(copies(rod(), faint(), L.second.filter(m => m.anchor), (m, i, mat) => { span(mat, m.at, at.get(m.anchor), 0.05); }));
+      model.add(tag(copies(rod(), faint(), L.docked, (m, i, mat) => { span(mat, [0, 0, GAP], m.at, 0.05); }), L.docked.map(m => m.id)));
+      const tied = L.second.filter(m => m.anchor), pairs = tied.map(m => [m.id, m.anchor]);
+      model.add(tag(copies(rod(), faint(), tied, (m, i, mat) => { span(mat, m.at, at.get(m.anchor), 0.05); }), pairs));
       // rocks: lumpy, not smooth (the bumps come from the position, so a shared corner stays shared)
       const rockGeo = new IcosahedronGeometry(1, 1), rp = rockGeo.getAttribute("position");
       for (let i = 0; i < rp.count; i++) { const x = rp.getX(i), y = rp.getY(i), z = rp.getZ(i), k = 1 + 0.28 * Math.sin(x * 4.1 + y * 2.3) * Math.cos(z * 3.7 + x * 1.9) + 0.12 * Math.sin(y * 9 + z * 7); rp.setXYZ(i, x * k, y * k, z * k); }
       rockGeo.computeVertexNormals();
-      model.add(copies(rockGeo, new MeshPhongMaterial({ color: "#ffffff", flatShading: true, shininess: 6 }), L.adrift, (m, i, mat) => { mat.makeRotationZ(i).scale(v.set(0.6 * m.size, 0.45 * m.size, 0.5 * m.size)).setPosition(...m.at); return m.state === "stale" ? grey : mix(topic, grey, 0.6); }));
+      model.add(tag(copies(rockGeo, new MeshPhongMaterial({ color: "#ffffff", flatShading: true, shininess: 6 }), L.adrift, (m, i, mat) => { mat.makeRotationZ(i).scale(v.set(0.6 * m.size, 0.45 * m.size, 0.5 * m.size)).setPosition(...m.at); return m.state === "stale" ? grey : mix(topic, grey, 0.6); }), L.adrift.map(m => m.id)));
       // beacons on the panel tips and the mast
       const beacons = [[8.7, 0, 7.2], [-8.7, 0, 7.2], [8.7, 0, -7.2], [-8.7, 0, -7.2], [0, 0, 9], [0, 0, -9]];
       model.add(sparks(beacons.length, i => beacons[i], { size: 5, color: "#ff8a7a" }).object);
       // a light travelling along every link, from the hub out to a docked module and from a docked module out to its second-ring neighbours
-      const runs = [...L.docked.map(m => [[0, 0, GAP], m.at]), ...L.second.filter(m => m.anchor).map(m => [at.get(m.anchor), m.at])];
+      const runs = [...L.docked.map(m => [[0, 0, GAP], m.at]), ...tied.map(m => [at.get(m.anchor), m.at])];
       fx = sparks(runs.length, (i, t) => { const [p, q] = runs[i], f = (t * 0.35 + i * 0.618) % 1; return [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, p[2] + (q[2] - p[2]) * f]; }, { size: 4, color: "#ffe9a8" });
-      model.add(fx.object);
+      model.add(tag(fx.object, [...L.docked.map(m => m.id), ...pairs]));
       // lit windows round both rings, a few flickering
       const WIN = 150; lit = sparks(WIN, (i, t) => { const a = (i / WIN) * Math.PI * 2, z = i % 2 ? GAP : -GAP, r = RING + (i % 3 - 1) * 0.35; return [r * Math.cos(a), r * Math.sin(a), z + 0.45 * (i % 5 === 0 ? 1 : -1) * (0.6 + 0.4 * Math.sin(t * 2.5 + i * 7) * (i % 7 === 0 ? 1 : 0))]; }, { size: 2.4, color: "#ffd98a", opacity: 0.9 });
       model.add(lit.object);
       stage.scene.add(model);
       const open = m => ({ run: () => onOpen(m.id), title: `Open ${name(m.id)}` });
       const labels = [{ text: clip(L.core.name, 34), at: [0, 1.6, 3.5], strong: true, dy: -16, run: () => onOpen(L.core.id), title: `Open ${L.core.name}` }];
-      for (const m of L.docked.slice(0, 5)) labels.push({ text: clip(name(m.id), 22), at: m.at, dy: -14, ...open(m) });
+      for (const m of L.docked.slice(0, 5)) labels.push({ note: m.id, text: clip(name(m.id), 22), at: m.at, dy: -14, ...open(m) });
       if (L.docked.length) labels.push({ text: `docked (${shown(L.docked, L.counts.docked)})`, at: [0, -RING, GAP], color: theme.muted, dy: 16 });
       if (L.second.length) labels.push({ text: `second ring (${shown(L.second, L.counts.second)})`, at: [RING, 0, -GAP], color: theme.muted, dy: 16 });
       if (L.adrift.length) labels.push({ text: `adrift (${shown(L.adrift, L.counts.adrift)})`, at: L.adrift[0].at, color: theme.muted, dy: 16 });
@@ -140,7 +142,7 @@ export const station = {
     draw();
     const tips = { active: "edited lately", steady: "", stale: "stale" }, tip = (m, where) => [name(m.id), where, tips[m.state]].filter(Boolean).join(" · ");
     return {
-      targets: () => [{ at: [0, 0, 0], r: 2.2, key: { kind: "note", id: L.core.id, tip: `${L.core.name} · the hub of ${L.name}` } },
+      targets: () => [{ at: [0, 0, 0], r: 2.2, key: { kind: "note", id: L.core.id, notes: null, tip: `${L.core.name} · the hub of ${L.name}` } },
         ...L.docked.map(m => ({ at: m.at, r: 0.9 * m.size, key: { kind: "note", id: m.id, tip: tip(m, "docked") } })),
         ...L.second.map(m => ({ at: m.at, r: 0.9 * m.size, key: { kind: "note", id: m.id, tip: tip(m, "second ring") } })),
         ...L.adrift.map(m => ({ at: m.at, r: 0.8 * m.size, key: { kind: "note", id: m.id, tip: tip(m, "adrift") } }))],

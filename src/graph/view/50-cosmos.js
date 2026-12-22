@@ -870,7 +870,7 @@
   // the point in time; baseVisible() filters by it, which is the one thing every view reads, and st.timeAt says the date
   // for the views that also redraw their own history from it (weather, tree rings). Undated notes (maps, people) come last.
   function startTime() {
-    if (SCENES[st.view] && SCENES[st.view].game) { toast("Time-lapse isn't available in this view", "warn"); return; }
+    if (!canTime()) { toast("Time-lapse isn't available in this view", "warn"); return; }
     const pool = nodes.filter(n => baseVisible(n));
     const dated = pool.filter(n => n.born).sort((a, b) => a.born < b.born ? -1 : a.born > b.born ? 1 : b.bc - a.bc);
     if (dated.length < 5) { toast("Not enough creation dates for a time-lapse", "warn"); return; }
@@ -908,7 +908,7 @@
     timeTo(R.k0 + Math.ceil(p * span), now);
     const gap = isCosmos() ? 250 : mapView() ? 120 : 70;   // re-filter the drawn set a few times a second, not every frame
     if (now - R.built > gap || p >= 1) { R.built = now; timeShow();
-      if (mapView() && now - R.laid > 700) { R.laid = now; applyMapLayout(false); renderToday(); } }   // views that draw their own history (the strip too)
+      if (mapView() && !libShown() && now - R.laid > 700) { R.laid = now; applyMapLayout(false); renderToday(); } }   // views that draw their own history (the strip too)
     if (p >= 1) playTime(false);
   }
   function stopTime() {

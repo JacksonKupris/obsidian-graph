@@ -12,7 +12,7 @@
   }
 
   scene("cas9-lib", {
-    name: "Cas9 (library)", icon: "cas9", hidden: true, space: true, lib: true, hint: SCENES.cas9.hint, legend: SCENES.cas9.legend,
+    name: "Cas9 (library)", icon: "cas9", hidden: true, space: true, lib: "cas9", hint: SCENES.cas9.hint, legend: SCENES.cas9.legend,
     layout: () => ({ pos: new Map(), bounds: [] }),
     draw: () => {
       libDraw("cas9-lib", "cas9", () => { LIBV.scanned = guideNow.result; return { scan: scanForViews(guideNow.result) }; });
@@ -174,7 +174,7 @@
     },
   });
   scene("cosmos3d", {
-    name: "Cosmos 3D", icon: "galaxy", menu: "see", space: true, lib: true, hint: "Your Cosmos sky in full 3D: the same bodies, to compare with Cosmos",
+    name: "Cosmos 3D", icon: "galaxy", menu: "see", space: true, lib: "cosmos", hint: "Your Cosmos sky in full 3D: the same bodies, to compare with Cosmos",
     toast: "Cosmos 3D — the bodies of your Cosmos sky. A star is a map and the notes it leads to circle it; a black hole takes the notes its filter finds. Drag a body to move it; add and remove change both views.",
     layout: () => ({ pos: new Map(), bounds: [] }),
     draw: () => {

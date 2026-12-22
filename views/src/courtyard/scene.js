@@ -491,6 +491,7 @@ export const courtyard = {
       view: courtyard.id,
       resize() { layout(); invalidate(); },
       fits: () => true,
+      hide() {},   // its house is what the vault needs today: it has no past to play
       keyAt, noteAt(x, y) { const k = keyAt(x, y); return k && ["window", "door", "feature", "litter", "request", "resident"].includes(k.kind) && !(k.ids && k.ids.length > 1) ? k.id : null; },
       pageAt(at) { return at ? toPage(at) : null; },
       mark(notes, text) { marks = notes instanceof Map ? notes : new Map(Object.entries(notes || {})); if (pic) remark(); frame.mark(marks.size ? text || "needs attention" : null); invalidate(); },

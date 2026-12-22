@@ -22,6 +22,7 @@ import { copies, mix, scrap, softDot } from "../models/parts.js";
 import { plural, clip } from "../text.js";
 import { tooFew } from "./few.js";
 import { project, nearest } from "../pick.js";
+import { tag, whole } from "../veil.js";
 
 export const SCALE = 0.06;   // stage units to a unit of the sky
 export const SIZE = { ...BODY_R, note: 5, free: 3.5, moon: 2.6 };
@@ -290,7 +291,7 @@ const staleHole = b => b.target == null || b.target === "stale";
 
 export const cosmos = {
   id: "cosmos", name: "Cosmos", hint: "The vault as a sky: stars on maps, planets on searches, a black hole holding the stale notes",
-  home: { yaw: 0.5, pitch: 0.9, fill: 0.99, dist: 80, min: 8, max: 300 }, stage: { light: "camera", fog: false, ambient: 0.45, sun: 0.5, glow: { strength: 0.75, radius: 0.55, threshold: 0.8 } },
+  time: true, home: { yaw: 0.5, pitch: 0.9, fill: 0.99, dist: 80, min: 8, max: 300 }, stage: { light: "camera", fog: false, ambient: 0.45, sun: 0.5, glow: { strength: 0.75, radius: 0.55, threshold: 0.8 } },
   actions: ["graph", "add-link", "decline-link", "move-body", "add-body", "remove-body"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate, motion }) {
     let given = inputs || {}, L = cosmosLayout(data, given);
@@ -619,7 +620,7 @@ export const cosmos = {
         shape(n, sizes[i], mat);
         return faded(mix(colourOf(n.id), "#ffffff", 0.4 * act(byId.get(n.id))), !focus || focus === n.body);
       });
-      model.add(noteMesh);
+      model.add(tag(noteMesh, L.notes.map(n => n.id)));
       if (L.cloud) {
         const g = nebula(L.cloud.r * SCALE, !focus || focus === "cloud"), where = () => L.cloud.p;
         g.userData.layer = "nebula"; model.add(g); moving.push({ g, at: where });
@@ -629,21 +630,21 @@ export const cosmos = {
         mat.setPosition(...stage3(f.p));
         return faded(colourOf(f.id), !focus || (focus === "cloud" && !!f.neb));
       });
-      model.add(fieldMesh);
+      model.add(tag(fieldMesh, L.field.map(f => f.id)));
       rockMesh = copies(stone(), new MeshBasicMaterial({ vertexColors: true }), L.belt, (k, i, mat) => { tumble(k, mat); return faded(ROCK, !focus); });
       rockMesh.frustumCulled = false;
-      rockMesh.userData.layer = "belt"; model.add(rockMesh);
+      rockMesh.userData.layer = "belt"; model.add(tag(rockMesh, L.belt.map(k => k.id)));
       tailMesh = ribbons();
-      tailMesh.userData.layer = "comets"; model.add(tailMesh);
+      tailMesh.userData.layer = "comets"; model.add(tag(tailMesh, L.comets.map(c => c.id), TAIL.length * EACH));
       moonMesh = copies(new SphereGeometry(1, 8, 6), new MeshBasicMaterial({ color: "#ffffff" }), moonsOf(L), (moon, i, mat) => {
         orb(moon, mat);
         return faded(MOONS.color, !focus || focus === moon.body);
       });
       moonMesh.frustumCulled = false; moonMesh.userData.backdrop = true;
-      model.add(moonMesh);
+      model.add(tag(moonMesh, moonsOf(L).map(moon => moon.id)));
       wake = arcs(shades);
       wake.userData.layer = "trails"; model.add(wake);
-      wormLines = L.worms.map(tunnel);
+      wormLines = L.worms.map(w => whole(tunnel(w), [w.from, w.to]));
       for (const w of wormLines) w.userData.layer = "wormholes";
       if (wormLines.length) model.add(...wormLines);
       for (const o of model.children) if (o.userData.layer) o.visible = !hidden.has(o.userData.layer);
@@ -1004,7 +1005,7 @@ export const cosmos = {
     draw();
     return {
       targets: targets = () => [
-        ...L.worms.map(w => ({ at: stage3(wormPath(L, w, 2)[1]), r: WORM.mouth * SCALE, key: { kind: "worm", id: w.id, tip: `Suggested link: ${name(w.from)} and ${name(w.to)}` } })),
+        ...L.worms.map(w => ({ at: stage3(wormPath(L, w, 2)[1]), r: WORM.mouth * SCALE, key: { kind: "worm", id: w.id, notes: [w.from, w.to], tip: `Suggested link: ${name(w.from)} and ${name(w.to)}` } })),
         ...moving.length ? L.bodies.flatMap(b => (b.type === "binary" ? [0, 1].map(i => add(bodyAt(L, b.id), pairAt(L, b, i))) : [bodyAt(L, b.id)])
           .map(at => ({ at: stage3(at), r: SIZE[b.type] * SCALE, key: { kind: "body", id: b.id, tip: `${title(b)} · holds ${plural(heldBy(b.id), "note")}${health.has(b.id) ? ` · ${health.get(b.id)}% healthy` : ""}` } }))) : [],
         ...moonsOf(L).map(moon => ({ under: true, at: stage3(moon.p), r: SIZE.moon * SCALE * 1.6, key: { kind: "moon", id: moon.id, tip: `${name(moon.id)}${tasksOf(moon.id)}` } })),

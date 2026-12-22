@@ -54,12 +54,12 @@ const VIEWS = ["foodweb", "subway"];
       ok(deepPicture && deepPicture !== flatPicture, `${v}: the saved image is of the 3D scene`);
       const stat = await tab.ev(`${handle}.stat()`);
       ok((await tab.ev(`${q(".vg-status")}.innerText`)).includes(stat), `${v}: the status is the 3D scene's: ${stat}`);
-      // Time-lapse has no 3D scene of its own: it plays on the flat picture and the scene comes back after
+      // Time-lapse plays in the 3D scene itself, and it is still there after
       await tab.ev(`${q(".vg-maptime")}.click()`); await sleep(700);
       const playing = await shown();
-      ok(!!(await tab.ev(`!!${D}.replay()`)) && !playing.lib && playing.flat, `${v}: Time-lapse is visible ${JSON.stringify(playing)}`);
+      ok(!!(await tab.ev(`!!${D}.replay()`)) && playing.lib && !playing.flat, `${v}: Time-lapse plays in the 3D scene ${JSON.stringify(playing)}`);
       await tab.ev(`if (${D}.replay()) ${q(".vg-time-close")}.click()`); await sleep(900);
-      ok((await shown()).view === v, `${v}: closing Time-lapse brings the 3D scene back`);
+      ok((await shown()).view === v, `${v}: closing Time-lapse keeps the 3D scene`);
       // leaving and coming back keeps 3D
       await tab.ev(`${D}.setView("2d")`); await sleep(900);
       ok(!(await shown()).lib, `${v}: the graph isn't under the 3D scene`);
