@@ -22,7 +22,8 @@ export async function bench({ host, detail = "medium", pbr = false, warmup = 300
     const frame = () => new Promise(r => requestAnimationFrame(r));
     const start = performance.now();
     let now = start, last = start, frames = 0, worst = 0, measured = 0;
-    while (now - start < warmup + run) {
+    // a slow computer can use up the whole time on one frame: keep going until one is measured
+    while (now - start < warmup + run || !frames) {
       now = await frame();
       stage.orbit(now / 2000, 0.3, 42);
       stage.render();

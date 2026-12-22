@@ -16,7 +16,7 @@ const { fails, ok } = checks(), D = "window.vaultGraph._debug";
     for (const view of ["2d", "loadpaths", "modes", "slime"]) {
       await tab.ev(`${D}.setView(${JSON.stringify(view)})`); await sleep(900);
       const r = await tab.ev(`(() => { const bar = document.querySelector(".vg-toolbar"), W = document.querySelector(".vg-root").getBoundingClientRect().width;
-        const box = [...bar.querySelectorAll("button")].filter(e => !e.closest("[hidden], .vg-menu")).map(e => ({ n: (e.getAttribute("aria-label") || e.className || e.tagName).toString().slice(0, 28), r: e.getBoundingClientRect() })).filter(b => b.r.width > 0);
+        const box = [...bar.querySelectorAll("button")].filter(e => !e.closest("[hidden]")).map(e => ({ n: (e.getAttribute("aria-label") || e.className || e.tagName).toString().slice(0, 28), r: e.getBoundingClientRect() })).filter(b => b.r.width > 0);
         const clash = []; for (let i = 0; i < box.length; i++) for (let j = i + 1; j < box.length; j++) { const a = box[i].r, b = box[j].r; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) clash.push(box[i].n + " / " + box[j].n); }
         const past = box.filter(b => b.r.right > W + 1 || b.r.left < -1).map(b => b.n);
         return { clash, past, count: box.length, W, w: box.map(b => b.n.slice(0,16) + ":" + Math.round(b.r.left) + "-" + Math.round(b.r.right)) }; })()`);

@@ -86,7 +86,6 @@ const VGRules = (() => {
   // How prose names a note: its title,
   // the topic of a "<Topic> - Context" note, and its aliases
   const CONTEXT_SUFFIX = new RegExp(R.context_suffix, "i");
-  const isContextNote = name => CONTEXT_SUFFIX.test(name), contextTopic = name => name.replace(CONTEXT_SUFFIX, "");
   // A title counts only when it's distinctive (2+ words, or an acronym, CamelCase, digit or underscore word) and not
   // too generic (mention_stop); an alias always counts.
   const MENTION_STOP = new Set((R.mention_stop || []).map(s => s.toLowerCase()));
@@ -484,9 +483,6 @@ const VGRules = (() => {
   }
   // a report row as words: links as their names, paths as file names, the gardener's %%act%% notes gone
   const plainRow = t => plainTask(String(t).replace(/%%[\s\S]*?%%/g, "").replace(/`([^`]*\/)?([^`/]+?)(\.md)?`/g, "$2"));
-  const plainRowFull = t => plainTask(stripAnsi(String(t).replace(/%%[\s\S]*?%%/g, "")
-    .replace(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/g, (_, target, alias) => alias ? `${target} (${alias})` : target)
-    .replace(/`([^`]+\/[^`]+)`/g, "$1").replace(/`/g, "")));
   // an inline field added to a task line ([delegate:: claude]); a field it already has keeps its value
   const taskField = (line, key, value) => new RegExp(`\\[${key}::`).test(line) ? line : `${String(line).replace(/\s+$/, "")} [${key}:: ${value}]`;
   // a task's words without its inline fields, links as their text, bold and code marks gone
@@ -534,7 +530,6 @@ const VGRules = (() => {
       out += m[1] !== undefined ? esc(m[1]) : t === "YYYY" ? group("y", "[0-9]{4}") : t === "MM" ? group("m", "[0-9]{2}") : t === "M" ? group("m", "[0-9]{1,2}") : t === "DD" ? group("d", "[0-9]{2}") : t === "D" ? group("d", "[0-9]{1,2}") : "[A-Za-z]+"; }
     return `(?:^|/)${out}${esc(String(format).slice(at))}[.]md$`;
   }
-  const standupsInUse = hq => H.standups !== "if_any" || !!((hq && hq.standups) || []).length;
   const dailyNotePath = (date, kind = "journal") => {
     if (!["journal", "standup"].includes(kind) || !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Invalid daily note date or kind");
     const d = VGShared.noon(date);
@@ -772,7 +767,6 @@ const VGRules = (() => {
   // one way to write when something ran: "Sat, Nov 21, 02:00"; and where it runs without the scheduler's name
   // a run time in the one short date style the rest of HQ uses ("Nov 21"), then the time as people say it
   const whenWords = iso => iso ? new Date(iso).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
-  const placeWords = where => String(where || "").replace(/\s*\((?:cron|launchd|task scheduler)\)/gi, "").trim();
   // An automation that is late or failed, as sentences: the title and the reason. Every surface that lists one uses this.
   function jobWords(j, now) {
     now = now || new Date();
@@ -790,21 +784,6 @@ const VGRules = (() => {
   function hqProjects(data) {
     const hq = (data && data.hq) || {}, decisions = (hq.decisions || []).filter(d => d.status === "active");
     return (hq.projects || []).map(s => ({ ...s, decisions: decisions.filter(d => d.project && (d.project.includes(s.name) || d.project.toLowerCase().includes(s.title.toLowerCase()))) }));
-  }
-  function hqProjectSearch(data, projects, query, o = {}) {
-    const q = String(query).trim(); if (!q) return projects;
-    const graph = {
-      links: (data.links || []).filter(l => l.kind === "link" || l.kind === "similar").map(l => [l.source, l.target, l.kind]),
-      use: Object.fromEntries((data.nodes || []).map(n => [n.id, n.inlinks || 0])),
-    };
-    const notes = projects.map(p => ({ path: p.path, date: p.created || "", chunks: p.chunks || [["section", p.title, 1, p.summary || p.title, ""]] }));
-    const hits = q.length >= 3 ? recallSearch(notes, q, { n: Math.max(1, projects.length * (RC.per_note || 2)), graph, today: o.today }) : [];
-    const byPath = new Map();
-    hits.filter(h => h.kind !== "related").forEach(h => { if (!byPath.has(h.path)) byPath.set(h.path, h); });
-    return projects.map(p => ({ p, hit: byPath.get(p.path), score: Math.max(fuzzyScore(q, p.title), fuzzyScore(q, p.name || ""),
-      pathScore(q, p.path)) })).filter(r => r.score >= 0 || r.hit)
-      .sort((a, b) => Number(b.score >= 0) - Number(a.score >= 0) || b.score - a.score || (b.hit?.score || 0) - (a.hit?.score || 0) || a.p.path.localeCompare(b.p.path))
-      .map(r => ({ ...r.p, searchHit: r.hit }));
   }
   // Which part of HQ shows an item: today (work), needs (only you can decide it) or upkeep (the vault itself)
   const SETTLED_STATUS = new Set(["done", "shipped", "decided", "accepted", "approved", "cancelled", "superseded", "archived"]);
@@ -829,12 +808,6 @@ const VGRules = (() => {
   }
   // when this plan item was done: its own mark (kept for as long as its standup is the plan), else the same words elsewhere
   const planDoneOn = (key, text, marks, words) => { const own = String(marks[key] || ""); return own.startsWith("done:") ? own.slice(5) : own.startsWith("open:") ? "" : words.get(taskWords(text)) || ""; };
-  // what the plan's list leaves out as done, still in sight, with a way back
-  function hqPlanDone(data, o = {}) {
-    const hq = data.hq; if (!hq) return []; const day = o.today || hq.date || today(), marks = (o.review || {}).hq || {}, plan = lastPlan(hq, day); if (!plan) return [];
-    const words = planDoneWords(hq, marks, day);
-    return plan.plan.map((p, i) => ({ key: planKey(plan, p, i), kind: "plan", title: plainTask(p.text) || "(untitled task)", doneOn: planDoneOn(planKey(plan, p, i), p.text, marks, words) })).filter(it => it.doneOn);
-  }
   // the HQ items of todayList (see below), from data.hq
   function hqItems(data, o, add) {
     const hq = data.hq; if (!hq) return;
@@ -918,8 +891,6 @@ const VGRules = (() => {
     const rest = Object.fromEntries(Object.entries(marks).filter(([k]) => !held(k))), set = new Set(keys);
     return todayList(data, { ...o, review: { ...o.review, hq: rest } }).filter(it => set.has(it.key) && TODAY_GROUP[it.kind] === "today").map(it => ({ ...it, until: String(marks[it.key]).startsWith("until:") ? String(marks[it.key]).slice(6) : null })).sort((a, b) => Number(!!b.urgent) - Number(!!a.urgent) || b.score - a.score);
   }
-  const plainSnippet = s => VGShared.plainLinks(String(s || "").replace(/^(\s*(?:[-*+]\s+)?)\[.\]\s+/gm, "$1")).replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/^[\s>#*-]+|[▼▶]/gm, "").replace(/\*\*|__|`|\|/g, " ").replace(/\s+/g, " ").trim();
-  const FOCUS_MAX = 3;   // three is a decision; ten is a list
   const focusKeys = (review, day) => { const f = (review || {}).focus; return f && f.day === day ? (f.keys || []) : []; };
   function hqFocusItems(list, review, day) { const by = new Map(list.map(it => [it.key, it])); return focusKeys(review, day).map(k => by.get(k)).filter(Boolean); }
   function doneToday(data, review, day) {
@@ -928,23 +899,6 @@ const VGRules = (() => {
     Object.entries((review || {}).hq || {}).forEach(([k, v]) => { if (v === `done:${day}` && k.startsWith("plan|")) add(planMarkText(k), k.split("|")[1]); });
     return out;
   }
-  // The calendar: a month of work, one row per day, from the same doneToday every other surface uses. lead: blank cells
-  // before the 1st, with the week starting on Monday like the week strip.
-  function hqCalendar(data, review, month) {
-    const [y, m] = String(month).split("-").map(Number), hq = data.hq || {}, journals = new Set((hq.journals || []).map(j => j.date)), standups = new Set((hq.standups || []).map(s => s.date));
-    const days = Array.from({ length: new Date(y, m, 0).getDate() }, (_, i) => { const date = `${month}-${VGShared.pad2(i + 1)}`; return { date, n: i + 1, done: doneToday(data, review, date).length, journal: journals.has(date), standup: standups.has(date) }; });
-    const peak = Math.max(0, ...days.map(d => d.done)), busiest = peak ? days.find(d => d.done === peak) : null;
-    return { month, days, lead: (new Date(y, m - 1, 1).getDay() + 6) % 7, peak, busiest, total: days.reduce((a, d) => a + d.done, 0), worked: days.filter(d => d.done).length };
-  }
-  const monthShift = (month, by) => { const [y, m] = String(month).split("-").map(Number), d = new Date(y, m - 1 + by, 1); return `${d.getFullYear()}-${VGShared.pad2(d.getMonth() + 1)}`; };
-  // Focus sessions: minutes per day, in the shared file. A day's time from two devices keeps the larger, like the other bests.
-  const sessionMinutes = (review, day) => ((review || {}).sessions || {})[day] || 0;
-  const sessionAdded = (review, day, minutes, keep = 60) => { const all = { ...((review || {}).sessions || {}), [day]: sessionMinutes(review, day) + minutes }; return Object.fromEntries(Object.entries(all).sort((a, b) => (a[0] < b[0] ? 1 : -1)).slice(0, keep)); };
-  const minutesWords = n => (n >= 60 ? `${Math.floor(n / 60)}h${n % 60 ? ` ${n % 60}m` : ""}` : `${n}m`);
-  // The project board: its columns are the status groups, in the order work moves. A column that holds a status choice takes
-  // drops; moving there sets its first choice.
-  const BOARD_GROUPS = ["planned", "active", "waiting", "closed"];
-  const statusForGroup = group => (H.status_choices || []).find(s => statusGroup(s) === group) || null;
   // Threads: open work grouped by the project it belongs to. An item links its project, or its words pick one out: at least two
   // words of the project's title and half of them, or the one word of a short title that no other project has. Words many
   // projects or many open items share say nothing. A wrong group is worse than none, so what fits nowhere comes last, with no
@@ -952,44 +906,6 @@ const VGRules = (() => {
   // project); a link to the project still does. Work with no project of its own goes by the area it names (hq.thread_areas: the longest phrase wins, so "Odoo
   // console" isn't the Dispatch Console). Biggest thread first; closed projects aren't where open work goes.
   const areaOfText = (text, areas = H.thread_areas || {}) => { let best = null, len = 0; for (const [area, list] of Object.entries(areas)) for (const p of list) if (p.length > len && new RegExp(`\\b${VGShared.escapeRegex(p)}s?\\b`, "i").test(text)) { best = area; len = p.length; } return best; };
-  function hqThreads(items, projects, areas = H.thread_areas || {}) {
-    const phrases = Object.entries(areas).flatMap(([area, list]) => list.map(p => ({ area, len: p.length, re: new RegExp(`\\b${VGShared.escapeRegex(p)}s?\\b`, "i") })));
-    const areaOf = text => { let best = null; for (const p of phrases) if ((!best || p.len > best.len) && p.re.test(text)) best = p; return best && best.area; };
-    projects = projects.filter(p => p.group !== "closed");
-    const words = s => new Set(recallWords(String(s)).filter(w => w.length > 3 && !/^\d+$/.test(w))), by = projects.map(p => ({ p, w: words(p.title), area: areaOf(`${p.path || ""} ${p.title}`), names: [p.title, p.name].filter(Boolean).map(n => `[[${n}`) }));
-    const df = new Map(), said = new Map(); by.forEach(x => x.w.forEach(w => df.set(w, (df.get(w) || 0) + 1)));
-    const itemWords = items.map(it => { const text = `${it.text || ""} ${it.title || ""}`, tw = words(text); tw.forEach(w => said.set(w, (said.get(w) || 0) + 1)); return { it, text, tw }; });
-    const common = Math.max(2, projects.length * 0.08), chatter = Math.max(3, items.length * 0.03), telling = w => df.get(w) <= common && (said.get(w) || 0) <= chatter, groups = new Map(), rest = [];
-    for (const { it, text, tw } of itemWords) { let best = null, bestScore = 0; const mine = areaOf(text);
-      for (const x of by) { let score = x.names.some(n => text.includes(n)) ? 100 : 0;
-        if (!score && !(mine && x.area && mine !== x.area)) { let shared = 0, unique = false; x.w.forEach(w => { if (tw.has(w) && telling(w)) { shared++; if (df.get(w) === 1 && w.length > 4) unique = true; } }); if ((shared >= 2 && shared * 2 >= x.w.size) || (unique && x.w.size <= 2)) score = shared; }
-        if (score > bestScore) { best = x; bestScore = score; } }
-      if (best) { if (!groups.has(best.p.path)) groups.set(best.p.path, { project: best.p, title: best.p.title, items: [] }); groups.get(best.p.path).items.push(it); continue; }
-      const area = mine; if (!area) { rest.push(it); continue; }
-      if (!groups.has(area)) groups.set(area, { project: null, area, title: area, items: [] }); groups.get(area).items.push(it); }
-    const out = [...groups.values()].sort((a, b) => b.items.length - a.items.length || (a.title < b.title ? -1 : 1));
-    if (rest.length) out.push({ project: null, title: "Everything else", items: rest });
-    return out;
-  }
-  // The morning brief: short sentences of plain fact, what you'd want to know before starting
-  // hqBriefLines: each sentence with where its detail is ({ text, go: screen } or { text, proj: path }); hqBrief: the sentences alone
-  const hqBrief = (...a) => hqBriefLines(...a).map(l => l.text);
-  function hqBriefLines(data, list, review, day, threads, hour = 12) {
-    const out = [], yesterday = localDay(new Date(VGShared.noon(day).getTime() - VGShared.DAY_MS)), done = doneToday(data, review, yesterday).length, today = doneToday(data, review, day).length;
-    if (today) out.push({ text: `${today} done so far today.`, go: "today" }); else if (done) out.push({ text: `${done} done yesterday.`, go: "changes" });
-    const focus = hqFocusItems(list, review, day), plan = list.filter(i => i.kind === "plan" || i.kind === "task").length;
-    if (focus.length) out.push({ text: `Focus: ${focus.map(i => i.title).join("; ")}.`, go: "today" }); else if (plan && hour < STANDUP_HOUR) out.push({ text: `${plan} planned for today; pick one to focus on.`, go: "today" });
-    const top = (threads || []).find(t => t.project || t.area); if (top && top.items.length > 1) out.push({ text: `Most open work is in ${top.title} (${top.items.length}).`, ...(top.project ? { proj: top.project.path } : { go: "threads" }) });
-    // the same set the To review card counts (group "needs"), split into what it is made of, so the two numbers agree
-    const needs = list.filter(i => (i.group || TODAY_GROUP[i.kind]) === "needs"), counts = new Map(); needs.forEach(i => counts.set(i.kind, (counts.get(i.kind) || 0) + 1));
-    const parts = [...counts].sort((x, y) => (y[0] === "approval") - (x[0] === "approval") || (y[0] === "review") - (x[0] === "review") || y[1] - x[1]).map(([k, n]) => VGShared.plural(n, kindName(k).toLowerCase(), kindWords(k)));
-    // new since the last visit: only when there was a last visit to compare with (hqVisit holds the keys it showed)
-    const before = review && review.hqVisit && new Set(review.hqVisit.keys || []), fresh = before ? needs.filter(i => !before.has(i.key)).length : 0;
-    if (needs.length) out.push({ text: `${needs.length} to review${parts.length > 1 ? ": " + parts.join(", ") : ""}${fresh ? ` (${fresh} new since your last visit)` : ""}.`, go: "needs" });
-    // failed automations are not a brief line: the Automations chip carries the dot and count, and Do next names the job
-    const named = hqPeople(data, list).filter(p => p.items.length), who = named[0]; if (who && who.items.length > 1) out.push({ text: `${who.name} is named in ${who.items.length} open tasks and drafts${named[1] && named[1].items.length === who.items.length ? "" : ", more than anyone else"}.`, go: "people" });
-    return out;
-  }
   const PEOPLE_KINDS = new Set(["task", "plan", "carried", "approval", "review"]);   // your work; a suggestion or a backlog line that names someone isn't
   function hqPeople(data, list) {
     const ambiguous = new Set(((R.hq && R.hq.people_ambiguous) || []).map(s => s.toLowerCase()));
@@ -1077,11 +993,6 @@ const VGRules = (() => {
   const reactionNudge = (review, kind) => { const r = ((review && review.reactions) || {})[kind]; if (!r) return 0;
     return Math.max(-REACTION_CAP, Math.min(REACTION_CAP, (r.more || 0) - (r.less || 0))) * ((R.hq && R.hq.reaction_weight) || 0); };
   const canHideKind = kind => todayGroup(kind) === "upkeep";
-  const KIND_WORDS = { link: "link suggestions", map: "add-to-map suggestions", write: "notes to write", hub: "note reviews", chart: "maps to make", adopt: "unlinked notes", rename: "map renames", task: "today's tasks", plan: "standup plan items", carried: "carried-over tasks", approval: "approvals", review: "drafts to review", inbox: "inbox notes", job: "automation alerts", backlog: "backlog items", report: "reports" };
-  // One card is one item: its label is the singular (the plural above names a whole list)
-  const KIND_NAME = { link: "Link suggestion", map: "Add-to-map suggestion", write: "Note to write", hub: "Note review", chart: "Map to make", adopt: "Unlinked note", rename: "Map rename", task: "Today's task", plan: "Standup plan item", carried: "Carried-over task", approval: "Approval", review: "Draft to review", inbox: "Inbox note", job: "Automation alert", backlog: "Backlog item", report: "Report" };
-  const kindName = kind => KIND_NAME[kind] || `${kind} item`;
-  const kindWords = kind => KIND_WORDS[kind] || `${kind} items`;
   function todayList(data, o = {}) {
     const nodes = data.nodes || [], byId = new Map(nodes.map(n => [n.id, n])), mocs = (data.mocs || []).filter(m => !m.nav);
     const mapIds = new Set((data.mocs || []).map(m => m.id)), plain = n => !!n && !n.person && !n.ghost && !n.moc && !mapIds.has(n.id);
@@ -1374,58 +1285,6 @@ const VGRules = (() => {
   const reportTitle = name => String(name).replace(/(\d{4}-\d{2}-\d{2})\s+\d{6}-\d+(\s+\S+)?$/, "$1");
   // the same, with the time it ran: for two reports from one day
   const reportTitleTimed = name => String(name).replace(/(\d{4}-\d{2}-\d{2})\s+(\d{2})(\d{2})\d{2}-\d+(\s+\S+)?$/, "$1 $2:$3");
-  // What HQ's search understands besides words: kind:, status:, system:, tag:, in: and is:stale, is:old or is:focus. Only names
-  // it knows are filters, so "note: this" or a time like 10:30 stays plain words.
-  const SEARCH_FILTERS = ["kind", "status", "system", "tag", "in", "is"];
-  function hqSearchQuery(query) {
-    const filters = [], text = String(query).replace(/(?:^|\s)([a-z]+):("[^"]+"|\S+)/gi, (all, k, v) => { const key = k.toLowerCase(); if (!SEARCH_FILTERS.includes(key)) return all; filters.push({ key, value: v.replace(/^"|"$/g, "").toLowerCase() }); return " "; }).replace(/\s+/g, " ").trim();
-    return { text, filters };
-  }
-  // does one HQ item or project pass every filter? A filter that means nothing for this kind of thing doesn't pass it.
-  function hqSearchPasses(x, filters, o = {}) {
-    const has = (v, ...of) => of.some(s => String(s == null ? "" : s).toLowerCase().includes(v)), stale = o.staleDays || 90, project = !!x.group && !x.kindKey && !x.key;
-    return filters.every(({ key, value }) => {
-      if (key === "kind") return has(value, x.kind, project ? "" : kindWords(x.kind));
-      if (key === "status") return project && has(value, x.status, x.group);
-      if (key === "system") return project ? (x.systems || []).some(s => has(value, s, systemLabel(s))) : has(value, x.path);
-      if (key === "tag") return (x.tags || []).some(t => has(value, t));
-      if (key === "in") return has(value, x.path);
-      if (key === "is") {
-        const age = project ? (x.updated && o.today ? Math.round((Date.parse(o.today) - Date.parse(x.updated)) / VGShared.DAY_MS) : 0) : x.age || 0;
-        if (value === "stale") return age >= stale; if (value === "old") return age >= 14;
-        if (value === "focus") return !project && (o.focus || []).includes(x.key);
-      }
-      return false;
-    });
-  }
-  // The notes a line links to, as written: embeds and links to a heading in the same note aren't places to go.
-  const noteLinks = s => [...String(s || "").matchAll(/(!)?\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g)].filter(m => !m[1] && m[2].split("#")[0].trim()).map(m => { const inner = m[2].replace(/\\$/, ""); return { target: inner.split("#")[0].trim(), label: (m[3] || inner).trim() }; });
-  // A block's text cut at its links, in order, for whatever draws it. A link whose label isn't in the text stays text.
-  function previewParts(b) {
-    const out = []; let rest = (b && b.text) || "";
-    for (const l of (b && b.links) || []) { const i = l.label ? rest.indexOf(l.label) : -1; if (i < 0) continue; if (i) out.push({ text: rest.slice(0, i) }); out.push({ text: l.label, target: l.target }); rest = rest.slice(i + l.label.length); }
-    if (rest) out.push({ text: rest });
-    return out;
-  }
-  // A note's text as blocks to show in a preview, without Obsidian: its frontmatter and embeds go, and it stops at max characters.
-  function notePreview(text, max = 20000) {
-    const body = VGShared.stripFrontmatter(text || ""), cut = body.length > max, blocks = []; let fence = null, live = false, para = [], paraLinks = [];
-    const plain = s => plainSnippet(String(s).replace(/!\[\[[^\]]*\]\]/g, "")), linked = (b, raw) => { const links = noteLinks(raw); return links.length ? { ...b, links } : b; };
-    const flush = () => { if (para.length) { blocks.push(paraLinks.length ? { kind: "p", text: para.join(" "), links: paraLinks } : { kind: "p", text: para.join(" ") }); para = []; paraLinks = []; } };
-    for (const line of (cut ? body.slice(0, max) : body).split(/\r?\n/)) {
-      const mark = line.match(/^\s*(?:```|~~~)\s*([\w+\-#.]*)/);
-      if (mark) { if (fence) { if (!live) blocks.push({ kind: "code", text: fence.join("\n") }); fence = null; } else { flush(); fence = []; live = LIVE_BLOCK.test(mark[1]); } continue; }
-      if (fence) { fence.push(line); continue; }
-      const h = line.match(/^(#{1,6})\s+(.*)$/), item = line.match(/^\s*(?:[-*+]|\d+\.)\s+(\[.\]\s+)?(.*)$/);
-      if (!line.trim()) flush();
-      else if (h) { flush(); blocks.push(linked({ kind: "h", level: h[1].length, text: plain(h[2]) }, h[2])); }
-      else if (item) { flush(); blocks.push(linked({ kind: "li", text: plain(item[2]), done: !!(item[1] && /x/i.test(item[1])), task: !!item[1], deep: /^\s{2,}/.test(line) }, item[2])); }
-      else if (/^\s*!\[/.test(line) || /^\s*\|?[-: |]+\|?\s*$/.test(line)) continue;
-      else { para.push(plain(line)); paraLinks.push(...noteLinks(line)); }
-    }
-    flush(); if (fence && !live) blocks.push({ kind: "code", text: fence.join("\n") });
-    return { blocks: blocks.filter(b => b.kind === "code" || b.text), cut };
-  }
   // A day from what someone types: "friday", "tomorrow", "next week", "dec 3", "12/3", "2 weeks", "2026-12-01". Only a day after
   // today counts; anything else is null. A date with no year is the next time it comes round.
   const WEEKDAY_NAMES = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"], MONTH_NAMES = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
@@ -1450,22 +1309,6 @@ const VGRules = (() => {
     else if ((m = s.match(/^(\d{1,2}) ([a-z]+)$/))) { const i = named(MONTH_NAMES, m[2]); if (i >= 0) out = coming(i, +m[1]); }
     return out && out > day ? out : null;
   }
-  // A week's work as Markdown, for a standup, an update or a note. week: the Monday.
-  function weekReview(data, review, monday) {
-    const start = VGShared.noon(monday), days = Array.from({ length: 7 }, (_, i) => { const d = new Date(start); d.setDate(start.getDate() + i); return localDay(d); });
-    const rows = days.map(date => ({ date, done: doneToday(data, review, date), minutes: sessionMinutes(review, date) })), total = rows.reduce((a, r) => a + r.done.length, 0), focus = rows.reduce((a, r) => a + r.minutes, 0);
-    const lines = [`**${total} done** on ${rows.filter(r => r.done.length).length} days${focus ? ` · ${minutesWords(focus)} focused` : ""}`, ""];
-    rows.filter(r => r.done.length).forEach(r => { lines.push(`## ${VGShared.noon(r.date).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}`, "", ...r.done.map(d => `- ${d.text}`), ""); });
-    return { total, focus, text: lines.join("\n").trim() + "\n" };
-  }
-  const weekStart = day => { const d = VGShared.noon(day); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return localDay(d); };
-  // Focus time per project, in the shared file by note path, so it follows the note like every other mark.
-  const projectMinutes = (review, path) => ((review || {}).sessionFor || {})[path] || 0;
-  // The same time as a ranking, for the chart: most first, each with its share of the biggest. A note that's gone keeps its row.
-  function focusByProject(review, projects) {
-    const by = new Map((projects || []).map(p => [p.path, p])), rows = Object.entries((review || {}).sessionFor || {}).filter(([, m]) => m > 0).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)), most = rows.length ? rows[0][1] : 0;
-    return rows.map(([path, minutes]) => ({ path, minutes, share: minutes / most, title: by.has(path) ? by.get(path).title : stemCase(path), known: by.has(path) }));
-  }
   // The one next step: what the header's chip names and the beacon marks. Everything that says what to do next reads this, so
   // they can't disagree. In order: a session you're in, something broken, the evening's standup, your focus, picking a focus,
   // what's waiting on you, and nothing. target is a selector on that screen.
@@ -1479,15 +1322,6 @@ const VGRules = (() => {
     if (today.length) return { key: "plan", label: "Pick today's focus", screen: "today", target: ".vg-hq-next .vg-hq-star" };
     if (needs.length) return { key: "needs", label: `To review (${needs.length})`, screen: "today", target: ".vg-hq-sec .vg-hq-item[data-key]" };
     return { key: "capture", label: "Add a task", screen: "today", target: ".vg-hq-captureinput" };
-  }
-  // The note a step points at, or null when the step is a task of its own (standup, wrap up, capture). The Do next card shows this, so it never names a different job from the header.
-  function nextItem(step, list, focus) {
-    const of = g => (list || []).find(i => i.group === g);
-    if (step.key === "do") return (focus || [])[0] || null;
-    if (step.key === "job") return (list || []).find(i => i.group === "needs" && i.kind === "job") || null;
-    if (step.key === "plan") return of("today") || null;
-    if (step.key === "needs") return of("needs") || null;
-    return null;
   }
   // The view manifest, first phase: how big a thing each view is about, so a view knows its zoom-in and zoom-out neighbours.
   // One table for every view (a library copy, "x-lib", takes its source's scale). tests/test_view_scale.js fails for a view with no entry.
@@ -1514,13 +1348,6 @@ const VGRules = (() => {
   const triageFrom = it => it.kind === "carried" ? `From ${VGShared.shortDate(it.date)}${it.under ? ` · under ${it.under}` : ""}` : (it.why || "");
   const triageDeck = items => (items || []).filter(it => (it.kind === "task" || it.kind === "carried") && !it.delegated).sort((a, b) => (b.age || 0) - (a.age || 0));
   const triagePoints = (age, combo) => Math.round((10 + Math.min(age || 0, 120) / 4) * (1 + Math.min(combo || 0, 16) * 0.25));
-  // A project/ tag as people say it: the system's name from the rules file, or the tag's own words.
-  function systemLabel(tag) {
-    const named = Object.entries(R.systems || {}).find(([, s]) => s && (s.tags || []).includes(tag));
-    if (named) return named[0];
-    const words = String(tag).replace(/^project\//, "").replace(/[-_]/g, " ");
-    return words.charAt(0).toUpperCase() + words.slice(1);
-  }
   // The one read of the shared state: every ledger folded in, every path where its note is now.
   function followLedgers(shared, ledgers, exists) {
     const moves = ledgerMoves(ledgers), follow = v => followMoves(v, moves, exists);
@@ -1560,26 +1387,6 @@ const VGRules = (() => {
   const isRoutine = text => /dependabot|usn-\d|security (advisory|updates? waiting)|\bfeed failing\b/i.test(String(text));
   // a copied update leaves out both
   const workNews = text => !isPersonal(text) && !isRoutine(text);
-  // What's new, newest first: since is the first version with it; to is where it lives (a screen, a view, or a report). A release that adds
-  // something a person should know adds a line. Compared by number, so 0.6.100 comes after 0.6.99.
-  const NEWS = [
-    { since: "0.6.397", text: "The reports are down from 28 to 7: Work in progress, Out of date, Cleanup, What's missing, Topic pairs, Your week, and Find and replace", to: { graph: { lens: "flowlens" } } },
-    { since: "0.6.46", text: "Two-way links: table rows and lines of links are labelled as what they are, and a note's only link is never the one to drop", to: { graph: {} } },
-    { since: "0.6.46", text: "No way up suggests a note's system map first, then a tag", to: { graph: {} } },
-    { since: "0.6.45", text: "Ticking a todo in a note adds today's date, and unticking it takes the date off", to: { screen: "today" } },
-    { since: "0.6.44", text: "Plan items you finished stay finished when the next standup repeats them, listed under the plan with a way back", to: { screen: "today" } },
-    { since: "0.6.43", text: "Views: lenses, scenes and maps are one menu now, grouped by what you want to know", to: { graph: {} } },
-    { since: "0.6.43", text: "Vitals says what's piling up, which notes name an old version, and how full Sync is", to: { screen: "home" } },
-    { since: "0.6.43", text: "Recent changes: every change you can still undo, even after a restart", to: { screen: "today" } },
-    { since: "0.6.43", text: "Your week: how many topics your daily notes named", to: { graph: { lens: "attention" } } },
-    { since: "0.6.43", text: "Old version numbers: notes naming a version you don't run", to: { graph: { lens: "stale" } } },
-    { since: "0.6.43", text: "Work in progress: which open tasks are already unusually old", to: { graph: { lens: "flowlens" } } },
-    { since: "0.6.42", text: "Two-way links, and a parent for notes with no way up", to: { graph: { lens: "dupes" } } },
-    { since: "0.6.42", text: "Out of date: one view for old notes, and which to review first", to: { graph: { lens: "stale" } } },
-    { since: "0.6.41", text: "Sweep: subtasks stay with their tasks, Move sends them to a project, leftovers get their own group", to: { screen: "today" } },
-  ];
-  const versionAfter = (a, b) => { const x = String(a).split(".").map(Number), y = String(b || "0").split(".").map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
-  const newsSince = seen => NEWS.filter(n => versionAfter(n.since, seen));
   // the line a note made from a wanted link starts with. Plain names, not links: nobody wrote these as reliance, and backlinks already show them.
   const createdFromLine = names => `> Created from Vault Graph: linked from ${names.join(", ")}.`;
   // a line that's only a link in a list (with at most a few words after it): it can go without breaking a sentence
@@ -1631,8 +1438,8 @@ const VGRules = (() => {
   }
   // how many attention marks a pane of this size can hold and still be read: about one per 200 x 200 px, between 10 and 28
   const ringBudget = (w, h) => Math.max(10, Math.min(28, Math.round(w * h / 40000)));
-  return { nextVisit, sinceVisit, isPersonal, isPersonalItem, isRoutine, cancelLine, recentNotes, todayPicks, dueOf, highPriority, isChecklist, noRefsValue, settleRefs, pathScore, sectionWords, whenWords, placeWords, jobWords, hqBriefLines, ringClusters, ringBudget, errorIsElsewhere, ENGINE_PARTS, engineOwns, applyEngineNotes, applyEngineTopics, mocNode, hqJournalDate, hqStandupDate, twoWayDrop, taskEdit, noteTaskEdits, NEWS, newsSince, versionAfter, areaOfText, inDaily, standupsInUse, formatPattern, formatDate, wayUp, unmentioned, createdFromLine, bareLinkLine, LINK_KINDS, linkKindOf, forStandup, workNews, taskRowsOf, writtenLinks, plainSnippet, whyWords, hqPutOff, hqPlanDone, taskWords, noteCounts, LINK_WORDS, journalOf, statusWords, codeNameWords, hqThreads, hqBrief, FOCUS_MAX, focusKeys, hqFocusItems, doneToday, addTaskLine, addProjectTask, hqPeople, reactionNudge, canHideKind, kindWords, kindName, nameDate, bornDate, HQ: H, PROJECT_TYPES, STATUS_CHOICES: H.status_choices || [], projectType, projectStatusTag, withStatusTag, tagsOf, openTaskLines, closeMark, TASK_LINE, taskLine, completionStamp, hasCompletion, stampsDone, addWorkLine, reportRows, plainRow, plainRowFull, stripAnsi, taskField, plainTask, inlineField, frontOf, tasksIn, itemsUnder, scopeSummary, scopeEstimate, hqJournalDate, dailyNotePath, canonicalDailyPath, canonicalJournalPath, canonicalJournal, hqKind, hqGather, hqJobs, hqProjects, hqProjectSearch, fuzzyScore, todayGroup, TODAY_GROUP, statusGroup,
-    RULES: R, NEXT_NOTE, WELL_LINKED, nextView, nextItem, SCALES, VIEW_SCALES, viewScale, folders: R.folders, files: R.files, mergeShared, sharedSnapshot, GUIDE_LOG_KEEP, ledgerAdd, applyLedgers, ledgerDismissed, ledgerMoves, movedPath, followMoves, ledgerMoved, followLedgers, systemLabel, triageFrom, triageDeck, triagePoints, FOE_KINDS, foeStats, foeKind, wikiraceRoute, wikiraceScore, hqCalendar, monthShift, sessionMinutes, sessionAdded, minutesWords, BOARD_GROUPS, statusForGroup, hqNextStep, hqNextOf, reportTitle, hqSearchQuery, hqSearchPasses, notePreview, previewParts, parseDay, weekReview, weekStart, projectMinutes, focusByProject, linkedByName, isRecord, isStale, localDay, today, safeName, stem, pairKey, dismissKey, onMap, mapForCluster, isMapCandidate, isHubName, isHub, noteKind, SUGGESTION_KINDS, isSuggestion, isPrivate, isContextNote, contextTopic, claims, mentionNames, trophicLevels, joinsWhenLinked,
+  return { nextVisit, sinceVisit, isPersonal, isPersonalItem, isRoutine, cancelLine, recentNotes, todayPicks, dueOf, highPriority, isChecklist, noRefsValue, settleRefs, pathScore, sectionWords, whenWords, jobWords, ringClusters, ringBudget, errorIsElsewhere, ENGINE_PARTS, engineOwns, applyEngineNotes, applyEngineTopics, mocNode, hqJournalDate, hqStandupDate, twoWayDrop, taskEdit, noteTaskEdits, areaOfText, inDaily, formatPattern, formatDate, wayUp, unmentioned, createdFromLine, bareLinkLine, LINK_KINDS, linkKindOf, forStandup, workNews, taskRowsOf, writtenLinks, whyWords, hqPutOff, taskWords, noteCounts, LINK_WORDS, journalOf, statusWords, codeNameWords, focusKeys, hqFocusItems, doneToday, addTaskLine, addProjectTask, hqPeople, reactionNudge, canHideKind, nameDate, bornDate, HQ: H, PROJECT_TYPES, STATUS_CHOICES: H.status_choices || [], projectType, projectStatusTag, withStatusTag, tagsOf, openTaskLines, closeMark, TASK_LINE, taskLine, completionStamp, hasCompletion, stampsDone, addWorkLine, reportRows, plainRow, stripAnsi, taskField, plainTask, inlineField, frontOf, tasksIn, itemsUnder, scopeSummary, scopeEstimate, hqJournalDate, dailyNotePath, canonicalDailyPath, canonicalJournalPath, canonicalJournal, hqKind, hqGather, hqJobs, hqProjects, fuzzyScore, todayGroup, TODAY_GROUP, statusGroup,
+    RULES: R, NEXT_NOTE, WELL_LINKED, nextView, SCALES, VIEW_SCALES, viewScale, folders: R.folders, files: R.files, mergeShared, sharedSnapshot, GUIDE_LOG_KEEP, ledgerAdd, applyLedgers, ledgerDismissed, ledgerMoves, movedPath, followMoves, ledgerMoved, followLedgers, triageFrom, triageDeck, triagePoints, FOE_KINDS, foeStats, foeKind, wikiraceRoute, wikiraceScore, hqNextStep, hqNextOf, reportTitle, parseDay, linkedByName, isRecord, isStale, localDay, today, safeName, stem, pairKey, dismissKey, onMap, mapForCluster, isMapCandidate, isHubName, isHub, noteKind, SUGGESTION_KINDS, isSuggestion, isPrivate, claims, mentionNames, trophicLevels, joinsWhenLinked,
     SCENE_WHEN, SCENE_PARTS, sceneSpec, sceneYaml, sceneKey, recallWords, recallChunks, recallNoteDate, recallTimeRange, recallNearTarget, recallSearch, todayList, todayPick, TODAY_KINDS, questDone, missionValid, graph };
   }
   // rule data in layers: each later one wins, key by key (nested objects merge; a list or a value replaces)

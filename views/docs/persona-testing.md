@@ -60,7 +60,7 @@ Only the rows that are yours: framing · depth you can feel · light and materia
 ## Report (the agent's final message; change no repository files)
 1. Could I do my job: done / with trouble / blocked.
 2. A table: view, my scores, the one change that would lift it most.
-3. Findings, most serious first: view and size, what I did, what I expected, what happened, evidence (screenshot path), the shared file that should own the fix (`src/stage.js`, `orbit.js`, `frame.js`, `run.js`, `models/parts.js`, or the scene), and how a test could catch it (a number that can be measured, where possible).
+3. Findings, most serious first: view and size, what I did, what I expected, what happened, evidence (screenshot path), the shared file that should own the fix (`src/stage.js`, `orbit.js`, `frame.js`, `run.js`, `views/src/models/parts.js`, or the scene), and how a test could catch it (a number that can be measured, where possible).
 4. What works well and must not be lost.
 5. Separate **bugs** (broken today) from **improvements**.
 

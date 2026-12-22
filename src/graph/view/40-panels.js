@@ -51,57 +51,12 @@
     const last = c.since ? VGParts.section({ title: `Since the analysis of ${VGShared.shortDate(c.since)}`, body: rows || `<div class="vg-empty">Nothing changed.</div>` }) : "";
     return seen || last ? card("What changed", "", seen + last) : "";   // nothing earlier to compare with: no card rather than an empty one
   }
-  // ---- Today: the one list of next steps (VGRules.todayList; it replaced the review queue, the daily quests and the
-  // missions). Today's three are its first three, kept for the day (ticked off as they're done); "Next up" is the
-  // rest. The Insights card draws them; every button is VGActions.runToday. The graph shows
-  // the list's vault upkeep (VGRules.todayGroup); Vault HQ and the sidebar show the work items too.
+  // ---- Upkeep: the vault-upkeep part of the one list of next steps (VGRules.todayList). HQ and the sidebar show the whole list;
+  // the graph uses it to say which notes need attention, and keeps the day's three picks the sidebar draws.
   let review = { skipped: {} };
   const todayData = () => ({ ...DATA, links, mocs, wanted: ghosts.filter(g => !g.created).map(g => ({ id: g.id, name: g.name, refs: g.from, creatable: g.creatable })) });
   const todayItems = () => VGRules.todayList(todayData(), { review, hidden: cos.hidden, today: today(), skipDays: UI.time.skipDays, groups: ["upkeep"] });
   function pinReview(id) { review.pinned = [...new Set([...(review.pinned || []), id])]; persistSoon(); toast(`${byId[id].name} added to Upkeep`, "ok"); }
-  function todayRow(it, pick) {
-    const done = !!(pick && pick.done), can = !done && VGActions.todayWhen(it, actionCtx());
-    return `<div class="vg-td ${done ? "is-done" : ""}" data-tkey="${esc(it.key)}"><div class="vg-td-main"><b class="vg-rv-title">${pick ? (done ? "✓ " : "○ ") : ""}${esc(it.title)}</b>${it.why && !done ? `<span class="vg-item-sub">${esc(VGRules.whyWords(it.why))}</span>` : ""}</div>` +
-      (done ? "" : `<div class="vg-ins-actions vg-wrap">${can ? `<button class="vg-btn vg-btn-sm vg-btn-primary" data-tdo>${esc(VGActions.todayLabel(it))}</button>` : ""}<button class="vg-btn vg-btn-sm" data-tshow>Show</button>` +
-        `${it.kind === "link" && opts.dismissPair ? `<button class="vg-btn vg-btn-sm vg-btn-ghost" data-tno>Not related</button>` : ""}<button class="vg-btn vg-btn-sm vg-btn-ghost" data-tskip title="Hide for ${UI.time.skipDays} days">Skip</button></div>`) + `</div>`;
-  }
-  // today's three, then up to `more` next items
-  function todayHtml(more) {
-    ensureDaily();
-    const picks = cos.daily.quests, keys = new Set(picks.map(q => q.key)), rest = todayItems().filter(it => !keys.has(it.key));
-    const out = (picks.length ? VGParts.section({ title: "Today", count: `${picks.filter(q => q.done).length}/${picks.length}`, body: picks.map(q => todayRow(q, q)).join("") }) : "")
-      + (rest.length && more ? VGParts.section({ title: "Later", count: rest.length, body: VGParts.list(rest.slice(0, 40).map(it => todayRow(it)), { first: more, word: "more" }) }) : "");
-    return out || emptyNext("Nothing to do today.", "lens:write");
-  }
-  // after an item's write: what this graph shows changes at once (the plugin's re-merge confirms it)
-  function afterToday(it) {
-    if (it.kind === "link") noteLinked(it.from, it.to);
-    else if (it.kind === "map") listedOnMap(it.m, [it.id]);
-    else if (it.kind === "write" && byId[it.id]) byId[it.id].created = true;
-    else if (it.kind === "hub") { review.done = { ...(review.done || {}), [it.key]: today() }; review.pinned = (review.pinned || []).filter(x => x !== it.id); if (byId[it.id]) byId[it.id].age = 0; }
-    updateToday();
-  }
-  function showToday(it) {
-    const ids = (it.ids || []).filter(id => byId[id]); if (!ids.length) return;
-    if (ids.length > 1) { setHighlight(new Set(ids), it.title); ids.forEach(id => { if (!baseVisible(byId[id])) reveal(id); }); select(ids[0]); fit(n => ids.includes(n.id)); } else reveal(ids[0]);
-  }
-  function skipToday(it) {
-    review.skipped[it.key] = today();
-    if (it.key.startsWith("pin|")) review.pinned = (review.pinned || []).filter(x => x !== it.id);
-    if (cos.daily.quests.some(q => q.key === it.key)) { cos.daily.quests = cos.daily.quests.filter(q => q.key !== it.key); const next = nextPick(); if (next) cos.daily.quests.push(next); }
-    persistSoon(); 
-  }
-  function wireToday(box) {
-    const find = k => cos.daily.quests.find(q => q.key === k) || todayItems().find(it => it.key === k);
-    box.querySelectorAll("[data-tkey]").forEach(row => { const it = find(row.dataset.tkey); if (!it) return; const q = sel => row.querySelector(sel);
-      if (q("[data-tdo]")) q("[data-tdo]").onclick = async e => { e.stopPropagation(); const btn = e.currentTarget; btn.disabled = true;
-        if (await VGActions.runToday(it, actionCtx(), e)) afterToday(it); else if (btn.isConnected) btn.disabled = false; };
-      if (q("[data-tshow]")) q("[data-tshow]").onclick = e => { e.stopPropagation(); showToday(it); };
-      if (q("[data-tno]")) q("[data-tno]").onclick = async e => { e.stopPropagation(); await actOnSuggestion("dismiss", it.a, it.b, e.currentTarget); updateToday(); };
-      if (q("[data-tskip]")) q("[data-tskip]").onclick = e => { e.stopPropagation(); skipToday(it); };
-    });
-    wireNext(box);
-  }
 
   // ---------------------------------------------------------------- saved views
   let savedViews = [];

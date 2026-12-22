@@ -89,10 +89,6 @@ const VGSharedMake = () => {
   }
   // the eight editable colours as the page shows them now (a preset theme's own), as hex; null where the page can't say
   const VAR_OF = ["--background-primary", "--background-secondary", "--text-normal", "--interactive-accent", "--color-green", "--color-yellow", "--color-red", "--color-blue"];
-  function liveColours(el) {
-    const s = getComputedStyle(el), c = document.createElement("canvas").getContext("2d"); if (!c) return null;
-    const out = VAR_OF.map(v => { c.fillStyle = "#000000"; c.fillStyle = s.getPropertyValue(v).trim() || "#000000"; return c.fillStyle; });
-    return out.every(h => /^#[0-9a-f]{6}$/.test(h)) ? out : null; }
   const paletteOf = key => { const c = customOf(key); return c ? customKey(c) : PALETTES.some(p => p[0] === key) ? key : "obsidian"; };
   // a menu entry for a theme is on when it is the current one ("custom" stands for any custom colours); choosing "custom" while custom is on keeps the saved colours
   const paletteIs = (current, k) => current === k || (k === "custom" && !!customOf(current));
@@ -237,6 +233,6 @@ const VGSharedMake = () => {
     }
     return out;
   };
-  return { mergeSettings, EDIT_SLOTS, SLOT_VARS: VAR_OF, themeOf, editsOf, isEdited, themeBase, withEdits, editsFrom, editVars, blocking, saveEdits, fixFor, hueOfHex, longDate, liveColours, suggestPalette, GAP_RANK, PALETTES, PRESET_SETS, CUSTOM_NAMES, CUSTOM_DEFAULT, customOf, customKey, customVars, customChecks, paletteIs, paletteChoice, paletteOf, applyPalette, PAPERS, DARK_PAPERS, MODE_PAPERS, paperOf, applyPaper, inkOn, contrast, scopeOf, scopeHas, escapeHtml, escapeRegex, baseOf, nameOf, plural, gapWhy, plainLinks, stripFrontmatter, DAY_MS, noon, utcNoon, shiftDay, daysBetween, pad2, shortDate, canUseWorker, inWorker, offThread };
+  return { mergeSettings, EDIT_SLOTS, SLOT_VARS: VAR_OF, themeOf, editsOf, isEdited, themeBase, withEdits, editsFrom, editVars, blocking, saveEdits, fixFor, hueOfHex, longDate, suggestPalette, GAP_RANK, PALETTES, PRESET_SETS, CUSTOM_NAMES, CUSTOM_DEFAULT, customOf, customKey, customVars, customChecks, paletteIs, paletteChoice, paletteOf, applyPalette, PAPERS, DARK_PAPERS, MODE_PAPERS, paperOf, applyPaper, inkOn, contrast, scopeOf, scopeHas, escapeHtml, escapeRegex, baseOf, nameOf, plural, gapWhy, plainLinks, stripFrontmatter, DAY_MS, noon, utcNoon, shiftDay, daysBetween, pad2, shortDate, canUseWorker, inWorker, offThread };
 };
 const VGShared = VGSharedMake();
