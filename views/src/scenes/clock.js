@@ -70,7 +70,7 @@ export const peakOf = (r, key) => r[key].indexOf(Math.max(...r[key]));
 
 export const clock = {
   id: "clock", name: "Heat clock", hint: "When topics come up, and how long their open tasks have waited",
-  home: { yaw: 0, pitch: 1.5, dist: 60, fill: 0.87, min: 20, max: 140, minPitch: 0.55, maxPitch: 1.5, pan: true }, stage: { fog: false, ambient: 1, glow: { strength: 0.3, radius: 0.4, threshold: 0.8 } },
+  home: { yaw: 0, pitch: 1.5, dist: 60, fill: 0.87, min: 20, max: 140, minPitch: 0.55, maxPitch: 1.5, pan: true }, night: true, stage: { fog: false, ambient: 1, glow: { strength: 0.3, radius: 0.4, threshold: 0.8 } },
   actions: ["graph", "triage"],
   build({ stage, frame, orbit, lift, data, inputs, onOpen, onAction, theme, invalidate }) {
     const vertical = (stage.camera.aspect || 1) < 1, L = clockLayout(data, inputs.now || new Date(), vertical), add = o => { stage.scene.add(o); return o; };

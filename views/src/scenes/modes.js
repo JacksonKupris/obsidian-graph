@@ -13,7 +13,7 @@ export const UP = "#f59e0b", DOWN = "#38bdf8", RISE = 6, SWING = 0.18, GRID = 44
 
 export const modes = {
   id: "modes", name: "Natural splits", hint: "Where the vault divides most cleanly into halves, with links as springs shaken like a drum skin",
-  home: { yaw: 0.7, pitch: 0.8, dist: 50, min: 14, max: 110 }, stage: { light: "camera", fog: [70, 170], ambient: 0.6, glow: { strength: 0.55, radius: 0.5, threshold: 0.8 } },
+  home: { yaw: 0.7, pitch: 0.8, dist: 50, min: 14, max: 110 }, night: true, stage: { light: "camera", fog: [70, 170], ambient: 0.6, glow: { strength: 0.55, radius: 0.5, threshold: 0.8 } },
   actions: ["graph"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
     const V = vaultModes(data.nodes, data.links, { max: 80 }), n = V.ids.length;

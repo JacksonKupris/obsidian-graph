@@ -12,6 +12,8 @@ import { build } from "../build.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BREAKS = [
+  { what: "a dark view keeps the light theme's dark words", file: "src/run.js", from: "if (def.night) o =", to: "if (def.nightOff) o =", test: "test_night_ink.js" },
+  { what: "pale label colours stay pale on a white page", file: "src/frame.js", from: "if (ratio() >= 4.5) return c;", to: "return c;", test: "test_night_ink.js" },
   { what: "Genome fold shades nothing", file: "src/scenes/genome.js", from: "Math.min(1, near / 8)", to: "0", test: "test_genome.js" },
   { what: "Genome fold loses its loop rings", file: "src/scenes/genome.js", from: "const clasps = [l.a, l.b]", to: "const clasps = [l.a]", test: "test_genome.js" },
   { what: "Genome fold draws a day off its place", file: "src/scenes/genome.js", from: "m.makeScale(r, r, r).setPosition(...G.beads[i]);", to: "m.makeScale(r, r, r).setPosition(...cell(i, i));", test: "test_genome.js" },

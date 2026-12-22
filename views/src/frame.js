@@ -27,6 +27,14 @@ const MOST = 12;   // marks: this many rings at most; the rest are one count tha
 const ROOM = 14;   // pixels between a caption and the nearest thing
 const FAINT = "0.35";   // a ring whose note is behind something solid
 // the words on a plate of that colour: near-black or white, whichever stands out more (the contrast rule of WCAG)
+// A name keeps its colour, pulled toward the text colour only as far as it takes to be read on the background (a pastel on white).
+export function readable(c, bg, fg) {
+  const lum = k => 0.2126 * k.r + 0.7152 * k.g + 0.0722 * k.b, ground = lum(new Color(bg)), k = new Color(c), to = new Color(fg);
+  const ratio = () => (Math.max(lum(k), ground) + 0.05) / (Math.min(lum(k), ground) + 0.05);
+  if (ratio() >= 4.5) return c;
+  for (let i = 0; i < 10 && ratio() < 4.5; i++) k.lerp(to, 0.2);
+  return "#" + k.getHexString();
+}
 export function inkOn(c) { const k = new Color(c), light = 0.2126 * k.r + 0.7152 * k.g + 0.0722 * k.b; return (light + 0.05) / 0.0533 > 1.05 / (light + 0.05) ? "#0b0d13" : "#ffffff"; }
 export function makeFrame(el, t, { picture = false } = {}) {
   if (getComputedStyle(el).position === "static") el.style.position = "relative";
@@ -192,7 +200,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     labels(list, things = []) {
       labelsEl.replaceChildren(); leadsEl.replaceChildren(); drawn = things;
       pinned = list.map(l => {
-        const style = { position: "absolute", left: "0", top: "0", whiteSpace: "nowrap", color: l.plate ? inkOn(l.plate) : l.color || t.fg, textShadow: l.plate ? "none" : halo, font: `${l.strong ? "700 15px" : "12px"} system-ui, sans-serif`, willChange: "transform", background: l.plate || backing, borderRadius: "5px", padding: "1px 5px" };
+        const style = { position: "absolute", left: "0", top: "0", whiteSpace: "nowrap", color: l.plate ? inkOn(l.plate) : l.color ? readable(l.color, t.bg, t.fg) : t.fg, textShadow: l.plate ? "none" : halo, font: `${l.strong ? "700 15px" : "12px"} system-ui, sans-serif`, willChange: "transform", background: l.plate || backing, borderRadius: "5px", padding: "1px 5px" };
         const n = l.run ? button(labelsEl, { label: l.text, title: l.title, run: l.run }, Object.assign(style, { minHeight: LABEL_MIN + "px", minWidth: LABEL_MIN + "px", padding: "3px 5px", border: "none", background: l.plate || backing, touchAction: "none" })) : make("div", style, labelsEl);
         if (!l.run) n.textContent = l.text;
         if (l.note) n.dataset.note = l.note;

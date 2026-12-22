@@ -21,7 +21,7 @@ const YAW = 0.6, SETTLE = 2.6, BOW = 0.09, BENT = 14;   // seconds the frame tak
 
 export const loadpaths = {
   id: "loadpaths", name: "Load paths", hint: "Which links carry the vault, and which note sags first",
-  time: true, home: { yaw: YAW, pitch: 0.36, dist: 46, min: 8, max: 110 }, stage: { fog: [60, 190], ambient: 0.75, lit: true, sun: 2.6, toSun: [Math.sin(YAW - 0.7) * 0.7, 0.8, Math.cos(YAW - 0.7) * 0.7], around: 0.6, glow: { strength: 0.35, radius: 0.5, threshold: 0.9 } },
+  time: true, home: { yaw: YAW, pitch: 0.36, dist: 46, min: 8, max: 110 }, night: true, stage: { fog: [60, 190], ambient: 0.75, lit: true, sun: 2.6, toSun: [Math.sin(YAW - 0.7) * 0.7, 0.8, Math.cos(YAW - 0.7) * 0.7], around: 0.6, glow: { strength: 0.35, radius: 0.5, threshold: 0.9 } },
   actions: ["graph"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
     const T = vaultTruss(data.nodes, data.links);
