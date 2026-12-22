@@ -171,6 +171,8 @@ const BREAKS = [
   { what: "a Weather front cannot be pressed", file: "src/scenes/weather.js", from: "else if (k.kind === \"front\") pair(+k.id);", to: "", test: "test_weather.js" },
   { what: "a storm cloud has no anvil", file: "src/models/clouds.js", from: "r * 1.15, r * 0.2, 0.42", to: "r * 0.4, r * 0.2, 0.42", test: "test_weather.js" },
   { what: "Weather keeps the bare land round its map", file: "src/scenes/weather.js", from: "crop(w.field, w.notes)", to: "w.field", test: "test_weather.js" },
+  { what: "nothing is dimmed for standing on a stale base note", file: "src/scenes/foodweb.js", from: "t.onStale = rotten.has(t.n.id) && !t.endangered", to: "t.onStale = false", test: "test_foodweb.js" },
+  { what: "the Food web's dots stand still", file: "src/scenes/foodweb.js", from: "(i * 0.618 + t * 0.22) % 1", to: "(i * 0.618) % 1", test: "test_foodweb.js" },
   { what: "the Food web calls a note endangered however few notes rest on it", file: "src/scenes/foodweb.js", from: "reliedOn >= RELIED && stale(n)", to: "reliedOn >= 0 && stale(n)", test: "test_foodweb.js" },
   { what: "the Atom puts a note two links away on the first shell", file: "src/scenes/atom.js", from: "dist.get(id) === k + 1", to: "dist.get(id) >= k + 1", test: "test_atom.js" },
   { what: "modules on a full Station ring stand in each other", file: "src/scenes/station.js", from: "Math.min(1.05 * m.size, 0.86 * 2 * RING * Math.sin(Math.PI / Math.max(n, 3)))", to: "1.05 * m.size", test: "test_station.js" },
