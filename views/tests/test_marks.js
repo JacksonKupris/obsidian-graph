@@ -32,7 +32,7 @@ try {
   }
   // a ringed note's name stands beside its ring, not under the line (Atom flat, 2026-12-21: rings struck through the names)
   let named = 0;
-  for (const view of ["atom", "city", "cosmos", "station", "subway", "foodweb", "genome", "loadpaths"]) for (const tilted of [false, true]) {
+  for (const view of ["atom", "city", "cosmos", "station", "subway", "weather", "foodweb", "genome", "loadpaths"]) for (const tilted of [false, true]) {
     if (await page.mount(view) !== null) { ok(false, `${view} mounts`); continue; }
     await page.drawn();
     if (!await ev(`(() => { const a = ${V}.api; return !a.tilt || a.tilt(${tilted}) === ${tilted}; })()`)) continue;

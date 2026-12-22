@@ -27,7 +27,7 @@ try {
   same("the failure line is gone after a good mount", await ev(`document.getElementById("said").textContent`), "");
 
   // views whose extra input is made for the sample graph, so a run on other data can't draw them (npm run look3d)
-  same("the page lists the views that need their own input", await ev("Object.keys(window.__needs || {}).sort().join()"), "foodweb,genome,subway");
+  same("the page lists the views that need their own input", await ev("Object.keys(window.__needs || {}).sort().join()"), "foodweb,genome,subway,weather");
   for (const [view, need] of Object.entries(await ev("window.__needs || {}"))) ok(await ev(`!!window.${need.global}`), `${view}: the page has its ${need.input}`);
 
   // it draws: many pixels that are not the background, in more than one colour

@@ -7,7 +7,7 @@ const fs = require("fs"), path = require("path");
 const { sleep, checks, finish, openPage } = require("./kit");
 const env = require("./env");
 const SHOTS = process.argv.includes("--shots") && process.argv[process.argv.indexOf("--shots") + 1];
-const VIEWS = ["foodweb", "subway"];
+const VIEWS = ["foodweb", "subway", "weather"];
 (async () => {
   const tab = await openPage({ html: env.page(), width: 1200, height: 800 });
   const { fails, ok } = checks();
@@ -26,7 +26,7 @@ const VIEWS = ["foodweb", "subway"];
       const flat = await shown();
       ok(!flat.lib && flat.flat, `${v}: 2D shows the plugin's flat picture ${JSON.stringify(flat)}`);
       const flatPicture = await picture();
-      const flatNotes = v === "subway" ? await tab.ev(`[...${D}.P.keys()]`) : null;
+      const flatNotes = v !== "foodweb" ? await tab.ev(`[...${D}.P.keys()]`) : null;
       const help = () => tab.ev(`(() => { const b = ${q(".vg-viewhelp")}; return !!b && !b.hidden && b.getClientRects().length > 0; })()`);
       const flatHelp = await help();
       await press("3d");
@@ -39,6 +39,12 @@ const VIEWS = ["foodweb", "subway"];
         ok(got.lines > 1 && got.levels === got.lines && got.names, `subway: each named line has its own level (${got.levels} levels, ${got.lines} lines)`);
         const drawn = new Set(flatNotes), lost = got.stations.filter(id => !drawn.has(id));
         ok(got.stations.length > 3 && !lost.length, `subway: its stations are the flat map's (${got.stations.length}, ${lost.length} not on the flat map)`);
+      }
+      if (v === "weather") {
+        const got = await tab.ev(`(() => { const L = ${handle}.api.layout(), flat = ${D}.scenes().weather && L.topics.length, st = L.topics.map(t => t.state); return { flat, clouds: L.clouds.length, busy: st.filter(s => s === "busy" || s === "storm").length, storms: st.filter(s => s === "storm").length, rain: ${handle}.api.rain(), notes: L.notes.map(n => n.id), names: L.topics.every(t => t.name && t.name !== "—") }; })()`);
+        ok(got.flat > 1 && got.names && got.clouds === got.busy && (got.rain > 0) === (got.storms > 0), `weather: clouds over the busy topics, rain only in a storm ${JSON.stringify({ ...got, notes: got.notes.length })}`);
+        const drawn = new Set(flatNotes), lost = got.notes.filter(id => !drawn.has(id));
+        ok(got.notes.length > 3 && !lost.length, `weather: its notes are the flat map's (${got.notes.length}, ${lost.length} not on the flat map)`);
       }
       // the 3D scene explains itself (its legend and Insights): the flat picture's help button would sit on that legend
       ok(!(await help()), `${v}: the flat picture's help button is not over the 3D scene`);
@@ -58,6 +64,13 @@ const VIEWS = ["foodweb", "subway"];
       await tab.ev(`${q(".vg-maptime")}.click()`); await sleep(700);
       const playing = await shown();
       ok(!!(await tab.ev(`!!${D}.replay()`)) && playing.lib && !playing.flat, `${v}: Time-lapse plays in the 3D scene ${JSON.stringify(playing)}`);
+      if (v === "weather") {   // each week has its own weather: half way through, the land is another one; at the end it is today's again
+        const land = () => tab.ev(`${handle}.api.layout().topics.map(t => [t.c, t.a]).sort((a, b) => a[0] - b[0])`), to = k => tab.ev(`(() => { const r = ${q(".vg-timebar input")}; r.value = Math.round(${D}.replay().order.length * ${k}); r.oninput({ target: r }); ${D}.drawNow(); })()`);
+        await to(0.4); const then = await land(); await to(1); const now = await land();
+        ok(JSON.stringify(then) !== JSON.stringify(now), `weather: a time-lapse shows the weather of its week ${JSON.stringify([then.slice(0, 3), now.slice(0, 3)])}`);
+        await to(0.4); await tab.ev(`${q(".vg-time-close")}.click()`); await sleep(400); await tab.ev(`${D}.drawNow()`);
+        ok(JSON.stringify(await land()) === JSON.stringify(now), "weather: closing the time-lapse brings today's back");
+      }
       await tab.ev(`if (${D}.replay()) ${q(".vg-time-close")}.click()`); await sleep(900);
       ok((await shown()).view === v, `${v}: closing Time-lapse keeps the 3D scene`);
       // leaving and coming back keeps 3D
