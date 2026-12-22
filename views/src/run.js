@@ -11,6 +11,7 @@
 //   stat()         its one-line summary; today() { text, label, run } or null; api: what its test reads
 // It draws only when something changed (a turn, a click, an update), not every frame.
 import { makeStage } from "./stage.js";
+import { wantsMotion } from "./motion.js";
 import { makeOrbit } from "./orbit.js";
 import { makeFrame } from "./frame.js";
 import { nearest, project } from "./pick.js";
@@ -37,7 +38,7 @@ export function runScene(el, def, o) {
   let raf = 0, dead = false, over = null, marks = new Map(), hovering = false, last = 0;
   // Motion is on when the host asks for it (o.motion) and the person hasn't asked for less: a scene's tick(t) moves its lights, and a
   // scene that says drift turns slowly while the pointer is away from it. The drawing then repeats every frame; otherwise only on change.
-  const moving = !!o.motion && !(globalThis.matchMedia && globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const moving = wantsMotion(o);
   stage.canvas.addEventListener("pointerenter", () => { hovering = true; }); stage.canvas.addEventListener("pointerleave", () => { hovering = false; });
   // a ring on each marked note the scene shows (every scene lists its notes in targets(), kind "note")
   const names = new Map(((o.data && o.data.nodes) || []).map(n => [n.id, n.name]));

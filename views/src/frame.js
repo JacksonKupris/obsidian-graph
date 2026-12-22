@@ -13,6 +13,7 @@
 //   chip(text, clear)                   a filter in force, with its way out; chip(null) takes it away
 //   labels([{ text, at, color, dy, run, title, strong }])   names pinned to points of the scene, first wins a clash
 //   tip(text, x, y)                     at a point of the canvas; tip(null) hides it
+//   makeFrame(el, theme, { picture: true })  for a view that paints the whole pane: its lines and legend get a backing
 //   place(stage)                        every frame: moves the labels to where their points are now
 import { project } from "./pick.js";
 
@@ -20,10 +21,11 @@ const css = (el, style) => { Object.assign(el.style, style); return el; };
 
 const MOST = 12;   // marks: this many rings at most; the rest are one count that opens the list
 const FAINT = "0.35";   // a ring whose note is behind something solid
-export function makeFrame(el, t) {
+export function makeFrame(el, t, { picture = false } = {}) {
   if (getComputedStyle(el).position === "static") el.style.position = "relative";
   const halo = `0 0 3px ${t.bg}, 0 0 3px ${t.bg}, 0 1px 2px ${t.bg}`;
   const backing = `color-mix(in srgb, ${t.bg} 72%, transparent)`;   // a label stays readable over the tubes and lines behind it
+  const quiet = picture ? { color: t.fg, background: backing, borderRadius: "5px", padding: "2px 6px", alignSelf: "flex-start" } : { color: t.muted };   // secondary words: muted on a plain ground, full colour on a backing over a picture
   const make = (tag, style, parent) => { const n = document.createElement(tag); css(n, style); (parent || root).appendChild(n); return n; };
   const root = css(document.createElement("div"), { position: "absolute", inset: "0", pointerEvents: "none", overflow: "hidden", font: "13px system-ui, sans-serif", color: t.fg, userSelect: "none" });
   root.className = "vgv-frame";
@@ -33,9 +35,9 @@ export function makeFrame(el, t) {
   headEl.className = "vgv-head";
   const statEl = make("div", { color: t.muted, textShadow: halo }, headEl);
   statEl.className = "vgv-stat";
-  const lineEl = make("div", { color: t.fg, textShadow: halo, fontSize: "12px", lineHeight: "1.35", display: "none" }, headEl);
+  const lineEl = make("div", { ...quiet, color: t.fg, textShadow: halo, fontSize: "12px", lineHeight: "1.35", display: "none" }, headEl);
   lineEl.className = "vgv-line";
-  const legendEl = make("div", { display: "flex", flexWrap: "wrap", gap: "2px 12px", fontSize: "11px", color: t.muted, textShadow: halo }, headEl);
+  const legendEl = make("div", { display: "flex", flexWrap: "wrap", gap: "2px 12px", fontSize: "11px", ...quiet, textShadow: halo }, headEl);
   legendEl.className = "vgv-legend";
   const cardEl = make("div", { position: "absolute", left: "10px", right: "10px", margin: "0 auto", maxWidth: "640px", boxSizing: "border-box", bottom: "112px", maxHeight: "55%", overflowY: "auto", display: "none", flexDirection: "column", gap: "8px", padding: "10px 12px", borderRadius: "10px", background: t.bg, border: `1px solid ${t.muted}`, pointerEvents: "auto", userSelect: "text" });
   cardEl.className = "vgv-insights";
@@ -124,7 +126,7 @@ export function makeFrame(el, t) {
     stat(text) { statEl.textContent = text || ""; },
     explain(next) {
       info = next || null; legendEl.replaceChildren();
-      for (const l of (info && info.legend) || []) { const it = make("span", { display: "inline-flex", alignItems: "center", gap: "5px" }, legendEl); make("i", { width: "9px", height: "9px", borderRadius: l.shape === "square" ? "1px" : "50%", background: l.color, display: "inline-block", flex: "none" }, it); make("span", {}, it).textContent = l.text; }
+      for (const l of (info && info.legend) || []) { const it = make("span", { display: "inline-flex", alignItems: "center", gap: "5px" }, legendEl); make("i", { width: "9px", height: "9px", borderRadius: l.shape === "square" ? "1px" : "50%", background: l.color, boxShadow: picture ? `0 0 0 1px ${t.muted}` : "none", display: "inline-block", flex: "none" }, it); make("span", {}, it).textContent = l.text; }
       lineEl.textContent = (info && info.line) || ""; lineEl.style.display = info && info.line ? "" : "none";
       if (!info) cardOpen = false;
       markLegend(); fold(true); drawCard(); this.controls(lastControls);
@@ -167,7 +169,7 @@ export function makeFrame(el, t) {
         ...(info ? [{ label: cardOpen ? "Close" : "Insights", title: cardOpen ? "Close the insights" : "How the notes relate to this view and how to improve them", run: () => { cardOpen = !cardOpen; listOpen = false; flip(); } }] : [])];
       controlsEl.replaceChildren();
       css(controlsEl, at === "centre" ? { top: "50%", bottom: "auto", transform: "translateY(-50%)" } : { top: "auto", bottom: "18px", transform: "none" });
-      lines.forEach((text, i) => { make("div", { textAlign: "center", textShadow: halo, color: i || at !== "centre" ? t.muted : t.fg, fontWeight: i || at !== "centre" ? "400" : "600", fontSize: i || at !== "centre" ? "13px" : "14px" }, controlsEl).textContent = text; });
+      lines.forEach((text, i) => { make("div", { textAlign: "center", textShadow: halo, ...(i || at !== "centre" ? { ...quiet, alignSelf: "center" } : { color: t.fg }), fontWeight: i || at !== "centre" ? "400" : "600", fontSize: i || at !== "centre" ? "13px" : "14px" }, controlsEl).textContent = text; });
       if (buttons.length) { const row = make("div", { display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", justifyContent: "center", maxWidth: "100%" }, controlsEl); buttons.forEach(b => button(row, b, b.wide ? { maxWidth: "70vw", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : null)); }
     },
     chip(text, clear) {

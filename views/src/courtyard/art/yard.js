@@ -62,6 +62,31 @@ function bandstand(_w, o) {
 }
 export const FEATURE_ART = { bench, tree, fountain, stall, "notice-board": noticeBoard, bandstand };
 
+// ---- the street: what belongs to the yard itself, not to a note ------------------------------------------------------------------
+// a lamp post: its head is LAMP_HEAD from the sprite's top left, where the light pool is centred at night
+export const LAMP_HEAD = { x: 4, y: 3 };
+function lampPost() {
+  const s = new Sprite(9, 34);
+  s.hline(1, 1, 7, "slateDark"); s.hline(2, 0, 5, "slate");                                  // the cap
+  s.rect(2, 2, 5, 4, "lamp"); s.set(3, 3, "lampLight"); s.set(4, 3, "lampLight"); s.vline(6, 2, 4, "amber");   // the glass
+  s.hline(1, 6, 7, "slateDark");
+  s.vline(4, 7, 24, "slate"); s.vline(3, 7, 24, "grey");                                     // the post, lit on the left
+  s.rect(2, 31, 5, 2, "slateDark"); s.hline(2, 31, 4, "slate");                               // the foot
+  return s.outline();
+}
+function pumpkin() {
+  const s = new Sprite(9, 8);
+  s.ball(4, 4, 4, 3, "orange"); s.vline(2, 2, 4, "sandDark"); s.vline(6, 2, 4, "sandDark");
+  s.rect(4, 0, 1, 2, "leafDark"); s.set(5, 0, "leaf");
+  return s.outline();
+}
+function leafPile() {
+  const s = new Sprite(14, 5);
+  for (let x = 0; x < 14; x++) { const h = Math.round(4 - Math.abs(x - 6.5) * 0.55); for (let y = 5 - h; y < 5; y++) s.set(x, y, (x * 7 + y * 3) % 5 === 0 ? "brickLight" : (x + y) % 3 ? "amber" : "sandDark"); }
+  return s;
+}
+export const STREET_ART = { "lamp-post": lampPost, pumpkin, "leaf-pile": leafPile };
+
 // ---- litter: one per problem, each its own shape ------------------------------------------------------------------------------
 // Shapes, so they are told apart without colour: a ball, a long strip, a diagonal, a leaning sheet, a post, a fan of
 // threads, a pair, a box with open flaps, a tall sheet, a low wide heap.

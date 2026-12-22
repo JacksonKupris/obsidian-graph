@@ -11,7 +11,7 @@ export async function vaultModel() {
   const env = require(path.join(ROOT, "tests", "env.js")), build = require(path.join(ROOT, "build.js"));
   const { courtyardModel } = await import("../src/courtyard/model.js"), { vaultGraphHost } = await import("../src/courtyard/host.js");
   const R = new Function(`${build.rulesSource(env.rules)}\n${fs.readFileSync(path.join(ROOT, "src", "core", "actions.js"), "utf8")}; return { VGRules, VGActions };`)();
-  const data = env.data(), rules = env.rules.courtyard ? env.rules : { ...env.rules, courtyard: build.loadRules().courtyard };
+  const data = { ...env.data(), hq: env.hqData() }, rules = env.rules.courtyard ? env.rules : { ...env.rules, courtyard: build.loadRules().courtyard };
   if (!env.rules.courtyard) console.log("(the vault's rules have no courtyard block yet: its buildings use the one in config/rules.json)");
   return courtyardModel({ data, rules, host: vaultGraphHost({ ...R, data }) });
 }
