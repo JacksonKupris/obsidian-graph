@@ -21,7 +21,7 @@ It never damages a note or says it did something it didn't. The scenes (city, pa
 - **Settings, not a compiled-in rules file.** Folder names, thresholds and systems come from a settings tab with sensible detection (Daily Notes' folder, the inbox, people by tag); the vault's rules file becomes an optional override.
 - **Smaller pieces.** Done: the graph (`src/graph/view/`), HQ (`src/hq/`) and the plugin (`src/plugin/`) are each split into parts the build joins into one bundle, so each part can be read, tested and reviewed on its own.
 
-**2026-11-01:** the picture views went from 25 to 11 built-in (2D, 3D, Neural, Cosmos, Subway, Weather, Food web, Heat clock, Radar, Cyberpunk, Dungeon) so the rest can go deep, at Jackson's request. Git holds the rest (`git log -- src/graph/scenes/sand.js`). Written-in-note scenes stay.
+**2026-11-01:** the picture views went from 25 to 11 built-in (2D, 3D, Neural, Cosmos, Subway, Weather, Food web, Heat clock, Radar, Cyberpunk, Dungeon) so the rest can go deep, at Jackson's request. Git holds the rest (`git log -- src/graph/scenes`). Written-in-note scenes stay.
 
 **2026-12-21, what changed since:** the analysis is in the plugin and Python is gone. The picture views are drawn by the graphs library in `views/`, which came back into this repository; the plugin keeps the map, Neural, Cosmos, Subway, Weather, Food web and Dungeon. A new view is built in the library, never as a second copy in `src/graph/scenes/`. Cas9 was the last view that existed twice.
 

@@ -24,8 +24,9 @@ const D = "window.vaultGraph._debug";
       const b = JSON.parse(await tab.ev(`(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), seen = [], real = CanvasRenderingContext2D.prototype.fillText;
         document.querySelector(".vg-pausebtn").click(); await wait(200);
         CanvasRenderingContext2D.prototype.fillText = function (t, x, y) { if (/TO PLACE/.test(t)) seen.push({ t, y: y + this.canvas.getBoundingClientRect().top }); return real.apply(this, arguments); };
-        document.querySelector('.vg-dockbtn[data-body="star"]').click(); ${D}.drawNow(); await wait(200); CanvasRenderingContext2D.prototype.fillText = real;
-        const pill = document.querySelector(".vg-pausepill").getBoundingClientRect(), toasts = [...document.querySelectorAll(".vg-toast")].map(t => t.textContent);
+        document.querySelector('.vg-dockbtn[data-body="star"]').click(); ${D}.drawNow(); const toasts = [...document.querySelectorAll(".vg-toast")].map(t => t.textContent);   // read before it can fade
+        await wait(200); CanvasRenderingContext2D.prototype.fillText = real;
+        const pill = document.querySelector(".vg-pausepill").getBoundingClientRect();
         const dock = document.querySelector(".vg-dock").getBoundingClientRect();
         return JSON.stringify({ hint: seen[0] || null, pill: [pill.top, pill.bottom], dockTop: dock.top, toasts }); })()`));
       check(b.pill[1] > b.pill[0], `${w}px: the Paused pill shows`);

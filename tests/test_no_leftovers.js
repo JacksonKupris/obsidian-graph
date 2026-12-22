@@ -56,7 +56,7 @@ function unwornStyles(all) {
 // a path in a guide is from the repository's root, the guide's own folder, src/ or views/
 function lostPaths(all) {
   const there = new Set(files), out = [];
-  for (const [f, t] of all) if (f.endsWith(".md") && !/CHANGELOG/.test(f)) for (const m of t.matchAll(/[`(](?:\.\/)?((?:[\w.-]+\/)+[\w.-]*\.(?:js|py|md|css|json|mjs|html))[`)#]/g)) {
+  for (const [f, t] of all) if (f.endsWith(".md") && !/CHANGELOG/.test(f)) for (const m of t.matchAll(/[`( ](?:\.\/)?((?:[\w.-]+\/)+[\w.-]*\.(?:js|py|md|css|json|mjs|html))[`) #]/g)) {
     const p = m[1]; if (/(^|\/)(dist|\.out)\/|^_scripts\//.test(p)) continue;   // made by a build, or in the vault
     if (![p, path.posix.join(path.posix.dirname(f), p), "src/" + p, "views/" + p].some(x => there.has(x))) out.push(`${f}: ${p}`);
   }
