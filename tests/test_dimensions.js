@@ -5,7 +5,7 @@
 //   node tests/test_dimensions.js [--vault [dir]]        exit 0 = pass
 const { sleep, checks, finish, openPage } = require("./kit");
 const env = require("./env");
-const NO_TIME = ["cas9-lib", "clock", "reactor", "modes"];
+const NO_TIME = ["cas9", "clock", "reactor", "modes"];
 (async () => {
   const tab = await openPage({ html: env.page() });
   const { fails, ok: check } = checks();

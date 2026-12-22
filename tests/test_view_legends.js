@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Every view says what it shows: a hint in the registry, and a legend on screen for each canvas view (cas9-lib,
-// survivors, triage and wikirace had none once). Reads the real page, one view at a time, so a new view without a legend fails here.
+// Every view says what it shows: a hint in the registry, and a legend on screen for each canvas view (survivors,
+// triage and wikirace had none once). Reads the real page, one view at a time, so a new view without a legend fails here.
 const assert = require("assert");
 const { sleep, openPage } = require("./kit");
 const env = require("./env");
@@ -15,9 +15,10 @@ const env = require("./env");
     assert.deepStrictEqual(noHint, [], "views with no hint: " + noHint);
     const bare = []; let checked = 0;
     for (const v of views.filter(v => v.kind !== "lens")) {
-      await tab.ev(`document.querySelectorAll(".vg-tour, .vg-tour-card").forEach(x => x.remove()); ${D}.setView(${JSON.stringify(v.key)})`); await sleep(v.key.endsWith("-lib") ? 1900 : 500);
+      await tab.ev(`document.querySelectorAll(".vg-tour, .vg-tour-card").forEach(x => x.remove()); ${D}.setView(${JSON.stringify(v.key)})`); await sleep(await tab.ev(`!!(${D}.scenes()[${JSON.stringify(v.key)}] || {}).lib`) ? 1900 : 500);
       await tab.ev(`${D}.drawNow && ${D}.drawNow()`); await sleep(100);
-      const text = await tab.ev(`((document.querySelector(".vg-legend") || {}).textContent || "").trim()`);
+      // the key a person sees: a library view brings its own and the plugin's is hidden behind it; "needs attention" alone explains no picture
+      const text = await tab.ev(`(() => { const own = document.querySelector(".vg-lib:not([hidden]) .vgv-legend"); return own ? [...own.children].filter(e => !e.classList.contains("vgv-mark")).map(e => e.textContent).join(" ").trim() : ((document.querySelector(".vg-legend") || {}).textContent || "").trim(); })()`);
       checked++; if (!text) bare.push(v.key);
     }
     assert.ok(checked > 20, "the canvas views must have been opened (checked " + checked + ")");

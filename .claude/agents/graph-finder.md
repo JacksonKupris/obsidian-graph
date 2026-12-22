@@ -14,4 +14,4 @@ For each view, pick three real notes from the data (a well-linked one, an obscur
 4. After going to the note and coming back, are you where you were?
 5. Say which views you would reach for to find something, which only to admire, and what each of the second kind would need.
 
-Follow `docs/persona-testing.md` (setup, driving a view, what has gone wrong before, scores, report shape). Cover every view, flat and 3D, desktop and phone.
+Follow `views/docs/persona-testing.md` (setup, driving a view, what has gone wrong before, scores, report shape). Cover every view, flat and 3D, desktop and phone.

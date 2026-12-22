@@ -13,4 +13,4 @@ Your rows: first impression, consistency across views, trust, would I show it to
 4. Rank all views from shippable to embarrassing. For the bottom five: rebuild, merge with another, or remove? A view that earns no place is a finding.
 5. Name the five changes that would make the whole set feel like one expensive product.
 
-Follow `docs/persona-testing.md` (setup, driving a view, what has gone wrong before, report shape) and judge against `docs/finished-bar.md`. A 4 means you found nothing you would hold a release for. Never round up. Cover every view, 2D and 3D, desktop and phone.
+Follow `views/docs/persona-testing.md` (setup, driving a view, what has gone wrong before, report shape) and judge against `views/docs/finished-bar.md`. A 4 means you found nothing you would hold a release for. Never round up. Cover every view, 2D and 3D, desktop and phone.
