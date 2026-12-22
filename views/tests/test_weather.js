@@ -46,6 +46,12 @@ if (!page) { done(); skip(NAME); } else {
   // every topic's name is above the top of its cloud on the screen
   const above = await page.ev(`(() => { const L = ${api}.layout(), box = document.querySelector("canvas").getBoundingClientRect(); return [...document.querySelectorAll('button[title^="Light the notes of "]')].filter(b => b.offsetWidth).map(b => { const t = L.topics.find(q => b.title === "Light the notes of " + q.name), c = L.clouds.find(k => k.c === t.c); if (!c) return null; const top = ${V}.pageAt([c.at[0], c.at[1] + c.tall, c.at[2]]), r = b.getBoundingClientRect(); return [t.name, Math.round(r.bottom), Math.round(top.y)]; }).filter(Boolean); })()`);
   ok(above.length > 0 && above.every(([, bottom, top]) => bottom <= top + 6), `names stand above their clouds (${JSON.stringify(above)})`);
+  // a name that stands away from its topic has a line to it: from the name's edge to the topic's middle, in the name's colour
+  const leads = await page.ev(`(() => { const L = ${api}.layout(), rc = e => e.getBoundingClientRect(), root = rc(document.querySelector(".vgv-labels").parentElement);
+    const lines = [...document.querySelectorAll(".vgv-lead")].filter(e => e.style.display !== "none").map(e => { const m = new DOMMatrix(getComputedStyle(e).transform), w = e.offsetWidth; return { a: [root.left + m.e, root.top + m.f + 1], b: [root.left + m.e + m.a * w, root.top + m.f + 1 + m.b * w], ink: getComputedStyle(e).backgroundColor, w }; });
+    return [...document.querySelectorAll('button[title^="Light the notes of "]')].filter(b => b.offsetWidth).map(b => { const t = L.topics.find(q => b.title === "Light the notes of " + q.name), r = rc(b), to = ${V}.pageAt([t.x, t.y, t.z]), gap = Math.hypot(to.x - Math.max(r.left, Math.min(r.right, to.x)), to.y - Math.max(r.top, Math.min(r.bottom, to.y)));
+      const own = lines.find(l => Math.hypot(l.b[0] - to.x, l.b[1] - to.y) < 4 && l.ink === getComputedStyle(b).backgroundColor); return { name: t.name, gap: Math.round(gap), line: !!own, starts: !own || (own.a[0] > r.left - 3 && own.a[0] < r.right + 3 && own.a[1] > r.top - 3 && own.a[1] < r.bottom + 3) }; }); })()`);
+  ok(leads.some(l => l.gap > 20 && l.line) && leads.every(l => (l.gap > 14 ? l.line : l.gap > 10 || !l.line) && l.starts), `a name away from its topic has a line to it (${JSON.stringify(leads)})`);
 
   const names = await buttons("Light the notes of ");
   await page.ev(`document.querySelector('button[title^="Light the notes of "]').click()`); await page.drawn();
