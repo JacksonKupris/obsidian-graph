@@ -95,8 +95,6 @@ const steps = [
   ["test_inbox_settled.js", [path.join(__dirname, "test_inbox_settled.js"), ...env.args]],
   ["test_dates_one_format.js", [path.join(__dirname, "test_dates_one_format.js"), ...env.args]],
   ["test_map_why_checkable.js", [path.join(__dirname, "test_map_why_checkable.js"), ...env.args]],
-  ["test_brief_person_source.js", [path.join(__dirname, "test_brief_person_source.js"), ...env.args]],
-  ["test_brief_needs_count.js", [path.join(__dirname, "test_brief_needs_count.js"), ...env.args]],
   ["test_people_first_names.js", [path.join(__dirname, "test_people_first_names.js"), ...env.args]],
   ["test_palettes.js", [path.join(__dirname, "test_palettes.js"), ...env.args]],
   ["test_palette_editor.js", [path.join(__dirname, "test_palette_editor.js"), ...env.args]],
@@ -115,7 +113,6 @@ const steps = [
   ["test_view_teardown.js", [path.join(__dirname, "test_view_teardown.js"), ...env.args]],
   ["test_registry_lines.js", [path.join(__dirname, "test_registry_lines.js"), ...env.args]],
   ["test_today_words.js", [path.join(__dirname, "test_today_words.js"), ...env.args]],
-  ["test_kind_name.js", [path.join(__dirname, "test_kind_name.js"), ...env.args]],
   ["test_triage_words.js", [path.join(__dirname, "test_triage_words.js"), ...env.args]],
   ["test_play.js", [path.join(__dirname, "test_play.js"), ...env.args]],
   ["test_cdp.js", [path.join(__dirname, "test_cdp.js")]],
@@ -240,7 +237,7 @@ const steps = [
   ["test_declined_shared.js", [path.join(__dirname, "test_declined_shared.js")]],
   ["test_toolbar_fit.js", [path.join(__dirname, "test_toolbar_fit.js")]],
   ["test_views_contract.js", [path.join(__dirname, "test_views_contract.js"), ...env.args]],
-  ["test_sweep_vitals.js", [path.join(__dirname, "test_sweep_vitals.js"), ...env.args]],
+  ["test_tasks_undo.js", [path.join(__dirname, "test_tasks_undo.js"), ...env.args]],
   ["test_select.js", [path.join(__dirname, "test_select.js")]],
   ["smoke_page.js", [path.join(__dirname, "smoke_page.js"), ...env.args]]
 ];

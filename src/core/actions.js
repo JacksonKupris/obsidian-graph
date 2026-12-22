@@ -256,11 +256,6 @@ const VGActions = (() => {
     return run({ label: () => (status === "x" ? "Done" : "Cancel"), title: () => from || "",
       run: async () => { const n = await c.api.setTasksStatus(rows, status, when); return `${status === "x" ? "Done" : "Cancelled"}: ${plural(n, "task")}${from ? ` from ${from}` : ""}`; } }, null, c);
   }
-  // Tasks into a project's note, with their subtasks: added there and cancelled where they were, as one action with one Undo
-  function runMove(items, to, title, c) {
-    return run({ label: () => "Move", title: () => `to ${title}`,
-      run: async () => { const n = await c.api.moveTasks(items, to); return `Moved ${plural(n, "task")} to ${title}`; } }, null, c);
-  }
   // One report row (VGRules.reportRows) ticked to apply ("x") or skipped ("-") in the report itself; the gardener applies
   // the ticked rows and remembers the skipped ones
   function runRow(row, mark, c) {
@@ -335,5 +330,5 @@ const VGActions = (() => {
     return box;
   }
 
-  return { history, ACTIONS, PROBLEMS, reasonLook, forNote, problems, attention, run, render, archiveFolder, isArchived, nameOf, TODAY, todayWhen, todayLabel, todayOpens, runToday, TODAY_MORE, todayMore, runMore, runBatch, runMove, runRow };
+  return { history, ACTIONS, PROBLEMS, reasonLook, forNote, problems, attention, run, render, archiveFolder, isArchived, nameOf, TODAY, todayWhen, todayLabel, todayOpens, runToday, TODAY_MORE, todayMore, runMore, runBatch, runRow };
 })();

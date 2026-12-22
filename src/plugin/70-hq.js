@@ -19,16 +19,6 @@
     await this.ioProcess(file, t => VGRules.addTaskLine(t, text));
     return file.path;
   }
-  // Notes close in meaning, through Smart Connections' index when that plugin is there (nothing, otherwise): it finds what no
-  // word in common would, a couple of seconds after keyword search has already answered.
-  async searchMeaning(query, n = 5) {
-    const env = window.smart_env, sources = env && env.smart_sources; if (!sources || !sources.lookup) return [];
-    const out = await sources.lookup({ hypotheticals: [query], filter: { limit: n * 3 } }), seen = new Set(), hits = [];
-    for (const r of out || []) { const key = String((r.item && r.item.key) || r.key || ""), path = key.split("#")[0]; if (!path.endsWith(".md") || seen.has(path) || !this.fileAt(path)) continue;
-      if (path.startsWith(VGRules.folders.reports + "/") || (VGRules.RULES.recall.rollup_pattern && new RegExp(VGRules.RULES.recall.rollup_pattern).test(path))) continue;
-      seen.add(path); hits.push({ path, heading: (key.split("#").pop() || "").replace(/^\{\d+\}$/, ""), score: r.score || 0 }); if (hits.length >= n) break; }
-    return hits;
-  }
   // Today's focus, in the shared file so every device sees it; yesterday's falls away by itself
   async hqFocus(keys) {
     await this.updateShared(sh => { sh.review = sh.review || {}; sh.review.focus = { day: today(), keys }; return sh; });
@@ -38,17 +28,6 @@
   async planLine(text) {
     const day = today(), file = this.app.vault.getMarkdownFiles().find(f => VGRules.hqKind(f.path, null, day) === "standup" && f.path.includes(day)); if (!file) return false;
     let wrote = false; await this.ioProcess(file, t => { const out = VGRules.addWorkLine(t, text, VGRules.HQ.plan_heading); wrote = out != null && out !== t; return out == null ? t : out; }); return wrote;
-  }
-  // More / Less like this on an item's kind: how is more, less, undo-more, undo-less, hide or show. Through the shared file, so every device learns it.
-  async hqReact(kind, how) {
-    await this.updateShared(sh => {
-      const r = sh.review = sh.review || {};
-      if (how === "hide" || how === "show") { r.hiddenKinds = (r.hiddenKinds || []).filter(k => k !== kind); if (how === "hide") r.hiddenKinds.push(kind); return sh; }
-      const all = r.reactions = { ...(r.reactions || {}) }, one = all[kind] = { more: 0, less: 0, ...(all[kind] || {}) }, field = how.replace("undo-", "");
-      one[field] = Math.max(0, one[field] + (how.startsWith("undo-") ? -1 : 1));
-      return sh;
-    });
-    STATE_VIEWS().concat(SUGGEST_TYPE).flatMap(t => this.app.workspace.getLeavesOfType(t)).forEach(l => (l.view.renderSoon || l.view.render || (() => {})).call(l.view));
   }
   async hqMark(key, mark) {
     const day = today(), keep = (VGRules.HQ.carry_days || 30) * VGShared.DAY_MS;

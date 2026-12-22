@@ -33,8 +33,6 @@
     return a ? [a === ask ? "Copy request" : a[0], a[2]] : undefined;
   }
   // ---- Epics: each theme with its open projects and journal todos. A todo ticked in its journal drops off at once,
-  // because the epic note's list is matched against what the journals say now.
-  const EPIC_ROWS = 8;
   const openTodos = () => {
     const at = new Map();
     ((DATA.hq || {}).journals || []).forEach(j => (j.tasks || []).forEach(t => {
@@ -64,7 +62,6 @@
       return { path: p.path, name: p.title, live, open, finished, ticked, left, goals: goals.filter(g => g.steps), reached: goals.filter(g => !g.steps) };
     }).sort((a, b) => b.open.length + b.live.length - (a.open.length + a.live.length) || a.name.localeCompare(b.name));
   }
-  const epicWords = e => [e.live.length && plural(e.live.length, "open project"), e.open.length && plural(e.open.length, "open todo")].filter(Boolean).join(" · ");
   const openNoteButton = (label, path, key) => (api.openNote ? button(label, () => api.openNote(path), { link: true, key }) : null);
   let epicOpen = "";
   // one goal's card: its name, the very next step, and how few are left
@@ -90,14 +87,6 @@
       return line;
     })], "vg-hq-stage"));
     main.append(box);
-  }
-  // one card for an epic wherever it shows: its name, what is open, and how far along it is
-  function epicTile(e, pick, key) {
-    const t = button("", pick, { link: true, key });
-    t.classList.add("vg-hq-tile");
-    t.innerHTML = `<b>${esc(e.name)}</b><small>${esc(epicWords(e) || plural(e.finished.length, "finished project"))}</small>`;
-    if (e.ticked + e.left) t.append(progress(e.ticked, e.ticked + e.left));
-    return t;
   }
   let goalOpen = "";
   const showEpic = (path, goal = "") => { epicOpen = path; goalOpen = goal; workOnly = ""; setScreen("work"); };

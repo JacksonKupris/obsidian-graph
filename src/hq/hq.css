@@ -57,7 +57,6 @@
 .vg-hq-tile > small { color: var(--hq-dim); }
 .vg-hq-tile > .vg-hq-progress { margin-top: auto; }
 .vg-hq-epiccard > .vg-hq-tile { width: 100%; margin-top: var(--ds-space-2); }
-.vg-hq-epicgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--ds-space-3); }
 .vg-hq-epiccols { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--ds-space-6); align-items: start; }
 .vg-hq-board { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: var(--ds-space-3); align-items: start; }
 .vg-hq .vg-hq-board .vg-hq-lane { border-top: 3px solid var(--lane, var(--hq-line)); padding-top: var(--ds-space-2); }
