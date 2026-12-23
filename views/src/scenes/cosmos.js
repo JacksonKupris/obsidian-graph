@@ -614,7 +614,7 @@ export const cosmos = {
         const at = [0, 0, 0], where = () => bodyAt(L, b.id);
         if (labels.length < LABELS) labels.push({ at, where, text: clip(title(b), 22), dy: -36, run: () => pick(b.id), title: `Only ${title(b)}` });
       }
-      // one mesh for all the held notes, moved every step; a note edited lately is the brighter
+      // one mesh for all the held notes, moved every step; a note edited or named lately is the brighter
       sizes = L.notes.map(n => (SIZE.note + 2 * act(byId.get(n.id))) * SCALE);
       noteMesh = copies(new SphereGeometry(1, 12, 8), new MeshBasicMaterial({ color: "#ffffff" }), L.notes, (n, i, mat) => {
         shape(n, sizes[i], mat);
@@ -981,14 +981,14 @@ export const cosmos = {
       const has = type => L.bodies.some(b => b.type === type);
       frame.explain({
         plain: `Picture a night sky. A star is one of your maps, and the notes it leads to circle it. ${allStale() ? "Stale notes" : "Notes its filter finds"} fall into a black hole.`,
-        about: "A note circles the body nearest to it by links. A long, swooping orbit is a note edited lately or one long untouched; a round one is in between. An orbit running the other way is a note that links to the star's map with no link back.",
+        about: "A note circles the body nearest to it by links. A long, swooping orbit is a note named in a recent daily note or one long untouched; a round one is in between. An orbit running the other way is a note that links to the star's map with no link back.",
         legend: [
           has("star") && { color: theme.palette[0], text: "star = a map, colour = topic" },
           has("planet") && { color: theme.palette[1], text: "planet = what a search finds" },
           has("binary") && { color: theme.palette[2], text: "two stars = two notes compared" },
           has("blackhole") && { color: FIRE, text: `black hole = ${allStale() ? "stale notes" : "notes its filter finds"}` },
           has("repulsor") && { color: theme.warn, text: "ring = pushes notes away" },
-          { color: theme.fg, text: "dot = a note, brighter if edited lately" },
+          { color: theme.fg, text: "dot = a note, brighter if edited or named lately" },
           L.cloud && { color: GAS[0], text: "cloud = notes with no links" },
           L.belt.length && { color: ROCK, text: "rock = a note linked to but not written, bigger the more notes link to it" },
           L.comets.length && { color: TAIL[0].color, text: "tail = a note recent daily notes name, longer the more often" },

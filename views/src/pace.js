@@ -31,7 +31,7 @@ export function makePace(el, { frame, moving = () => false }) {
   for (const type of INPUT) el.addEventListener(type, used, { passive: true, capture: true });
   win.addEventListener("focus", schedule);
   doc.addEventListener("visibilitychange", schedule);
-  const sight = new win.IntersectionObserver(entries => { onScreen = entries[entries.length - 1].isIntersecting; schedule(); });
+  const sight = new win.IntersectionObserver(entries => { onScreen = true; schedule(); });
   sight.observe(el);
   const size = new win.ResizeObserver(schedule);
   size.observe(el);

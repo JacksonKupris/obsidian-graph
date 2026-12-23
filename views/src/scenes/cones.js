@@ -353,7 +353,7 @@ export const cones = {
     frame.explain({
       plain: "Time runs upward: each note sits at the day it was written, with more room where more was written. Pick one and it moves to the middle. Below it, inside the blue cone, are the notes it could have rested on; above, in the amber cone, those it could have touched.",
       about: "A link counts only between notes of different days, followed in one direction through time. A note with a small past was written with little to build on; link it to the earlier notes it used.",
-      legend: [{ color: PAST, text: "what it rested on" }, { color: FUTURE, text: "what it could have touched" }, { color: theme.muted, text: "a dot: a note, bigger with more links" }],
+      legend: [{ color: PAST, text: "what it rested on" }, { color: FUTURE, text: "what it could have touched" }, { color: theme.muted, text: "a dot: a note, bigger the more the vault leans on it" }],
       insights: reachMost ? [{ text: `${clip(name(reachMost), 40)} reaches the most: ${plural(conesOf(reachMost).future.size, "note")} in its future.`, label: "Show it", run: () => open(reachMost) }] : [],
     });
     drop(shell); drawScale(); drawCones(); drawNow(); placeDates(); paint();
