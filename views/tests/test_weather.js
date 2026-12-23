@@ -3,7 +3,7 @@
 // still picture has everything in it, and a topic, a front and a note each answer a press.
 //   node tests/test_weather.js [--shots dir]
 import { checks, openDev, skip } from "./kit.js";
-import { weatherLayout, marksOf, state, times, RADIUS, RELIEF, BUSY } from "../src/scenes/weather.js";
+import { weatherLayout, marksOf, FRONTS, state, times, RADIUS, RELIEF, BUSY } from "../src/scenes/weather.js";
 import { puffs, bolt } from "../src/models/clouds.js";
 
 const NAME = "weather", { ok, same, done } = checks(NAME);
@@ -56,6 +56,11 @@ if (!page) { done(); skip(NAME); } else {
     return [...document.querySelectorAll('button[title^="Light the notes of "]')].filter(b => b.offsetWidth).map(b => { const t = L.topics.find(q => b.title === "Light the notes of " + q.name), r = rc(b), to = ${V}.pageAt([t.x, t.y, t.z]), gap = Math.hypot(to.x - Math.max(r.left, Math.min(r.right, to.x)), to.y - Math.max(r.top, Math.min(r.bottom, to.y)));
       const own = lines.find(l => Math.hypot(l.b[0] - to.x, l.b[1] - to.y) < 4 && l.ink === getComputedStyle(b).backgroundColor); return { name: t.name, gap: Math.round(gap), line: !!own, starts: !own || (own.a[0] > r.left - 3 && own.a[0] < r.right + 3 && own.a[1] > r.top - 3 && own.a[1] < r.bottom + 3) }; }); })()`);
   ok(leads.some(l => l.gap > 20 && l.line) && leads.every(l => (l.gap > 14 ? l.line : l.gap > 10 || !l.line) && l.starts), `a name away from its topic has a line to it (${JSON.stringify(leads)})`);
+
+  // the key names a front for each colour drawn, and no other
+  const key = await page.ev(`(() => { const hex = c => "#" + c.replace(/[^0-9,]/g, "").split(",").slice(0, 3).map(v => (+v).toString(16).padStart(2, "0")).join("");
+    return { key: [...document.querySelectorAll(".vgv-legend > span")].filter(e => / front = /.test(e.textContent)).map(e => hex(getComputedStyle(e.querySelector("i")).backgroundColor)).sort(), drawn: [...new Set(${api}.layout().fronts.map(f => f.kind))] }; })()`);
+  ok(key.drawn.length > 0, "the sample has fronts"); same("the key has the colour of each front drawn", key.key, key.drawn.map(d => FRONTS[d].colour).sort());
 
   const names = await buttons("Light the notes of ");
   await page.ev(`document.querySelector('button[title^="Light the notes of "]').click()`); await page.drawn();
