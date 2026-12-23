@@ -241,6 +241,12 @@
 }
 /* ---------- narrow panes: sidebar becomes a drawer, inspector a bottom sheet ---------- */
 @container vg (max-width: 760px) {
+  /* Here the panels lie over the picture instead of beside it, so nothing may show through them. Glass makes them see-through and
+     leans on a blur a phone doesn't draw (Jackson's phone, 2026-12-23). */
+  .vg-app { --vg-panel: var(--ds-surface); --vg-raised: var(--ds-bg); }
+  .vg-root.vg-root .vg-toolbar > .vg-ibtn, .vg-seg, .vg-root.vg-root .vg-searchbtn, .vg-root .vg-toolbar .vg-sel, .vg-root .vg-toolbar .vg-nextbtn { background-color: var(--ds-surface); }
+  /* a note's panel covers the view's own buttons: they step aside (and keep their room, so the picture stays put) */
+  .has-inspector .vg-lib :is(.vgv-controls, .vgv-key, .vgv-legend, .vgv-line) { visibility: hidden; }
   .vg-app, .vg-side-hidden .vg-app { grid-template-columns: minmax(0, 1fr); --vg-under-bar: 56px; }
   .vg-side { position: absolute; z-index: 8; left: 0; top: 0; bottom: 0; width: min(var(--vg-side-w), 88%); visibility: visible;
     transform: translateX(-102%); transition: transform var(--ds-base) var(--ds-ease); box-shadow: var(--vg-shadow); }
@@ -422,7 +428,8 @@
 
 /* ---------- touch + phones ---------- */
 .is-mobile .vg-toolbar { top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); }
-.vg-root.is-mobile .vg-toolbar > .vg-ibtn, .vg-root.is-mobile .vg-searchbtn { height: 40px; min-width: 40px; }
+/* one height for everything in the bar */
+.vg-root.is-mobile .vg-toolbar > :is(.vg-ibtn, .vg-nextbtn, .vg-seg), .vg-root.is-mobile .vg-searchbtn, .vg-root.is-mobile .vg-toolbar .vg-sel { height: 44px; min-width: 40px; box-sizing: border-box; }
 .vg-root.is-mobile .vg-seg .vg-ibtn, .vg-root.is-mobile .vg-segbtn { height: 36px; min-width: 36px; }
 .vg-root.is-mobile .vg-item { padding: var(--ds-space-4) var(--ds-space-4); }
 .vg-root.is-mobile .vg-btn { padding: var(--ds-space-4) var(--ds-space-5); }
@@ -462,8 +469,8 @@
 .vg-root.is-mobile .vg-app { --vg-under-bar: 58px; }
 
 @container vg (max-width: 760px) {
-  .vg-sheet-handle { display: block; width: calc(100% + 28px); height: 24px; margin: calc(-1 * var(--ds-space-5)) calc(-1 * var(--ds-space-5)) 0; cursor: ns-resize; touch-action: none; position: relative; }
-  .vg-sheet-handle::after { content: ""; position: absolute; left: 50%; top: 10px; width: 38px; height: 4px; margin-left: calc(-1 * var(--ds-space-6)); border-radius: var(--ds-r-2xs); background: var(--vg-line); }
+  .vg-sheet-handle { display: block; height: 24px; margin: calc(-1 * var(--ds-space-5)) calc(-1 * var(--ds-space-5)) 0; cursor: ns-resize; touch-action: none; position: relative; }
+  .vg-sheet-handle::after { content: ""; position: absolute; left: 50%; top: 10px; width: 38px; height: 4px; transform: translateX(-50%); border-radius: var(--ds-r-2xs); background: var(--vg-line); }
   .vg-inspector { padding-bottom: max(var(--ds-space-7), env(safe-area-inset-bottom)); transition: height var(--ds-base) var(--ds-ease); }
   .vg-side { padding-bottom: env(safe-area-inset-bottom); }
   .vg-root .vg-segbtn { padding: 0 var(--ds-space-4); }
@@ -473,10 +480,6 @@
   .is-neural .vg-hud-tele.is-idle, .is-neural .vg-status { display: none; }
   .vg-focusbar, .vg-pathbar { left: 10px; right: 10px; transform: none; max-width: none; }
   .vg-fb-depth .vg-range { width: 56px; }
-}
-/* a phone's width: the Next pill keeps its dot and count and drops its word, so seven buttons fit one row without lying over each other */
-@container vg (max-width: 400px) {
-  .vg-nextbtn small { display: none; }
 }
 @container vg (max-width: 460px) {
   .vg-zoomin, .vg-zoomout { display: none !important; }
@@ -933,8 +936,11 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
    box names 2D and 3D itself, and the Tools menu holds Undo and Redo) */
 @container vgtb (max-width: 959px) { .vg-root .vg-searchbtn { min-width: 0; } .vg-searchbtn span, .vg-searchbtn kbd { display: none; } }
 @container vgtb (max-width: 819px) { .vg-toolbar > .vg-dimseg, .vg-toolbar > .vg-toolhist { display: none; } }
-.vg-sel:hover { background: var(--background-modifier-hover); }
-.vg-root.is-mobile .vg-sel { height: 44px; font-size: var(--ds-fs-lg); }
+.vg-sel:hover { background-color: var(--background-modifier-hover); }
+/* the arrow that says the view's name is a menu: drawn here, because a theme's own select rules take the browser's away */
+.vg-root.vg-root .vg-toolbar :is(.vg-viewsel, .vg-displaysel) { appearance: none; -webkit-appearance: none; padding-left: var(--ds-space-3); padding-right: 22px; background-repeat: no-repeat; background-size: 5px 5px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 13px) 55%, calc(100% - 8px) 55%; }
+.vg-root.is-mobile .vg-sel { font-size: var(--ds-fs-lg); }
 .vg-picker .vg-picker-q { display: none; }
 .vg-root.is-mobile .vg-sels { gap: var(--ds-space-2); }
 .vg-root.is-mobile .vg-sel { padding: 0 var(--ds-space-1); font-size: var(--ds-fs-md); }

@@ -286,6 +286,11 @@
     const touched = Object.keys(groups).map(Number).filter(c => c !== n.cluster && c >= 0);
     const gaps = links.filter(l => VGRules.isSuggestion(l) && (l.s.id === id || l.t.id === id));
     const stat = (value, label, hint) => ({ value, label, hint });
+    // a number that is nothing (0, or no rank) says nothing about the note, so it has no card
+    const numbers = [stat(nb[id].size, "links", "Notes linked to this one, listed below by topic."), stat(rankText(id), "most connecting", "Its rank by how many routes between other notes run through it."),
+      stat(n.mentions, wordFor(n.mentions, "daily mention"), "Daily notes that link or name it."), stat(n.recent, `of those, in ${DATA.recent_days} days`, `Daily notes that link or name it in the last ${DATA.recent_days} days.`),
+      stat(n.tasks, "open tasks", "Tasks not yet finished in this note."), stat(n.age ? n.age + "d" : 0, n.edited ? `unchanged · since ${esc(VGShared.shortDate(n.edited))}` : "since edit", "Days since the note's text last changed.")]
+      .filter(s => s.value && s.value !== "—");
     const ser = seriesOf[id], people = peopleOf[id] || [];
     // redrawing the same note (an action published new state): keep the scroll, open groups and open task list
     const same = box.dataset.id === id, keepY = same ? box.scrollTop : 0, keepOpen = same ? [...box.querySelectorAll("details")].map(d => d.open) : null;
@@ -297,12 +302,10 @@
       </div>
       <h2 class="vg-ins-title">${esc(n.name)}</h2>
       <div class="vg-muted vg-ins-path">${esc(n.folder || "/")}</div>
-      <div class="vg-ins-actions vg-wrap vg-noteacts"></div>
-      ${VGParts.cards([stat(nb[id].size, "links", "Notes linked to this one, listed below by topic."), stat(rankText(id), "most connecting", "Its rank by how many routes between other notes run through it."),
-        stat(n.mentions, wordFor(n.mentions, "daily mention"), "Daily notes that link or name it."), stat(n.recent, `of those, in ${DATA.recent_days} days`, `Daily notes that link or name it in the last ${DATA.recent_days} days.`),
-        stat(n.tasks, "open tasks", "Tasks not yet finished in this note."), stat(n.age + "d", n.edited ? `unchanged · since ${esc(VGShared.shortDate(n.edited))}` : "since edit", "Days since the note's text last changed.")], { small: true })}
-      ${mapLine(id)}
       <div class="vg-ins-sec vg-needs" hidden><div class="vg-ins-h">Needs attention <span class="vg-count"></span></div><div class="vg-needs-rows"></div></div>
+      <div class="vg-ins-actions vg-wrap vg-noteacts"></div>
+      ${numbers.length ? VGParts.cards(numbers, { small: true }) : ""}
+      ${mapLine(id)}
       ${n.tasks && opts.readTasks ? `<div class="vg-ins-sec"><div class="vg-ins-h">Open tasks <span class="vg-count">${n.tasks}</span><button class="vg-btn vg-btn-sm vg-taskload">Show</button></div><div class="vg-tasksbox"></div></div>` : ""}
       ${ser ? renderSeriesSection(id, ser) : ""}
       ${touched.length ? `<div class="vg-ins-sec"><div class="vg-ins-h">Bridges into</div>${touched.map(c => `<button class="vg-chip is-btn" data-c="${c}" style="--c:${colorOf(c)}">${esc(clusterName(c))}</button>`).join(" ")}</div>` : ""}
