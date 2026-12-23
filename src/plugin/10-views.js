@@ -157,8 +157,8 @@ class VaultHQView extends ItemView {
   async onOpen() { await this.render(); }
   onload() { watchMobileNavbar(this); }
   async onClose() { this.renderToken = (this.renderToken || 0) + 1; if (this.handle) { this.handle.destroy(); this.handle = null; } }
-  refreshLive() { return this.render(); }
-  renderSoon() { clearTimeout(this.t); this.t = setTimeout(() => this.render(), 150); }
+  refreshLive() { return drawWhenSeen(this); }
+  renderSoon() { clearTimeout(this.t); this.t = setTimeout(() => drawWhenSeen(this), 150); }
   async render() {
     const token = this.renderToken = (this.renderToken || 0) + 1;   // only the newest overlapping render draws
     // HQ draws as soon as the notes are read. The shared marks (reviewed, hidden) come from every device's ledger, which
@@ -207,7 +207,7 @@ class VaultGraphSuggestView extends ItemView {
     this.file = this.app.workspace.getActiveFile();
     this.render();
   }
-  renderSoon() { clearTimeout(this.t); this.t = setTimeout(() => this.render(), 150); }
+  renderSoon() { clearTimeout(this.t); this.t = setTimeout(() => drawWhenSeen(this), 150); }
   confirm(title, text, ok) { return confirmModal(this.app, title, text, ok); }
   async act(label, fn, logText) {
     try { await fn(); if (logText) await this.plugin.recordAction(logText); this.render(); }   // the action published the new state

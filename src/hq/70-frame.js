@@ -93,7 +93,7 @@
   // a tab goes to its front page, not to whatever was last opened inside it
   const home = id => { epicOpen = goalOpen = areaOnly = workOnly = dayOnly = ""; routine = false; sel = null; setScreen(id); render(); };
   function render() {
-    compute(); drawHistory();
+    newDraw(); compute(); drawHistory();
     const before = handlerN, had = document.activeElement, inside = !!had && el.contains(had) && had !== search && !had.closest(".vg-hq-dialog");
     const key = inside && had.dataset ? had.dataset.key : "", index = inside ? rowsOf(main).indexOf(had.closest(".vg-hq-item")) : -1, scroll = main.scrollTop;
     notePlace(scroll); drawBack();
@@ -264,7 +264,7 @@
     if (/^[123]$/.test(k) && !sel) { e.preventDefault(); return setScreen(SCREENS[+k - 1][0]); }
     const a = sel && actionsFor(sel).find(x => x[1] === k); if (a) { e.preventDefault(); a[2](); }
   });
-  const watch = typeof ResizeObserver === "function" ? new ResizeObserver(() => { if (el.classList.contains("is-narrow") !== narrow() || el.classList.contains("is-snug") !== snug()) render(); }) : null;
+  const watch = typeof ResizeObserver === "function" ? new ResizeObserver(() => { if (el.clientWidth && (el.classList.contains("is-narrow") !== narrow() || el.classList.contains("is-snug") !== snug())) render(); }) : null;
   if (watch) watch.observe(el);
   render();
   // the keys work as soon as HQ is open, unless something else already has the keyboard

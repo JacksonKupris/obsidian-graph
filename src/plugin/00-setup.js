@@ -67,6 +67,19 @@ const ANALYSE_EVERY_MS = 3 * 3600 * 1000;
 // unless notes were added or removed since the last run: then this soon
 const ANALYSE_NEW_NOTES_MS = 10 * 60 * 1000;
 
+// A pane out of sight (another tab in front of it, a closed sidebar) is not redrawn at each change: it owes one redraw,
+// made when it is back. A redraw nobody sees still holds up the pane in front.
+function drawWhenSeen(view) {
+  const el = view.contentEl;
+  if (typeof el.isShown !== "function" || el.isShown()) return view.render();
+  if (view.owed) return undefined;
+  const watch = view.owed = new el.ownerDocument.defaultView.IntersectionObserver(seen => {
+    if (seen[seen.length - 1].isIntersecting) { watch.disconnect(); view.owed = null; view.render(); }
+  });
+  watch.observe(el); view.register(() => watch.disconnect());
+  return undefined;
+}
+
 // Obsidian mobile's floating navigation bar sits over the bottom of the view: tell the renderer how much
 // to lift its bottom controls (dock, toasts, sheets) so nothing hides behind it.
 function watchMobileNavbar(view) {
