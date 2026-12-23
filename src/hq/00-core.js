@@ -33,7 +33,11 @@ function mountVaultHQ(root, data, opts) {
   // ---- the data
   const SOMEDAY = "until:2999-01-01";
   let LIST = [], stale = true;
-  const relist = () => { stale = true; };
+  // worked out once a draw, however many cards ask for it: render() starts each draw with a clean slate
+  let drawn = new Map();
+  const perDraw = make => () => { if (!drawn.has(make)) drawn.set(make, make()); return drawn.get(make); };
+  const newDraw = () => { drawn = new Map(); };
+  const relist = () => { stale = true; newDraw(); };
   function compute() {
     if (!stale) return; stale = false;
     LIST = VGRules.todayList(DATA, { review: STATE.review, hidden: STATE.hidden, today: day(), now: now(), groups: ["today", "needs"] }).filter(it => !isGone(it.key));
@@ -41,9 +45,9 @@ function mountVaultHQ(root, data, opts) {
   const marks = () => ((STATE.review || {}).hq || {});
   const chosen = () => VGRules.hqFocusItems(LIST, STATE.review, day());
   // documents that collect stories or scopes are not projects of their own (rules: hq.project_documents)
-  const projects = () => VGRules.hqProjects(DATA).filter(p => !p.document && !isGone(p.path));
+  const projects = perDraw(() => VGRules.hqProjects(DATA).filter(p => !p.document && !isGone(p.path)));
   const systemOfPath = path => { const parts = String(path || "").split("/"); return parts[0] === (VGRules.folders.systems || "Systems") && parts.length > 2 ? parts[1] : ""; };
-  const systemNames = () => [...new Set(projects().map(p => systemOfPath(p.path)).filter(Boolean))];
+  const systemNames = perDraw(() => [...new Set(projects().map(p => systemOfPath(p.path)).filter(Boolean))]);
   // a task line has no folder of its own: it belongs to a system it names
   const systemOfText = text => systemNames().find(s => String(text).toLowerCase().includes(s.split(/[ &]/)[0].toLowerCase())) || "";
   const areaOf = it => (it.area !== undefined ? it.area : (it.area = systemOfPath(it.path) || systemOfText(it.title)));
