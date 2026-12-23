@@ -35,6 +35,7 @@ const views = VaultGraphViews.mountViews(el, { view, data, inputs, onOpen, onAct
 views.update({ selected, scan });   // the host's selection or a new scan, without mounting again
 views.resize();                     // after the host's pane changes size
 views.stat();                       // the view's one line of numbers, as text
+VaultGraphViews.VIEWS;              // each view's id, name, `goal` (what a person can do with it, in one sentence) and `hint`; FLAT_VIEWS lists the flat ones
 views.today();                      // { text, label, run } for the host's Today strip, or null
 views.keyAt(x, y);                  // what is under a point of the page: { kind, id, tip } or null
 views.snapshot();                   // the picture as a PNG data URL
@@ -169,4 +170,5 @@ Build, dev page, tests and the benchmark all work offline after `npm install`. `
 ## Rules for changes
 - One branch a change, from an up-to-date `main`, pushed at once. Into `main` through a pull request; its tests run on GitHub.
 - A scene draws on the shared stage and uses the shared parts. When the same lines appear twice, they become one part.
+- Every scene has a `goal`: one sentence on what a person can do there, in everyday words. The view shows it and the host's menu reads it, so it is written once.
 - A change comes with a test that fails without it, and a line in `tests/can_fail.js` for what matters most. Look at the dev page after a change, at desktop and phone size; the plugin and a real phone once the plugin loads the view.

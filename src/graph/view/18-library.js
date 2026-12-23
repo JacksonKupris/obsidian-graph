@@ -39,6 +39,13 @@
     replay = null; st.timeAt = null;
     try { return f(); } finally { replay = was.replay; st.timeAt = was.at; }
   }
+  // what is wrong with a marked note and what fixes it: the same problems and actions as the note's own panel (VGActions.problems)
+  const libProblem = id => {
+    const n = byId[id]; if (!n) return null;
+    const c = actionCtx(), list = VGActions.attention(n, c);
+    return { why: list.map(p => p.text).join(". "),
+      fixes: list.filter(p => p.fix && p.fix.key !== "open").map(p => ({ label: p.fix.label(n, c), title: p.fix.title(n, c), run: e => VGActions.run(p.fix, n, c, e) })) };
+  };
   const libTheme = () => ({ bg: css("--vg-bg") || undefined, fg: css("--vg-fg") || undefined, muted: css("--vg-muted") || undefined, accent: css("--vg-accent") || undefined, palette: PALETTE });
   // a note the library names: the shared detail when it is in the graph, the note itself otherwise (a journal day)
   const libOpen = id => { if (byId[id]) select(id); else if (opts.openNote) opts.openNote(id, false); };
@@ -85,7 +92,7 @@
     }
     // the same rings as the plugin's own views (drawAttention), drawn by the library over its notes; attentionOf() is a new Map whenever the notes change
     const want = st.layers.attention ? attentionOf() : null;
-    if (want !== LIBV.marked) { LIBV.marked = want; LIBV.handle.mark(want, "needs attention"); }
+    if (want !== LIBV.marked) { LIBV.marked = want; LIBV.handle.mark(want, "needs attention", libProblem); }
     // a picture that is another one each week (Weather) is worked out again when the time-lapse reaches the next
     if (live && live() !== LIBV.live) { LIBV.live = live(); LIBV.handle.update(inputs()); }
     // a time-lapse leaves out what wasn't there yet; the point in time is the count of notes shown so far

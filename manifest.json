@@ -1,7 +1,7 @@
 {
   "id": "jk-vault-graph",
   "name": "Vault Graph",
-  "version": "0.6.431",
+  "version": "0.6.432",
   "minAppVersion": "1.4.0",
   "description": "Vault HQ, your vault's home screen (tasks, projects and what got done), and a graph of how your notes link, with views and suggestions.",
   "author": "Jackson",

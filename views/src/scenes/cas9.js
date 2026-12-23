@@ -33,7 +33,7 @@ export function cas9Body(A, geometry, material) {
 }
 
 export const cas9 = {
-  id: "cas9", name: "Cas9", hint: "Notes as DNA, the Find and replace matches as cut sites",
+  id: "cas9", name: "Cas9", goal: "See every place your words appear before you replace them.", hint: "Notes as DNA, the Find and replace matches as cut sites",
   // opens on the side where the guide RNA and both DNA arms show (checked by eye on the dev page)
   home: { yaw: 0, pitch: 0.2, dist: 44, min: 14, max: 240, minPitch: -1.4 }, stage: { light: "camera", fog: [70, 260], ambient: 0.5, whole: true },
   actions: ["guide-scan"],
@@ -92,7 +92,7 @@ export const cas9 = {
       drew = { atoms: A.n, pairs: L.nearIds.length + L.farIds.length, rungs: ladders[0].rungs + ladders[1].rungs };
     }
     const stat = () => {
-      if (!scan) return `${plural(L.all.length, "note")} · no guide`;
+      if (!scan) return `${plural(L.all.length, "note")} · no words yet`;
       const head = `“${scan.guide}”${scan.where ? " " + scan.where : ""}`, near = [...L.hits.values()].filter(h => h === "near").length;
       return L.sites.length ? `${head}: exact in ${plural(L.sites.length, "note")} of ${L.all.length}${near ? ` · look-alikes in ${near}` : ""}` : `${head}: no match in ${plural(L.all.length, "note")}`;
     };
@@ -105,8 +105,8 @@ export const cas9 = {
     const ink = c => "#" + c.map(v => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
     const legend = () => {
       const found = new Set(L.hits.values());
-      return [{ color: ink(C9.PROTEIN), text: "Cas9 protein" }, { color: ink(C9.RNA), text: "RNA = the guide, the words to find" }, { color: ink(C9.OTHER), text: "DNA = your notes, a base pair each" },
-        ...(found.has("hit") ? [{ color: ink(C9.HIT), text: "gold = the guide matches" }] : []), ...(found.has("near") ? [{ color: ink(C9.NEAR), text: "violet = a look-alike" }] : [])];
+      return [{ color: ink(C9.PROTEIN), text: "protein = moves from match to match" }, { color: ink(C9.RNA), text: "strand inside it = the words to find" }, { color: ink(C9.OTHER), text: "long strand = your notes, one step each" },
+        ...(found.has("hit") ? [{ color: ink(C9.HIT), text: "gold = has your words" }] : []), ...(found.has("near") ? [{ color: ink(C9.NEAR), text: "violet = nearly your words" }] : [])];
     };
     function words() {
       const near = scan ? [...L.hits].filter(([, h]) => h === "near").map(([id]) => id) : [];
@@ -128,14 +128,14 @@ export const cas9 = {
       if (focus) labels.unshift({ text: clip(name(focus), 34), at: world(L.pos.get(focus)), strong: true, dy: 58, run: () => onOpen(focus), title: `Open ${name(focus)}` });
       frame.labels(labels);
       frame.chip(highlight ? `Exact matches of “${clip(scan.guide, 24)}”` : null, () => { highlight = null; repaint(); invalidate(); });
-      if (!scan) frame.controls({ lines: [`${plural(L.all.length, "note")}, a base pair each. No guide yet.`], buttons: [scanButton, look()] });
+      if (!scan) frame.controls({ lines: [`${plural(L.all.length, "note")} to look through. Search for words in Find and replace to see where they are.`], buttons: [scanButton, look()] });
       else if (!L.sites.length) frame.controls({ lines: [`No “${clip(scan.guide, 24)}” in these ${plural(L.all.length, "note")}.`], buttons: [scanButton, look()] });
       else {
         const one = L.sites.length === 1;
-        frame.controls({ lines: [`Site ${siteIndex() + 1} of ${L.sites.length}`], buttons: [
-          { label: "‹", title: "Previous site", off: one, run: () => step(-1) },
+        frame.controls({ lines: [`Match ${siteIndex() + 1} of ${L.sites.length}`], buttons: [
+          { label: "‹", title: "Previous match", off: one, run: () => step(-1) },
           { label: name(L.site), title: `Open ${name(L.site)}`, wide: true, run: () => onOpen(L.site) },
-          { label: "›", title: "Next site", off: one, run: () => step(1) },
+          { label: "›", title: "Next match", off: one, run: () => step(1) },
           look(),
         ] });
       }
@@ -175,7 +175,7 @@ export const cas9 = {
       today() {
         if (!L.site) return null;
         const n = L.sites.length;
-        return { text: `Cas9 is on ${name(L.site)}: site ${siteIndex() + 1} of ${n} for “${scan.guide}”`, label: n > 1 ? "Next site" : "Open it", run: () => (n > 1 ? step(1) : onOpen(L.site)) };
+        return { text: `Cas9 is on ${name(L.site)}: match ${siteIndex() + 1} of ${n} for “${scan.guide}”`, label: n > 1 ? "Next match" : "Open it", run: () => (n > 1 ? step(1) : onOpen(L.site)) };
       },
       api: { layout: () => L, drew: () => drew, smooth: () => smooth, sliding: () => (slide ? slide.from : 0), surface: on => { skinned(on); words(); invalidate(); }, at: id => (L.pos.has(id) ? world(L.pos.get(id)) : null), step, go, highlighted: () => (highlight ? [...highlight] : null) },
     };

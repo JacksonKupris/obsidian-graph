@@ -87,7 +87,7 @@ export function contacts(rows) {
 }
 
 export const genome = {
-  id: "genome", name: "Genome fold", hint: "The journals as one folded strand",
+  id: "genome", name: "Genome fold", goal: "Find days far apart that dealt with the same notes.", hint: "The journals as one folded strand",
   time: true, home: { yaw: 0.3, pitch: 0.3, dist: 60, min: 12, max: 160 }, night: true, stage: { fog: [48, 112], ambient: 0.55, whole: true, glow: { strength: 0.5, radius: 0.4, threshold: 0.85 } },
   actions: ["graph"],
   build({ stage, frame, orbit, lift, data, inputs, onOpen, onAction, theme, invalidate }) {
@@ -307,7 +307,7 @@ export const genome = {
     frame.explain({
       plain: "Each journal day is a bead on one strand, in order. A knot of one colour is a stretch of days, oldest first; inside it, days that name the same notes sit close. A gold loop joins two days far apart in time that name the same notes. Laid flat it is a grid of day against day: the brighter a square, the more notes those two days share.",
       about: `A loop is a subject you came back to: open it to see which notes.${fold.grade === "poor" ? " These days don't fit neatly into three dimensions, so read the distances inside a knot as rough and the grid as exact." : ""}`,
-      legend: [{ color: domainColour(0), text: "a day; one colour a stretch" }, { color: LOOP, text: "a loop: far-apart days, same notes" }, { color: SHARED, text: "grid: notes two days share" }],
+      legend: [{ color: domainColour(0), text: "bead = a day, colour = a run of days" }, { color: LOOP, text: "loop = far-apart days, same notes" }, { color: SHARED, text: "square = notes two days share, brighter for more" }],
       insights: best ? [{ text: `Strongest loop: ${best.pair} name the same ${plural(best.count, "note")}, ${plural(best.apart, "day")} apart.`, label: "Show it", run: () => show(best) }] : [],
     });
     paint();

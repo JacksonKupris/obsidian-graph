@@ -23,19 +23,19 @@ export function modeInsights({ bars, vector, freq, k, count }, name) {
   const side = i => sideOf(vector[i]);
   const up = vector.filter((_, i) => side(i) > 0).length, down = vector.filter((_, i) => side(i) < 0).length;
   const cross = bars.filter(([i, j]) => side(i) * side(j) < 0).length, hi = vector.indexOf(Math.max(...vector)), lo = vector.indexOf(Math.min(...vector));
-  const out = [{ text: `Mode ${k + 1} splits the vault ${up} notes against ${down}; ${plural(cross, "link")} cross the cut${cross <= Math.max(2, bars.length * 0.05) ? ", so the two halves are barely connected" : ""}.`, label: "Show it", show: true }];
+  const out = [{ text: `Split ${k + 1} divides the vault ${up} notes against ${down}; ${plural(cross, "link")} cross the cut${cross <= Math.max(2, bars.length * 0.05) ? ", so the two halves are barely connected" : ""}.`, label: "Show it", show: true }];
   if (hi !== lo) out.push({ text: `${name(hi)} and ${name(lo)} swing furthest apart. A link between them, or through a shared note, ties the halves together.`, label: "Open " + name(hi).slice(0, 18), note: hi });
   const rest = vector.filter((_, i) => side(i) === 0).length;
-  if (rest) out.push({ text: `${plural(rest, "note")} sit on the nodal line, belonging to neither half. They are the bridges; keep their links.`, label: "Show it", show: true });
-  return { plain: "Picture your notes as a drum skin. Tap it and it wobbles in a pattern. The two halves that move against each other are the two clumps of your notes that hardly talk to each other.", about: "Notes are masses on a stretched sheet and links are springs. The sheet rings in the shapes the links allow; amber swings up while blue swings down, and the dark line between them does not move. A lower frequency means a cleaner cut.", insights: out, freq, count };
+  if (rest) out.push({ text: `${plural(rest, "note")} sit on the line between, belonging to neither half. They join the two; keep their links.`, label: "Show it", show: true });
+  return { plain: "Picture your notes as a drum skin. Tap it and it wobbles in a pattern. The two halves that move against each other are the two clumps of your notes that hardly talk to each other.", about: "Notes are masses on a stretched sheet and links are springs. The sheet rings in the shapes the links allow; amber moves up while blue moves down, and the line between them stays still. The slower a shape moves, the cleaner the split.", insights: out, freq, count };
 }
 
 // Slime mould: tubes are links; the ones that carry flow between the hubs thicken, the rest fade. Notes off the backbone are only reached by detour.
 export function slimeInsights({ n, bars, kept, hubs, order }, name) {
   const on = new Array(n).fill(0); bars.forEach(([i, j], e) => { if (kept[e]) { on[i]++; on[j]++; } });
   const off = order.filter(i => !on[i] && !hubs.includes(i)), deg = degree(n, bars), carrying = kept.filter(Boolean).length, out = [];
-  out.push({ text: `${carrying} of ${plural(bars.length, "link")} carry the vault between its ${hubs.length} hubs. The rest are never the short way from one hub to another.`, label: "Show it", show: true });
-  if (off.length) out.push({ text: `${plural(off.length, "note")} are off the backbone. ${name(off[0])} has ${plural(deg[off[0]], "link")} but none that leads to a hub; link it to one.`, label: "Open note", note: off[0] });
-  out.push({ text: `Links off the backbone are not wrong, but they add detours. Where two notes say the same thing, keep the one on the backbone.`, label: "Show it", show: true });
-  return { plain: "Picture your notes as a slime mould finding food. It keeps the tubes that get used and lets the rest dry up. The links that stay thick are the ones your notes really rely on.", about: "A slime mould thickens the tubes that carry the most flow and lets the rest die. Here each written link is a tube and the hubs are the food: what survives is the set of links that carries most between the hubs.", insights: out };
+  out.push({ text: `${carrying} of ${plural(bars.length, "link")} are a short way between your ${hubs.length} main notes. The rest are never the short way from one to another.`, label: "Show it", show: true });
+  if (off.length) out.push({ text: `${plural(off.length, "note")} sit outside those links. ${name(off[0])} has ${plural(deg[off[0]], "link")} but none that leads to a main note; link it to one.`, label: "Open note", note: off[0] });
+  out.push({ text: `The faint links are not wrong, but they add detours. Where two notes say the same thing, keep the one on a thick line.`, label: "Show it", show: true });
+  return { plain: "Picture your notes as a slime mould finding food. It keeps the tubes that get used and lets the rest dry up. The links that stay thick are the ones your notes really rely on.", about: "A slime mould thickens the tubes that are used most and lets the rest die. Here each link you wrote is a tube and your main notes are the food: what is left is the links that give short ways between them.", insights: out };
 }

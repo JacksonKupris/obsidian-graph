@@ -128,7 +128,7 @@ try {
   await ev(`${V}.update({ selected: null })`); await settled();
   same("and with nothing picked there is no pane", await ev(`${A}.present()`), null);
   ok((await ev(`[...document.querySelectorAll(".vgv-labels *")].map(n => n.textContent).join("|")`)).match(/(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) 20\d\d|20\d\d/), "height carries a scale of dates");
-  ok((await text(".vgv-legend")).includes("rested on") && (await text(".vgv-legend")).includes("could have touched"), "the legend says what blue and amber mean");
+  ok((await text(".vgv-legend")).includes("older notes it links to") && (await text(".vgv-legend")).includes("later notes that could have used it"), "the legend says what blue and amber mean");
 
   // flat: the timeline
   await ev(`${V}.tilt(false)`); ok(await settled(), "laying it flat moves the notes");

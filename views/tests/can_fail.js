@@ -155,7 +155,8 @@ const BREAKS = [
   { what: "flow in a tube ignores how long it is", file: "src/physarum.js", from: "(D[e] / L[e]) * (p[i] - p[j])", to: "D[e] * (p[i] - p[j])", test: "test_physarum.js" },
   { what: "a click on a note of the slime mould doesn't reach the host", file: "src/scenes/slime.js", from: "refresh(); invalidate(); onOpen(S.ids[i]); }", to: "refresh(); invalidate(); }", test: "test_slimeview.js" },
   { what: "the mould keeps growing after Hold", file: "src/scenes/slime.js", from: "if (playing && t < T) { const now", to: "if (t < T) { const now", test: "test_slimeview.js" },
-  { what: "the Insights button is not added to the controls", file: "src/frame.js", from: '...(info ? [{ label: cardOpen ? "Close" : "Insights"', to: '...(false ? [{ label: cardOpen ? "Close" : "Insights"', test: "test_explain.js" },
+  { what: "a view does not say what it is for", file: "src/run.js", from: "  frame.goal(def.goal);\n", to: "", test: "test_goals.js" },
+  { what: "the help button is not added to the controls", file: "src/frame.js", from: '...(info ? [{ label: cardOpen ? "Close" : "What is this?"', to: '...(false ? [{ label: cardOpen ? "Close" : "What is this?"', test: "test_explain.js" },
   { what: "a marked note gets no ring", file: "src/run.js", from: 'k.key.kind === "note" && marks.has(k.key.id)', to: "false", test: "test_marks.js" },
   { what: "a link count in an insight is wrong", file: "src/insights.js", from: 'It is held by ${plural(deg[sagging], "link")}', to: 'It is held by ${plural(deg[sagging] + 1, "link")}', test: "test_insights.js" },
   { what: "a click on a ring of the Heat clock doesn't pick its topic", file: "src/scenes/clock.js", from: 'if (k.kind !== "ring") return;', to: "return;", test: "test_clock.js" },
@@ -325,6 +326,15 @@ if (only === "--anchors") {
   console.log(`${BREAKS.length - lost.length} of ${BREAKS.length} planted faults find their code`);
   process.exit(lost.length ? 1 : 0);
 }
+// one run at a time in a folder: two would each keep and put back the other's planted fault (2026-12-23: one reached a commit)
+const LOCK = path.join(root, "..", ".out", "can_fail.pid");
+const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } };
+if (fs.existsSync(LOCK) && alive(Number(fs.readFileSync(LOCK, "utf8")))) {
+  console.log(`FAIL - can-fail: another run (process ${fs.readFileSync(LOCK, "utf8")}) is planting faults in this folder. Wait for it to end, and don't commit until it has.`);
+  process.exit(1);
+}
+fs.mkdirSync(path.dirname(LOCK), { recursive: true }); fs.writeFileSync(LOCK, String(process.pid));
+process.on("exit", () => fs.rmSync(LOCK, { force: true }));
 if (fs.existsSync(KEPT)) {
   const k = JSON.parse(fs.readFileSync(KEPT, "utf8")), file = path.join(root, k.file);
   if (fs.readFileSync(file, "utf8") === k.broken) { fs.writeFileSync(file, k.was); console.log(`Put ${k.file} back: an earlier run was stopped while "${k.what}" was planted in it.`); }

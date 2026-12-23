@@ -64,7 +64,7 @@ export function threadsOf(L) {
 const mix = (a, b, f) => new Color(a).lerp(new Color(b), f);
 
 export const foodweb = {
-  id: "foodweb", name: "Food web", hint: "Which notes feed which: the notes everything rests on at the base, logs and plans on top, stale ones others rest on in red",
+  id: "foodweb", name: "Food web", goal: "Find the old notes that many others still rest on, and update those first.", hint: "Which notes feed which: the notes everything rests on at the base, logs and plans on top, stale ones others rest on in red",
   time: true, home: { yaw: 0.6, pitch: 0.27, dist: 46, min: 10, max: 130 }, stage: { fog: [60, 190], ambient: 0.8, lit: true, sun: 2.4, toSun: [Math.sin(-0.1) * 0.7, 0.9, Math.cos(-0.1) * 0.7], around: 0.7 },
   actions: ["graph"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
@@ -147,7 +147,7 @@ const rim = Array.from({ length: 121 }, (_, i) => [Math.cos(i * Math.PI / 60) * 
     frame.explain({
       plain: "Picture a food chain. The notes everything rests on are the plants at the bottom; logs and plans that mostly point at other notes are the animals at the top. If a note at the bottom goes out of date, everything standing on it is built on something stale.",
       about: `A note rests on the notes it links to, so each note gets a level: the more links lead up from the base to it, the higher it sits. Level is worked out so that every link climbs by about one; incoherence ${S.incoherence.toFixed(2)} is how far the links are from a clean hierarchy (0 is a clean one, 1 shows no direction at all). A red note with a ring round it is one that ${RELIED} or more notes link to and that has not been edited within the vault's stale limit. A note nothing rests on is drawn as a bird, and what stands straight on a stale base note is dimmed. Notes at the base are drawn as plants, dry ones when stale, and the longer a root under the soil, the more notes rest on its plant. Pick a note: yellow links go to the notes resting on it, blue to the notes it rests on, and the dots run from a note to what rests on it.`,
-      legend: [{ color: "#bbf7d0", text: "height = level, the base at the bottom" }, { color: RED, text: "ringed: stale, and others rest on it" }, { color: UP, text: "rests on the picked note" }, { color: DOWN, text: "the picked note rests on" }, { color: threadColour, text: threads.stale ? "thread: rests on a stale note" : "thread: rests on one of the five most relied-on notes" }, ...(T.some(t => t.onStale) ? [{ color: mix(RED, theme.bg, 0.6).getStyle(), text: "dimmed: stands on a stale base note" }] : []), { color: theme.muted, text: "plant = at the base, bird = nothing rests on it, sphere = the rest" }], insights,
+      legend: [{ color: "#bbf7d0", text: "low = others rest on it, high = it rests on others" }, { color: RED, text: "ringed: stale, and others rest on it" }, { color: UP, text: "rests on the picked note" }, { color: DOWN, text: "the picked note rests on" }, { color: threadColour, text: threads.stale ? "thread: rests on a stale note" : "thread: rests on one of the five most relied-on notes" }, ...(T.some(t => t.onStale) ? [{ color: mix(RED, theme.bg, 0.6).getStyle(), text: "dimmed: stands on a stale base note" }] : []), { color: theme.muted, text: "plant = at the base, bird = nothing rests on it, sphere = the rest" }], insights,
     });
     frame.controls({ lines: ["Pick a note to see what rests on it"] });
     paint();

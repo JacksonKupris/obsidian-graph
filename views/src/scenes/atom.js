@@ -106,7 +106,7 @@ export function atomLayout(data, want, flat = false) {
 const AWAY = ["one link away", "two links away", "three links away"];
 
 export const atom = {
-  id: "atom", name: "Atom", hint: "One note as an atom: its links are the nucleus, the notes one, two and three links away its shells",
+  id: "atom", name: "Atom", goal: "See how well one note is tied in, and which notes sit just out of its reach.", hint: "One note as an atom: its links are the nucleus, the notes one, two and three links away its shells",
   time: true, drift: 0.08, home: { yaw: 0.25, pitch: 0.2, dist: 33, min: 10, max: 160, minPitch: -1.4 }, night: true, stage: { fog: [70, 240], ambient: 0.5, lit: true, sun: 2.4, toSun: [-0.45, 0.85, 0.6], around: 0.6, glow: { strength: 0.35, radius: 0.5, threshold: 0.9 } },
   actions: ["graph"],
   build({ stage, orbit, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
@@ -159,9 +159,9 @@ export const atom = {
       frame.explain({
         plain: "Picture one note as an atom. Its own links are packed in the middle. The notes one link away circle closest, the notes two links away further out, and so on. A full, close shell means the note is well tied in.",
         about: `The nucleus is ${name(L.centre)}: a red ball for each note that links to it and a blue ball for each note it links to (at most ${NUCLEONS} are drawn, in the same share). Each shell holds the notes that many written links away, the most relied-on first; a shell shows at most ${SHELLS.join(", ")} of them, as an atom's shells do, and its label says how many there are in all. An electron takes its topic's colour and is bigger the more the vault leans on it. The haze on a ring is thicker the more notes are that many links away.`,
-        legend: [{ color: PROTON, text: "a note that links to it" }, { color: NEUTRON, text: "a note it links to" }, { color: theme.palette[0], text: "electron = a note, shell = links away, colour = topic" }], insights: out,
+        legend: [{ color: PROTON, text: "links to it" }, { color: NEUTRON, text: "it links to" }, { color: theme.palette[0], text: "a note further out: ring = links away, colour = topic" }], insights: out,
       });
-      frame.controls({ lines: ["Pick an electron to make it the nucleus"], buttons: [
+      frame.controls({ lines: ["Pick a note to put it in the middle"], buttons: [
         { label: "‹ Back", title: "Back to the note before", off: !back.length, run: () => { centreOn(back.pop(), false); invalidate(); } },
         { label: name(L.centre), title: `Open ${name(L.centre)}`, wide: true, run: () => onOpen(L.centre) },
       ] });

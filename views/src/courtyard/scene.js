@@ -34,6 +34,7 @@ const isLit = w => w.state === "week" || w.state === "month";
 
 export const courtyard = {
   id: "courtyard", name: "Your vault as a courtyard", flat: true,
+  goal: "See which part of your vault needs care, and fix it there.",
   hint: "Each building is a part of your vault and each window a note in it: lit windows were edited this month, litter is a note with a problem",
   home: {}, actions: ["graph"],
   mount(el, o) {
@@ -42,7 +43,7 @@ export const courtyard = {
     cv.className = "vgv-courtyard";
     Object.assign(cv.style, { position: "absolute", left: "0", top: "0", imageRendering: "pixelated", touchAction: "none", display: "block" });
     el.appendChild(cv);
-    const frame = makeFrame(el, o.theme, { picture: true }), g = cv.getContext("2d");
+    const frame = makeFrame(el, o.theme, { picture: true }); frame.goal(courtyard.goal); const g = cv.getContext("2d");
     // the scene under the sky, drawn each frame at native size, then tinted by the time of day and lit
     const under = document.createElement("canvas"), u = under.getContext("2d");
     let model = o.inputs.model, selected = o.inputs.selected || null, yi = 0;
@@ -437,14 +438,13 @@ export const courtyard = {
     }
     function say() {
       if (!model.yards.length) {
-        frame.stat(model.stat); frame.explain({ line: courtyard.hint + ".", legend: [] });
+        frame.stat(model.stat); frame.explain({ legend: [] });
         frame.controls({ at: "centre", lines: ["No notes in any building yet.", "A building appears for each part of the vault once it holds notes."], buttons: [{ label: "Open the graph", title: "Open the graph", run: () => o.onAction && o.onAction("graph") }] });
         return;
       }
       const n = next();
       frame.stat(model.stat);
       frame.explain({
-        line: courtyard.hint + ".",
         legend: [
           { color: PALETTE.lamp, text: "lit: edited in 30 days", shape: "square" },
           { color: PALETTE.slateDark, text: "dark: older", shape: "square" },
@@ -452,7 +452,7 @@ export const courtyard = {
           { color: PALETTE.chalk, text: "litter: a note with a problem" },
           { color: PALETTE.sand, text: "path: links between buildings" },
         ],
-        plain: "A building for each part of your vault, a window for each note.",
+        plain: courtyard.hint + ".",
         about: "Care is the share of a building's notes that are linked both ways, filed in its folder, tagged, not stale and listed on its map. Litter is each problem the graph's checks find on a note: press it to open the note. The sky follows this device's clock and the season the month. The weather is how the week is going: clouds or rain for tasks past their day (a due date gone by, or still open from a journal this week), a storm when something has waited on approval for over two weeks. A speech bubble is something in To review that names that person.",
         insights: model.buildings.slice().sort((a, b) => a.care - b.care).map(b => ({
           text: `${b.name}: care ${pct(b.care)}, ${plural(b.windows.length, "note")}, ${plural(model.litter.filter(l => l.building === b.id).length, "problem")}`,
@@ -487,7 +487,7 @@ export const courtyard = {
       hide() {},   // its house is what the vault needs today: it has no past to play
       keyAt, noteAt(x, y) { const k = keyAt(x, y); return k && ["window", "door", "feature", "litter", "request", "resident"].includes(k.kind) && !(k.ids && k.ids.length > 1) ? k.id : null; },
       pageAt(at) { return at ? toPage(at) : null; },
-      mark(notes, text) { marks = notes instanceof Map ? notes : new Map(Object.entries(notes || {})); if (pic) remark(); frame.mark(marks.size ? text || "needs attention" : null); invalidate(); },
+      mark(notes, text, detail) { marks = notes instanceof Map ? notes : new Map(Object.entries(notes || {})); if (pic) remark(); frame.mark(marks.size ? text || "needs attention" : null, detail); invalidate(); },
       update(inputs = {}) {
         if (inputs.model && inputs.model !== model) { model = inputs.model; yi = Math.min(yi, model.yards.length - 1); layout(); say(); }
         if ("selected" in inputs) { selected = inputs.selected || null; const b = selected && model.buildings.find(x => x.windows.some(w => w.id === selected)); if (b && b.yard !== yi) goYard(b.yard); else if (selected && view && !view.wide) cam = Math.max(camMin, Math.min(camMax, camFor(selected))); }

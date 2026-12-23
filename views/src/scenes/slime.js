@@ -22,7 +22,7 @@ const LIVE = "#f0b000", DRY = "#6d6344", OAT = "#e3cb97", AGAR = "#2a2822", NEW 
 const YAW = 0.6;
 
 export const slime = {
-  id: "slime", name: "Slime mould", hint: "Which written links carry the vault, and which fade away",
+  id: "slime", name: "Slime mould", goal: "Find the links that matter most, and the ones nothing uses.", hint: "Which written links carry the vault, and which fade away",
   time: true, home: { yaw: YAW, pitch: 0.85, dist: 46, min: 10, max: 110 }, night: true, stage: { fog: [80, 220], ambient: 0.6, lit: true, sun: 2.4, toSun: [Math.sin(YAW - 1) * 0.8, 0.9, Math.cos(YAW - 1) * 0.8], around: 0.55, glow: { strength: 0.25, radius: 0.5, threshold: 0.92 } },
   actions: ["graph", "add-link", "decline-link"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
@@ -34,7 +34,7 @@ export const slime = {
       return { targets: () => [], click() {}, update() {}, stat, today: () => null, api: { empty: true } };
     }
     const byId = new Map(data.nodes.map(x => [x.id, x])), name = i => byId.get(S.ids[i]).name, at = new Map(S.ids.map((id, i) => [id, i]));
-    const FOOD = S.fed === "hubs" ? "hubs" : "most linked notes";   // what the mould is fed at, in words
+    const FOOD = "main notes";   // what the mould is fed at, in words
     const hub = new Set(S.hubs), peak = Math.max(...S.D, 1e-12), add = o => { stage.scene.add(o); return o; };
     const place = i => S.pos[i], scenery = o => { o.userData.backdrop = true; return add(o); };
     // the veins with most flow lie over the others, so where two cross it is plain which one goes on
@@ -71,19 +71,19 @@ export const slime = {
     for (let k = 0; k <= T; k++) { current = S.frames[k]; heights(); high.forEach((y, i) => { tallest[i] = Math.max(tallest[i], y); lowest[i] = Math.min(lowest[i], y); }); }
     current = widths(); heights();
     stage.sky({ top: "#05070c", haze: "#10141b" });
-    const share = e => current[e] / peak, carries = e => (share(e) >= CARRY ? `carries ${Math.round(share(e) * 100)}% as much as the busiest link` : "fading: no short way between hubs runs along it");
+    const share = e => current[e] / peak, carries = e => (share(e) >= CARRY ? `carries ${Math.round(share(e) * 100)}% as much as the busiest link` : "fading: no short way between main notes runs along it");
     const stat = () => {
       const f = hovered != null ? hovered : selected;
       if (link != null && hovered == null) return `${name(S.bars[link][0])} to ${name(S.bars[link][1])} · ${carries(link)}`;
-      if (f != null) { const own = S.bars.map((b, e) => (b[0] === f || b[1] === f ? e : -1)).filter(e => e >= 0), keep = own.filter(e => current[e] / peak >= CARRY).length; return `${name(f)} · ${hub.has(f) ? "hub · " : ""}${keep} of ${plural(own.length, "link")} carry on`; }
-      return `${carrying(current)} of ${plural(S.bars.length, "link")} carry on · fed by ${S.hubs.length} ${FOOD} · step ${Math.round(t)} of ${T}`;
+      if (f != null) { const own = S.bars.map((b, e) => (b[0] === f || b[1] === f ? e : -1)).filter(e => e >= 0), keep = own.filter(e => current[e] / peak >= CARRY).length; return `${name(f)} · ${hub.has(f) ? "hub · " : ""}${keep} of ${plural(own.length, "link")} used`; }
+      return `${carrying(current)} of ${plural(S.bars.length, "link")} used · between ${S.hubs.length} ${FOOD} · step ${Math.round(t)} of ${T}`;
     };
     function controls() {
       const done = t >= T;
-      frame.controls({ lines: [done ? `The links that carry flow between the ${FOOD}` : "Veins thicken where flow is high and dry up where it is not"], buttons: [
+      frame.controls({ lines: [done ? `The links your ${FOOD} rely on` : "Lines thicken where they are used a lot and fade where they are not"], buttons: [
         { label: playing && !done ? "Hold" : done ? "Grow again" : "Play", title: playing && !done ? "Hold the growth" : done ? "Start again from tubes of equal width" : "Let the mould grow", run: () => { if (t >= T) t = 0; playing = !(playing && !done); last = null; refresh(); invalidate(); } },
         { label: "Start", title: "Back to tubes of equal width", off: t === 0, run: () => { t = 0; playing = false; last = null; refresh(); invalidate(); } },
-        { label: "End", title: "Jump to the finished backbone", off: t >= T, run: () => { t = T; playing = false; refresh(); invalidate(); } },
+        { label: "End", title: "Jump to the finished picture", off: t >= T, run: () => { t = T; playing = false; refresh(); invalidate(); } },
         { label: "Simulate", title: `Find links that would shorten the routes between your ${FOOD}, and test each against random links`, run: runSim },
       ] });
     }
@@ -170,7 +170,10 @@ export const slime = {
       const rows = rowsFor(), head = sim && !rows.length ? [{ text: sim.rows.length ? "No more links to test." : `No link does better than a random one would. Your ${FOOD} already reach each other about as well as links can.`, label: "Show it", run: () => { selected = null; t = T; playing = false; refresh(); invalidate(); } }] : [];
       frame.explain({ plain: I.plain, about: I.about, legend: LEGEND, insights: [...rows.map(simRow), ...head, ...I.insights.map(it => ({ text: it.text, label: it.label, run: () => { if (it.note != null) open(it.note); else { selected = null; t = T; playing = false; refresh(); invalidate(); } } }))] });
     }
-    const LEGEND = [{ color: LIVE, text: "link that carries flow (thicker = more)" }, { color: DRY, text: "fading link" }, { color: OAT, text: "oat flake = hub" }, { color: NEW, text: "link Simulate offers" }];
+    const LEGEND = [{ color: LIVE, text: "link your notes rely on (thicker = more)", means: "A yellow line is a link on a short way between your main notes. The thicker it is, the more those ways use it." },
+      { color: DRY, text: "link little used", means: "A faint line is a link that is rarely the short way anywhere." },
+      { color: OAT, text: "main note", means: "A pale flake is a main note: one many others link to." },
+      { color: NEW, text: "link worth adding", means: "A green line is a link you do not have yet. Simulate looks for ones that would shorten the way." }];
     explain();
     refresh();
     return {
@@ -185,7 +188,7 @@ export const slime = {
       },
       tick(now) { for (const v of [tubes, feel, offers]) v.time.value = now; },
       stat,
-      today: () => ({ text: `${carrying(S.frames[T])} of ${plural(S.bars.length, "link")} carry the vault between its ${S.hubs.length} ${FOOD}`, label: "Show it", run: () => { selected = null; t = T; playing = false; refresh(); } }),
+      today: () => ({ text: `${carrying(S.frames[T])} of ${plural(S.bars.length, "link")} are a short way between your ${S.hubs.length} ${FOOD}`, label: "Show it", run: () => { selected = null; t = T; playing = false; refresh(); } }),
       api: {
         ids: () => S.ids, rim: () => rim, hubs: () => S.hubs.map(i => S.ids[i]), step: () => t, steps: () => T, playing: () => playing && t < T, widths: () => Array.from(current), final: () => Array.from(S.D),
         setStep(v) { t = Math.max(0, Math.min(T, v)); playing = false; refresh(); invalidate(); }, hold() { playing = false; refresh(); }, selected: () => (selected == null ? null : S.ids[selected]),

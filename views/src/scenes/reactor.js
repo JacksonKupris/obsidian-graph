@@ -50,7 +50,7 @@ export function reactorLayout(data) {
 }
 
 export const reactor = {
-  id: "reactor", name: "Reactor", hint: "The last 30 days as a reactor: edited notes are fuel, stale notes others link to are control rods",
+  id: "reactor", name: "Reactor", goal: "See what you worked on this month, and the old notes it still depends on.", hint: "The last 30 days as a reactor: edited notes are fuel, stale notes others link to are control rods",
   time: true, home: { yaw: YAW, pitch: 0.4, dist: 62, min: 10, max: 200, fill: 0.94 }, night: true, stage: { fog: [90, 300], ambient: 0.35, lit: true, sun: 2.1, toSun: SUN, around: 0.38, glow: { strength: 0.4, radius: 0.5, threshold: 0.9 } },
   actions: ["graph"],
   build({ stage, frame, data, onOpen, onAction, theme, invalidate }) {
@@ -220,7 +220,7 @@ export const reactor = {
     frame.explain({
       plain: "Picture a reactor. Every note you edited this month is a fuel rod giving off heat. A note left untouched that others still link to is a control rod: the more notes link to it, the further it is pushed in.",
       about: `A fuel rod is a note edited in the last ${WINDOW} days, taller and brighter the livelier it is; the ${FUEL} liveliest are drawn, the liveliest in the middle. A control rod is a stale note that other notes still link to, pushed deeper the more notes link to it; the ${CONTROL} most linked are drawn. Each coolant loop is one of the ${LOOPS} topics with the most edited notes; its pipes are wider the bigger its share.`,
-      legend: [{ color: theme.palette[0], text: "fuel rod = a note edited lately, colour = topic" }, { color: mix(theme.fg, theme.bg, 0.25), text: "control rod = a stale note others link to" }, { color: HOT, text: "hot leg" }, { color: COLD, text: "cold leg, back to the vessel" }], insights: out,
+      legend: [{ color: theme.palette[0], text: "bright rod = a note edited lately, colour = topic" }, { color: mix(theme.fg, theme.bg, 0.25), text: "grey rod = a stale note others link to" }, { color: HOT, text: "pipe out = one of the busiest topics, wider = more edits" }, { color: COLD, text: "pipe back, the same topic" }], insights: out,
     });
     frame.controls({ lines: ["Pick a rod to open its note, a loop to see only its topic"], buttons: [] });
     stage.sky({ top: "#04060c", haze: "#0e121c" });   // dark all round, so the glow has something to shine against

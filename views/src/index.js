@@ -30,11 +30,11 @@ import { courtyard } from "./courtyard/scene.js";
 
 const SCENES = { neural, cas9, genome, cones, loadpaths, modes, slime, clock, foodweb, subway, weather, city, atom, station, reactor, cosmos };
 // time: its notes can be left out one by one (hide), so a host can play the vault growing in it
-export const VIEWS = Object.values(SCENES).map(s => ({ id: s.id, name: s.name, hint: s.hint, actions: s.actions || [], under: (s.home.minPitch || 0) < 0, time: !!s.time }));
+export const VIEWS = Object.values(SCENES).map(s => ({ id: s.id, name: s.name, goal: s.goal, hint: s.hint, actions: s.actions || [], under: (s.home.minPitch || 0) < 0, time: !!s.time }));
 // Views drawn flat on a 2D pixel canvas, with their own runner (scene.mount): the same handle as a 3D view, but nothing to
 // turn or tilt. Listed apart so the 3D views' checks (turning, depth, fog) aren't asked of them.
 const FLAT = { courtyard };
-export const FLAT_VIEWS = Object.values(FLAT).map(s => ({ id: s.id, name: s.name, hint: s.hint, actions: s.actions || [], flat: true }));
+export const FLAT_VIEWS = Object.values(FLAT).map(s => ({ id: s.id, name: s.name, goal: s.goal, hint: s.hint, actions: s.actions || [], flat: true }));
 
 // Views merged into another one: a host's saved choice or a link to the old id opens the replacement, with the inputs that
 // make it look as the old one did. What the host passes wins.

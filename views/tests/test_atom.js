@@ -63,7 +63,7 @@ try {
   const pic = await page.pixels();
   ok(pic.lit > 2000 && pic.colours > 3, `the atom is drawn (${pic.lit} pixels, ${pic.colours} colour groups)`);
   ok(/ · \d+ links? in · \d+ out · \d+, \d+, \d+ notes one, two and three links away$/.test(await text(".vgv-stat")), `the stat line: ${await text(".vgv-stat")}`);
-  ok((await text(".vgv-legend")).includes("a note that links to it"), "the legend explains the red balls");
+  ok((await text(".vgv-legend")).includes("links to it"), "the legend explains the red balls");
   await page.shot("atom");
   // what each name covers: its own ball for a note's name, any ball for a shell's caption
   const covers = () => ev(`(() => {

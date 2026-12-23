@@ -44,6 +44,8 @@ export function runScene(el, def, o) {
   const noteOf = key => (key.notes !== undefined ? key.notes : key.kind === "note" || key.kind === "moon" ? key.id : null);
   const things = () => { const all = scene.targets(); return veil.any ? all.filter(k => !veil.hides(noteOf(k.key))) : all; };
   const frame = makeFrame(el, o.theme, { picture: !!def.picture });
+  frame.goal(def.goal);
+  frame.gestures("Click or tap a thing to see it. Drag to move the picture. Scroll or pinch to zoom.");
   let over = null, marks = new Map(), hovering = false, last = 0;
   // Motion is on when the host asks for it (o.motion) and the person hasn't asked for less: a scene's tick(t) moves its lights, and a
   // scene that says drift turns slowly while the pointer is away from it. The drawing then repeats; otherwise only on change.
@@ -132,7 +134,7 @@ export function runScene(el, def, o) {
     // where a point of the scene is on the page now (client coordinates), for a host that points at something
     pageAt(at) { orbit.apply(); const p = project(stage, at), b = stage.canvas.getBoundingClientRect(); return p && { x: p.x + b.left, y: p.y + b.top, px: p.px }; },
     // notes the host wants to stand out: Map or object of note id -> how many things are wrong (1 or more), with the legend text; null or empty clears
-    mark(notes, text) { marks = notes instanceof Map ? notes : new Map(Object.entries(notes || {})); frame.mark(marks.size ? text || "needs attention" : null); invalidate(); },
+    mark(notes, text, detail) { marks = notes instanceof Map ? notes : new Map(Object.entries(notes || {})); frame.mark(marks.size ? text || "needs attention" : null, detail); invalidate(); },
     // notes to leave out of the picture (a list or Set of ids; null or empty: none), such as those a time-lapse hasn't come to: the rest
     // stays where it is, and with motion one that comes back grows into place
     hide(ids) { veil.set(ids, moving); unrest(); invalidate(); },

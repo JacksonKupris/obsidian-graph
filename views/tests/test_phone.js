@@ -34,6 +34,8 @@ try {
       ok(folded.key >= 40 && !folded.legend, `${view}: on a phone the colour key is folded behind a Key button (${JSON.stringify(folded)})`);
       await ev(`document.querySelector(".vgv-key").click()`);
       ok((await key()).legend, `${view}: the Key button opens the colour key`);
+      const spot = await ev(`(() => { const r = e => e.getBoundingClientRect(), k = document.querySelector(".vgv-key"), l = r(document.querySelector(".vgv-legend")); return { row: !!k.closest(".vgv-controls"), above: l.bottom <= r(k).top, inside: l.top >= 0 && l.left >= 0 && l.right <= innerWidth }; })()`);
+      same(`${view}: Key sits with the view's buttons and opens just above them`, spot, { row: true, above: true, inside: true });
       await ev(`document.querySelector(".vgv-key").click()`);
       ok(!(await key()).legend, `${view}: a second tap folds it again`);
     }

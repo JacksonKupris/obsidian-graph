@@ -28,7 +28,10 @@
     return g ? { text: `Gap: ${clusterName(g.a)} ↔ ${clusterName(g.b)} · ${VGShared.gapWhy(g)}`, label: "Show both topics", run: () => focusClusters([g.a, g.b]), title: VGShared.GAP_RANK } : null; };
   view("2d", { kind: "graph", name: "Graph", short: "2D", icon: "hub", menu: "see", hint: "Notes and links: topics, most connecting notes and gaps", today: gapToday });
   view("3d", { kind: "graph", name: "Graph in 3D", short: "3D", icon: "layers", menu: "see", hint: "The same graph in depth; drag to turn it", today: gapToday });
-  view("neural", { kind: "graph", name: "Neural", icon: "brain", menu: "see", hint: "Topics as brain lobes, links firing between them", today: gapToday });
+  // What a view is for, in one sentence, is written once, in the library: the menu says it (hint), the picture says it under its
+  // count, and a flat map, which has no such line, says it when first opened.
+  const goalOf = key => { const v = [...VaultGraphViews.VIEWS, ...VaultGraphViews.FLAT_VIEWS].find(x => x.id === key); return v ? v.goal : ""; };
+  view("neural", { kind: "graph", name: "Neural", icon: "brain", menu: "see", hint: goalOf("neural"), today: gapToday });
   view("cosmos", { kind: "graph", name: "Cosmos", icon: "orbit", menu: "see", hint: "Maps become stars; place planets and fly between them",
     space: true, flatFirst: true, home: { yaw: 0.5, pitch: -0.75 }, fit: n => !n.ghost && !n.isolated });
   // ---------------------------------------------------------------- scene registry
@@ -41,17 +44,15 @@
   // today() -> { text, label, run } | null }. Everything else reads it (names, picker tiles, layouts, drawing, animation,
   // legend, today strip, toast), so a new scene touches no other code. The five maps below are scenes like any other.
   const SCENES = {};
-  function scene(key, def) { SCENES[key] = view(key, { kind: "map", ...def }); }
-  scene("subway", { name: "Subway", icon: "subway", menu: "see", hint: "Each topic as a line of its notes",
-    toast: "Subway — each topic is a line of its notes",
+  function scene(key, def) { SCENES[key] = view(key, { kind: "map", hint: goalOf(def.lib && def.lib !== true ? def.lib : key), ...def }); }
+  scene("subway", { name: "Subway", icon: "subway", menu: "see",
     // 3D is the library's Subway: this same map with each line on a level of its own. The map is worked out here, once, for both.
     deep: { view: "subway", inputs: () => ({ subway: subwayShown() }) },
     layout: geo => subwayLayout(geo), draw: now => drawSubway(now), fit: n => mapCache.subway && mapCache.subway.stations.has(n.id),
     legend: item => item(`<i class="vg-lg-line" style="height:4px;background:${colorOf(0)}"></i>`, "line = topic") + item(`<i class="vg-lg-stn"></i>`, "note") + (mapCache.subway && [...mapCache.subway.stations.values()].some(interchange) ? item(`<i class="vg-lg-stn is-x"></i>`, "connects topics") : ""),
     today() { if (!mapCache.subway) return null; const sum = l => l.stops.reduce((a, id) => a + (byId[id].recent || 0), 0), L = topBy(mapCache.subway.lines, sum);
       return L ? { text: `Busiest line: ${clusterName(L.c)} · ${sum(L)} mentions in daily notes, last 30 days`, label: "Show it", run: () => focusClusters([L.c]) } : null; } });
-  scene("weather", { name: "Weather", icon: "cloud", menu: "see", hint: "Topics your daily notes name more than usual (L, storms) or less (H) this week",
-    toast: "Weather — L is a topic busier than usual in your daily notes, H a quiet one; storms are this week's bursts, fronts join topics that come up together",
+  scene("weather", { name: "Weather", icon: "cloud", menu: "see",
     // 3D is the library's Weather: this same pressure as land under a sky. live: it is worked out again as a time-lapse reaches another week.
     deep: { view: "weather", live: () => mapCache.weather.weeks, inputs: () => ({ weather: weatherShown() }) },
     layout: geo => weatherLayout(geo), draw: now => drawWeather(now),
@@ -59,13 +60,12 @@
     today() { const t = mapCache.weather && topBy(mapCache.weather.tops, x => x.a);
       return t && t.a > 0.35 ? { text: `${clusterName(t.c)} is ${t.ratio.toFixed(1)}× busier than usual in your daily notes${t.storm ? " (storm this week)" : ""}`, label: mocOf[t.c] && opts.openNote ? "Open its map" : "Show topic",
         run: () => mocOf[t.c] && opts.openNote ? opts.openNote(mocOf[t.c].id, false) : focusClusters([t.c]) } : null; } });
-  scene("foodweb", { name: "Food web", icon: "leaf", menu: "see", hint: "Which notes feed which; stale ones others rely on are endangered",
+  scene("foodweb", { name: "Food web", icon: "leaf", menu: "see",
     // 3D is the library's layers in space. Levels come from the direction of the written links, through one converter
     // (webForViews); with no host index (the test page) no link has a direction, so every note sits at level 1.
     deep: { view: "foodweb", inputs: () => ({ web: VGScience.webForViews(directedNotes() || VGScience.directedGraph(sciNotes().map(n => n.id), [])) }) },
-    toast: "Food web — producers (relied on, rarely link out) at the bottom, logs and plans at the top; red rings are relied-on notes gone stale",
     layout: geo => foodwebLayout(geo), draw: now => drawFoodweb(now),
-    legend: item => item("↑", "height is trophic level, the base at the bottom") + item("<b style='color:#f87171'>◯</b>", "endangered: relied on, stale"),
+    legend: item => item("↑", "low = others rest on it, high = it rests on others") + item("<b style='color:#f87171'>◯</b>", "stale, and others rest on it"),
     today() { const ks = keystones(), x = ks[0];
       return x ? { text: `Relied on and stale: ${x.n.name} · ${x.deps} notes depend on it, unchanged for ${x.n.age} days (${ks.length} like it)`, label: "Review", run: () => { reveal(x.n.id); } } : null; } });
   /*@scenes*/
@@ -422,7 +422,6 @@
     return {
       name: spec.name, icon: "sparkles", iso: spec.angle, fps: 30,
       hint: spec.blurb || `A scene from ${VGShared.nameOf(path || "a note")}`,
-      toast: `${spec.name} — ${spec.entity.map(r => `${r.as} = ${ruleName(r)}`).join(", ")}`,
       layout(geo) {
         const pos = new Map(geo), cs = topicsWithNotes(true), { at, span } = placeGroups(cs.length, spec.place, CELL), groups = [];
         cs.forEach((c, i) => { const ms = topicNotes(c.id, true).sort(byImportance), [cx, cy] = at[i], m = mocOf[c.id];
