@@ -32,7 +32,7 @@ const env = require("./env");
     check(titles.length > 3, "the Arrange and Orbits buttons have hints");
     check(!/resonant|tug/i.test(titles), "the button hints match the code: " + titles);
     const said = await tab.ev(`window.__said.join(" | ")`);
-    check(/Cosmos/.test(said), "the Cosmos message was seen: " + said.slice(0, 120));
+    check(/circle the star they link to/.test(said), "the Cosmos message was seen: " + said.slice(0, 120));
     check(!/your maps are stars/i.test(said), "not every map is a star, so the message can't say so");
   } catch (e) { fails.push(e.message); }
   await tab.close();

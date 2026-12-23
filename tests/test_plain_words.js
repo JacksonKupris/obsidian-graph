@@ -32,7 +32,7 @@ const REPLACED = [
   ["Find or do anything", "Search HQ"], ["normally automatic", "(cut)"], ["all clear", "no errors"], ["Capture what's next", "Add a task"],
   ["waiting on you", "to review"], ["you were last here", "your last visit"], ["gains most from", "on the Upkeep list"],
   ["Evidence from your dailies", "From your daily notes"], ["Strange pairs", "Unlinked topic pairs"], ["live project", "open project"],
-  ["Finished, or forgotten", "(cut)"], ["most influential", "most connecting"], ["stay lit", "Highlights"], ["search, or jump", "Add a task or search"], ["co-orbital rings", "Bodies arranged"], ["what you half remember", "(cut)"],
+  ["Finished, or forgotten", "(cut)"], ["most influential", "most connecting"], ["stay lit", "Highlights"], ["search, or jump", "Add a task or search"], ["co-orbital rings", "Stars and planets spaced out"], ["Bodies arranged", "Stars and planets spaced out"], ["add bodies from the dock", "Add a star from the bar below"], ["what you half remember", "(cut)"],
 ];
 // hype and pep: never in the interface
 const HYPE = /\b(magic(al)?|supercharge\w*|unlock(s|ed|ing)?|boost(s|ed|ing)?|seamless(ly)?|effortless(ly)?|blazing|powerful|delightful|awesome|amazing|game[- ]changer)\b/i;

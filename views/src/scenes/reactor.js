@@ -9,7 +9,7 @@ import { sparks, copies, span, mix, scrap } from "../models/parts.js";
 import { cutaway, pipe, figure, round } from "../models/plant.js";
 import { surface } from "../surfaces.js";
 import { tag } from "../veil.js";
-import { plural, clip } from "../text.js";
+import { plural, named } from "../text.js";
 import { tooFew } from "./few.js";
 
 export const WINDOW = 30, FUEL = 37, CONTROL = 12, LOOPS = 4, PITCH = 1.5, HOT = "#ef4444", COLD = "#3b82f6";
@@ -205,9 +205,9 @@ export const reactor = {
       if (legs.length) moving.push(sparks(legs.length * 4, (i, t) => legs[i % legs.length].at((t * 0.2 + Math.floor(i / legs.length) / 4) % 1), { size: 3, color: "#fff1c2", opacity: 0.9 }));
       for (const f of moving) model.add(f.object);
       stage.scene.add(model);
-      const labels = L.loops.map((lp, i) => ({ text: `${clip(lp.name, 20)} (${lp.edited})`, at: round(bearing(i), GEN, 9), dy: -14, run: () => filter(lp.cluster), title: `Only ${lp.name}` }));
-      for (const f of L.fuel.slice(0, 3)) labels.push({ note: f.id, text: clip(name(f.id), 22), at: [f.at[0], f.h, f.at[1]], dy: -14, run: () => onOpen(f.id), title: `Open ${name(f.id)}` });
-      if (L.control[0]) labels.push({ note: L.control[0].id, text: clip(name(L.control[0].id), 22), at: [L.control[0].at[0], TOP + ROD + 1.4, L.control[0].at[1]], dy: -14, color: theme.muted, run: () => onOpen(L.control[0].id), title: `Open ${name(L.control[0].id)}` });
+      const labels = L.loops.map((lp, i) => ({ ...named(lp.name, 20, ` (${lp.edited})`), at: round(bearing(i), GEN, 9), dy: -14, run: () => filter(lp.cluster), title: `Only ${lp.name}` }));
+      for (const f of L.fuel.slice(0, 3)) labels.push({ note: f.id, ...named(name(f.id), 22), at: [f.at[0], f.h, f.at[1]], dy: -14, run: () => onOpen(f.id), title: `Open ${name(f.id)}` });
+      if (L.control[0]) labels.push({ note: L.control[0].id, ...named(name(L.control[0].id), 22), at: [L.control[0].at[0], TOP + ROD + 1.4, L.control[0].at[1]], dy: -14, color: theme.muted, run: () => onOpen(L.control[0].id), title: `Open ${name(L.control[0].id)}` });
       frame.labels(labels); frame.stat(stat()); face();
       const lp = only == null ? null : L.loops.find(x => x.cluster === only);
       frame.chip(lp ? `Only ${lp.name}` : null, () => filter(null));

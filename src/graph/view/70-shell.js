@@ -416,7 +416,7 @@
       applyMapLayout(true);
       animateTo({ cx: 0, cy: 0, cz: 0, ...turn }, 600);
       fitted = false; afterMorph(() => { fitted = true; fit(mapFitPred(), 700); }, 1000);
-      introduce(view, SCENES[view].lib ? "" : SCENES[view].toast || SCENES[view].hint);   // the library's views carry it on the picture
+      introduce(view, SCENES[view].lib ? "" : SCENES[view].toast ?? SCENES[view].hint);   // the library's views carry it on the picture, and so does a game's opening screen (toast: "")
     } else if (view === "neural") {
       if (was === "2d") nodes.forEach(n => { n.z = n.z0 * 0.6; });
       brainLayout(true);
@@ -445,7 +445,7 @@
         cosmosCapture(); updateToday(); alpha = 0.7; cam.cx = cam.cy = cam.cz = 0;
         animateTo({ ...enterSpace(view), d: 0, cx: 0, cy: 0, cz: 0 }, 900); syncDim();
         fitted = false; afterMorph(() => { fitted = true; fit(n => !n.ghost && !n.isolated, 900); }, 1600);
-        toast("Cosmos — notes orbit the stars; add bodies from the dock to regroup them");
+        toast("Notes circle the star they link to. Add a star from the bar below to gather its notes");
       }
     }
     rebuild(false); renderLegend(); renderHud(); persistSoon(); renderToday();

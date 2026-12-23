@@ -20,11 +20,13 @@
   const NEB_R = Math.hypot(...NEBULA), NEB_A0 = Math.atan2(NEBULA[1], NEBULA[0]), GM_NEB = 6;
   const nebulaPos = () => { const a = NEB_A0 + physT * Math.sqrt(GM_CORE / Math.pow(NEB_R, 3)); return [Math.cos(a) * NEB_R, Math.sin(a) * NEB_R]; };
   let cos = { bodies: [], auto: { links: true, comets: true, wormholes: true, belt: true, nebula: true, grid: true, motion: true, trails: true } };
-  // A body's two caption lines go under it; where a ring or number badge is in the way: further down, to a side, or above
-  function captionBox(x, y, s, w, marks) {
+  // A body's two caption lines go under it; where a ring, a number badge or another name is in the way: further down, to a side, or above.
+  // free: keeps a box for this caption, or says it is taken (freeSpot). No place left: null, and the body goes without until there is room.
+  function captionBox(x, y, s, w, marks, free = () => true) {
     const under = s + 16, over = -s - 40, side = s + 14 + w / 2;
     const spots = [[0, under], [0, under + 24], [0, under + 40], [side, -12], [-side, -12], [0, over], [0, over - 24]].map(([dx, dy]) => [x + dx - w / 2, y + dy, w, 25]);
-    return spots.find(([l, t, wide, h]) => !marks.some(b => l < b.x + b.r && l + wide > b.x - b.r && t < b.y + b.r && t + h > b.y - b.r)) || spots[0];
+    const clear = ([l, t, wide, h]) => !marks.some(b => l < b.x + b.r && l + wide > b.x - b.r && t < b.y + b.r && t + h > b.y - b.r);
+    return spots.find(b => clear(b) && free(...b)) || (free(...spots[0]) ? spots[0] : null);
   }
   let bodySpots = [];   // where each body's caption was drawn this frame: [{ home, box }], box = [x, y, w, h] on screen
   let capture = new Map(), repelled = new Map(), bodyCaptured = new Map();
@@ -281,7 +283,7 @@
     });
     cos.arranged = 2; trails.clear(); noteTrails.clear();
     cosmosCapture(); persistSoon(); kick();
-    if (announce) toast("Bodies arranged");
+    if (announce) toast("Stars and planets spaced out");
   }
   function stepBodies(dt) {
     const held = drag && drag.body;
@@ -591,7 +593,7 @@
     }
     ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
     // bodies
-    bodySpots = []; const plan = placeRings(), marks = plan ? plan.groups.map(g => g.badge || plan.one.get(g.ids[0])) : [];   // this frame's rings and badges, which the captions clear
+    bodySpots = []; const captions = [], plan = placeRings(), marks = plan ? plan.groups.map(g => g.badge || plan.one.get(g.ids[0])) : [];   // this frame's rings and badges, which the captions clear
     for (const b of farFirst()) {
       const [x, y] = toScreen(b.x, b.y, bodyZ(b)), s = bodySize(b), sel = st.body === b.id;
       if (b.type === "star") {
@@ -625,15 +627,20 @@
       if (sel) { ctx.strokeStyle = "#e0f2fe"; ctx.setLineDash([3, 4]); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(x, y, s + 15, now / 900, now / 900 + 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]); }
       const count = (bodyCaptured.get(b.id) || []).length + (b.type === "repulsor" ? [...repelled.values()].filter(v => v === b).length : 0);
       const txt = `${bodyName(b).toUpperCase()}`.slice(0, 40), sub = b.type === "blackhole" ? `${count} TO REVIEW` : b.type === "repulsor" ? `${count} PUSHED` : `${count} IN ORBIT${hp != null ? ` · ${hp}% HEALTHY` : ""}`;
-      const nameFont = `600 10.5px ${css("--vg-mono")}`, subFont = `500 9.5px ${css("--vg-mono")}`;
-      ctx.font = subFont; const subW = ctx.measureText(sub).width; ctx.font = nameFont; const cw = Math.max(subW, ctx.measureText(txt).width);
-      const box = captionBox(x, y, s, cw, marks), cx = box[0] + cw / 2, top = box[1];
-      bodySpots.push({ home: captionBox(x, y, s, cw, []), box });
-      ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.fillStyle = "#e0f2fe"; ctx.fillText(txt, cx, top);
-      ctx.fillStyle = "rgba(186,230,253,.65)"; ctx.font = subFont; ctx.fillText(sub, cx, top + 13);
+      if (x > 0 && x < W && y > 0 && y < H) captions.push({ id: b.id, x, y, s, txt, sub, count, sel });
     }
+    // names go on after every body is drawn, the picked one first and then the fullest, so where stars crowd the ones that hold most are readable
     labelRects = [];
-    labelRects.push(...bodySpots.map(c => c.box));
+    const nameFont = `600 10.5px ${css("--vg-mono")}`, subFont = `500 9.5px ${css("--vg-mono")}`;
+    for (const c of captions.sort((a, b) => b.sel - a.sel || b.count - a.count || (a.id < b.id ? -1 : 1))) {
+      ctx.font = subFont; const subW = ctx.measureText(c.sub).width; ctx.font = nameFont; const cw = Math.max(subW, ctx.measureText(c.txt).width);
+      const box = captionBox(c.x, c.y, c.s, cw, marks, freeSpot); if (!box) continue;
+      const left = paneX(box[0], cw), cx = left + cw / 2, top = box[1];
+      bodySpots.push({ id: c.id, home: captionBox(c.x, c.y, c.s, cw, []), box: [left, top, cw, box[3]] });
+      skyPlate(left, top, cw, 23); ctx.font = nameFont;
+      ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.fillStyle = "#e0f2fe"; ctx.fillText(c.txt, cx, top);
+      ctx.fillStyle = "rgba(186,230,253,.65)"; ctx.font = subFont; ctx.fillText(c.sub, cx, top + 13);
+    }
     drawLabels(order.slice().sort((a, b) => P.get(b.id).depth - P.get(a.id).depth), litSet, st.focusDist, font, "#e0f2fe", "#000", true);
     if (st.placing) {   // where to click, said once, under the toolbar and the Paused pill when it shows
       const pill = $(".vg-pausepill"), y = pill.hidden ? 64 : pill.getBoundingClientRect().bottom - cv.getBoundingClientRect().top + 10;
@@ -673,7 +680,8 @@
       stars.forEach(id => { const q = P.get(id); ctx.fillStyle = "rgba(253,230,138,.9)"; ctx.beginPath(); ctx.arc(q.x, q.y, 2.2, 0, 2 * Math.PI); ctx.fill(); });
       const q = P.get(stars[0]), label = `✦ ${v.name.toUpperCase()}`;
       ctx.font = `600 10px ${css("--vg-mono")}`; ctx.textAlign = "left"; ctx.textBaseline = "bottom"; ctx.fillStyle = "rgba(253,230,138,.85)";
-      const w = ctx.measureText(label).width; ctx.fillText(label, q.x + 6, q.y - 6); constSpots.push([q.x + 6, q.y - 18, w, 14, v]);
+      const w = ctx.measureText(label).width; if (!freeSpot(q.x + 6, q.y - 18, w, 14)) return;
+      ctx.fillText(label, paneX(q.x + 6, w), q.y - 6); constSpots.push([paneX(q.x + 6, w), q.y - 18, w, 14, v]);
     });
     // ship mode reticle
     if (st.ship) {
@@ -731,7 +739,7 @@
     const added = items.map((it, i) => ({ id: "b" + Date.now().toString(36) + i, type: it.type, x: 0, y: 0, target: it.target, name: "" }));
     cos.bodies.push(...added);
     if (cos.auto.motion) arrangeOrbits(false); else { cosmosCapture(); persistSoon(); kick(); }
-    toast(`Added ${added.length} ${added.length === 1 ? "body" : "bodies"}`, "ok", () => {
+    toast(`Added ${added.length} to the sky`, "ok", () => {
       const gone = new Set(added.map(b => b.id)); cos.bodies = cos.bodies.filter(b => !gone.has(b.id));
       cos.bodies.forEach(b => before[b.id] && ORBIT_KEYS.forEach(k => { b[k] = before[b.id][k]; })); cos.bodies.forEach(placeFromOrbit); trails.clear(); noteTrails.clear(); cosmosCapture(); persistSoon(); kick(); });
   }
