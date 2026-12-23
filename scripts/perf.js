@@ -7,6 +7,7 @@
 //   npm run perf -- 2d neural city     only these (view keys)
 //   npm run perf -- --out perf.md      also write the table to a file
 //   npm run perf -- --gate             fail when a view goes over the budget below
+//   npm run perf -- --away             stop, with what it has, as soon as someone uses the computer
 // Needs what look.js needs (scripts/lib/obsidian.js). It switches your open graph between views and puts it back.
 const fs = require("fs");
 const { obsidian, TAB, sleep } = require("./lib/obsidian.js");
@@ -18,14 +19,17 @@ const SAMPLE = 3000, REST_WAIT = 60000;
 const { ev, openGraph, fail } = obsidian("perf");
 const args = process.argv.slice(2), gate = args.includes("--gate");
 if (gate) args.splice(args.indexOf("--gate"), 1);
+const away = args.includes("--away");
+if (away) args.splice(args.indexOf("--away"), 1);
 const outAt = args.indexOf("--out"), out = outAt >= 0 ? args.splice(outAt, 2)[1] : null;
 
-// Each frame is timed with every graphics context it drew into finished, so the card's share is counted.
+// Each frame is timed until one pixel of what it drew is read back: the script has to wait for the graphics card, so the
+// card's share is counted. A frame here is a turn the view asked for; a paced view skips most of them (views/src/pace.js).
 // focus: what document.hasFocus() answers.
 const WIN = `window.require('electron').remote.getCurrentWindow()`;
-const PATCH = `(()=>{if(window.__perf)return 1;const P=window.__perf={n:0,ms:0,draws:0,used:new Set(),raf:window.requestAnimationFrame,focus:true,gl:[]};
+const PATCH = `(()=>{if(window.__perf)return 1;const P=window.__perf={n:0,ms:0,draws:0,used:new Set(),px:new Uint8Array(4),raf:window.requestAnimationFrame,focus:true,gl:[]};
   const w=${WIN};w.show();w.setAlwaysOnTop(true);
-  window.requestAnimationFrame=cb=>P.raf.call(window,at=>{const t=performance.now();P.used.clear();cb(at);for(const g of P.used)g.finish();P.n++;P.ms+=performance.now()-t});
+  window.requestAnimationFrame=cb=>P.raf.call(window,at=>{const t=performance.now();P.used.clear();cb(at);for(const g of P.used)g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,P.px);P.n++;P.ms+=performance.now()-t});
   document.hasFocus=()=>P.focus;
   for(const C of [window.WebGL2RenderingContext,window.WebGLRenderingContext]){if(!C)continue;for(const k of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced']){const f=C.prototype[k];if(!f)continue;P.gl.push([C.prototype,k,f]);C.prototype[k]=function(...a){P.used.add(this);P.draws++;return f.apply(this,a)}}}return 1})()`;
 const UNPATCH = `(()=>{const P=window.__perf;if(!P)return 1;window.requestAnimationFrame=P.raf;${WIN}.setAlwaysOnTop(false);delete document.hasFocus;for(const [o,k,f] of P.gl)o[k]=f;delete window.__perf;return 1})()`;
@@ -56,6 +60,7 @@ ev(PATCH);
 try {
   if (ev("document.visibilityState") !== "visible") fail("The Obsidian window is not on screen (minimised, or the PC is locked). Bring it up and run this again.");
   for (const key of keys) {
+    if (away && +ev(`window.require('electron').remote.powerMonitor.getSystemIdleTime()`) < 30) { console.log(`Someone is using the computer: stopped before ${key}.`); break; }
     ev(`(()=>{${TAB}d.setView(${JSON.stringify(key)});return 1})()`);
     const arriving = sample(true), settle = rest() + SAMPLE / 1000;
     sleep(SAMPLE);
