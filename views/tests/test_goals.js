@@ -21,7 +21,7 @@ try {
     const key = await ev(`[...document.querySelectorAll(".vgv-legend > span")].map(s => s.innerText)`), hint = await ev(`(() => { const c = document.querySelector(".vgv-controls"), d = c && [...c.children].find(e => e.tagName === "DIV" && !e.querySelector("button")); return d ? d.innerText : ""; })()`);
     ok(key.length > 0, `${id}: it has a key`);
     // an entry names the mark a person sees, then what it means: "one group" beside a dot said neither (Jackson, 2026-12-23). Neural's topic names are the only bare ones.
-    const topics = id === "neural" ? await ev(`(window.__FOLD, __DATA.clusters.map(c => c.name || c.label))`) : [];
+    const topics = id === "neural" ? await ev(`(window.__FOLD, __DATA.clusters.map(c => c.label || c.name))`) : [];
     const bare = key.filter(k => !/^.{2,45} = .{2,}$/.test(k) && !topics.some(t => t.startsWith(k.replace("…", "").trim())));
     same(`${id}: each entry reads "what you see = what it means"`, bare, []);
     for (const k of key) ok(!/stale|rests? on|relied on/i.test(k), `${id}: the key says what a word like stale means (${k})`);

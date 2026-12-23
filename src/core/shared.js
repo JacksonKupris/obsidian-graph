@@ -18,6 +18,7 @@ const VGSharedMake = () => {
   // for its shared tags and says so.
   // what ranks a gap, said once (VGEngine.rankGaps): named together and tags few other topics carry, lowered by links
   const GAP_RANK = "Ranked by how often the two topics are named together in daily notes, and the tags only they share, lowered by the links they already have compared with two topics their size.";
+  const NO_GAPS = "No gaps: no two related topics link less than two topics their size usually do.";
   const gapWhy = g => { const why = g.comentions ? `named together in ${plural(g.comentions, "daily note")}` : "related by shared tags";
     if (!g.links && g.comentions) return `${why}, no links between them yet`;
     if (g.usual > 0) return `${why}, ${plural(g.links, "link")} where two topics this size usually have about ${g.usual}`;
@@ -235,6 +236,6 @@ const VGSharedMake = () => {
     }
     return out;
   };
-  return { mergeSettings, EDIT_SLOTS, SLOT_VARS: VAR_OF, themeOf, editsOf, isEdited, themeBase, withEdits, editsFrom, editVars, blocking, saveEdits, fixFor, hueOfHex, longDate, suggestPalette, GAP_RANK, PALETTES, PRESET_SETS, CUSTOM_NAMES, CUSTOM_DEFAULT, customOf, customKey, customVars, customChecks, paletteIs, paletteChoice, paletteOf, applyPalette, PAPERS, DARK_PAPERS, MODE_PAPERS, paperOf, applyPaper, inkOn, rgbOf, contrast, scopeOf, scopeHas, escapeHtml, escapeRegex, baseOf, nameOf, plural, gapWhy, plainLinks, stripFrontmatter, DAY_MS, noon, utcNoon, shiftDay, daysBetween, pad2, shortDate, canUseWorker, inWorker, offThread };
+  return { mergeSettings, EDIT_SLOTS, SLOT_VARS: VAR_OF, themeOf, editsOf, isEdited, themeBase, withEdits, editsFrom, editVars, blocking, saveEdits, fixFor, hueOfHex, longDate, suggestPalette, GAP_RANK, NO_GAPS, PALETTES, PRESET_SETS, CUSTOM_NAMES, CUSTOM_DEFAULT, customOf, customKey, customVars, customChecks, paletteIs, paletteChoice, paletteOf, applyPalette, PAPERS, DARK_PAPERS, MODE_PAPERS, paperOf, applyPaper, inkOn, rgbOf, contrast, scopeOf, scopeHas, escapeHtml, escapeRegex, baseOf, nameOf, plural, gapWhy, plainLinks, stripFrontmatter, DAY_MS, noon, utcNoon, shiftDay, daysBetween, pad2, shortDate, canUseWorker, inWorker, offThread };
 };
 const VGShared = VGSharedMake();

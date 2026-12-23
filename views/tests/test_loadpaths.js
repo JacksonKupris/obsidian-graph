@@ -17,7 +17,7 @@ try {
   ok((await ev(`${A}.solved().residual`)) < 1e-4, "the page's own solve balances the load");
   const pic = await page.pixels();
   ok(pic.lit > 1500 && pic.colours > 3, `the truss is drawn (${pic.lit} pixels, ${pic.colours} colour groups)`);
-  ok(/\d+ notes · \d+ bars · \d+ ground notes · load [\d.]+/.test(await text(".vgv-stat")), `the stat line before a pick: ${await text(".vgv-stat")}`);
+  ok(/^\d+ notes · \d+ links · \d+ holds? the rest up$/.test(await text(".vgv-stat")), `the stat line before a pick: ${await text(".vgv-stat")}`);
   await page.shot("loadpaths");
 
   // the lamps must not wash out what the colours say: on screen, each kind of bar leans to its own colour. A bar can be
@@ -40,7 +40,7 @@ try {
     await page.click(note);
     same("a click opens the note", await ev("window.__opened"), note.id);
     same("and selects it", await ev(`${A}.selected()`), note.id);
-    ok(/bars? carrying/.test(await text(".vgv-stat")), `the stat line gives its bars: ${await text(".vgv-stat")}`);
+    ok(/ · (holds the rest up|droops .+) · \d+ links?$/.test(await text(".vgv-stat")), `the stat line says how it is held: ${await text(".vgv-stat")}`);
     await page.shot("loadpaths-selected");
   }
   await ev(`${V}.update({ selected: null }); window.__opened = null`);
@@ -54,7 +54,7 @@ try {
     await page.click(bar);
     same("a click on a bar opens no note", await ev("window.__opened"), null);
     same("and picks that bar", await ev(`${A}.bar()`), +bar.id);
-    ok(/ · (pulled|pushed) with [\d.]+$/.test(await text(".vgv-stat")), `the stat line names the force: ${await text(".vgv-stat")}`);
+    ok(/ · (pulled tight|pressed down), carries (more than \d+% of links|the most of any link)$/.test(await text(".vgv-stat")), `the stat line says how the link is loaded: ${await text(".vgv-stat")}`);
   }
   await ev(`${V}.update({ selected: null })`);
   same("the host can clear the selection", [await ev(`${A}.selected()`), await ev(`${A}.bar()`)], [null, null]);
@@ -63,7 +63,7 @@ try {
   same("and set it", await ev(`${A}.selected()`), ids[3]);
 
   const today = await ev(`(() => { const t = ${V}.today(); return t && { text: t.text, label: t.label }; })()`);
-  ok(today && /carries the most \([\d.]+\), (pulled|pushed)$/.test(today.text) && today.label === "Show it", `the today strip: ${JSON.stringify(today)}`);
+  ok(today && / is the link that carries the most$/.test(today.text) && today.label === "Show it", `the today strip: ${JSON.stringify(today)}`);
   await ev(`${V}.update({ selected: null }); ${V}.today().run()`);
   same("its button shows the busiest bar", await ev(`${A}.bar()`), await ev(`${A}.read().busiest`));
 

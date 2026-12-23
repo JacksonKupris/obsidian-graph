@@ -4,7 +4,7 @@
 //   data.nodes[]  age, recent, inlinks, cluster · data.clusters[] · data.quality.stale_days
 //   onOpen(id) a note · onAction("graph") when nothing was edited and nothing is stale
 import { Mesh, Group, BoxGeometry, CylinderGeometry, SphereGeometry, CircleGeometry, RingGeometry, TorusGeometry, LatheGeometry, PlaneGeometry, PointLight, MeshBasicMaterial, ShaderMaterial, CanvasTexture, SRGBColorSpace, AdditiveBlending, Vector2, Vector3 } from "three";
-import { special, activityOf, staleOf, staleWords } from "../notes.js";
+import { special, activityOf, staleOf, staleWords, topicName } from "../notes.js";
 import { sparks, copies, span, mix, scrap } from "../models/parts.js";
 import { cutaway, pipe, figure, round } from "../models/plant.js";
 import { surface } from "../surfaces.js";
@@ -44,7 +44,7 @@ export function reactorLayout(data) {
   const control = leaned.slice(0, CONTROL).map((n, i) => ({ id: n.id, cluster: n.cluster, links: n.inlinks, depth: 0.25 + 0.75 * (n.inlinks / most), at: gaps[i] }));
   const count = new Map();
   for (const n of edited) count.set(n.cluster, (count.get(n.cluster) || 0) + 1);
-  const label = new Map(data.clusters.map(c => [c.id, c.label || c.name]));
+  const label = new Map(data.clusters.map(c => [c.id, topicName(c)]));
   const loops = [...count].sort((p, q) => q[1] - p[1] || p[0] - q[0]).slice(0, LOOPS).map(([cluster, n]) => ({ cluster, name: label.get(cluster) || `Topic ${cluster}`, edited: n, share: n / edited.length }));
   return { edited: edited.length, wentStale: wentStale.length, stale: stale.length, leaned: leaned.length, fuel, control, loops };
 }

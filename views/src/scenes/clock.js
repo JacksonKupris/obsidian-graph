@@ -11,7 +11,7 @@
 //   onOpen(id) a note · onAction("triage") to go through the tasks one by one · onAction("graph") when there is nothing to show
 import { Mesh, Group, BufferGeometry, Float32BufferAttribute, MeshBasicMaterial, MeshStandardMaterial, MeshLambertMaterial, LineSegments, LineBasicMaterial, SphereGeometry, CircleGeometry, TorusGeometry, LatheGeometry, Vector2, Vector3, Color, DoubleSide } from "three";
 import { etched } from "../models/etched.js";
-import { special } from "../notes.js";
+import { special, topicName } from "../notes.js";
 import { plural, clip } from "../text.js";
 
 export const WD = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], MO = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -31,7 +31,7 @@ const ang = (s, n) => (s / n) * 2 * Math.PI - Math.PI / 2;
 // the topics: one ring each for those mentioned often enough or holding open tasks. Past MAX_RINGS, or for tasks in no named
 // topic, one "Other topics" ring takes the rest, so the Waiting dial counts every open task
 function ringsOf(data) {
-  const names = new Map(data.clusters.map(c => [c.id, c.name])), tasked = data.nodes.filter(n => !special(n) && n.tasks > 0);
+  const names = new Map(data.clusters.map(c => [c.id, topicName(c)])), tasked = data.nodes.filter(n => !special(n) && n.tasks > 0);
   const make = (cluster, name, v, notes) => ({ cluster, name, wd: v ? v.wd : new Array(7).fill(0), mo: v ? v.mo : new Array(12).fill(0), tot: v ? v.wd.reduce((a, b) => a + b, 0) : 0,
     tasked: [...notes].sort((a, b) => waited(b) - waited(a) || (a.id < b.id ? -1 : 1)), tasks: notes.reduce((s, n) => s + n.tasks, 0) });
   const rhythm = data.rhythm || {}, all = [...names.keys()].map(c => make(c, names.get(c), rhythm[c], tasked.filter(n => n.cluster === c)))

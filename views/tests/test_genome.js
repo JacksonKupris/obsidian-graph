@@ -177,12 +177,15 @@ try {
   same("a picked note's loops are the ones drawn", await ev(`${A}.drawn()`), G.loops.map((l, k) => (l.ids.includes(looped) ? k : null)).filter(k => k !== null));
   await ev(`${V}.update({ selected: null })`);
 
+  const key = () => ev(`document.querySelector(".vgv-legend").textContent`);
+  ok(/bead/.test(await key()) && !/square/.test(await key()), `folded, the key names beads and loops, not squares: ${await key()}`);
   // ---- flat: a grid of day against day
   await ev(`${V}.tilt(false); window.__opened = null`);
   await new Promise(r => setTimeout(r, 300));
   const cells = (await page.grid(8)).filter(p => p.key && p.key.kind === "cell");
   ok(cells.length >= 3, `flat, it is a grid of squares to press (${cells.length} found)`);
   same("flat, there are no territories and no rings", await ev(`${A}.scenery()`), { clouds: 0, clasps: 0 });
+  ok(/square = two days/.test(await key()) && !/bead|loop/.test(await key()), `flat, the key names the squares and nothing else: ${await key()}`);
   same("and the strand has finished unrolling", await ev(`${A}.unrolled()`), null);
   same("no beads or loop dots are left to press", (await page.grid(8)).filter(p => p.key && (p.key.kind === "loop" || p.key.kind === "note")).length, 0);
   // an older day's column is left of a newer one's, and its row above

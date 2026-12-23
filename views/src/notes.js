@@ -21,6 +21,8 @@ export const activityOf = nodes => {
 };
 
 // each topic's map of content (the first of its maps)
+// a topic's name on screen: its map's name when it has one, else the words found in its notes. The plugin's clusterName is the same rule.
+export const topicName = c => (c ? c.label || c.name : undefined);
 export const topicMaps = data => {
   const maps = new Map();
   for (const n of data.nodes) if (n.moc && !maps.has(n.cluster)) maps.set(n.cluster, n);

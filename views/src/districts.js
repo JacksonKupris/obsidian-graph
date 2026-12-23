@@ -1,6 +1,6 @@
 // A vault as districts: one per topic, the notes of each ranked by how much the vault leans on them. Every scene that
 // groups notes by topic (the city, and any grouped view after it) asks here, so "a topic's notes" means one thing.
-import { special, hash, importanceOf, topicMaps } from "./notes.js";
+import { special, hash, importanceOf, topicMaps, topicName } from "./notes.js";
 
 // A topic's own notes, most relied-on first: no people, maps or unwritten notes; linkedOnly leaves out the unlinked ones.
 // Returns [{ cluster, name, notes, moc }] for topics that have any, biggest first. `moc` is the topic's map of content (or null).
@@ -8,7 +8,7 @@ export function districtsOf(data, { linkedOnly = true } = {}) {
   const importance = importanceOf(data.nodes);
   const moc = topicMaps(data);
   return [...data.clusters].sort((a, b) => b.size - a.size || a.id - b.id).map(c => ({
-    cluster: c.id, name: c.label || c.name, moc: moc.get(c.id) || null,
+    cluster: c.id, name: topicName(c), moc: moc.get(c.id) || null,
     notes: data.nodes.filter(n => n.cluster === c.id && !special(n) && !(linkedOnly && n.isolated)).sort((a, b) => importance(b) - importance(a) || (a.id < b.id ? -1 : 1)),
   })).filter(d => d.notes.length);
 }

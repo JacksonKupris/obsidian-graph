@@ -76,12 +76,15 @@ export const loadpaths = {
 
     let selected = inputs.selected && at.has(inputs.selected) ? at.get(inputs.selected) : null, bar = null, hovered = null;
     const barsOf = i => T.bars.map((p, b) => (p[0] === i || p[1] === i ? b : -1)).filter(b => b >= 0);
-    const kind = b => (S.force[b] < 0 ? "pushed" : "pulled"), amount = b => R.carry[b].toFixed(R.carry[b] < 10 ? 2 : 1);
+    // a link's load in words: which way it is loaded, and how it compares (the force itself has no unit a person knows)
+    const heavier = b => Math.floor(100 * R.carry.filter(c => c < R.carry[b]).length / R.carry.length);
+    const loaded = b => `${S.force[b] < 0 ? "pressed down" : "pulled tight"}, ${b === R.busiest ? "carries the most of any link" : `carries more than ${heavier(b)}% of links`}`;
+    const stands = i => (grounded.has(i) ? "holds the rest up" : `droops ${sagWords(R.sag, i)}`);
     const stat = () => {
-      if (bar != null) return `${name(T.bars[bar][0])} – ${name(T.bars[bar][1])} · ${kind(bar)} with ${amount(bar)}`;
+      if (bar != null) return `${name(T.bars[bar][0])} – ${name(T.bars[bar][1])} · ${loaded(bar)}`;
       const f = hovered != null ? hovered : selected;
-      if (f != null) { const own = barsOf(f), load = own.reduce((s, b) => s + R.carry[b], 0); return `${name(f)} · ${grounded.has(f) ? "ground" : `sags ${sagWords(R.sag, f)}`} · ${plural(own.length, "bar")} carrying ${load.toFixed(1)}`; }
-      return `${plural(n, "note")} · ${plural(T.bars.length, "bar")} · ${plural(T.ground.length, "ground note")} · load ${T.weight.reduce((a, b) => a + b, 0).toFixed(1)}`;
+      if (f != null) return `${name(f)} · ${stands(f)} · ${plural(barsOf(f).length, "link")}`;
+      return `${plural(n, "note")} · ${plural(T.bars.length, "link")} · ${T.ground.length} hold${T.ground.length === 1 ? "s" : ""} the rest up`;
     };
     // puts every part where its joints are, in its colour; what is picked is bigger, and what has nothing to do with it dimmer
     function place() {
@@ -122,18 +125,18 @@ export const loadpaths = {
       place();
       const f = hovered != null ? hovered : selected;
       const labels = [];
-      const tag = (i, text, color) => labels.push({ note: T.ids[i], text: clip(text, 34), at: rest.pos[i], dy: -14, color });   // plain text: a button here would sit over notes and take a finger's tap
+      const tag = (i, says, color) => labels.push({ note: T.ids[i], text: clip(name(i), says ? 24 : 34) + says, at: rest.pos[i], dy: -14, color });   // plain text: a button here would sit over notes and take a finger's tap
       if (f != null) labels.push({ note: T.ids[f], text: clip(name(f), 34), at: rest.pos[f], strong: true, dy: -18, run: () => open(f), title: `Open ${name(f)}` });
       else if (bar == null) {
-        if (R.sag[R.sagging] > 0) tag(R.sagging, `${name(R.sagging)} sags most`, theme.fg);
-        if (R.weakest >= 0) { const [i, j] = T.bars[R.weakest]; const at = R.sag[i] >= R.sag[j] ? i : j; tag(at, `${clip(name(at), 18)}: near buckling`, COMPRESSION); }
-      } else for (const i of T.bars[bar]) tag(i, name(i), theme.fg);
+        if (R.sag[R.sagging] > 0) tag(R.sagging, " · droops most", theme.fg);
+        if (R.weakest >= 0) { const [i, j] = T.bars[R.weakest]; const at = R.sag[i] >= R.sag[j] ? i : j; tag(at, " · its link is under most strain", COMPRESSION); }
+      } else for (const i of T.bars[bar]) tag(i, "", theme.fg);
       frame.labels(labels); frame.stat(stat());
     }
     function open(i) { selected = i; bar = null; paint(); invalidate(); onOpen(T.ids[i]); }
     const mid = b => [0, 1, 2].map(k => (rest.pos[T.bars[b][0]][k] + rest.pos[T.bars[b][1]][k]) / 2 + (b === R.weakest && k !== 1 ? bow(b)[k / 2] : 0));
-    const targets = [...T.ids.map((id, i) => ({ at: rest.pos[i], r: size(i), key: { kind: "note", id, tip: `${name(i)} · ${grounded.has(i) ? "ground" : `sags ${sagWords(R.sag, i)}`}` } })),
-      ...T.bars.map((p, b) => ({ at: mid(b), r: Math.max(thick(b) * 2, 0.35), key: { kind: "bar", id: String(b), notes: p.map(i => T.ids[i]), tip: `${name(p[0])} – ${name(p[1])} · ${kind(b)} with ${amount(b)}` } })),
+    const targets = [...T.ids.map((id, i) => ({ at: rest.pos[i], r: size(i), key: { kind: "note", id, tip: `${name(i)} · ${stands(i)}` } })),
+      ...T.bars.map((p, b) => ({ at: mid(b), r: Math.max(thick(b) * 2, 0.35), key: { kind: "bar", id: String(b), notes: p.map(i => T.ids[i]), tip: `${name(p[0])} – ${name(p[1])} · ${loaded(b)}` } })),
       ...hung.map(w => { const e = eye(w); return { at: [e[0], e[1] - 1.3 * w.r, e[2]], r: w.r, key: { kind: "weight", id: T.ids[w.i], tip: `${plural(w.tasks, "open task")} on ${name(w.i)}` } }; })];
     const explain = () => {
       const I = loadInsights({ n, bars: T.bars, ground: T.ground, sag: R.sag, sagging: R.sagging, weakest: R.weakest, busiest: R.busiest, carry: R.carry }, name);
@@ -149,7 +152,7 @@ export const loadpaths = {
       hover(k) { const h = k && k.kind === "note" ? at.get(k.id) : null; if (h !== hovered) { hovered = h; paint(); } },
       update(next) { if ("selected" in next) { selected = next.selected && at.has(next.selected) ? at.get(next.selected) : null; bar = null; paint(); } },
       stat,
-      today: () => R.busiest < 0 ? null : { text: `${name(T.bars[R.busiest][0])} – ${name(T.bars[R.busiest][1])} carries the most (${amount(R.busiest)}), ${kind(R.busiest)}`, label: "Show it", run: () => { bar = R.busiest; selected = null; paint(); invalidate(); } },
+      today: () => R.busiest < 0 ? null : { text: `${name(T.bars[R.busiest][0])} – ${name(T.bars[R.busiest][1])} is the link that carries the most`, label: "Show it", run: () => { bar = R.busiest; selected = null; paint(); invalidate(); } },
       api: { truss: () => T, solved: () => S, read: () => R, rest: () => rest, hung: () => hung, drawn: () => P, selected: () => (selected == null ? null : T.ids[selected]), bar: () => bar, notes: () => T.ids },
       dispose() {},
     };

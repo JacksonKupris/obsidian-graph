@@ -119,7 +119,7 @@ try {
   if (ring) {
     await page.click(ring);
     same("a click picks the cell's topic", await ev(`${A}.focus()`), ring.id);
-    const name = (await ev("window.__DATA")).clusters.find(c => c.id === ring.id).name;
+    const name = (await ev("window.__DATA")).clusters.filter(c => c.id === ring.id).map(c => c.label || c.name)[0];
     ok((await text(".vgv-stat")).startsWith(name) && / · \d+ mentions?( |$)/.test(await text(".vgv-stat")), `the stat line names the ring (and the cell the pointer is on): ${await text(".vgv-stat")}`);
     await page.shot("clock-picked");
     ok(await page.press("Show every topic again"), "there is a Clear button");

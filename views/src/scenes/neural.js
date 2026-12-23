@@ -11,7 +11,7 @@ import { ribbons } from "../models/ribbon.js";
 import { cortex } from "../models/brain.js";
 import { DENDRITES, DENDRITE_CREDIT } from "../models/dendrite-model.js";
 import { tooFew } from "./few.js";
-import { importanceOf, special } from "../notes.js";
+import { importanceOf, special, topicName } from "../notes.js";
 import { plural, clip } from "../text.js";
 import { tag as own } from "../veil.js";
 
@@ -108,7 +108,7 @@ export const neural = {
       return live.map(s => s.at.map(x => Math.round(x * 100) / 100));
     }
 
-    const lobes = B.captions.map(c => ({ ...c, at: place(c.at), name: (data.clusters.find(k => k.id === c.cluster) || {}).name, members: ids.map((id, i) => (byId.get(ids[i]).cluster === c.cluster ? i : -1)).filter(i => i >= 0) })).filter(c => c.name && c.members.length);
+    const lobes = B.captions.map(c => ({ ...c, at: place(c.at), name: topicName(data.clusters.find(k => k.id === c.cluster)), members: ids.map((id, i) => (byId.get(ids[i]).cluster === c.cluster ? i : -1)).filter(i => i >= 0) })).filter(c => c.name && c.members.length);
     // the note a lobe's name points at: of those not cut away, the one nearest its own place (a topic's joining notes sit deep in the middle)
     const heart = l => pos[l.members.filter(i => !off(i)).reduce((a, b) => (Math.hypot(...pos[b].map((x, k) => x - l.at[k])) < Math.hypot(...pos[a].map((x, k) => x - l.at[k])) ? b : a))];
     // the slice: { axis, sign, step }, and the plane it makes. It stops short of the picked note, so that is never cut away
