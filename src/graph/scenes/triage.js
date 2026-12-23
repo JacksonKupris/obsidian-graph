@@ -52,12 +52,12 @@
   function triageUndo() {
     const entry = TG.undos.pop(); if (!entry) return;
     TG.score = Math.max(0, TG.score - entry.points); TG.counts[entry.move] = Math.max(0, TG.counts[entry.move] - 1); TG.combo = 0;
-    TG.chain = TG.chain.then(() => entry.undo()).then(() => { TG.said = "Undone"; }, () => { TG.said = "Couldn't undo: the note changed since"; });
+    TG.chain = TG.chain.then(() => entry.undo()).then(() => { TG.said = "Undone"; }, () => { TG.said = "Couldn't undo: the note changed since"; }).then(() => { dirty = true; kick(); });
     return TG.chain;
   }
   function triagePointer(phase, e, x, y) {
     if (phase === "down") {
-      const b = (TG.buttons || []).find(([bx, by, w, h]) => x >= bx && x <= bx + w && y >= by && y <= by + h);
+      const b = pressed(TG.buttons || [], x, y);
       if (b) { b[4](); return true; }
       if (TG.state === "play" && !TG.waiting) { TG.drag = { x0: x, y0: y, x, y }; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* it still works inside the canvas */ } }
       return true;
@@ -71,23 +71,6 @@
     }
     return false;
   }
-  // lines of text that fit a width; the last one ends in … when there's more
-  function triageWrap(text, width, max) {
-    const lines = []; let line = "", words = String(text).split(/\s+/);
-    for (let i = 0; i < words.length; i++) {
-      const w = words[i], tryLine = line ? `${line} ${w}` : w;
-      if (ctx.measureText(tryLine).width <= width) { line = tryLine; continue; }
-      if (line) lines.push(line); line = w;
-      if (lines.length === max) { lines[max - 1] = lines[max - 1].replace(/\s*\S*$/, "") + "…"; return lines; }
-    }
-    if (line && lines.length < max) lines.push(line);
-    return lines;
-  }
-  function triageButton(x, y, w, h, label, run, font, primary) {
-    ctx.fillStyle = primary ? "#f1b88a" : "rgba(255,255,255,.08)"; ctx.beginPath(); ctx.roundRect(x, y, w, h, 10); ctx.fill();
-    ctx.fillStyle = primary ? "#2b1a0e" : "#efe9e2"; ctx.font = `600 14px ${font}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(label, x + w / 2, y + h / 2 + 1);
-    TG.buttons.push([x, y, w, h, run]);
-  }
   function triageCard(it, cx, cy, w, h, angle, alpha, font, tint) {
     ctx.save(); ctx.globalAlpha = alpha; ctx.translate(cx, cy); ctx.rotate(angle);
     ctx.fillStyle = "#211d1a"; ctx.strokeStyle = tint || "rgba(255,255,255,.14)"; ctx.lineWidth = tint ? 2 : 1;
@@ -96,9 +79,9 @@
     ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; ctx.fillStyle = age > 14 ? "#e9a95e" : "#a79f97"; ctx.font = `600 12px ${font}`;
     ctx.fillText(it.kind === "carried" ? (age === 1 ? "1 day old" : `${age} days old`) : "From today", -w / 2 + pad, -h / 2 + pad + 8);
     ctx.fillStyle = "#f4efe9"; ctx.font = `600 ${w < 320 ? 17 : 20}px ${font}`;
-    triageWrap(it.title, w - pad * 2, 5).forEach((l, i) => ctx.fillText(l, -w / 2 + pad, -h / 2 + pad + 44 + i * (w < 320 ? 23 : 27)));
+    wrapText(it.title, w - pad * 2, 5).forEach((l, i) => ctx.fillText(l, -w / 2 + pad, -h / 2 + pad + 44 + i * (w < 320 ? 23 : 27)));
     ctx.fillStyle = "#a79f97"; ctx.font = `12px ${font}`;
-    const from = triageWrap(VGRules.triageFrom(it), w - pad * 2, 1)[0] || ""; ctx.fillText(from, -w / 2 + pad, h / 2 - pad + 4);
+    const from = wrapText(VGRules.triageFrom(it), w - pad * 2, 1)[0] || ""; ctx.fillText(from, -w / 2 + pad, h / 2 - pad + 4);
     ctx.restore();
   }
   function triageDraw(now) {
@@ -108,21 +91,17 @@
     ctx.fillStyle = "#14110f"; ctx.fillRect(0, 0, W, H);
     const cx = W / 2, narrow = W < 520; ctx.textAlign = "center"; ctx.textBaseline = "alphabetic";
     if (TG.state === "title" || TG.state === "over") {
-      const best = (cos.triage || {}).best || 0, n = TG.state === "over" ? 0 : triageItems().length;
-      ctx.fillStyle = "#f4efe9"; ctx.font = `700 ${narrow ? 30 : 40}px ${font}`; ctx.fillText(TG.state === "over" ? `${TG.score} points` : "Triage Run", cx, H * 0.27);
-      ctx.font = `15px ${font}`; ctx.fillStyle = "#c9c1b8";
-      const lines = TG.state === "over"
-        ? [`Done ${TG.counts.done} · Later ${TG.counts.later} · Delegated ${TG.counts.delegate} · Cancelled ${TG.counts.cancel}`, `Best streak ${TG.bestCombo}${TG.newBest ? " · New best" : best ? ` · Best ${best}` : ""}`, ...(TG.failed ? [`${TG.failed} couldn't be written: ${TG.failWhy}`] : [])]
-        : n ? [`${plural(n, "open task")}, oldest first. ${TRIAGE_SECONDS} seconds.`, "Older tasks score more. Each swipe changes the real task.", ...(best ? [`Best ${best}`] : [])]
-          : ["No open tasks to triage."];
-      let textY = H * 0.27 + 36;
-      lines.forEach(l => triageWrap(l, W - 40, 2).forEach(t => { ctx.fillText(t, cx, textY); textY += 22; }));
-      if (TG.state === "title" && n) { ctx.font = `13px ${font}`; Object.values(TRIAGE_MOVES).forEach((m, i) => { const step = Math.min(90, (W - 24) / 4); ctx.fillStyle = m.colour; ctx.fillText(`${m.arrow} ${m.label}`, cx + (i - 1.5) * step, textY + 10); }); textY += 28; }
-      const y = textY + 12, bw = narrow ? Math.min(170, (W - 44) / 2) : 170;
-      if (TG.state === "over") { const again = triageItems().length; if (again) triageButton(cx - bw - 6, y, bw, 44, "Run again", () => triageStart(), font, true); triageButton(again ? cx + 6 : cx - bw / 2, y, bw, 44, "Back to the graph", () => setView("2d"), font, !again);
-        if (TG.undos.length) triageButton(cx - bw / 2, y + 54, bw, 44, `Undo the last (${TG.undos.length})`, triageUndo, font); }
-      else if (n) triageButton(cx - bw / 2, y, bw, 42, "Start", () => triageStart(), font, true);
-      else triageButton(cx - bw / 2, y, bw, 42, "Back to the graph", () => setView("2d"), font, true);
+      const over = TG.state === "over", best = (cos.triage || {}).best || 0, items = triageItems(), leave = ["Back to the graph", () => setView("2d")];
+      gameScreen(TG.buttons, font, over
+        ? { title: `${TG.score} points`, lines: [`Done ${TG.counts.done} · Later ${TG.counts.later} · Delegated ${TG.counts.delegate} · Cancelled ${TG.counts.cancel}`,
+          `Best streak ${TG.bestCombo}${TG.newBest ? " · New best" : best ? ` · Best ${best}` : ""}`, TG.failed ? `${TG.failed} couldn't be written: ${TG.failWhy}` : ""],
+          choices: [...(items.length ? [["Run again", () => triageStart(), true]] : []), leave, ...(TG.undos.length ? [[`Undo the last (${TG.undos.length})`, triageUndo]] : [])] }
+        : !items.length ? { title: "Triage Run", lines: ["No open tasks to triage."], choices: [[...leave, true]] }
+          : { title: "Triage Run", lines: [`${plural(items.length, "open task")}, oldest first, and ${TRIAGE_SECONDS} seconds to decide on as many as you can.`,
+            "Swipe a card or press an arrow. Each one changes the real task, and Undo puts it back. Older tasks score more.", best ? `Best ${best}` : ""],
+            row: Object.values(TRIAGE_MOVES).map(m => [`${m.arrow} ${m.label}`, m.colour]), choices: [["Start", () => triageStart(), true]],
+            // the top of your own pile, at half size
+            picture: (cx, cy, w, h) => { const k = Math.min(0.6, h / 240, w / 460); ctx.translate(cx, cy); ctx.scale(k, k); items.slice(0, 3).map((it, i) => [it, i]).reverse().forEach(([it, i]) => triageCard(it, i * 26 - 20, i * 10 - 8, 380, 210, i * 0.05 - 0.03, 1, font)); } });
       return;
     }
     // the deck, and the card under the finger; the scene's toolbar covers the top 60 or so pixels
@@ -150,9 +129,9 @@
     // what the last write did, and its Undo
     const lineY = by + 56, undoW = 78, hasUndo = TG.undos.length > 0;
     ctx.font = `13px ${font}`; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillStyle = "#c9c1b8";
-    ctx.fillText(triageWrap(TG.said, total - (hasUndo ? undoW + 10 : 0), 1)[0] || "", cx - total / 2, lineY + 22);
+    ctx.fillText(wrapText(TG.said, total - (hasUndo ? undoW + 10 : 0), 1)[0] || "", cx - total / 2, lineY + 22);
     ctx.textBaseline = "alphabetic";
-    if (hasUndo) triageButton(cx + total / 2 - undoW, lineY, undoW, 44, "Undo", triageUndo, font);
+    if (hasUndo) gameButton(TG.buttons, [cx + total / 2 - undoW, lineY, undoW, 44], "Undo", triageUndo, font);
   }
   scene("triage", {
     name: "Triage Run", icon: "triage", fps: 60, game: true,

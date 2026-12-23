@@ -37,10 +37,16 @@ const CLOCK = `(() => {
     // a game: its title screen, then played
     await open("triage");
     const title = await run(4, 60);
-    that("a game's title screen draws no faster than any other view", title.drawn > 5 && title.drawn <= 32, JSON.stringify(title));
+    that("a game's opening screen, where nothing moves, is drawn once a second", title.drawn >= 0.5 && title.drawn <= 2, JSON.stringify(title));
+    await tab.ev('document.querySelector(".vg-cv").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, clientX: 5, clientY: 300 }))');
+    that("a press on it is drawn at once", (await run(0.05, 60)).drawn > 0);
     await tab.ev('window.vaultGraph._debug.scenes().triage.api.start(["One", "Two"].map(title => ({ key: title, kind: "carried", age: 5, title, why: "Daily", path: "A.md", line: 3, text: title, ids: ["A.md"], date: "2026-10-01" })))');
     const play = await run(4, 60);
     that("played, it has its full rate", play.drawn > 50, JSON.stringify(play));
+    await tab.ev('window.vaultGraph._debug.scenes().triage.api.end()');
+    that("the end of a game is shown at once", (await run(0.05, 60)).drawn > 0);
+    await open("dungeon"); const turning = await run(4, 60);
+    that("the Dungeon's opening screen turns, so it keeps the pace of the other views", near(turning.drawn, 30), JSON.stringify(turning));
   } finally { await tab.close(); }
   finish(fails, "Every view keeps one steady pace", "a view draws more than it has to");
 })();

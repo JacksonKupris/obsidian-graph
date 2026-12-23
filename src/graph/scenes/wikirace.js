@@ -1,4 +1,4 @@
-  // Wikirace: today's route from one note to another, following links only. Fewest hops wins. A hub gets you there but costs
+  // Wikirace: today's route from one note to another, following links only. Fewest steps wins. A map (hub in the code) gets you there but costs
   // points, and a broken link is a trap: it goes nowhere and costs more. Everyone gets the same route today (VGRules.wikiraceRoute).
   // It only reads the vault: nothing here touches a note.
   ICON.wikirace = '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.5 6H14a3 3 0 0 1 3 3v0a3 3 0 0 1-3 3h-4a3 3 0 0 0-3 3v0a3 3 0 0 0 3 3h5.5"/>';
@@ -42,56 +42,52 @@
     const streak = was.day === day ? was.streak || 1 : was.day === yesterday ? (was.streak || 0) + 1 : 1;
     cos.wikirace = { day, today: Math.max(was.day === day ? was.today || 0 : 0, WR.score), best: Math.max(was.best || 0, WR.score), streak }; persistSoon();
   }
-  function wrButton(x, y, w, h, label, run, font, primary) {
-    ctx.fillStyle = primary ? "#f1b88a" : "rgba(255,255,255,.08)"; ctx.beginPath(); ctx.roundRect(x, y, w, h, 10); ctx.fill();
-    ctx.fillStyle = primary ? "#2b1a0e" : "#efe9e2"; ctx.font = `600 14px ${font}`; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(label, x + w / 2, y + h / 2 + 1); ctx.textBaseline = "alphabetic";
-    WR.buttons.push([x, y, w, h, run]);
+  // the route as dots on a line, one for each note on the shortest way
+  function wrPicture(steps) {
+    return (cx, cy, w, h) => { const span = Math.min(w * 0.8, 360), at = i => [cx - span / 2 + span * i / steps, cy + (i % steps ? (i % 2 ? -1 : 1) * h * 0.24 : 0)];
+      ctx.strokeStyle = GAME.dim; ctx.lineWidth = 2; ctx.beginPath(); for (let i = 0; i <= steps; i++) ctx.lineTo(...at(i)); ctx.stroke();
+      for (let i = 0; i <= steps; i++) { const end = i === 0 || i === steps; ctx.fillStyle = end ? GAME.warm : GAME.dim; ctx.beginPath(); ctx.arc(...at(i), end ? 12 : 7, 0, 7); ctx.fill(); } };
   }
-  const wrFit = (text, width) => { let t = String(text); if (ctx.measureText(t).width <= width) return t; while (t.length > 1 && ctx.measureText(t + "…").width > width) t = t.slice(0, -1); return t + "…"; };
   function wrDraw() {
     const { font } = mapFrame(); WR.buttons = [];
-    ctx.fillStyle = "#14110f"; ctx.fillRect(0, 0, W, H);
-    const cx = W / 2, narrow = W < 520, col = Math.min(620, W - 32), left = cx - col / 2;
     if (WR.state !== "play") {
-      const r = wrRoute(), was = cos.wikirace || {}, played = was.day === today(); ctx.textAlign = "center";
-      ctx.fillStyle = "#f4efe9"; ctx.font = `700 ${narrow ? 30 : 40}px ${font}`; ctx.fillText(WR.state === "over" ? `${WR.score} points` : "Wikirace", cx, H * 0.24);
-      ctx.font = `15px ${font}`; ctx.fillStyle = "#c9c1b8"; let y = H * 0.24 + 36;
-      const lines = WR.state === "over"
-        ? [`${WR.hops} hops, par ${WR.route.par} · ${Math.floor(WR.seconds)} seconds`, `Hubs ${WR.hubs} · Broken links ${WR.traps}`, `${was.streak || 1}-day streak${WR.newBest ? " · Today's best" : ""}`]
-        : r ? [wrName(r.from), "to", wrName(r.to), `Par ${r.par} hops. Links only. Hubs cost points, and broken links are traps.`, ...(played ? [`Today's best ${was.today}`] : [])]
-          : ["No route today. It takes notes linked at least three hops apart."];
-      lines.forEach(l => { ctx.fillText(wrFit(l, W - 32), cx, y); y += 22; });
-      const bw = narrow ? Math.min(170, (W - 44) / 2) : 170; y += 12;
-      if (r) wrButton(WR.state === "over" ? cx - bw - 6 : cx - bw / 2, y, bw, 44, WR.state === "over" ? "Race again" : "Start", () => wrStart(), font, true);
-      if (WR.state === "over" || !r) wrButton(r ? cx + 6 : cx - bw / 2, y, bw, 44, "Back to the graph", () => setView("2d"), font, !r);
-      if (WR.state === "over" && opts.openNote) wrButton(cx - bw / 2, y + 54, bw, 44, "Open the last note", () => opts.openNote(WR.route.to), font);
+      const r = wrRoute(), was = cos.wikirace || {}, over = WR.state === "over", leave = ["Back to the graph", () => setView("2d")];
+      gameScreen(WR.buttons, font, over
+        ? { title: `${WR.score} points`, lines: [`${plural(WR.hops, "step")}. The shortest way without maps takes ${WR.route.par}.`, `Maps used ${WR.hubs} · Broken links ${WR.traps} · ${Math.floor(WR.seconds)} seconds`, `${was.streak || 1}-day streak${WR.newBest ? " · Today's best" : ""}`],
+          choices: [...(r ? [["Race again", () => wrStart(), true]] : []), [...leave, !r], ...(opts.openNote ? [["Open the last note", () => opts.openNote(WR.route.to)]] : [])] }
+        : !r ? { title: "Wikirace", lines: ["No route today. It takes two notes at least three links apart."], choices: [[...leave, true]] }
+          : { title: "Wikirace", lines: [[wrName(r.from), { strong: true }], "to", [wrName(r.to), { strong: true }], `Get from the first note to the second by following links. The shortest way takes ${r.par} steps.`,
+            "Maps (notes that list others) and broken links cost points.", was.day === today() ? `Today's best ${was.today}` : ""],
+            choices: [["Start", () => wrStart(), true]], picture: wrPicture(r.par) });
       return;
     }
+    ctx.fillStyle = GAME.back; ctx.fillRect(0, 0, W, H);
+    const cx = W / 2, narrow = W < 520, col = Math.min(620, W - 32), left = cx - col / 2;
     // where you are, where you're going
     const top = 66; ctx.textAlign = "left";
-    ctx.fillStyle = "#a79f97"; ctx.font = `12px ${font}`; ctx.fillText(`Hop ${WR.hops} · par ${WR.route.par}`, left, top + 10);
-    ctx.textAlign = "right"; ctx.fillStyle = "#f1b88a"; ctx.fillText(wrFit(`To: ${wrName(WR.route.to)}`, col * 0.7), left + col, top + 10);
-    ctx.textAlign = "left"; ctx.fillStyle = "#f4efe9"; ctx.font = `700 ${narrow ? 20 : 24}px ${font}`; ctx.fillText(wrFit(wrName(WR.at), col), left, top + 40);
-    ctx.font = `13px ${font}`; ctx.fillStyle = WR.trapped ? "#e0796f" : "#a79f97"; ctx.fillText(wrFit(WR.trapped || "Links from here", col), left, top + 62);
+    ctx.fillStyle = "#a79f97"; ctx.font = `12px ${font}`; ctx.fillText(`Step ${WR.hops} · shortest ${WR.route.par}`, left, top + 10);
+    ctx.textAlign = "right"; ctx.fillStyle = "#f1b88a"; ctx.fillText(fitW(`To: ${wrName(WR.route.to)}`, ctx.font, col * 0.6), left + col, top + 10);
+    ctx.textAlign = "left"; ctx.fillStyle = "#f4efe9"; ctx.font = `700 ${narrow ? 20 : 24}px ${font}`; ctx.fillText(fitW(wrName(WR.at), ctx.font, col), left, top + 40);
+    ctx.font = `13px ${font}`; ctx.fillStyle = WR.trapped ? "#e0796f" : "#a79f97"; ctx.fillText(fitW(WR.trapped || "Links from here", ctx.font, col), left, top + 62);
     // the links, as rows big enough to tap; the wheel or a drag scrolls them
     const options = wrOptions(), rowH = 44, listTop = top + 74, footer = 60, visible = Math.max(1, Math.floor((H - listTop - footer) / rowH));
     WR.scroll = Math.max(0, Math.min(WR.scroll, Math.max(0, options.length - visible)));
     options.slice(WR.scroll, WR.scroll + visible).forEach((o, i) => { const y = listTop + i * rowH;
       ctx.fillStyle = "rgba(255,255,255,.05)"; ctx.beginPath(); ctx.roundRect(left, y, col, rowH - 4, 8); ctx.fill();
-      ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.font = `14px ${font}`; ctx.fillStyle = "#efe9e2"; ctx.fillText(wrFit(o.name, col - (o.hub ? 96 : 24)), left + 12, y + rowH / 2 - 1);
-      if (o.hub) { ctx.textAlign = "right"; ctx.font = `12px ${font}`; ctx.fillStyle = "#e9a95e"; ctx.fillText("Hub −50", left + col - 12, y + rowH / 2 - 1); } ctx.textBaseline = "alphabetic";
+      ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.font = `14px ${font}`; ctx.fillStyle = "#efe9e2"; ctx.fillText(fitW(o.name, ctx.font, col - (o.hub ? 96 : 24)), left + 12, y + rowH / 2 - 1);
+      if (o.hub) { ctx.textAlign = "right"; ctx.font = `12px ${font}`; ctx.fillStyle = "#e9a95e"; ctx.fillText("Map −50", left + col - 12, y + rowH / 2 - 1); } ctx.textBaseline = "alphabetic";
       WR.buttons.push([left, y, col, rowH - 4, () => wrGo(o)]); });
     if (!options.length) { ctx.textAlign = "left"; ctx.font = `14px ${font}`; ctx.fillStyle = "#c9c1b8"; ctx.fillText("No links from this note. Go back.", left, listTop + 20); }
     const by = H - footer + 8, more = options.length > visible;
-    if (WR.path.length > 1) wrButton(left, by, 92, 44, "Back", wrBack, font);
+    if (WR.path.length > 1) gameButton(WR.buttons, [left, by, 92, 44], "Back", wrBack, font);
     if (more) { ctx.textAlign = "center"; ctx.font = `12px ${font}`; ctx.fillStyle = "#a79f97"; ctx.fillText(`${WR.scroll + 1}–${Math.min(options.length, WR.scroll + visible)} of ${options.length}`, cx, by + 26);
-      wrButton(left + col - 96, by, 44, 44, "↑", () => { WR.scroll = Math.max(0, WR.scroll - visible); }, font); wrButton(left + col - 44, by, 44, 44, "↓", () => { WR.scroll += visible; }, font); }
+      gameButton(WR.buttons, [left + col - 96, by, 44, 44], "↑", () => { WR.scroll = Math.max(0, WR.scroll - visible); }, font); gameButton(WR.buttons, [left + col - 44, by, 44, 44], "↓", () => { WR.scroll += visible; }, font); }
   }
   scene("wikirace", {
     name: "Wikirace", icon: "wikirace", fps: 30, game: true,
-    menu: "play", hint: "Today's route from note to note, by links only: broken links are traps, hubs cost points",
+    menu: "play", hint: "Get from one note to another by following links only, with a new route every day",
     toast: "",
-    legend: item => item("<b>1-9</b>", "follow a link") + item("<b>Backspace</b>", "step back") + item("<b style='color:#e0796f'>red</b>", "= a broken link, a trap: −75"),
+    legend: item => item("<b>1-9</b>", "follow a link") + item("<b>Backspace</b>", "step back") + item("<b style='color:#e0796f'>red</b>", "= a broken link, a note not written yet: −75"),
     layout() { const pos = new Map(), span = 800; WR.near = null; nodes.forEach(n => { const [u, v] = scatter("wr:" + n.id); pos.set(n.id, [u * span, v * span]); }); if (WR.state === "over") WR.state = "title"; return { pos, bounds: [[0, 0], [span, 0], [span, span], [0, span]] }; },
     fit: n => !n.ghost,
     keys: { test: k => (WR.state === "play" ? k === "backspace" || k === "pageup" || k === "pagedown" || /^[1-9]$/.test(k) : k === "enter" || k === " ") },
@@ -101,7 +97,7 @@
       else if (/^[1-9]$/.test(k)) { const o = wrOptions().slice(WR.scroll)[+k - 1]; if (o) wrGo(o); } },
     pointer(phase, e, x, y) {
       if (phase !== "down") return WR.state === "play";
-      const b = WR.buttons.find(([bx, by, w, h]) => x >= bx && x <= bx + w && y >= by && y <= by + h); if (b) b[4]();
+      const b = pressed(WR.buttons, x, y); if (b) b[4]();
       return true;
     },
     wheel(e) { if (WR.state === "play") WR.scroll = Math.max(0, WR.scroll + (e && e.deltaY < 0 ? -1 : 1)); },

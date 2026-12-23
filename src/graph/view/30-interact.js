@@ -13,6 +13,7 @@
   let lastInput = performance.now();   // any sign of use, the mouse passing over too (lastInteract is a press, a wheel turn or a key)
   const inUse = () => { lastInput = performance.now(); };
   for (const type of ["pointerdown", "pointermove", "wheel", "keydown"]) root.addEventListener(type, inUse, { passive: true, capture: true });
+  let gameScreenAt = "";   // the game's screen (its opening, play, its end) as last drawn
   const isPlayed = sc => !!(sc && sc.game && sc.state && sc.state.state === "play");
   function paceFps(now, busy, sc = {}) {
     if (busy) return 0;
@@ -79,8 +80,8 @@
     // Animated maps (ships, wind, twinkling, swaying plants, pulses) and games. Under reduced motion a map holds still; a game runs.
     const sc = mapView() ? SCENES[st.view] || {} : null;
     if (sc && (!reducedMotion() || sc.game)) {
-      const fps = paceFps(now, morph || tween || drag, sc);
-      if (!fps || now - lastMapAnim >= 1000 / fps - 2) { lastMapAnim = now; dirty = true; }
+      const fps = paceFps(now, morph || tween || drag, sc), was = gameScreenAt; gameScreenAt = sc.game && sc.state ? sc.state.state : "";
+      if (!fps || gameScreenAt !== was || now - lastMapAnim >= (gameStill(sc) ? STILL_MS : 1000 / fps - 2)) { lastMapAnim = now; dirty = true; }
       more = true;
     }
     if (neural() && !libShown()) {   // living view: pulses + slow drift while idle (the library's brain runs its own)
@@ -175,7 +176,7 @@
   const pointers = new Map();
   // A scene that owns the canvas outright (a game: several fingers, a captured mouse) gets the raw events first. Before
   // setPointerCapture, which throws while the mouse is locked to the canvas.
-  const scenePointer = (phase, e) => { const d = SCENES[st.view]; return !!(d && d.pointer && d.pointer(phase, e, ...local(e))); };
+  const scenePointer = (phase, e) => { const d = SCENES[st.view]; if (!d || !d.pointer) return false; if (gameStill(d)) { dirty = true; kick(); } return !!d.pointer(phase, e, ...local(e)); };
   cv.addEventListener("pointerdown", e => {
     if (scenePointer("down", e)) { root.focus({ preventScroll: true }); closeMenu(); closeDrawer(); lastInteract = performance.now(); return; }
     cv.setPointerCapture(e.pointerId); root.focus({ preventScroll: true }); closeMenu();
@@ -439,7 +440,7 @@
   // disagree. keys[0] is the key matched unless match() says otherwise; an entry without run() is only listed.
   const KEYS = [
     { keys: ["W A S D", "Space", "1-6"], label: "Move, shoot, change gun (Dungeon)", prevent: true, match: e => !e.ctrlKey && !e.metaKey && !!(SCENES[st.view] && SCENES[st.view].keys && SCENES[st.view].keys.test(e.key.toLowerCase())),
-      run: e => { SCENES[st.view].key(e.key.toLowerCase(), true); kick(); } },
+      run: e => { SCENES[st.view].key(e.key.toLowerCase(), true); dirty = true; kick(); } },
     { keys: ["W A S D", "Q E"], label: "Fly the ship (Cosmos, ship on)", prevent: true, match: e => st.ship && isCosmos() && /^(w|a|s|d|q|e|arrowup|arrowdown|arrowleft|arrowright)$/.test(e.key.toLowerCase()),
       run: e => { ship.keys.add(e.key.toLowerCase()); kick(); } },
     { keys: ["/", "Ctrl K"], label: "Search notes, topics and inside notes", prevent: true, run: () => openPalette() },
@@ -646,7 +647,7 @@
   function renderLegend() {
     if (mapView()) {
       const item = (sw, t) => `<span class="vg-lg-item">${sw}${t}</span>`;
-      $(".vg-legend").innerHTML = deepOf() ? "" : (SCENES[st.view].legend ? SCENES[st.view].legend(item) : "") + (SCENES[st.view].lib ? "" : attentionLegend());
+      $(".vg-legend").innerHTML = deepOf() ? "" : (SCENES[st.view].legend ? SCENES[st.view].legend(item) : "") + (SCENES[st.view].lib || isGame() ? "" : attentionLegend());
       inkLegend();
       return;
     }
