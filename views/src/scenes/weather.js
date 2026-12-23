@@ -209,7 +209,7 @@ export const weather = {
       frame.explain({
         plain: "Picture a relief map of your topics. Ground sinks where your daily notes name a topic more than usual, and rises where they name it less. Clouds gather over busy ground, and it rains where mentions jumped this week.",
         about: "A topic's usual is its average mentions a week before the last three, which are compared with it. The lines on the ground are isobars: each joins places of equal height, so close lines mean a sharp difference. A front marks two topics named in the same daily notes.",
-        legend: [{ color: WARM, text: "valley = busier than usual" }, { color: COOL, text: "hill = quieter" }, { color: "#cbd5e1", text: "cloud = busy, rain = jumped this week" }, { color: VIOLET, text: "front = named together" }], insights,
+        legend: [{ color: WARM, text: "valley = named more than usual in daily notes" }, { color: COOL, text: "hill = named less than usual" }, { color: "#cbd5e1", text: "cloud = a busy topic, rain = it jumped this week" }, { color: VIOLET, text: "front = two topics named in the same daily notes" }], insights,
       });
     }
     function redraw() {

@@ -17,7 +17,7 @@
 import { Group, Mesh, Line, LineSegments, SphereGeometry, RingGeometry, TorusGeometry, BufferGeometry, Float32BufferAttribute, MeshBasicMaterial, LineBasicMaterial, Sprite, SpriteMaterial, PointLight, IcosahedronGeometry, Color, Matrix4, Vector3, Quaternion, AdditiveBlending, DoubleSide } from "three";
 import { firstSky, arrange, holds, noteStart, gmOf, RING0, BIN_SEP, BODY_R, GM_CORE, holdOf, offers, healthOf } from "../sky.js";
 import { advance, onOrbit, tiltOf, circleAt } from "../gravity.js";
-import { special, activityOf, hash } from "../notes.js";
+import { special, activityOf, staleWords, hash } from "../notes.js";
 import { copies, mix, scrap, softDot } from "../models/parts.js";
 import { plural, clip } from "../text.js";
 import { tooFew } from "./few.js";
@@ -986,7 +986,7 @@ export const cosmos = {
           has("star") && { color: theme.palette[0], text: "star = a map, colour = topic" },
           has("planet") && { color: theme.palette[1], text: "planet = what a search finds" },
           has("binary") && { color: theme.palette[2], text: "two stars = two notes compared" },
-          has("blackhole") && { color: FIRE, text: `black hole = ${allStale() ? "stale notes" : "notes its filter finds"}` },
+          has("blackhole") && { color: FIRE, text: `black hole = ${allStale() ? "notes " + staleWords(data) : "notes its filter finds"}` },
           has("repulsor") && { color: theme.warn, text: "ring = pushes notes away" },
           { color: theme.fg, text: "dot = a note, brighter if edited or named lately" },
           L.cloud && { color: GAS[0], text: "cloud = notes with no links" },

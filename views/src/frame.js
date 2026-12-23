@@ -103,6 +103,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     if (!open && legendEl.parentElement !== headEl) headEl.insertBefore(legendEl, chipEl);
     css(legendEl, open ? { background: t.bg, color: t.fg, padding: "8px 12px", borderRadius: "8px", alignSelf: "center" } : { background: "", padding: "", borderRadius: "", alignSelf: "", ...quiet });
     keyBtn.setAttribute("aria-expanded", String(legendOpen));
+    shortKey();
   }
   // where the canvas's top left is inside this overlay: a host can lay the overlay and the canvas out differently (a toolbar above one),
   // so a point projected onto the canvas is moved by this before it is drawn here
@@ -118,8 +119,21 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     const old = legendEl.querySelector(".vgv-mark"); if (old) old.remove();
     if (!markText) return;
     const it = make("span", { display: "inline-flex", alignItems: "center", gap: "5px" }, legendEl); it.className = "vgv-mark";
-    make("i", { width: "9px", height: "9px", borderRadius: "50%", border: `2px solid ${t.warn}`, boxSizing: "border-box" }, it); it.append(markText);
+    make("i", { width: "9px", height: "9px", borderRadius: "50%", border: `2px solid ${t.warn}`, boxSizing: "border-box" }, it); it.append("ring = " + markText);
+    shortKey();
   };
+  // a key of more than SHORT_KEY entries starts with the first ones, and its last button shows the others; behind the phone's Key button it is always whole
+  const SHORT_KEY = 7;
+  let wholeKey = false;
+  const moreBtn = button(legendEl, { label: "", run: () => { wholeKey = !wholeKey; shortKey(); placeCard(); } }, { minHeight: "24px", padding: "0 8px", fontSize: "11px" }); moreBtn.remove(); moreBtn.className = "vgv-more";
+  function shortKey() {
+    const entries = [...legendEl.children].filter(e => e !== moreBtn && !e.classList.contains("vgv-mark")), long = entries.length > SHORT_KEY + 1, narrow = root.clientWidth > 0 && root.clientWidth < NARROW;
+    entries.forEach((e, i) => { e.style.display = long && !wholeKey && !narrow && i >= SHORT_KEY ? "none" : "inline-flex"; });
+    if (!long || narrow) { moreBtn.remove(); return; }
+    legendEl.append(moreBtn);
+    moreBtn.textContent = wholeKey ? "Shorter key" : `${entries.length - SHORT_KEY} more`;
+    moreBtn.title = wholeKey ? "Show only the first entries of the key" : "Show the whole key"; moreBtn.setAttribute("aria-label", moreBtn.title); moreBtn.setAttribute("aria-expanded", String(wholeKey));
+  }
   const cardRow = text => {
     const row = make("div", { display: "flex", gap: "8px", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }, cardEl);
     make("div", { color: t.muted, flex: "1 1 160px", lineHeight: "1.35" }, row).textContent = text;
@@ -182,7 +196,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     stat(text) { statEl.textContent = text || ""; },
     explain(next) {
       info = next || null; legendEl.replaceChildren();
-      for (const l of (info && info.legend) || []) { const it = make("span", { display: "inline-flex", alignItems: "center", gap: "5px" }, legendEl); make("i", { width: "9px", height: "9px", borderRadius: l.shape === "square" ? "1px" : "50%", background: l.color, boxShadow: picture ? `0 0 0 1px ${t.muted}` : "none", display: "inline-block", flex: "none" }, it); make("span", {}, it).textContent = l.text; }
+      for (const l of (info && info.legend) || []) { const it = make("span", { display: "inline-flex", alignItems: "center", gap: "5px" }, legendEl); make("i", { width: "9px", height: "9px", borderRadius: l.shape === "square" ? "1px" : "50%", background: l.color || "transparent", border: l.color ? "" : `1px solid ${t.muted}`, boxSizing: "border-box", boxShadow: picture ? `0 0 0 1px ${t.muted}` : "none", display: "inline-block", flex: "none" }, it); make("span", {}, it).textContent = l.text; }
       if (!info) cardOpen = false;
       markLegend(); fold(true); drawCard(); this.controls(lastControls);
     },

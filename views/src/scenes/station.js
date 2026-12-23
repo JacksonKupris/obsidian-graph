@@ -8,7 +8,7 @@
 import { Mesh, Group, BoxGeometry, CylinderGeometry, CircleGeometry, RingGeometry, SphereGeometry, TorusGeometry, LatheGeometry, IcosahedronGeometry, MeshBasicMaterial, Vector2, Vector3, Matrix4, Quaternion, DoubleSide } from "three";
 import { adjacency } from "../network.js";
 import { districtsOf, scatter } from "../districts.js";
-import { importanceOf, activityOf, staleOf, hash } from "../notes.js";
+import { importanceOf, activityOf, staleOf, staleWords, hash } from "../notes.js";
 import { sparks, copies, span, mix, scrap } from "../models/parts.js";
 import { planet, sunDisc } from "../models/planet.js";
 import { surface } from "../surfaces.js";
@@ -209,7 +209,7 @@ export const station = {
       frame.explain({
         plain: "Picture a topic as a space station. The hub in the middle is the topic's map. Every note the map links with is a module bolted to the front ring. Notes that only link with other notes ride the second ring. Notes that link with nothing here drift outside as rocks.",
         about: `The hub is ${L.core.name}${L.core.map ? ", the topic's map" : ", the topic's most relied-on note (the topic has no map)"}. A spoke is a link between the hub and a note; a strut is a link between a second-ring note and a docked one. A module is bigger the more the vault leans on the note. Its windows are lit warm when the note was edited or named in daily notes lately and dark when it is stale. The shuttle flies to the note you pick. A ring shows at most ${PER_RING} modules and ${ROCKS} rocks are drawn, the most relied-on first; each label says how many there are in all.`,
-        legend: [{ color: ACTIVE, text: "edited or named lately" }, { color: topic, text: "a note of the topic" }, { color: grey, text: "stale" }, { color: "#c9ced8", text: "beam = a link" }], insights: out,
+        legend: [{ color: ACTIVE, text: "lit windows = edited or named in a daily note lately" }, { color: topic, text: "block = a note, bigger the more others link to it" }, { color: grey, text: `grey, dark windows = ${staleWords(data)}` }, { color: "#c9ced8", text: "beam = a link" }], insights: out,
       });
       const step = by => () => { go(L.topics[(L.index + by + L.topics.length) % L.topics.length].cluster); invalidate(); };
       frame.controls({ lines: [`Topic ${L.index + 1} of ${L.topics.length}`], buttons: [

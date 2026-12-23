@@ -219,7 +219,7 @@ export const clock = {
     frame.explain({
       plain: "Picture clock faces where each topic is a ring. On the week and year faces a cell glows when the topic comes up in your daily notes then. On the Waiting face a cell shows notes whose open tasks have sat that long, red past three months.",
       about: `Each ring is a topic, the busiest outside. On the week and year dials a cell's heat, and its height when you tilt, is the topic's mentions on that weekday or month measured against its fullest one. It counts mentions in daily notes, not hours worked, and the yellow hand is right now. On the Waiting dial each note with open tasks counts once, by how long its oldest task has waited; pick a cell to open its notes and tick tasks off.`,
-      legend: [{ color: theme.fg, text: "bright, tall = when the topic comes up most" }, { color: "#1f2933", text: "dark = rarely, or nothing waiting" }, ...(L.tasks ? [{ color: RED, text: `tasks waiting ${HOLD_DAYS}+ days` }] : []), ...(timed.length ? [{ color: NOW, text: "now" }] : [])], insights,
+      legend: [{ color: theme.fg, text: "bright, tall = the topic comes up most then" }, { color: "#1f2933", text: "dark = comes up rarely, or nothing waiting" }, ...(L.tasks ? [{ color: RED, text: `red = open tasks waiting ${HOLD_DAYS}+ days` }] : []), ...(timed.length ? [{ color: NOW, text: "yellow hand = now" }] : [])], insights,
     });
     // a picked topic's mentions this week against its usual week
     const week = c => { const s = ((data.timeline || {}).clusters || {})[c]; if (!s || s.length < 2) return []; return [`This week ${plural(s[s.length - 1], "mention")} · usual ${(s.slice(0, -1).reduce((a, b) => a + b, 0) / (s.length - 1)).toFixed(1)}`]; };

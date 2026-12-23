@@ -131,7 +131,7 @@ export const modes = {
     }
     function explain() {
       const I = modeInsights({ bars: V.bars, vector: mode().vector, freq: mode().freq, k, count: V.modes.length }, name);
-      frame.explain({ plain: I.plain, about: I.about, legend: [{ color: UP, text: "one group" }, { color: DOWN, text: "the other group" }, { color: theme.muted, text: "the line between them" }, { color: SAND, text: "sand = gathers on the line between" }],
+      frame.explain({ plain: I.plain, about: I.about, legend: [{ color: UP, text: "amber = one group of notes" }, { color: DOWN, text: "blue = the other group" }, { color: theme.muted, text: "line = the border between the two" }, { color: SAND, text: "sand = gathers on that border" }],
         insights: I.insights.map(it => ({ text: it.text, label: it.label, run: () => { if (it.note != null) open(it.note); else { selected = null; setMode(k); } } })) });
     }
     function refresh() { labels(); frame.stat(stat()); }

@@ -18,7 +18,7 @@ try {
     same(`${view}: nothing is ringed until the host marks notes`, await rings(), 0);
     await ev(`${V}.mark({ ${JSON.stringify(pick[0])}: 1, ${JSON.stringify(pick[1])}: 2 }, "needs attention")`); await page.drawn();
     same(`${view}: the two marked notes are ringed`, await rings(), 2);
-    same(`${view}: one legend item says what the ring means`, await legend(), ["needs attention"]);
+    same(`${view}: one legend item says what the ring means`, await legend(), ["ring = needs attention"]);
     await ev(`${V}.mark(null)`); await page.drawn();
     same(`${view}: clearing takes the rings and the legend item away`, [await rings(), (await legend()).length], [0, 0]);
   }

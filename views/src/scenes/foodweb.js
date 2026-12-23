@@ -13,7 +13,7 @@ import { Mesh, SphereGeometry, CircleGeometry, TorusGeometry, CylinderGeometry, 
 import { copies, span, sparks } from "../models/parts.js";
 import { island, plant, dry, bird, root, stone } from "../models/bed.js";
 import { surface } from "../surfaces.js";
-import { importanceOf, staleOf, special, hash } from "../notes.js";
+import { importanceOf, staleOf, staleWords, special, hash } from "../notes.js";
 import { plural, clip } from "../text.js";
 import { tag } from "../veil.js";
 
@@ -147,7 +147,7 @@ const rim = Array.from({ length: 121 }, (_, i) => [Math.cos(i * Math.PI / 60) * 
     frame.explain({
       plain: "Picture a food chain. The notes everything rests on are the plants at the bottom; logs and plans that mostly point at other notes are the animals at the top. If a note at the bottom goes out of date, everything standing on it is built on something stale.",
       about: `A note rests on the notes it links to, so each note gets a level: the more links lead up from the base to it, the higher it sits. Level is worked out so that every link climbs by about one; incoherence ${S.incoherence.toFixed(2)} is how far the links are from a clean hierarchy (0 is a clean one, 1 shows no direction at all). A red note with a ring round it is one that ${RELIED} or more notes link to and that has not been edited within the vault's stale limit. A note nothing rests on is drawn as a bird, and what stands straight on a stale base note is dimmed. Notes at the base are drawn as plants, dry ones when stale, and the longer a root under the soil, the more notes rest on its plant. Pick a note: yellow links go to the notes resting on it, blue to the notes it rests on, and the dots run from a note to what rests on it.`,
-      legend: [{ color: "#bbf7d0", text: "low = others rest on it, high = it rests on others" }, { color: RED, text: "ringed: stale, and others rest on it" }, { color: UP, text: "rests on the picked note" }, { color: DOWN, text: "the picked note rests on" }, { color: threadColour, text: threads.stale ? "thread: rests on a stale note" : "thread: rests on one of the five most relied-on notes" }, ...(T.some(t => t.onStale) ? [{ color: mix(RED, theme.bg, 0.6).getStyle(), text: "dimmed: stands on a stale base note" }] : []), { color: theme.muted, text: "plant = at the base, bird = nothing rests on it, sphere = the rest" }], insights,
+      legend: [{ color: "#bbf7d0", text: "bottom = other notes link to it, top = it links to others" }, { color: RED, text: `red ring = ${staleWords(data)}, and others link to it` }, { color: UP, text: "yellow line = a note that links to the picked one" }, { color: DOWN, text: "blue line = a note the picked one links to" }, { color: threadColour, text: threads.stale ? `thin line = links to a note ${staleWords(data)}` : "thin line = links to one of the five most linked notes" }, ...(T.some(t => t.onStale) ? [{ color: mix(RED, theme.bg, 0.6).getStyle(), text: `dimmed = links to a bottom note ${staleWords(data)}` }] : []), { color: theme.muted, text: "plant = at the bottom, bird = nothing links to it, ball = the rest" }], insights,
     });
     frame.controls({ lines: ["Pick a note to see what rests on it"] });
     paint();

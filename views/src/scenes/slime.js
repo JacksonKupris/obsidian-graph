@@ -170,10 +170,10 @@ export const slime = {
       const rows = rowsFor(), head = sim && !rows.length ? [{ text: sim.rows.length ? "No more links to test." : `No link does better than a random one would. Your ${FOOD} already reach each other about as well as links can.`, label: "Show it", run: () => { selected = null; t = T; playing = false; refresh(); invalidate(); } }] : [];
       frame.explain({ plain: I.plain, about: I.about, legend: LEGEND, insights: [...rows.map(simRow), ...head, ...I.insights.map(it => ({ text: it.text, label: it.label, run: () => { if (it.note != null) open(it.note); else { selected = null; t = T; playing = false; refresh(); invalidate(); } } }))] });
     }
-    const LEGEND = [{ color: LIVE, text: "link your notes rely on (thicker = more)", means: "A yellow line is a link on a short way between your main notes. The thicker it is, the more those ways use it." },
-      { color: DRY, text: "link little used", means: "A faint line is a link that is rarely the short way anywhere." },
-      { color: OAT, text: "main note", means: "A pale flake is a main note: one many others link to." },
-      { color: NEW, text: "link worth adding", means: "A green line is a link you do not have yet. Simulate looks for ones that would shorten the way." }];
+    const LEGEND = [{ color: LIVE, text: "yellow line = a link your notes rely on, thicker = more", means: "A yellow line is a link on a short way between your main notes. The thicker it is, the more those ways use it." },
+      { color: DRY, text: "faint line = a link little used", means: "A faint line is a link that is rarely the short way anywhere." },
+      { color: OAT, text: "pale spot = a main note, many link to it", means: "A pale flake is a main note: one many others link to." },
+      { color: NEW, text: "green line = a link worth adding", means: "A green line is a link you do not have yet. Simulate looks for ones that would shorten the way." }];
     explain();
     refresh();
     return {

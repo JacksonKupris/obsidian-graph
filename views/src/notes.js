@@ -31,6 +31,8 @@ export const topicMaps = data => {
 // a meeting, a log) is meant to stay as written, so it never goes stale. The host says which notes are records (node.record, the
 // plugin's VGRules.isRecord); with no word from it, a note named for a day is one.
 const isRecord = n => (typeof n.record === "boolean" ? n.record : /\d{4}-\d{2}-\d{2}/.test(n.name || ""));
+// what stale means, in the words a key uses
+export const staleWords = data => `not edited in ${(data && data.quality && data.quality.stale_days) || 180}+ days`;
 export const staleOf = data => {
   const days = (data.quality && data.quality.stale_days) || 180;
   return n => !special(n) && !isRecord(n) && (n.age || 0) > days;

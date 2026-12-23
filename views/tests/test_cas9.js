@@ -41,7 +41,7 @@ try {
   same("the stat line is on the page", await text(".vgv-stat"), `${L.all.length} notes · no words yet`);
   ok((await text(".vgv-controls")).includes("Search for words in Find and replace"), "the controls say there is no guide");
   const key = await text(".vgv-legend");
-  ok(["protein = moves", "strand inside it = the words", "long strand = your notes"].every(t => key.includes(t)) && !key.includes("gold"), `the key names the three colours on screen: ${key}`);
+  ok(["protein, the big shape = moves", "short strand inside it = the words", "long strand = your notes"].every(t => key.includes(t)) && !key.includes("gold"), `the key names the three colours on screen: ${key}`);
   same("nothing to offer on the today strip", await ev(`${V}.today()`), null);
   const drew = await ev(`${A}.drew()`);
   ok(drew.atoms > 11000 && drew.pairs === L.near.length + L.far.length && drew.rungs === drew.pairs, `the model and the arms are drawn (${drew.atoms} atoms, a rung for each of ${drew.pairs} pairs)`);

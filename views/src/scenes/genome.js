@@ -307,7 +307,7 @@ export const genome = {
     frame.explain({
       plain: "Each journal day is a bead on one strand, in order. A knot of one colour is a stretch of days, oldest first; inside it, days that name the same notes sit close. A gold loop joins two days far apart in time that name the same notes. Laid flat it is a grid of day against day: the brighter a square, the more notes those two days share.",
       about: `A loop is a subject you came back to: open it to see which notes.${fold.grade === "poor" ? " These days don't fit neatly into three dimensions, so read the distances inside a knot as rough and the grid as exact." : ""}`,
-      legend: [{ color: domainColour(0), text: "bead = a day, colour = a run of days" }, { color: LOOP, text: "loop = far-apart days, same notes" }, { color: SHARED, text: "square = notes two days share, brighter for more" }],
+      legend: [{ color: domainColour(0), text: "bead = a day, one colour = days in a row" }, { color: LOOP, text: "gold loop = two days far apart that name the same notes" }, { color: SHARED, text: "square = two days, brighter the more notes they share" }],
       insights: best ? [{ text: `Strongest loop: ${best.pair} name the same ${plural(best.count, "note")}, ${plural(best.apart, "day")} apart.`, label: "Show it", run: () => show(best) }] : [],
     });
     paint();

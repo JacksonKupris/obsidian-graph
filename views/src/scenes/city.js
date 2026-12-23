@@ -10,7 +10,7 @@
 //   onOpen(id)     a note · onAction("graph") when there are too few notes to build a city
 //   onAction("look", { night, plan })  the person pressed Night, Day or Plan: the host keeps both and mounts the view again
 import { Mesh, InstancedMesh, ExtrudeGeometry, Shape, Vector2, Vector3, BoxGeometry, ConeGeometry, SphereGeometry, CylinderGeometry, IcosahedronGeometry, MeshBasicMaterial, BufferGeometry, Float32BufferAttribute, LineSegments, LineBasicMaterial, CanvasTexture, RepeatWrapping, SRGBColorSpace, NearestFilter, Matrix4, Color } from "three";
-import { importanceOf, activityOf, staleOf, special, hash } from "../notes.js";
+import { importanceOf, activityOf, staleOf, staleWords, special, hash } from "../notes.js";
 import { districtsOf, scatter } from "../districts.js";
 import { PITCH, PLANS, planOf, townPlan, turn, inPoly, offLine, along } from "../townplans.js";
 import { plural, clip } from "../text.js";
@@ -162,18 +162,18 @@ const NIGHT = {
 // a district's name takes its colour, pulled toward the theme's text so it reads on the label in light and dark
 export const districtInk = (color, theme) => "#" + mix(color, theme.fg, new Color(theme.bg).getHSL({}).l < 0.5 ? 0.45 : 0.75).getHexString();
 const lookOf = inputs => (inputs && inputs.night ? NIGHT : DAY);
-const words = (look, plan) => ({
+const words = (look, plan, old) => ({
   stat: s => `${plural(s.towers, "building")} · ${s.fresh} new this week · tallest: ${s.tallest}`,
   plain: `Picture your notes as a town. A tall building is a note everything else leans on. Lit windows mean it was edited or named lately; a ${look.stale.word} building has been left alone for a long time. The streets are laid out like ${plan.like}.`,
   about: `Each topic is a district and each note a building in the topic's colour. Height is how much the vault leans on it: links in, mentions in daily notes, how much runs through it and recent mentions. Lit windows mean a recent edit or a recent mention; ${look.stale.word} is stale. A crane stands on a note written this week, a ${look.beacon.name} beacon is an open task, the pale hall with a flag is the topic's map, a stall on the street is a note in no topic, and the three tallest buildings carry a gold spire and their names.`,
-  legend: [{ color: look.windows, text: "height = relied on, windows = edited or named lately" }, { color: look.stale.color, text: `${look.stale.word} = stale` }, { color: CRANE, text: "crane = new this week" }, { color: look.beacon.color, text: "beacon = open task" }, { color: HALL, text: "hall = the topic's map" }],
+  legend: [{ color: null, text: "tall building = a note many others link to" }, { color: look.windows, text: "lit windows = edited or named in a daily note lately" }, { color: look.stale.color, text: `${look.stale.word} = ${old}` }, { color: CRANE, text: "crane = new this week" }, { color: look.beacon.color, text: `${look.beacon.name} beacon = an open task` }, { color: HALL, text: "hall = the topic's map" }],
 });
 export const city = {
   id: "city", name: "City", goal: "See which notes others rely on, and which of those have gone quiet.", hint: "Notes as buildings: tall = relied on, lit = recent, grey or dark = stale; town halls are maps",
   time: true, rise: true, home: { yaw: 0.45, pitch: 0.56, dist: 58, min: 12, max: 140 }, stage: inputs => ({ ...lookOf(inputs).stage, whole: true }),   // every building is a note: none is a stray the camera may leave out
   actions: ["graph", "look"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
-    const look = lookOf(inputs), plan = planOf(inputs.plan), next = PLANS[(PLANS.indexOf(plan) + 1) % PLANS.length], text = words(look, plan);
+    const look = lookOf(inputs), plan = planOf(inputs.plan), next = PLANS[(PLANS.indexOf(plan) + 1) % PLANS.length], text = words(look, plan, staleWords(data));
     const L = cityLayout(data, { plan: plan.id }), T = L.towers, own = T.filter(t => t.kind !== "stall");
     if (own.length < 3) {
       const stat = () => plural(T.length, "note");

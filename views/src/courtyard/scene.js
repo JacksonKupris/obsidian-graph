@@ -446,11 +446,11 @@ export const courtyard = {
       frame.stat(model.stat);
       frame.explain({
         legend: [
-          { color: PALETTE.lamp, text: "lit: edited in 30 days", shape: "square" },
-          { color: PALETTE.slateDark, text: "dark: older", shape: "square" },
-          { color: PALETTE.ink, text: "number: notes behind a window", shape: "square" },
-          { color: PALETTE.chalk, text: "litter: a note with a problem" },
-          { color: PALETTE.sand, text: "path: links between buildings" },
+          { color: PALETTE.lamp, text: "lit window = edited in 30 days", shape: "square" },
+          { color: PALETTE.slateDark, text: "dark window = older", shape: "square" },
+          { color: PALETTE.ink, text: "number = how many notes a window holds", shape: "square" },
+          { color: PALETTE.chalk, text: "litter = a note with a problem" },
+          { color: PALETTE.sand, text: "path = links between buildings" },
         ],
         plain: courtyard.hint + ".",
         about: "Care is the share of a building's notes that are linked both ways, filed in its folder, tagged, not stale and listed on its map. Litter is each problem the graph's checks find on a note: press it to open the note. The sky follows this device's clock and the season the month. The weather is how the week is going: clouds or rain for tasks past their day (a due date gone by, or still open from a journal this week), a storm when something has waited on approval for over two weeks. A speech bubble is something in To review that names that person.",

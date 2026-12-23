@@ -159,7 +159,7 @@ export const atom = {
       frame.explain({
         plain: "Picture one note as an atom. Its own links are packed in the middle. The notes one link away circle closest, the notes two links away further out, and so on. A full, close shell means the note is well tied in.",
         about: `The nucleus is ${name(L.centre)}: a red ball for each note that links to it and a blue ball for each note it links to (at most ${NUCLEONS} are drawn, in the same share). Each shell holds the notes that many written links away, the most relied-on first; a shell shows at most ${SHELLS.join(", ")} of them, as an atom's shells do, and its label says how many there are in all. An electron takes its topic's colour and is bigger the more the vault leans on it. The haze on a ring is thicker the more notes are that many links away.`,
-        legend: [{ color: PROTON, text: "links to it" }, { color: NEUTRON, text: "it links to" }, { color: theme.palette[0], text: "a note further out: ring = links away, colour = topic" }], insights: out,
+        legend: [{ color: PROTON, text: "red ball = a note that links to it" }, { color: NEUTRON, text: "blue ball = a note it links to" }, { color: theme.palette[0], text: "dot = a note, further out = more links away, colour = topic" }], insights: out,
       });
       frame.controls({ lines: ["Pick a note to put it in the middle"], buttons: [
         { label: "‹ Back", title: "Back to the note before", off: !back.length, run: () => { centreOn(back.pop(), false); invalidate(); } },
