@@ -38,7 +38,7 @@ try {
   await ev(`${A}.setMode(0)`); await page.drawn();
   const grains = await ev(`${A}.sand()`); await wait(300); await page.drawn();
   same("held, the sand does not move", await ev(`${A}.sand()`), grains);
-  same("the legend says what the sand is", /sand: rests where nothing moves/.test(await ev("document.body.textContent")), true);
+  same("the legend says what the sand is", /sand = gathers on the line between/.test(await ev("document.body.textContent")), true);
 
   // the skin is stretched in a rim that does not move
   ok(await ev(`${A}.rim()`) >= 12, "a rim with tension lugs around the skin");

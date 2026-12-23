@@ -10,7 +10,7 @@ const { ev } = page;
 const JARGON = /\b(nucleus|cones?|nodal|modes?|hot leg|cold leg|vessel|strut|spoke|base pair|guide|pier|sag|producers?|swings?|oat|flow|gravity well)\b/i;
 const seen = sel => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return e && e.offsetParent ? e.innerText.trim() : ""; })()`);
 try {
-  const views = await ev(`window.__views.lib.VIEWS.map(v => ({ id: v.id, goal: v.goal || "" }))`);
+  const views = await ev(`VaultGraphViews.VIEWS.map(v => ({ id: v.id, goal: v.goal || "" }))`);
   ok(views.length >= 14, `the library's views are listed (${views.length})`);
   same("no two views say the same thing", new Set(views.map(v => v.goal)).size, views.length);
   for (const { id, goal } of views) {

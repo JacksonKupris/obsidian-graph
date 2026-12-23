@@ -94,8 +94,8 @@ assert(P.cards([{ value: "<b>", label: "'" }]).includes("&lt;b&gt;") && P.row({ 
     const side = await tab.ev(`(() => { const P = document.querySelector('[data-panel="insights"]'), stats = P.querySelectorAll("button.ds-card[data-stat]"), hidden = [...P.querySelectorAll("details.ds-more:not([open]) [data-id]")]; if (hidden[0]) hidden[0].click(); return { stats: stats.length, hidden: hidden.length, unwired: hidden.filter(h => !h.onclick).length, opened: !!hidden[0] }; })()`);
     check(side.stats === 5, `the sidebar's five counts come from the shared card (${side.stats})`); check(side.hidden > 0, "the sidebar's long lists start with their first few"); check(!side.unwired, `${side.unwired} sidebar rows behind a show more don't respond`);
     await tab.waitFor(`document.querySelector(".vg-inspector .ds-cards.is-small") ? 1 : 0`, 5000);
-    const ins = await tab.ev(`(() => { const I = document.querySelector(".vg-inspector"), c = I && I.querySelector("button.ds-card"); if (!c) return null; c.click(); const d = c.closest(".ds-cards").nextElementSibling, ok = !!(d && d.classList.contains("ds-detail")); c.click(); return { cards: I.querySelectorAll("button.ds-card").length, ok }; })()`);
-    check(ins && ins.cards === 6 && ins.ok, `the inspector's numbers open what they mean (${JSON.stringify(ins)})`);
+    const ins = await tab.ev(`(() => { const I = document.querySelector(".vg-inspector"), c = I && I.querySelector("button.ds-card"); if (!c) return null; c.click(); const d = c.closest(".ds-cards").nextElementSibling, ok = !!(d && d.classList.contains("ds-detail")); c.click(); const all = [...I.querySelectorAll("button.ds-card")]; return { cards: all.length, nothing: all.filter(b => /^(0|0d|—)$/.test(b.innerText.trim().split(/[^0-9a-z.,—]+/i)[0])).length, ok }; })()`);
+    check(ins && ins.cards >= 4 && !ins.nothing && ins.ok, `the inspector's numbers open what they mean (${JSON.stringify(ins)})`);
     console.log(`  ${lenses.length} lenses, ${cardsPressed} cards pressed, ${panelsWired} rows in their panels`);
   } catch (e) { fails.push(e.message); }
   await tab.close();

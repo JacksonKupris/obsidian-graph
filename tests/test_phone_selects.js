@@ -14,7 +14,7 @@ const { fails, ok: check } = checks();
         for (const s of document.querySelectorAll(".vg-sels select")) {
           const b = s.getBoundingClientRect(); if (b.width < 1) continue;
           const cs = getComputedStyle(s); c.font = cs.font; const o = s.options[s.selectedIndex], txt = o ? o.text : "";
-          const room = b.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 22;   // the arrow
+          const room = b.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - (cs.appearance === "none" ? 0 : 22);   // the arrow
           out.push({ cls: s.className.replace("vg-sel ", ""), txt, need: Math.round(c.measureText(txt).width), room: Math.round(room), right: Math.round(b.right), vw: innerWidth, name: s.getAttribute("aria-label"), shown: txt.length > 0 });
         } return out; })()`);
       check(r.length >= 1 && r.some(s => /viewsel/.test(s.cls)), `${view}: the View dropdown is on the page (the check cannot pass without it): ${JSON.stringify(r)}`);

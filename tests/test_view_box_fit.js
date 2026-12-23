@@ -9,7 +9,7 @@ const { sleep, checks, finish, openPage } = require("./kit"), env = require("./e
 const { fails, ok } = checks();
 const D = "window.vaultGraph._debug";
 const measure = `(() => { const s = document.querySelector(".vg-viewsel"), cs = getComputedStyle(s), c = document.createElement("canvas").getContext("2d"); c.font = cs.fontSize + " " + cs.fontFamily;
-  const o = s.options[s.selectedIndex], label = o ? o.text : "", need = c.measureText(label).width + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + 18;
+  const o = s.options[s.selectedIndex], label = o ? o.text : "", need = c.measureText(label).width + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + (cs.appearance === "none" ? 0 : 18);   // the browser's own arrow; ours is drawn inside the padding
   const bar = document.querySelector(".vg-toolbar"), br = bar.getBoundingClientRect(), W = document.querySelector(".vg-root").getBoundingClientRect().right;
   const past = [...bar.children].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > Math.min(br.right, W) + 1); }).map(e => String(e.className).split(" ").slice(0, 2).join("."));
   return { label, title: s.title, need: Math.round(need), have: Math.round(s.getBoundingClientRect().width), past, over: bar.scrollWidth > bar.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth }; })()`;
