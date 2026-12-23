@@ -2,7 +2,7 @@
 // and the same speed of movement on any screen. A game has its full rate only while it is played.
 //   node tests/test_steady_pace.js [--vault <dir>]        exit 0 = pass
 // The page's clock and frames are run by the test, as a screen that refreshes 60 or 144 times a second, so a slow machine changes nothing.
-const { openPage, checks, finish } = require("./kit"), env = require("./env");
+const { openPage, sleep, checks, finish } = require("./kit"), env = require("./env");
 const { fails, that } = checks();
 const CLOCK = `(() => {
   let t = performance.now(), queue = new Map(), id = 1e6, seen = false; window.__drawn = 0;
@@ -22,8 +22,10 @@ const CLOCK = `(() => {
     if (!await tab.waitFor("window.vaultGraph && window.vaultGraph._debug && window.vaultGraph._debug.simClock ? 1 : 0", 60000)) throw new Error("the page did not mount, or says nothing of its simulation clock");
     const run = (s, hz) => tab.ev(`window.__run(${s}, ${hz})`), near = (v, want) => Math.abs(v - want) <= want * 0.12;
     const view = v => tab.ev(`window.vaultGraph._debug.setView(${JSON.stringify(v)})`), touch = () => tab.ev('document.querySelector(".vg-cv").dispatchEvent(new PointerEvent("pointermove", { bubbles: true, clientX: 5, clientY: 5 }))');
+    // the notes glide in, then a real timer (up to 1.6 s after opening) frames the view: a camera move is drawn at full rate, so let it finish
+    const open = async v => { await view(v); await run(3, 60); await sleep(2000); await run(3, 60); };
     await tab.ev(CLOCK);
-    await view("cosmos"); await run(6, 60);
+    await open("cosmos");
     for (const hz of [60, 144]) { const r = await run(4, hz);
       that(`Cosmos in use draws about 30 times a second on a ${hz} Hz screen`, near(r.drawn, 30), JSON.stringify(r));
       that(`and its orbits run at the same speed on a ${hz} Hz screen`, near(r.steps, 60), JSON.stringify(r)); }
@@ -33,7 +35,7 @@ const CLOCK = `(() => {
     await touch(); const back = await run(4, 60);
     that("the mouse over it brings the full rate back", near(back.drawn, 30), JSON.stringify(back));
     // a game: its title screen, then played
-    await view("triage"); await run(3, 60);
+    await open("triage");
     const title = await run(4, 60);
     that("a game's title screen draws no faster than any other view", title.drawn > 5 && title.drawn <= 32, JSON.stringify(title));
     await tab.ev('window.vaultGraph._debug.scenes().triage.api.start(["One", "Two"].map(title => ({ key: title, kind: "carried", age: 5, title, why: "Daily", path: "A.md", line: 3, text: title, ids: ["A.md"], date: "2026-10-01" })))');
