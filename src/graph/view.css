@@ -254,6 +254,7 @@
   .vg-side-open .vg-side { transform: none; }
   .vg-inspector { position: absolute; z-index: 7; left: 0; right: 0; bottom: 0; width: auto; max-height: 55%; border-left: 0;
     border-top: 1px solid var(--vg-line); border-radius: var(--ds-r-lg) var(--ds-r-lg) 0 0; box-shadow: var(--vg-shadow); animation-name: vg-sheet-in; }
+  .vg-toasts { left: 12px; right: 12px; transform: none; }   /* pinned by its middle it could only be half the pane wide */
   .vg-searchbtn { min-width: 0; } .vg-searchbtn span, .vg-searchbtn kbd { display: none; }
   .vg-legend { max-width: calc(100% - 20px); bottom: 42px; } .vg-status { max-width: calc(100% - 20px); }
   .has-inspector .vg-legend, .has-inspector .vg-status, .vg-root.has-inspector .vg-today { display: none; }   /* a note fills half the screen: the rest is the graph */
@@ -766,7 +767,7 @@
 .vg-root .vg-today-act { flex: none; }
 .vg-root .vg-today-x { flex: none; width: 24px; height: 24px; opacity: .6; }
 /* on a phone the sentence takes the width (beside the Hide button) and the action sits under it: beside it, the words ran to six lines and were cut */
-@container vg (max-width: 520px) { .vg-root .vg-today { flex-wrap: wrap; width: calc(100% - 24px); border-radius: var(--ds-r-lg, 14px); row-gap: var(--ds-space-1); } .vg-root .vg-today-text { flex: 1 1 calc(100% - 40px); } .vg-root .vg-today-act { order: 1; } }
+@container vg (max-width: 520px) { .vg-root .vg-today { flex-wrap: wrap; width: calc(100% - 24px); border-radius: var(--ds-r-lg, 14px); row-gap: var(--ds-space-1); } .vg-root .vg-today-text { flex: 1 1 calc(100% - var(--vg-tap) - 24px); } .vg-root .vg-today-act { order: 1; } }
 .vg-root.has-lens .vg-today { display: none; }
 /* task triage: the bar takes the today strip's place under the toolbar, clear of the picture's own buttons along the bottom */
 .vg-root .vg-triage { position: absolute; z-index: 4; top: calc(var(--vg-under-bar, 56px) + 6px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--ds-space-3);

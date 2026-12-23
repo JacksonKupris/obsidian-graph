@@ -33,6 +33,10 @@ const alpha = `s => { const c = document.createElement("canvas"); c.width = c.he
     const row = [...bar.parts].sort((a, b) => a.left - b.left);
     row.forEach((p, i) => { if (i) check(p.left >= row[i - 1].right - 0.5, `${p.what} lies over ${row[i - 1].what}`); });
     check(row[row.length - 1].right <= bar.width, "the top bar runs off the screen");
+    const first = await tab.ev(`(() => { const box = s => { const e = document.querySelector(s); return e && e.offsetParent !== null ? e.getBoundingClientRect() : null; }, r = b => b && [b.left, b.top, b.right, b.bottom].map(Math.round);
+      const t = box(".vg-toast"), x = box(".vg-today-x"), text = box(".vg-today-text"), b = box(".vgv-controls button"); return { toast: r(t), button: r(b), x: r(x), text: r(text) }; })()`);
+    check(first.toast && first.button && first.toast[3] <= first.button[1], "the view's opening message is above its buttons: " + JSON.stringify(first));
+    check(first.x && first.text && first.x[0] >= first.text[2] && first.x[1] < first.text[3], "the banner's × is beside its text: " + JSON.stringify(first));
     check(/svg|gradient/.test(bar.menu), "the view's name has an arrow, so it reads as a menu: " + bar.menu);
     // the Next step button says its name: a bare dot said nothing
     const next = await tab.ev(`(() => { const b = document.querySelector(".vg-nextbtn"); b.hidden = false; const s = b.querySelector("small"), r = s.getBoundingClientRect(); const out = { w: r.width, text: s.textContent }; return out; })()`);

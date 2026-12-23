@@ -692,6 +692,14 @@
     $(".vg-hud-tele").classList.toggle("is-idle", !n);
   }
   // undo (optional): an Undo button on the toast, which then stays up longer
+  // a message never covers a button: it sits above the lowest button row showing (a scene's controls, the Cosmos dock). A view just
+  // opened draws its buttons after its message, so the place is worked out again while a message shows.
+  let lifting = 0;
+  function liftToasts() {
+    const stack = $(".vg-toasts"); if (!stack || !stack.children.length) { clearInterval(lifting); lifting = 0; return; }
+    const host = root.getBoundingClientRect(), rows = [...root.querySelectorAll(".vgv-controls, .vg-dock")].map(r => r.getBoundingClientRect()).filter(r => r.height && r.bottom > host.top);
+    stack.style.setProperty("--vg-toast-lift", (rows.length ? Math.max(...rows.map(r => host.bottom - r.top)) + 8 : 0) + "px");
+  }
   function toast(msg, kind, undo) {
     if ((opts.compact || tour) && !kind) return;   // explanatory toasts are noise in a card or embed, and sit on the tour card; results and warnings still show
     const el = document.createElement("div");
@@ -704,10 +712,7 @@
     const stack = $(".vg-toasts"); [...stack.children].filter(t => t.textContent === el.textContent).forEach(t => t.remove());   // the same message twice is one
     while (stack.children.length >= 2) stack.firstChild.remove();   // at most two at once: a pile of them covers the graph
     stack.appendChild(el);
-    // a message never covers a button: it sits above the lowest button row showing (a scene's controls, the Cosmos dock)
-    const host = root.getBoundingClientRect(), rows = [...root.querySelectorAll(".vgv-controls, .vg-dock")].map(r => r.getBoundingClientRect()).filter(r => r.height && r.bottom > host.top);
-    const lift = rows.length ? Math.max(...rows.map(r => host.bottom - r.top)) + 8 : 0;
-    stack.style.setProperty("--vg-toast-lift", lift + "px");
+    liftToasts(); if (!lifting) lifting = setInterval(liftToasts, 200);
     // text is the background colour, which a see-through host (Hearth cards) makes invisible: pick black or white instead
     const tbg = getComputedStyle(el).color.match(/[\d.]+/g) || [], tfg = (getComputedStyle(el).backgroundColor.match(/[\d.]+/g) || [0, 0, 0]).map(Number);
     if (tbg.length === 4 && +tbg[3] < 0.5) el.style.color = 0.299 * tfg[0] + 0.587 * tfg[1] + 0.114 * tfg[2] > 140 ? "#111" : "#fff";
