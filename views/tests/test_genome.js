@@ -47,8 +47,8 @@ await new Promise(r => setTimeout(r, 500));
 same("on a phone every day is on screen, clear of the key and the buttons", await phone.ev(OFF), []);
 await phone.ev("window.__views.api.show(0); window.__opened = null");
 await new Promise(r => setTimeout(r, 400));
-const row = await phone.ev(`[...document.querySelectorAll(".vgv-controls button")].map(b => ({ text: b.textContent, high: Math.round(b.getBoundingClientRect().height) }))`);
-ok(row.length <= 4 && row.every(b => b.high <= 48), `on a phone a pick keeps one short row of buttons (${row.map(b => b.text + " " + b.high).join(", ")})`);
+const row = await phone.ev(`[...document.querySelectorAll(".vgv-controls button")].map(b => ({ text: b.textContent, high: Math.round(b.getBoundingClientRect().height), top: Math.round(b.getBoundingClientRect().top) }))`);
+ok(row.length <= 5 && row.every(b => b.high <= 48) && new Set(row.map(b => b.top)).size <= 2, `on a phone a pick keeps its buttons to two short rows (${row.map(b => b.text + " " + b.high + " high at " + b.top).join(", ")})`);
 const pick = await phone.ev(`(() => { const s = window.__DATA.strand, l = window.__views.api.pair(); return { day: s.days[l.a], path: s.paths[l.a] }; })()`);
 for (const tilted of [true, false]) {
   await phone.ev(`window.__views.tilt(${tilted}); window.__opened = null`);

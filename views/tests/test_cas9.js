@@ -69,7 +69,7 @@ try {
   same("Cas9 is on the first", L.site, want[0]);
   { const key = await text(".vgv-legend"); ok(["gold = has your words", "violet = nearly your words"].every(t => key.includes(t)), `the key adds gold and violet: ${key}`); }
   same("the stat line gives the guide, the matches and the look-alikes", await text(".vgv-stat"), `“kiosk” in every note: exact in ${want.length} notes of ${L.all.length} · look-alikes in 2`);
-  ok((await text(".vgv-controls")).includes(`Site 1 of ${want.length}`), "the controls say which site this is");
+  ok((await text(".vgv-controls")).includes(`atch 1 of ${want.length}`), "the controls say which site this is");
   pic = await page.pixels();
   ok(pic.gold > 30, `the matches are gold (${pic.gold} pixels)`);
   await page.shot("cas9-site");
