@@ -24,6 +24,11 @@ const note = (name, angle) => ({ path: `Views/${name}.md`, i: 0, raw: { name, an
       await ev(`document.querySelectorAll(".vg-tour").forEach(x => x.remove()); D.setView(${JSON.stringify(v)}); return "0";`); await sleep(900);
       await ev(`document.querySelector('[data-dim="3d"]').click(); return "0";`); await sleep(2200);
       await ev(`document.querySelectorAll(".vg-tour").forEach(x => x.remove()); if (!D.st.paused) document.querySelector(".vg-pausebtn").click(); D.cam.spin = null; return "0";`); await sleep(300);
+      // notes still settling drift under the pointer, and the drag would move the note: wait until they stand still
+      for (let i = 0, was = await seen(); i < 100 && !was.lib; i++) {
+        await sleep(200); const now = await seen(), at = new Map(was.spots.map(([id, px, py]) => [id, [px, py]])); was = now;
+        if (now.spots.every(([id, px, py]) => at.has(id) && Math.hypot(px - at.get(id)[0], py - at.get(id)[1]) < 0.5)) break;
+      }
       // an empty spot on whichever canvas is up
       const from = await ev(`D.drawNow(); const lib = !!host && !host.hidden, c = lib ? host.querySelector("canvas") : cv, r = c.getBoundingClientRect();
         for (let y = r.height * 0.35; y < r.height * 0.75; y += 11) for (let x = r.width * 0.3; x < r.width * 0.75; x += 11)
