@@ -7,6 +7,7 @@ import { SIZE, genomeLayout } from "../src/scenes/genome.js";
 import { fan, fanVeins } from "../src/models/mould.js";
 import { special } from "../src/notes.js";
 import { DENDRITES, DENDRITE_CREDIT } from "../src/models/dendrite-model.js";
+import { solarWing, radiator } from "../src/models/orbital.js";
 import { checks } from "./kit.js";
 
 const { ok, same, done } = checks("models");
@@ -22,6 +23,16 @@ ok(DENDRITES.every(d => { const forks = new Set(d.slice(1).map(p => key(p.points
 ok(DENDRITES.every(d => { const from = new Set(d.map(p => key(p.points[0]))); return d.every(p => (p.width[1] === 0) === !from.has(key(last(p)))); }), "only a tip ends in a point");
 ok(DENDRITES.every(d => Math.abs(Math.max(...d.flatMap(p => p.points.map(q => Math.hypot(...q)))) - 1) < 0.01), "each reaches as far as the others");
 ok(["NeuroMorpho.Org", "RRID:SCR_002145", "10.1101/2020.03.31.018820", "CC BY 4.0", "simplified"].every(w => DENDRITE_CREDIT.includes(w)), "the credit names the source, the paper, the licence and the change");
+
+// ---- the Station's wings and radiators, laid out as on the real one
+const wing = solarWing(), [up, down] = wing.blankets;
+same("a solar wing is two blankets", wing.blankets.length, 2);
+ok(up.w > 4 * up.h && down.w === up.w, "each long and thin");
+ok(up.y - up.h / 2 > wing.mast.h / 2 && down.y + down.h / 2 < -wing.mast.h / 2, "the mast runs between them and touches neither");
+ok(wing.boxes.every(b => b.h >= up.y + up.h / 2 - (down.y - down.h / 2)), "the box at each end spans both");
+const fins = radiator(7);
+ok(fins.length === 7 && fins.every((f, i) => !i || key(f.from) === key(fins[i - 1].to)), "a radiator's panels are hinged end to end");
+ok(fins.every((f, i) => Math.abs(Math.hypot(f.to[0] - f.from[0], f.to[1] - f.from[1]) - 0.62) < 1e-9 && Math.sign(f.to[1] - f.from[1]) === (i % 2 ? -1 : 1)), "all one length, folding one way and then the other");
 
 // ---- the Cas9 model
 const A = cas9Parts(), M = A.M, sum = t => t.reduce((s, r) => s + r[1], 0);

@@ -11,6 +11,7 @@ import { districtsOf, scatter } from "../districts.js";
 import { importanceOf, activityOf, staleOf, staleWords, hash } from "../notes.js";
 import { sparks, copies, span, mix, scrap } from "../models/parts.js";
 import { planet, sunDisc } from "../models/planet.js";
+import { solarWing, radiator } from "../models/orbital.js";
 import { surface } from "../surfaces.js";
 import { plural, clip } from "../text.js";
 import { tooFew } from "./few.js";
@@ -121,13 +122,23 @@ export const station = {
       lay(model, new CylinderGeometry(0.03, 0.03, 0.9, 6), steel(hull), [0, 1.15, 9.6], [Math.PI / 2, 0, 0]);
       const cells = surface(stage.material("cell", "#5f8fe0"), "cells", { own: true }), tilt = [-0.7, 0, 0], wings = [];
       for (const [y, z] of [[0, -7], [0, -10.6]]) for (const side of [1, -1]) wings.push([side, y, z]);
+      const wing = solarWing(), tilted = ([side, y, z], p, m, deep, lift = 0) => m.makeRotationX(tilt[0]).setPosition(side * p.x, y, z).multiply(loc.compose(v.set(0, p.y, lift), qq.identity(), v2.set(p.w, p.h, deep)));
       for (const [side, y, z] of wings) {
         lay(model, new CylinderGeometry(0.1, 0.1, 8.2, 10), steel(hull), [side * 4.1, y, z], [0, 0, Math.PI / 2]);
         lay(model, new BoxGeometry(0.5, 0.5, 0.5), flat(dark), [side * 0.25, y, z]);
-        for (const x of [2.9, 6.1]) { lay(model, new BoxGeometry(2.9, 2.6, 0.05), cells, [side * x, y, z], tilt); }
+        for (const b of wing.blankets) lay(model, new BoxGeometry(b.w, b.h, 0.03).rotateX(tilt[0]).translate(0, b.y * Math.cos(tilt[0]), b.y * Math.sin(tilt[0])), cells, [side * b.x, y, z]).name = "blanket";
       }
-      const frames = wings.flatMap(([side, y, z]) => [2.9, 6.1].flatMap(x => [[0, 1.3, 2.98, 0.07], [0, -1.3, 2.98, 0.07], [1.45, 0, 0.07, 2.66], [-1.45, 0, 0.07, 2.66]].map(([dx, dy, w, h]) => ({ at: [side * x + dx, y, z], dy, w, h }))));
-      put(model, new BoxGeometry(1, 1, 1), stage.material("metal", "#ffffff"), frames, (b, i, m) => { m.makeRotationX(tilt[0]).setPosition(...b.at).multiply(loc.compose(v.set(0, b.dy, 0), qq.identity(), v2.set(b.w, b.h, 0.1))); return "#aab3c4"; });
+      const every = list => wings.flatMap(w => list.map(p => ({ w, p }))), unit = () => new BoxGeometry(1, 1, 1);
+      put(model, unit(), stage.material("metal", "#ffffff"), every(wing.boxes), (b, i, m) => { tilted(b.w, b.p, m, 0.16); return "#d3d8e2"; });
+      put(model, unit(), stage.material("matte", "#ffffff"), every(wing.seams), (b, i, m) => { tilted(b.w, b.p, m, 0.045); return "#c9b58a"; });
+      // a radiator to each pair of wings: one above the boom, one below, side-on to the wings
+      const fins = [1, -1].flatMap((way, k) => radiator().map(f => ({ ...f, way, z: wings[k * 2][2] })));
+      put(model, unit(), stage.material("matte", "#ffffff"), fins, (f, i, m) => {
+        const [y0, z0] = f.from, [y1, z1] = f.to;
+        m.makeTranslation(0, f.way * (0.45 + (y0 + y1) / 2), f.z + (z0 + z1) / 2).multiply(loc.makeRotationX(Math.atan2(z1 - z0, f.way * (y1 - y0)))).multiply(loc.makeScale(1.5, Math.hypot(y1 - y0, z1 - z0) * 0.97, 0.05));
+        return "#eef1f6";
+      });
+      model.children[model.children.length - 1].name = "radiator";
 
       // the rings: a pressurised tube with a handrail either side and round ports, and the trusses that tie the two together
       const rings = [...(L.docked.length ? [GAP] : []), ...(L.second.length ? [-GAP] : [])], faces = rings.flatMap(z => Array.from({ length: 72 }, (_, i) => ({ a: ((i + 0.5) / 72) * Math.PI * 2, z, side: i % 2 ? 1 : -1 })));
@@ -234,7 +245,7 @@ export const station = {
       update(next) { if (!("selected" in next)) return; picked = next.selected; const was = L; if (picked) go(topicOf(picked)); if (L === was) send(picked); },
       stat,
       today: () => (L.adrift.length ? { text: `${name(L.adrift[0].id)} links with nothing in ${L.name}.`, label: "Open note", run: () => onOpen(L.adrift[0].id) } : null),
-      api: { layout: () => L, turn: () => turn, windows: () => ["active", "steady", "stale"].map(state => glow({ state })), shuttle: () => craft.object.position.toArray(), go: c => { go(c); invalidate(); } },
+      api: { layout: () => L, power: () => ({ blankets: model.children.filter(o => o.name === "blanket").length, panels: model.children.filter(o => o.name === "radiator").reduce((n, o) => n + o.count, 0) }), turn: () => turn, windows: () => ["active", "steady", "stale"].map(state => glow({ state })), shuttle: () => craft.object.position.toArray(), go: c => { go(c); invalidate(); } },
       tick(t, dt) {
         if (fx) fx.tick(t);
         if (!held) { turn += dt * SPIN; spin(); }
