@@ -3,7 +3,7 @@
 // it says what it needs.
 //   node tests/test_atom.js [--shots dir]
 import { checks, openDev, skip } from "./kit.js";
-import { atomLayout, SHELLS, RADII, NUCLEONS } from "../src/scenes/atom.js";
+import { atomLayout, packed, SHELLS, RADII, NUCLEONS } from "../src/scenes/atom.js";
 
 const NAME = "atom", { ok, same, done } = checks(NAME);
 
@@ -31,6 +31,26 @@ same("nothing linked: no nucleus", atomLayout({ ...data, links: [] }).centre, nu
 const many = Array.from({ length: 100 }, (_, i) => N("m" + i)), big = atomLayout({ ...data, nodes: [N("hub", { inlinks: 100 }), N("out"), ...many], links: [...many.map(m => link(m.id, "hub")), link("hub", "out")] }, "hub");
 same("a full shell shows what an atom's holds and counts the rest", [big.shells[0].ids.length, big.shells[0].all], [SHELLS[0], 101]);
 same("the nucleus draws at most its limit, with one ball kept for the smaller side", [big.nucleus.length, big.nucleus.filter(b => !b.proton).length], [NUCLEONS, 1]);
+
+// every shell full: 8 one link away, 18 two links away, 32 three links away
+{ const ids = (p, n) => Array.from({ length: n }, (_, i) => p + i), one = ids("u", 8), two = ids("v", 18), three = ids("w", 32);
+  const full = { ...data, nodes: ["core", ...one, ...two, ...three].map(id => N(id)), links: [...one.map(id => link("core", id)), ...two.map((id, i) => link(one[i % 8], id)), ...three.map((id, i) => link(two[i % 18], id))] };
+  for (const flat of [false, true]) {
+    const F = atomLayout(full, "core", flat), e = F.electrons, how = flat ? "flat" : "stood up";
+    same(how + ": every shell is full", F.shells.map(s => s.ids.length), SHELLS);
+    let close = 0;
+    for (let i = 0; i < e.length; i++) for (let j = i + 1; j < e.length; j++) if (Math.hypot(e[i].at[0] - e[j].at[0], e[i].at[1] - e[j].at[1], e[i].at[2] - e[j].at[2]) < e[i].r + e[j].r) close++;
+    same(how + ": no two electrons overlap", close, 0);
+  }
+  same("the haze on a ring is its shell's share of the notes", atomLayout(full, "core").haze, [8, 18, 32].map(n => Math.round((720 * n) / 58)));
+  same("an empty shell has no haze", atomLayout(data, "x").haze.slice(1), [0, 0]);
+}
+// the balls of the nucleus touch their neighbours and don't sink into one another
+for (const n of [2, 9, 40]) {
+  const p = packed(n), near = p.map((a, i) => Math.min(...p.map((b, j) => (i === j ? Infinity : Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])))));
+  ok(Math.max(...near) <= 1.9, n + " balls: each touches another (furthest " + Math.max(...near).toFixed(2) + ", two radii 1.9)");
+  ok(Math.min(...near) >= 1.5, n + " balls: none sinks into another (closest " + Math.min(...near).toFixed(2) + ")");
+}
 
 const page = await openDev();
 if (!page) { done(); skip(NAME); }
@@ -79,12 +99,39 @@ try {
   }
   await ev(`${V}.update({ selected: ${JSON.stringify(shell[0])} })`);
   same("the host's selection becomes the nucleus", await ev(`${A}.centre()`), shell[0]);
+  // recentring leaves no tooltip from the atom before
+  { let at = null; for (const id of await ev(`${A}.layout().electrons.map(e => e.id)`)) { at = await page.find("note", id); if (at) break; }
+    ok(!!at, "an electron is there to hover");
+    if (at) {
+      await page.hover(at);
+      const shown = () => ev(`(() => { const t = document.querySelector(".vgv-tip"); return !!t && t.style.display !== "none"; })()`);
+      same("hovering an electron shows what it is", await shown(), true);
+      await ev(`${V}.update({ selected: ${JSON.stringify(at.id)} })`);
+      same("and recentring takes the old words away", await shown(), false);
+      // Back can be pressed from the keyboard, with the pointer still resting on an electron
+      let again = null; for (const id of await ev(`${A}.layout().electrons.map(e => e.id)`)) { again = await page.find("note", id); if (again) break; }
+      await page.hover(again);
+      same("hovering one in the new atom", await shown(), true);
+      await ev(`[...document.querySelectorAll("button")].find(b => b.textContent.includes("Back")).click()`); await page.drawn();
+      same("and Back takes those words away too", await shown(), false);
+    } }
+  // 2D: all rings lie in one plane, with no thickness
+  await ev(`${V}.tilt(false)`); await page.drawn();
+  ok(Math.max(...await ev(`${A}.rings()`)) < 1e-6, "flat, every ring lies in one plane");
+  await ev(`${V}.tilt(true)`); await page.drawn();
+  ok(Math.min(...await ev(`${A}.rings()`)) > 1, "stood up, they lean");
   same("no today strip", await ev(`${V}.today()`), null);
   const d = await ev("window.__DATA");
   same("a vault with no links mounts", await page.mount("atom", undefined, { ...d, links: [] }), null);
   ok((await text(".vgv-controls")).includes("The Atom needs notes that link to one another."), "with no links it says what it needs");
   ok(await page.press("Open the graph"), "and offers the graph");
   same("which asks the host", await ev("window.__actions"), ["graph"]);
+  // with motion on, the picked electron comes to the middle instead of jumping there
+  await ev(`window.__rig = () => { const el = document.createElement("div"); el.style.cssText = "position:fixed;left:0;top:0;width:700px;height:600px"; document.body.appendChild(el);
+    window.__m = VaultGraphViews.mountViews(el, { view: "atom", data: window.__DATA, inputs: {}, motion: true, onOpen() {}, onAction() {} }); return window.__m.view; }`);
+  same("the Atom mounts with motion on", await ev("window.__rig()"), "atom");
+  const next = await ev("window.__m.api.layout().shells[0].ids[0]");
+  same("it starts where it was, and ends in the middle", await ev(`(async () => { const a = window.__m.api; window.__m.update({ selected: ${JSON.stringify(next)} }); const seen = []; for (let i = 0; i < 90; i++) { await new Promise(r => requestAnimationFrame(r)); seen.push(a.gliding()); if (i > 3 && !a.gliding()) break; } return [Math.max(...seen) > 2, seen[seen.length - 1]]; })()`), [true, 0]);
   same("no errors in the page", await page.errors(), []);
 } catch (e) { ok(false, `the test itself failed: ${e.message}`); }
 finally { await page.close(); }

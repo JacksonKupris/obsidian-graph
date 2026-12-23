@@ -1,21 +1,24 @@
 // Genome fold: the journals as one strand folded in space. A day is a bead, a stretch of days that belong together
 // is a knot of one colour (inside it, days that name the same notes fold together), and a loop joins two days far apart in time that
-// name the same notes. Only the strongest loops are drawn until a day, a note or a loop is picked. Laid flat it is the
-// grid the fold comes from: day against day, brighter where two days share more notes.
+// name the same notes, held by a ring at each end. Only the strongest loops are drawn until a day, a note or a loop is picked. Each
+// knot has a soft territory of its colour, days buried among others are shaded, and dates are marked along the strand.
+// Laid flat the strand unrolls into the diagonal of the grid the fold comes from: day against day, brighter where two days share more notes.
 // A note sits among the days that name it. The folding is the plugin's (VGScience.genomeFold); this file draws it.
 //   data.strand      { days, paths, ids, rows }: a day each, and the notes it names as indexes into ids
 //   inputs.fold      the fold of those rows (contract.js, FOLD_SHAPE)
 //   inputs.selected  the host's selected note
 //   onOpen(path)     a note, or a day's journal
 //   onAction("graph")   the host opens its main graph (the empty state's way out)
-import { InstancedMesh, SphereGeometry, BoxGeometry, RingGeometry, TubeGeometry, CatmullRomCurve3, QuadraticBezierCurve3, Mesh, MeshStandardMaterial, MeshBasicMaterial, LineSegments, LineBasicMaterial, BufferGeometry, Float32BufferAttribute, Matrix4, Vector3, Color, DoubleSide } from "three";
+import { InstancedMesh, SphereGeometry, BoxGeometry, RingGeometry, TubeGeometry, CatmullRomCurve3, QuadraticBezierCurve3, Mesh, MeshStandardMaterial, MeshBasicMaterial, LineSegments, LineBasicMaterial, BufferGeometry, Float32BufferAttribute, Matrix4, Vector3, Color, DoubleSide, TorusGeometry, Sprite, SpriteMaterial, AdditiveBlending } from "three";
 import { importanceOf, hash } from "../notes.js";
 import { plural, clip, dayLabel, daysApart } from "../text.js";
-import { sparks, mix } from "../models/parts.js";
+import { sparks, mix, softDot } from "../models/parts.js";
+import { glide } from "../models/glide.js";
 import { tag, whole } from "../veil.js";
 
 export const SIZE = 18, MIN_DAYS = 4, LOOP = "#facc15", SHARED = "#7dd3fc", LOOPS = 10, TOP_NAMES = 6, MAP = 34, KNOT = 6.5, GAP = 2.5;
 const SEG = 12;   // tube rings between one day and the next
+const CROWD = 1.8, DARKEST = 0.55, MARKS = 8, UNROLL = 1;   // how near counts as buried, the deepest shade, most date marks, seconds to unroll
 
 // Where everything sits. Each stretch of days is a knot of its own: inside it the days keep the fold's distances (one
 // scale a knot, so a long stretch is a bigger ball), and the knots stand in time order, left to right, or top to
@@ -57,6 +60,22 @@ export function genomeLayout(strand, fold, upright = false) {
   return { beads, domainOf, daysOf, notes, knots, arcs };
 }
 
+// how much light reaches each day: less the more other days crowd round it
+export function crevice(beads) {
+  return beads.map(p => {
+    let near = 0; for (const q of beads) if (q !== p && Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) < CROWD) near++;
+    return 1 - (1 - DARKEST) * Math.min(1, near / 8);
+  });
+}
+
+// the days a date is written by: the first of each month, or each seventh day when the strand covers few months; thinned
+// evenly to at most `most`
+export function dateMarks(days, most = MARKS) {
+  const months = days.map((d, i) => i).filter(i => i && days[i].slice(0, 7) !== days[i - 1].slice(0, 7));
+  const firsts = months.length >= 3 ? months : days.map((d, i) => i).filter(i => i && i % 7 === 0), every = Math.max(1, Math.ceil(firsts.length / most));
+  return firsts.filter((_, k) => k % every === 0);
+}
+
 // the grid's squares: [{ a, b, count }] for every pair of days (a before b) that name a note in common
 export function contacts(rows) {
   const sets = rows.map(r => new Set(r)), out = [];
@@ -69,7 +88,7 @@ export function contacts(rows) {
 
 export const genome = {
   id: "genome", name: "Genome fold", hint: "The journals as one folded strand",
-  time: true, home: { yaw: 0.3, pitch: 0.3, dist: 60, min: 12, max: 160 }, stage: { fog: [60, 170], ambient: 0.55, whole: true, glow: { strength: 0.5, radius: 0.4, threshold: 0.85 } },
+  time: true, home: { yaw: 0.3, pitch: 0.3, dist: 60, min: 12, max: 160 }, stage: { fog: [48, 112], ambient: 0.55, whole: true, glow: { strength: 0.5, radius: 0.4, threshold: 0.85 } },
   actions: ["graph"],
   build({ stage, frame, orbit, lift, data, inputs, onOpen, onAction, theme, invalidate }) {
     const strand = data.strand, fold = inputs.fold, n = fold.n;
@@ -91,14 +110,21 @@ export const genome = {
     const curve = new CatmullRomCurve3(G.beads.map(p => new Vector3(...p)), false, "centripetal");
     // the tube's rings are spaced by day, not by length, so each ring knows which days it lies between
     curve.getPointAt = (u, to) => curve.getPoint(u, to); curve.getTangentAt = (u, to) => curve.getTangent(u, to);
-    const rings = (n - 1) * SEG, sides = 10, tubeGeo = new TubeGeometry(curve, rings, 0.13, sides), tint = [];
+    const rings = (n - 1) * SEG, sides = 10, tubeGeo = new TubeGeometry(curve, rings, 0.13, sides), tint = [], light = crevice(G.beads);
     for (let k = 0; k <= rings; k++) {
       const i = Math.min(Math.floor(k / SEG), n - 2), a = G.domainOf[i], b = G.domainOf[i + 1], f = k / SEG - i;
       col.set(domainColour(f < 0.5 ? a : b)); if (a !== b) col.lerp(new Color(theme.bg), 0.55 * Math.sin(Math.PI * f));
+      col.multiplyScalar(light[i] + (light[i + 1] - light[i]) * Math.max(0, Math.min(1, f)));
       for (let s = 0; s <= sides; s++) tint.push(col.r, col.g, col.b);
     }
     tubeGeo.setAttribute("color", new Float32BufferAttribute(tint, 3));
     const tube = add(new Mesh(tubeGeo, new MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.15 })));
+    // unrolled, the same strand lies along the grid's diagonal, day for day
+    const straight = new CatmullRomCurve3(G.beads.map((_, i) => new Vector3(-MAP / 2 + (i + 0.5) * MAP / n, 0, -MAP / 2 + (i + 0.5) * MAP / n)), false, "centripetal");
+    straight.getPointAt = (u, to) => straight.getPoint(u, to); straight.getTangentAt = (u, to) => straight.getTangent(u, to);
+    const laid = new TubeGeometry(straight, rings, 0.13, sides);
+    tubeGeo.morphAttributes.position = [laid.attributes.position]; tubeGeo.morphAttributes.normal = [laid.attributes.normal];
+    tube.updateMorphTargets(); tube.frustumCulled = false;
     tag(tube, Array.from({ length: rings + 1 }, (_, k) => strand.paths[Math.ceil(k / SEG)]), sides + 1);   // the strand reaches as far as the days that are there
     const days = add(new InstancedMesh(new SphereGeometry(1, 20, 14), new MeshStandardMaterial({ roughness: 0.35, metalness: 0.15 }), n));
     const notes = add(new InstancedMesh(new SphereGeometry(1, 16, 12), new MeshStandardMaterial({ roughness: 0.4 }), Math.max(noteIds.length, 1)));
@@ -112,16 +138,27 @@ export const genome = {
     }
     // loops: an arc from one day to the other, bowed outward, with a dot at its middle to press
     const gold = new MeshBasicMaterial({ color: LOOP, transparent: true, opacity: 0.8 });
-    const dotGeo = new SphereGeometry(0.24, 12, 8);
+    const dotGeo = new SphereGeometry(0.24, 12, 8), claspGeo = new TorusGeometry(0.62, 0.07, 8, 28), ahead = new Vector3(0, 0, 1);
     const pathsOf = (a, b) => [strand.paths[a], strand.paths[b]];
     const loops = fold.loops.map((l, k) => {
       const A = G.beads[l.a], B = G.beads[l.b], arc = new QuadraticBezierCurve3(new Vector3(...A), new Vector3(...G.arcs[k]), new Vector3(...B));
       const mid = arc.getPoint(0.5), body = add(new Mesh(new TubeGeometry(arc, 32, 0.035 + 0.015 * Math.min(4, l.count), 6), gold)), dot = add(new Mesh(dotGeo, gold));
-      for (const o of [body, dot]) whole(o, pathsOf(l.a, l.b));
+      // a clasp: a ring round the strand at each of the two days
+      const clasps = [l.a, l.b].map(i => { const c = add(new Mesh(claspGeo, gold)); c.position.set(...G.beads[i]); c.quaternion.setFromUnitVectors(ahead, curve.getTangent(i / (n - 1))); return c; });
+      for (const o of [body, dot, ...clasps]) whole(o, pathsOf(l.a, l.b));
       dot.position.copy(mid);
-      return { ...pairOf(l.a, l.b), k, count: l.count, arc, body, dot, mid: [mid.x, mid.y, mid.z] };
+      return { ...pairOf(l.a, l.b), k, count: l.count, arc, body, dot, clasps, mid: [mid.x, mid.y, mid.z] };
     });
     const strongest = [...loops].sort((a, b) => b.count - a.count || b.apart - a.apart || a.k - b.k);
+    // the room each stretch takes up, as a soft cloud of its colour: scenery, never picked
+    const dot = softDot();
+    const clouds = G.knots.map((k, d) => {
+      const c = add(new Sprite(new SpriteMaterial({ map: dot, color: domainColour(d), transparent: true, opacity: 0.2, depthWrite: false, blending: AdditiveBlending })));
+      c.position.set(...k.c); c.scale.setScalar(k.r * 3.4); c.userData.backdrop = true;
+      return whole(c, strand.paths[Math.min(fold.domains.length ? fold.domains[d][1] : n - 1, n - 1)]);
+    });
+    const marks = dateMarks(strand.days, narrow ? MARKS / 2 : MARKS), unroll = glide(UNROLL);
+    let moving = null;   // while the strand unrolls or folds up: how far along the diagonal it is, 0 to 1
     const ringGeo = new RingGeometry(1, 1.18, 40), ring = c => add(new Mesh(ringGeo, new MeshBasicMaterial({ color: c, side: DoubleSide, fog: false })));
     const newest = ring(theme.fg), chosen = ring(theme.accent);
     newest.position.set(...G.beads[n - 1]); newest.scale.setScalar(0.62); whole(newest, strand.paths[n - 1]);
@@ -174,7 +211,7 @@ export const genome = {
         const ends = shown && (shown.a === i || shown.b === i), r = ends ? 0.55 : mine && mine.has(i) ? 0.45 : 0.24;
         m.makeScale(r, r, r).setPosition(...G.beads[i]);
         days.setMatrixAt(i, m);
-        days.setColorAt(i, col.set(domainColour(G.domainOf[i])).multiplyScalar((mine && !mine.has(i)) || (shown && !ends) ? 0.35 : 1));
+        days.setColorAt(i, col.set(domainColour(G.domainOf[i])).multiplyScalar(light[i]).multiplyScalar((mine && !mine.has(i)) || (shown && !ends) ? 0.35 : 1));
       }
       noteIds.forEach((id, i) => {
         const r = size(id) * (id === f || (picked && picked.has(id)) ? 1.35 : 1);
@@ -217,6 +254,8 @@ export const genome = {
         if (shown) for (const i of [shown.a, shown.b]) labels.push({ text: dayLabel(strand.days[i]), at: G.beads[i], strong: true, dy: -20, ...journal(i) });
         if (!shown) fold.domains.forEach(([a, b], d) => { const k = G.knots[d]; if (b - a >= 3) labels.push({ note: strand.paths[Math.min(b, n - 1)], text: `${dayLabel(strand.days[a])} – ${dayLabel(strand.days[Math.min(b, n - 1)])}`, at: [k.c[0], k.c[1] - k.r, k.c[2]], color: domainColour(d), dy: 16, strong: true }); });
         for (const id of shown ? known(shown.ids).slice(0, 6) : f ? [] : topNames) if (id !== f) labels.push(note(id));
+        // last in the list, so a month mark gives way to any name it would cover
+        for (const i of marks) labels.push({ note: strand.paths[i], text: dayLabel(strand.days[i]), at: G.beads[i], dy: -10, ...journal(i) });
       }
       frame.labels(labels);
     }
@@ -239,7 +278,9 @@ export const genome = {
     }
     function paint() {
       visible = flat ? [] : pickLoops();
-      for (const L of loops) L.body.visible = L.dot.visible = visible.includes(L);
+      for (const L of loops) for (const o of [L.body, L.dot, ...L.clasps]) o.visible = visible.includes(L);
+      for (const o of clouds) o.visible = !flat;
+      tube.morphTargetInfluences[0] = 0;
       for (const o of [tube, days, notes, ties, walker.object]) o.visible = !flat;
       newest.visible = !flat; runners.object.visible = !flat && visible.length > 0;
       grid.visible = flat; for (const o of frames) o.visible = flat;
@@ -286,14 +327,31 @@ export const genome = {
       },
       // the rings face the viewer however the fold is turned
       frame() { newest.quaternion.copy(stage.camera.quaternion); chosen.quaternion.copy(stage.camera.quaternion); },
-      relabel() { flat = !orbit.tilted; overDay = hovered = null; paint(); invalidate(); },
+      relabel() { flat = !orbit.tilted; overDay = hovered = null; unroll.run(flat ? 0 : 1, flat ? 1 : 0); paint(); invalidate(); },
       update(next) { if ("selected" in next) { selected = next.selected || null; shown = null; paint(); } },
-      tick(t) { clock = t; for (const f of lights) f.tick(t); },
+      tick(t) {
+        clock = t; for (const f of lights) f.tick(t);
+        const step = unroll.step(t);
+        if (!step) return;
+        if (step.done) { moving = null; paint(); return; }
+        // part way: only the strand and its days, on their way between the fold and the grid's diagonal
+        moving = step.value;
+        tube.visible = days.visible = true; tube.morphTargetInfluences[0] = moving;
+        for (const o of [notes, ties, newest, chosen, walker.object, runners.object, ...clouds, ...loops.flatMap(L => [L.body, L.dot, ...L.clasps])]) o.visible = false;
+        for (let i = 0; i < n; i++) {
+          const to = cell(i, i), p = G.beads[i].map((v, k) => v + (to[k] - v) * moving);
+          days.setMatrixAt(i, m.makeScale(0.24, 0.24, 0.24).setPosition(...p));
+          days.setColorAt(i, col.set(domainColour(G.domainOf[i])).multiplyScalar(light[i]));
+        }
+        days.instanceMatrix.needsUpdate = days.instanceColor.needsUpdate = true;
+      },
       fits: aspect => (aspect < 1) === narrow,
       stat,
       today: () => (best ? { text: `Strongest loop: ${best.pair} name the same ${plural(best.count, "note")}, ${plural(best.apart, "day")} apart`, label: "Show them", run: () => show(best) } : null),
-      api: { layout: () => G, loops: () => loops.map(L => ({ a: L.a, b: L.b, count: L.count, ids: L.ids, mid: L.mid })), drawn: () => visible.map(L => L.k).sort((a, b) => a - b), shown: () => (shown && shown.k !== undefined ? shown.k : null), pair: () => (shown ? { a: shown.a, b: shown.b, ids: shown.ids } : null), cell, selected: () => selected, notes: () => noteIds, show: k => show(loops[k]) },
-      dispose() { for (const f of lights) { stage.scene.remove(f.object); f.object.geometry.dispose(); f.object.material.dispose(); } gold.dispose(); dotGeo.dispose(); ringGeo.dispose(); },
+      api: { layout: () => G, loops: () => loops.map(L => ({ a: L.a, b: L.b, count: L.count, ids: L.ids, mid: L.mid })), drawn: () => visible.map(L => L.k).sort((a, b) => a - b), shown: () => (shown && shown.k !== undefined ? shown.k : null), pair: () => (shown ? { a: shown.a, b: shown.b, ids: shown.ids } : null), cell, selected: () => selected, notes: () => noteIds, show: k => show(loops[k]), marks: () => marks, unrolled: () => moving,
+        beads: () => G.beads.map((_, i) => { days.getMatrixAt(i, m); return [m.elements[12], m.elements[13], m.elements[14]]; }),
+        scenery: () => ({ clouds: clouds.filter(o => o.visible).length, clasps: loops.flatMap(L => L.clasps).filter(o => o.visible).length }) },
+      dispose() { for (const f of lights) { stage.scene.remove(f.object); f.object.geometry.dispose(); f.object.material.dispose(); } gold.dispose(); dotGeo.dispose(); claspGeo.dispose(); dot.dispose(); for (const c of clouds) c.material.dispose(); laid.dispose(); ringGeo.dispose(); },
     };
   },
 };
