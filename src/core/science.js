@@ -619,9 +619,34 @@ const VGScienceMake = () => {
   // The fold as the graphs library takes it (its FOLD_SHAPE): rounded points, the grade in words, the loops with only what they name.
   const r4 = v => Math.round(v * 1e4) / 1e4;
   const foldForViews = f => ({ n: f.n, X: f.X.map(p => [0, 1, 2].map(i => r4(p[i] || 0))), stress: r4(f.stress), grade: stressGrade(f.stress), domains: f.domains, loops: f.loops.map(l => ({ a: l.a, b: l.b, count: l.count })) });
+  // the brain as the graphs library takes it (inputs.brain, checked by views/src/contract.js), in units of its front-to-back half length.
+  //   notes [{ id }], at(n): its place, special(n), links [[from, to]], lobes and centre from brainPlaces, topics [{ id }], rate(n): how
+  //   strongly the rest of the brain drives it. spikes: up to three seconds of the neuron network after half a second to settle, as a
+  //   loop (down to one in a large vault, which has more pulses in each second and would keep the page waiting while they are worked out);
+  //   a shot is [from, to, left at, arrives at, inhibitory], places in ids, times in simulated ms.
+  const BRAIN_MM = 84;   // the half length of a brain, in millimetres
+  const tractDelay = mm => mm / Math.min(12, 3 + mm * 0.18) + 0.5;   // ms along a tract that long: longer ones have thicker, faster axons
+  const NEURO_BASE = 0.26, neuroRate = activity => NEURO_BASE + 0.2 * activity;   // background input: under what makes a cell fire alone, so the network sits at a few hertz, as cortex does
+  function brainForViews(o) {
+    const { notes, special, links, lobes, centre, topics, rate } = o, r3 = x => Math.round(x * 1000) / 1000;
+    const at = notes.map(n => o.at(n).map(r3)), where = new Map(notes.map((n, i) => [n.id, i]));
+    const captions = topics.filter(c => centre[c.id]).map(c => {
+      const d = centre[c.id], len = Math.hypot(...d), r = cortexAt(...d).r * 1.16;
+      return { cluster: c.id, lobe: lobes[c.id], at: d.map(x => r3((x / len) * r)) };
+    });
+    const surface = brainSurface(80, 1).map(s => ({ lat: s.lat, lon: s.lon, p: Array.from(s.p, r3), f: Array.from(s.f, r3), l: Array.from(s.l) }));
+    const cells = notes.filter(n => !special(n)), g = graphOf(cells.map(n => n.id), links), rates = cells.map(rate), spot = g.ids.map(id => where.get(id));
+    const delay = (i, j) => { const a = at[spot[i]], b = at[spot[j]]; return tractDelay(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * BRAIN_MM); };
+    const net = lifNetwork(g, { delay, seed: 17 }), STEP = 0.25, SETTLE = 500, LOOP = Math.round(Math.max(1000, Math.min(3000, 3e6 / Math.max(1, cells.length)))), shots = [];
+    while (net.time() < SETTLE + LOOP) for (const f of net.step(STEP, i => rates[i] * STEP)) {
+      const t0 = f.t - SETTLE;
+      if (t0 >= 0 && t0 < LOOP) for (const to of f.to) shots.push([spot[f.i], spot[to.j], r3(t0), r3(to.arrive - SETTLE), f.inhib ? 1 : 0]);
+    }
+    return { ids: notes.map(n => n.id), at, captions, surface, spikes: { ms: LOOP, shots } };
+  }
   // the Food web as the graphs library takes it (inputs.web): each note's trophic level, which way each written link points
   // (edges are [from, to] indexes into ids: from links to to), and the web's overall figures. dg: directedGraph(ids, pairs).
   const webForViews = dg => { const t = trophic(dg.adj); return { ids: dg.ids, level: Array.from(t.level, r4), edges: dg.edges.map(([a, b]) => [a, b]), stats: { mean: r4(t.meanLevel), maxLevel: r4(t.maxLevel), incoherence: r4(t.incoherence), connectance: r4(t.connectance), links: t.links } }; };
-  return { repel, brainSurface, brainPlaces, contactMap, balance, contactDistances, symEigen, topEigen, classicalMDS, stress, stressGrade, foldForViews, webForViews, insulation, contactLoops, genomeFold, GUIDE_WHERE, GUIDE_DEFAULT, guideOfPreset, guideMismatches, guideLines, guideScan, guideExcerpt, guideSurvey, guideCuts, guideApply, guideReport, areaBalance, serviceLevel, hill, chao1, locationQuotient, twoWayPairs, incoherenceWithout, debtRanks, graphKey, flow, reliance, trophic, surfaceWind, WIND_INFLOW, topicWeather, contourSegs, ISOBAR, pressureMap, weatherFronts, weatherForViews, directedGraph, rng, graphOf, kaplanMeier, survivalAt, conditional, taskLives, concentration, LIF, lifNetwork, BRAIN, lobeOf, gyri, cortexAt, CEREBELLUM, STEM, LOBE_SHARE, assignLobes, lobeSpots };
+  return { repel, brainSurface, brainPlaces, contactMap, balance, contactDistances, symEigen, topEigen, classicalMDS, stress, stressGrade, foldForViews, webForViews, brainForViews, BRAIN_MM, tractDelay, neuroRate, insulation, contactLoops, genomeFold, GUIDE_WHERE, GUIDE_DEFAULT, guideOfPreset, guideMismatches, guideLines, guideScan, guideExcerpt, guideSurvey, guideCuts, guideApply, guideReport, areaBalance, serviceLevel, hill, chao1, locationQuotient, twoWayPairs, incoherenceWithout, debtRanks, graphKey, flow, reliance, trophic, surfaceWind, WIND_INFLOW, topicWeather, contourSegs, ISOBAR, pressureMap, weatherFronts, weatherForViews, directedGraph, rng, graphOf, kaplanMeier, survivalAt, conditional, taskLives, concentration, LIF, lifNetwork, BRAIN, lobeOf, gyri, cortexAt, CEREBELLUM, STEM, LOBE_SHARE, assignLobes, lobeSpots };
 };
 const VGScience = VGScienceMake();

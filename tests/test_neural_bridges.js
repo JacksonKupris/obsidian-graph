@@ -12,7 +12,7 @@ const D = "window.vaultGraph._debug";
   try {
     if (!await tab.waitFor(`window.vaultGraph && ${D} ? 1 : 0`, 30000)) throw new Error("the graph didn't mount");
     await sleep(1500);
-    await tab.ev(`${D}.openView("neural")`); await sleep(1500);
+    await tab.ev(`${D}.openView("neural"); document.querySelector('.vg-visbtn[data-vision="nv"]').click()`); await sleep(1500);   // the plugin's own drawing: its night look
     const text = await tab.ev(`document.body.innerText + "|" + [...document.querySelectorAll(".vg-toast")].map(t => t.textContent).join("|")`);
     check(/BRIDGES/i.test(text) === false || !/BRIDGES\s*0\b/i.test(text), "the Neural header says BRIDGES 0");
     check(!/core holds your bridge notes/i.test(text), "the Neural toast says the core holds bridge notes");

@@ -11,7 +11,7 @@ const env = require("./env");
     try {
       assert.ok(await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000), "the graph must mount");
       await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile });
-      await tab.ev(`window.vaultGraph._debug.openView("neural")`); await sleep(2500);
+      await tab.ev(`window.vaultGraph._debug.openView("neural"); document.querySelector('.vg-visbtn[data-vision="nv"]').click()`); await sleep(2500);   // the plugin's own drawing: its night look
       const r = await tab.ev(`(() => { const D = window.vaultGraph._debug, B = D.ringBadges(), S = D.lobeSpots();
         return { badges: B.length, captions: S.length, hits: S.filter(([x, y, w, h]) => B.some(b => b.x + b.r - 6 > x && b.x - b.r + 6 < x + w && b.y + b.r - 6 > y && b.y - b.r + 6 < y + h)) }; })()`);
       assert.ok(r.badges > 0 && r.captions > 0, `${w}px: the test needs badges and captions on screen (${JSON.stringify(r)})`);

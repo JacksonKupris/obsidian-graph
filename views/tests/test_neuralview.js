@@ -22,7 +22,7 @@ try {
   await page.shot("neural-home");
   const fit = () => ev(`(() => { const c = document.querySelector("canvas").getBoundingClientRect(), p = ${A}.skin().map(q => ${V}.pageAt(q)); const xs = p.map(q => q.x), ys = p.map(q => q.y); return [Math.min(...xs) - c.left, c.right - Math.max(...xs), Math.min(...ys) - c.top, c.bottom - Math.max(...ys)].map(Math.round); })()`);
   { const edges = await fit(); ok(edges.every(e => e >= 0), `the whole brain is on screen (room left, right, above, below: ${edges})`); }
-  ok(/^\d+ notes · \d+ links · \d+ lobe topics$/.test(await text(".vgv-stat")), `the stat line: ${await text(".vgv-stat")}`);
+  ok(/^(\d+ of )?\d+ notes · \d+ links · \d+ lobe topics$/.test(await text(".vgv-stat")), `the stat line: ${await text(".vgv-stat")}`);
   { const first = lobes[0]; await ev(`${A}.pick(${JSON.stringify(first.cluster)})`); await page.drawn();
     same("picking a lobe lights its notes only", (await ev(`${A}.lit()`)).length, first.notes);
     ok((await text(".vgv-stat")).startsWith(first.name), `and the stat line names it: ${await text(".vgv-stat")}`);

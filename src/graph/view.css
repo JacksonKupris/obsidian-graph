@@ -382,6 +382,7 @@
 
 /* ---------- neural view: HUD over a dark field ---------- */
 .vg-hud, .vg-vision { display: none; }
+.vg-root.has-lib .vg-hud { display: none; }   /* the library's picture has its own heading */
 .is-neural .vg-canvas { background: var(--vg-hud-night); }
 .is-neural .vg-hud { display: block; position: absolute; inset: 0; z-index: 1; pointer-events: none; color: var(--vg-hud);
   font: 500 var(--ds-fs-xs)/1.6 var(--vg-mono); letter-spacing: .08em; }
@@ -977,3 +978,7 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
 @container vg (max-width: 1599px) { .vg-root.is-neural:has(.vg-today:not([hidden])) .vg-status { top: auto; } }
 /* neural: the status line sits where toasts do, so toasts stack above it */
 .is-neural .vg-toasts { bottom: calc(90px + var(--vg-bottom, 0px)); }
+/* Neural under the library's picture: its count is at the bottom, so the heading needs no room for it, and on a narrow pane the
+   look buttons go above the library's own row of buttons */
+.vg-root.is-neural .vg-lib { --vg-under-status: var(--ds-space-4); }
+@container vg (max-width: 959px) { .vg-root.is-neural.has-lib .vg-vision { bottom: calc(66px + var(--vg-bottom, 0px)); } }

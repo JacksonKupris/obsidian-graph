@@ -8,7 +8,7 @@ import { SphereGeometry, BufferGeometry, BufferAttribute, LineSegments, LineBasi
 import { copies, sparks } from "../models/parts.js";
 import { shell } from "../models/shell.js";
 import { cortex } from "../models/brain.js";
-import { importanceOf } from "../notes.js";
+import { importanceOf, special } from "../notes.js";
 import { plural, clip } from "../text.js";
 import { tag as own } from "../veil.js";
 
@@ -39,7 +39,7 @@ export const neural = {
     const degree = ids.map(() => 0), near = ids.map(() => new Set());
     for (const [a, b] of links) { degree[a]++; degree[b]++; near[a].add(b); near[b].add(a); }
     // people, maps and notes to write aren't cells of this brain: the anatomy keeps them outside the skull, small and faint
-    const outer = i => { const n = byId.get(ids[i]); return !!(n.person || n.ghost || n.moc); };
+    const outer = i => { return special(byId.get(ids[i])); };
     const size = i => (0.3 + 0.55 * Math.sqrt(Math.max(0, importance(byId.get(ids[i]))))) * (outer(i) ? 0.5 : 1);
     const cells = add(own(copies(new SphereGeometry(1, 16, 12), stage.material("hull", "#ffffff"), ids, () => "#ffffff"), ids));
 
@@ -96,11 +96,12 @@ export const neural = {
     const lobes = B.captions.map(c => ({ ...c, at: place(c.at), name: (data.clusters.find(k => k.id === c.cluster) || {}).name, members: ids.map((id, i) => (byId.get(ids[i]).cluster === c.cluster ? i : -1)).filter(i => i >= 0) })).filter(c => c.name && c.members.length);
     let selected = index.has(inputs.selected) ? index.get(inputs.selected) : null, hovered = null, topic = null;
     const lit = () => { const f = hovered != null ? hovered : selected; if (f != null) return new Set([f, ...near[f]]); return topic == null ? null : new Set(lobes.find(l => l.cluster === topic).members); };
+    const all = data.nodes.filter(n => !special(n)).length, drawn = ids.filter((id, i) => !outer(i)).length;   // a note, as the plugin counts them: not a person, a map or a note to write
     const stat = () => {
       const f = hovered != null ? hovered : selected;
       if (f != null) return `${name(f)} · ${plural(degree[f], "link")}`;
       const l = lobes.find(x => x.cluster === topic);
-      return l ? `${l.name} · ${LOBES[l.lobe]} lobe · ${plural(l.members.length, "note")}` : `${plural(ids.length, "note")} · ${plural(links.length, "link")} · ${plural(lobes.length, "lobe topic")}`;
+      return l ? `${l.name} · ${LOBES[l.lobe]} lobe · ${plural(l.members.length, "note")}` : `${drawn < all ? `${drawn} of ` : ""}${plural(all, "note")} · ${plural(links.length, "link")} · ${plural(lobes.length, "lobe topic")}`;
     };
     function colour() {
       const f = hovered != null ? hovered : selected, some = lit();

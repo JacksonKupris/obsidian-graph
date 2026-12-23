@@ -616,6 +616,12 @@ function mountVaultGraph(root, DATA, opts) {
     if (animate) morphTo(n => n.bx == null ? null : [n.bx, n.by, n.bz * depth], 1400);   // hidden notes stay where they are
     else active.forEach(n => { if (!morph) { n.x = n.bx; n.y = n.by; n.z = n.bz * depth; } });
   }
+  // the brain as the graphs library draws it: the notes and links showing, at the places brainLayout gave them
+  const brainShown = () => VGScience.brainForViews({ notes: active, special, at: n => [n.bx, n.by, n.bz].map(v => v / BRAIN_SIZE), lobes: neuralLobes, centre: lobeDir, topics: DATA.clusters,
+    links: visLinks.filter(l => l.kind === "link").map(l => [l.s.id, l.t.id]), rate: n => VGScience.neuroRate(activity(n)) });
+  // which notes, links and shuffle that brain is made of
+  let brainOf = null;
+  const brainKey = () => { const seed = layoutSeed(); if (!brainOf || brainOf.links !== visLinks || brainOf.seed !== seed) brainOf = { links: visLinks, seed, key: hash(active.map(n => n.id).join("|") + visLinks.map(l => l.kind === "link" ? l.s.id + ">" + l.t.id : "").join("|")) + ":" + seed }; return brainOf.key; };
   function morphTo(target, ms) {   // smooth position transition between layouts
     const from = new Map(nodes.map(n => [n.id, [n.x, n.y, n.z]]));
     const to = new Map(nodes.map(n => [n.id, target(n) || [n.x, n.y, n.z]]));

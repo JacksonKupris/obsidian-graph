@@ -2,7 +2,8 @@
   const todayHidden = new Set();
   const topBy = (xs, f) => xs.reduce((best, x) => best == null || f(x) > f(best) ? x : best, null);
   // each view says its own (20-maps.js); one showing its library scene in 3D says what that scene says
-  const todayFor = v => (deepOf(v) ? libToday() : VIEWS[v] && VIEWS[v].today ? VIEWS[v].today() : null);
+  // the library's own finding, else the view's
+  const todayFor = v => (deepOf(v) && libToday()) || (VIEWS[v] && VIEWS[v].today ? VIEWS[v].today() : null);
   function renderToday() {
     const bar = $(".vg-today"); if (!bar) return;
     const t = opts.compact || replay || todayHidden.has(st.view) ? null : todayFor(st.view);
@@ -454,7 +455,7 @@
   $$(".vg-visbtn").forEach(b => b.onclick = () => {
     st.vision = b.dataset.vision; root.dataset.vision = st.vision;
     $$(".vg-visbtn").forEach(x => x.setAttribute("aria-pressed", x === b));
-    renderLegend(); renderHud(); dirty = true; kick(); persistSoon();
+    renderLegend(); syncViewHelp(); renderHud(); dirty = true; kick(); persistSoon();
   });
   function setLayer(k, on, silent) {
     st.layers[k] = on; const cb = $(`.vg-l-${k}`); if (cb) cb.checked = on;

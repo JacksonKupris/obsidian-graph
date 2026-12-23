@@ -31,7 +31,11 @@
   // What a view is for, in one sentence, is written once, in the library: the menu says it (hint), the picture says it under its
   // count, and a flat map, which has no such line, says it when first opened.
   const goalOf = key => { const v = [...VaultGraphViews.VIEWS, ...VaultGraphViews.FLAT_VIEWS].find(x => x.id === key); return v ? v.goal : ""; };
-  view("neural", { kind: "graph", name: "Neural", icon: "brain", menu: "see", hint: goalOf("neural"), today: gapToday });
+  // Neural's standard 3D is the library's brain. The other looks, colour by activity, notes singled out (a traced path, a focus, a filter)
+  // and a time-lapse are the plugin's own drawing, and so are 2D and a page without WebGL.
+  view("neural", { kind: "graph", name: "Neural", icon: "brain", menu: "see", hint: goalOf("neural"), today: gapToday,
+    deep: { view: "neural", inputs: () => ({ brain: brainShown() }), made: brainKey,
+      when: () => st.angles.neural !== "flat" && st.vision === "std" && st.colorBy === "cluster" && !opts.compact && !replay && !st.path && !st.highlight && !st.multi && !st.overlays.size && !st.focus } });
   view("cosmos", { kind: "graph", name: "Cosmos", icon: "orbit", menu: "see", hint: "Maps become stars; place planets and fly between them",
     space: true, flatFirst: true, home: { yaw: 0.5, pitch: -0.75 }, fit: n => !n.ghost && !n.isolated });
   // ---------------------------------------------------------------- scene registry
