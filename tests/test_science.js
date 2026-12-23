@@ -23,6 +23,25 @@ near(S.conditional(km, 6, 17), 1 - 0.448 / 0.857, 0.001, "conditional survival i
   assert.strictEqual(rows.length, 2, "the same words in a later journal are the same task"); assert.deepStrictEqual([by["Ship "].t, by["Ship "].event], [5, true], "from the first journal to its date"); assert.deepStrictEqual([by["Still"].t, by["Still"].event], [10, false], "still open is censored at today");
   assert.deepStrictEqual(skipped, { undated: 1, cancelled: 1 }, "no known end: counted, not guessed"); }
 
+// ---- the brain the Neural view draws (the plugin's canvas and the library's sample both place notes with it)
+{ const size = 100, hash = x => [...x].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7), special = n => n.person || n.ghost || n.moc;
+  const notes = [...Array.from({ length: 40 }, (_, i) => ({ id: "a" + i, cluster: 0 })), ...Array.from({ length: 20 }, (_, i) => ({ id: "b" + i, cluster: 1 })),
+    { id: "bridge", cluster: 0, bridge: true }, { id: "loose", cluster: -1 }, { id: "map", cluster: 0, moc: true }, { id: "someone", cluster: -1, person: true }];
+  // the core takes the 18 most relied-on notes; here that is the bridge and seventeen of the a-notes
+  const o = { nodes: notes, active: notes, ranked: notes.filter(n => n.cluster === 0 && !n.moc).map(n => n.id), topics: [{ id: 0 }, { id: 1 }], size, special, hash, byInfluence: () => 0, shuffle: null };
+  const L = S.brainPlaces(o), r = p => Math.hypot(...p), skin = p => S.cortexAt(...p).r * size;
+  assert(L.at.get("bridge")[1] > -size * 0.1 && r(L.at.get("bridge")) < size * 0.35, "a bridge note sits deep, in the thalamus");
+  for (let i = 0; i < 20; i++) { const p = L.at.get("b" + i); near(r(p) / skin(p), 0.99, 0.03, "a topic's note is in the cortical sheet"); assert.strictEqual(Math.sign(p[0]), Math.sign(L.centre[1][0]), "a lobe stays on its side of the fissure"); }
+  const C = S.CEREBELLUM, q = L.at.get("loose"); near(Math.hypot((q[0] / size - C.cx) / C.rx, (q[1] / size - C.cy) / C.ry, (q[2] / size - C.cz) / C.rz), 1, 0.01, "a note with no topic is in the cerebellum");
+  assert(r(L.at.get("map")) / skin(L.at.get("map")) > 1.2, "a map hovers outside the lobe it maps");
+  assert(!L.at.has("someone"), "a person has no place inside the brain"); const h = L.halo(notes.at(-1)); near(r(h) / skin(h), 1.42, 0.01, "and stands in the halo outside it");
+  assert([0, 1, 2, 3].includes(L.lobes[0]) && L.lobes[0] !== L.lobes[1], "two topics, two lobes");
+  assert.deepStrictEqual([...S.brainPlaces(o).at], [...L.at], "the same vault gives the same brain");
+  assert.notDeepStrictEqual(S.brainPlaces({ ...o, shuffle: spot => (String(spot) === String(L.centre[1]) ? 0 : 1) }).lobes, L.lobes, "randomized, the topics swap lobes");
+  const solids = S.brainSurface(12, size); assert.strictEqual(solids.length, 3, "cerebrum, cerebellum and stem");
+  for (const s of solids) { assert.strictEqual(s.p.length, (s.lat + 1) * (s.lon + 1) * 3); assert(s.p.every(Number.isFinite), "a surface point that isn't a number"); }
+  assert.deepStrictEqual([...new Set(solids[0].l)].sort(), [0, 1, 2, 3], "the cerebrum has all four lobes"); }
+
 // ---- graphs you can check by hand
 const line = S.graphOf(["a", "b", "c", "d", "e"], [["a", "b"], ["b", "c"], ["c", "d"], ["d", "e"]]);
 const cycle = S.graphOf(["a", "b", "c", "d"], [["a", "b"], ["b", "c"], ["c", "d"], ["d", "a"]]);

@@ -91,12 +91,7 @@ void main() { vec3 N = normalize(v_n); float facing = abs(N.z), fres = pow(1.0 -
     }
     // the brain's surface, built once. A grid over the sphere for each solid, with normals taken from its neighbours, so the folds catch the light
     function buildMesh(size) {
-      const S = VGScience, solids = [], LAT = MOBILE ? 70 : 150, LON = LAT * 2;
-      const solid = (lat, lon, at) => { const p = new Float32Array((lat + 1) * (lon + 1) * 3), f = new Float32Array((lat + 1) * (lon + 1)), l = new Float32Array((lat + 1) * (lon + 1)); for (let a = 0; a <= lat; a++) for (let b = 0; b <= lon; b++) { const th = Math.PI * a / lat, ph = 2 * Math.PI * b / lon, q = at(Math.sin(th) * Math.cos(ph), Math.cos(th) * -1, Math.sin(th) * Math.sin(ph)), i = a * (lon + 1) + b; p[i * 3] = q[0]; p[i * 3 + 1] = q[1]; p[i * 3 + 2] = q[2]; f[i] = q[3]; l[i] = q[4]; } solids.push({ p, f, l, lat, lon }); };
-      const LOBES = { frontal: 0, parietal: 1, temporal: 2, occipital: 3 };
-      solid(LAT, LON, (x, y, z) => { const c = S.cortexAt(x, y, z); return [x * c.r * size, y * c.r * size, z * c.r * size, c.fold, LOBES[c.lobe]]; });
-      const C = S.CEREBELLUM; solid(LAT >> 1, LON >> 1, (x, y, z) => { const folia = Math.abs(Math.sin((y * C.ry + z * C.rz * 0.6) * 62)), bump = 1 + 0.018 * folia, m = 1 - 0.1 * Math.exp(-(x * x) / 0.006); return [(C.cx + x * C.rx * bump) * size, (C.cy + y * C.ry * bump * m) * size, (C.cz + z * C.rz * bump * m) * size, 0.15 + 0.85 * folia, 4]; });
-      const B = S.STEM; solid(24, 32, (x, y, z) => [(B.cx + x * B.r * 0.85) * size, (B.cy + y * B.r * 2.1) * size, (B.cz + z * B.r * 0.9) * size, 0.7, 5]);
+      const solids = VGScience.brainSurface(MOBILE ? 70 : 150, size);
       let verts = 0, tris = 0; solids.forEach(s => { verts += (s.lat + 1) * (s.lon + 1); tris += s.lat * s.lon * 6; });
       const data = new Float32Array(verts * 8), index = new Uint32Array(tris); let v = 0, t = 0;
       for (const s of solids) { const W1 = s.lon + 1, pt = (a, b) => { const i = (Math.min(s.lat, Math.max(0, a)) * W1 + ((b + s.lon) % s.lon)) * 3; return [s.p[i], s.p[i + 1], s.p[i + 2]]; };
