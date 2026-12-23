@@ -29,6 +29,8 @@ export const SUBWAY_SHAPE = { lines: "array", stations: "array" };
 export const WEATHER_SHAPE = { topics: "array", fronts: "array", field: "object", iso: "array", wind: "object", notes: "array" };
 // inputs.brain (Neural): the host's anatomy of the vault, in units of the brain's front-to-back half length, y downward. ids and
 // at (one [x, y, z] each) place the notes, captions name a lobe's topic, surface is the folded surface as grids of points.
+// spikes, if the host has them, is a loop of pulses: { ms, shots: [[from, to, left at, arrives at, inhibitory]] } in order of
+// leaving, from and to being places in ids.
 export const BRAIN_SHAPE = { ids: "array", at: "array", captions: "array", surface: "array" };
 export const THEME_TOKENS = ["bg", "fg", "muted", "accent", "warn", "palette"];
 
@@ -90,6 +92,7 @@ export function checkInputs(view, data, inputs) {
     if (b.at.length !== b.ids.length) out.push(`inputs.brain has ${b.ids.length} ids and ${b.at.length} places: they should be the same`);
     const bad = b.surface.filter(g => !(g && g.p && g.f && g.l && g.p.length === (g.lat + 1) * (g.lon + 1) * 3)).length;
     if (bad) out.push(`${bad} of inputs.brain.surface aren't grids of points`);
+    if (b.spikes != null && !(b.spikes.ms > 0 && Array.isArray(b.spikes.shots))) out.push("inputs.brain.spikes should be { ms, shots }");
     if (noneOf(data, b.ids)) out.push("inputs.brain names no note that is in data.nodes: it is from other data");
     if (out.length) return out;
   }

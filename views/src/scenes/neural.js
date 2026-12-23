@@ -2,10 +2,10 @@
 // between lobes pass, links are tracts, and notes with no topic are in the cerebellum.
 //   data.nodes[] · data.links · data.clusters (lobe names)
 //   inputs.brain  the host's anatomy, in units of the brain's front-to-back half length, y downward: { ids, at: [[x, y, z]],
-//                 captions: [{ cluster, lobe 0..3, at }], surface: grids for models/shell.js }
+//                 captions: [{ cluster, lobe 0..3, at }], surface: grids for models/shell.js, spikes: a loop of pulses (contract.js) }
 //   inputs.selected the host's selected note · onOpen(id) a note
 import { SphereGeometry, BufferGeometry, BufferAttribute, LineSegments, LineBasicMaterial, Matrix4, Color, AdditiveBlending } from "three";
-import { copies } from "../models/parts.js";
+import { copies, sparks } from "../models/parts.js";
 import { shell } from "../models/shell.js";
 import { importanceOf } from "../notes.js";
 import { plural, clip } from "../text.js";
@@ -15,6 +15,8 @@ const S = 20;   // the brain's front-to-back half length, in world units
 const PARTS = ["#7aa2ff", "#8be0c0", "#f0b37e", "#d59cf0", "#9aa7bd", "#8a93a6"];   // the four lobes, the cerebellum, the stem
 export const LOBES = ["frontal", "parietal", "temporal", "occipital"];
 const STEPS = 6;   // pieces in a tract's curve
+const SLOW = 25, MOST = 600, FLASH = 17;   // pulses run 25 times slower than in a brain, this many at once; a cell glows 17 ms (0.4 s as shown) after firing
+const INHIBITORY = "#6bb8ff";   // a pulse that quietens; one that excites has its sender's topic colour
 
 export const neural = {
   id: "neural", name: "Neural", hint: "Your vault as a brain: topics are lobes, links are its wiring",
@@ -23,7 +25,7 @@ export const neural = {
     const B = inputs.brain, byId = new Map(data.nodes.map(n => [n.id, n])), importance = importanceOf(data.nodes);
     const ids = B.ids.filter(id => byId.has(id)), at = new Map(B.ids.map((id, i) => [id, [B.at[i][0] * S, -B.at[i][1] * S, B.at[i][2] * S]]));
     const index = new Map(ids.map((id, i) => [id, i])), pos = ids.map(id => at.get(id)), name = i => byId.get(ids[i]).name;
-    const pal = theme.palette, m = new Matrix4(), col = new Color(), add = o => { stage.scene.add(o); return o; };
+    const pal = theme.palette, m = new Matrix4(), col = new Color(), white = new Color("#ffffff"), add = o => { stage.scene.add(o); return o; };
     stage.sky({ top: "#030611", haze: "#0a1222" });
     for (const mesh of shell(B.surface, { scale: S, colour: part => PARTS[part] })) add(mesh);
 
@@ -48,6 +50,41 @@ export const neural = {
     const tracts = new LineSegments(wires, new LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: AdditiveBlending }));
     tracts.userData.backdrop = true; add(tracts);
 
+    // a pulse rides the same curve as its tract
+    const spot = (a, b, u) => { const A = pos[a], Z = pos[b], C = bend(A, Z); return [0, 1, 2].map(k => (1 - u) * (1 - u) * A[k] + 2 * u * (1 - u) * C[k] + u * u * Z[k]); };
+    const loop = (B.spikes && B.spikes.ms) || 0;
+    const shots = (loop ? B.spikes.shots : []).map(([a, b, t0, t1, inhib]) => ({ a: index.get(B.ids[a]), b: index.get(B.ids[b]), t0, t1, inhib })).filter(s => s.a != null && s.b != null);
+    const longest = shots.reduce((t, s) => Math.max(t, s.t1 - s.t0), 0);
+    let live = [], now = 0, glow = new Set();
+    // each pulse is a glow in its colour with a white centre
+    const at1 = i => (live[i] ? live[i].at : [0, 0, 0]);
+    const halo = sparks(MOST, at1, { size: 8, opacity: 0.75 }), core = sparks(MOST, at1, { size: 2.6 }), hues = new BufferAttribute(new Float32Array(MOST * 3), 3);
+    halo.object.geometry.setAttribute("color", hues); halo.object.material.vertexColors = true;
+    function fire() {
+      live.forEach((p, i) => { col.set(p.color); hues.setXYZ(i, col.r, col.g, col.b); });
+      hues.needsUpdate = true;
+      for (const s of [halo, core]) { s.object.geometry.setDrawRange(0, live.length); s.tick(); }
+    }
+    add(halo.object); add(core.object);
+    // where every pulse is at this moment of the loop (simulated ms), and which cells have just fired
+    function play(ms) {
+      if (!loop) return [];
+      now = ((ms % loop) + loop) % loop;
+      const some = lit(), found = [], fired = new Set();
+      let lo = 0, hi = shots.length;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (shots[mid].t0 < now - longest - FLASH) lo = mid + 1; else hi = mid; }
+      for (let i = lo; i < shots.length && shots[i].t0 <= now; i++) {
+        const s = shots[i];
+        if (some && !(some.has(s.a) && some.has(s.b))) continue;
+        if (now - s.t0 < FLASH) fired.add(s.a);
+        if (s.t1 > now && found.length < MOST) found.push({ color: s.inhib ? INHIBITORY : pal[(byId.get(ids[s.a]).cluster || 0) % pal.length], at: spot(s.a, s.b, (now - s.t0) / Math.max(0.001, s.t1 - s.t0)) });
+      }
+      live = found;
+      fire();
+      if (fired.size !== glow.size || [...fired].some(i => !glow.has(i))) { glow = fired; colour(); }
+      return live.map(s => s.at.map(x => Math.round(x * 100) / 100));
+    }
+
     const lobes = B.captions.map(c => ({ ...c, at: [c.at[0] * S, -c.at[1] * S, c.at[2] * S], name: (data.clusters.find(k => k.id === c.cluster) || {}).name, members: ids.map((id, i) => (byId.get(ids[i]).cluster === c.cluster ? i : -1)).filter(i => i >= 0) })).filter(c => c.name && c.members.length);
     let selected = index.has(inputs.selected) ? index.get(inputs.selected) : null, hovered = null, topic = null;
     const lit = () => { const f = hovered != null ? hovered : selected; if (f != null) return new Set([f, ...near[f]]); return topic == null ? null : new Set(lobes.find(l => l.cluster === topic).members); };
@@ -57,44 +94,54 @@ export const neural = {
       const l = lobes.find(x => x.cluster === topic);
       return l ? `${l.name} · ${LOBES[l.lobe]} lobe · ${plural(l.members.length, "note")}` : `${plural(ids.length, "note")} · ${plural(links.length, "link")} · ${plural(lobes.length, "lobe topic")}`;
     };
+    function colour() {
+      const f = hovered != null ? hovered : selected, some = lit();
+      ids.forEach((id, i) => {
+        col.set(i === f ? theme.fg : pal[(byId.get(id).cluster || 0) % pal.length]); if (some && !some.has(i)) col.multiplyScalar(0.22);
+        if (glow.has(i)) col.lerp(white, 0.75);
+        cells.setColorAt(i, col);
+      });
+      cells.instanceColor.needsUpdate = true;
+    }
     function paint() {
       const f = hovered != null ? hovered : selected, some = lit();
       ids.forEach((id, i) => {
-        const r = size(i) * (i === f ? 1.5 : 1), n = byId.get(id);
+        const r = size(i) * (i === f ? 1.5 : 1);
         cells.setMatrixAt(i, m.makeScale(r, r, r).setPosition(...pos[i]));
-        col.set(i === f ? theme.fg : pal[(n.cluster || 0) % pal.length]); if (some && !some.has(i)) col.multiplyScalar(0.22);
-        cells.setColorAt(i, col);
       });
+      colour();
       links.forEach(([a, b], e) => {
         const on = !some || (f != null ? a === f || b === f : some.has(a) && some.has(b));
         col.set(pal[(byId.get(ids[a]).cluster || 0) % pal.length]).multiplyScalar(on ? (some ? 0.9 : 0.28) : 0.04);
         for (let k = 0; k < STEPS * 2; k++) tints.set([col.r, col.g, col.b], (e * STEPS * 2 + k) * 3);
       });
-      cells.instanceMatrix.needsUpdate = true; cells.instanceColor.needsUpdate = true; wires.attributes.color.needsUpdate = true;
+      cells.instanceMatrix.needsUpdate = true; wires.attributes.color.needsUpdate = true;
       const labels = f != null ? [{ note: ids[f], text: clip(name(f), 34), at: pos[f], strong: true, dy: -18, run: () => open(f), title: `Open ${name(f)}` }]
         : lobes.map(l => ({ text: `${clip(l.name, 24)} · ${l.members.length}`, at: l.at, strong: l.cluster === topic, color: pal[l.cluster % pal.length], run: () => pick(l.cluster), title: `Show only ${l.name}` }));
       frame.labels(labels); frame.stat(stat());
+      play(now);
     }
     function open(i) { selected = i; topic = null; paint(); invalidate(); onOpen(ids[i]); }
     function pick(cluster) { topic = topic === cluster ? null : cluster; selected = null; paint(); invalidate(); }
     const targets = ids.map((id, i) => ({ at: pos[i], r: size(i), key: { kind: "note", id, tip: `${name(i)} · ${plural(degree[i], "link")}` } }));
     const hub = ids.reduce((best, _, i) => (degree[i] > degree[best] ? i : best), 0);
     frame.explain({
-      plain: "Each topic is a lobe of the brain. Notes that join many others sit deep in the middle, and links run between notes as wiring.",
-      about: "Lobes are sized by their real share of the cortex; notes with no topic are in the cerebellum, and people and unwritten notes float outside the skull.",
+      plain: "Each topic is a lobe of the brain. Notes that join many others sit deep in the middle, links run between notes as wiring, and pulses travel along it.",
+      about: "Pulses come from a model of nerve cells (leaky integrate-and-fire) run on your links, shown 25 times slower than life. Lobes are sized by their real share of the cortex; notes with no topic are in the cerebellum, and people and unwritten notes float outside the skull.",
       legend: [...lobes.slice(0, 6).map(l => ({ color: pal[l.cluster % pal.length], text: clip(l.name, 18) })), { color: theme.fg, text: "picked" }],
       insights: ids.length ? [{ text: `${name(hub)} has the most links (${degree[hub]})`, label: "Show it", run: () => open(hub) }] : [],
     });
     paint();
     return {
       targets: () => targets,
+      tick(t) { play((t * 1000) / SLOW); },
       keep: () => skin.concat(pos, lobes.map(l => l.at)),
       click(k) { if (k.kind === "note") open(index.get(k.id)); },
       hover(k) { const h = k && k.kind === "note" ? index.get(k.id) : null; if (h !== hovered) { hovered = h; paint(); } },
       update(next) { if ("selected" in next) { selected = index.has(next.selected) ? index.get(next.selected) : null; topic = null; paint(); } },
       stat,
       today: () => null,
-      api: { skin: () => skin, ids: () => ids.slice(), links: () => links.length, lobes: () => lobes.map(l => ({ cluster: l.cluster, name: l.name, notes: l.members.length })), pick, topic: () => topic, selected: () => (selected == null ? null : ids[selected]), lit: () => { const s = lit(); return s ? [...s].map(i => ids[i]) : null; }, at: id => pos[index.get(id)] },
+      api: { play: ms => { const found = play(ms); invalidate(); return found; }, loop: () => loop, live: () => live.map(s => s.at), skin: () => skin, ids: () => ids.slice(), links: () => links.length, lobes: () => lobes.map(l => ({ cluster: l.cluster, name: l.name, notes: l.members.length })), pick, topic: () => topic, selected: () => (selected == null ? null : ids[selected]), lit: () => { const s = lit(); return s ? [...s].map(i => ids[i]) : null; }, at: id => pos[index.get(id)] },
       dispose() {},
     };
   },

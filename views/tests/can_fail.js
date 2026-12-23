@@ -162,6 +162,7 @@ const BREAKS = [
   { what: "a click on a note of the brain doesn't reach the host", file: "src/scenes/neural.js", from: "paint(); invalidate(); onOpen(ids[i]); }", to: "paint(); invalidate(); }", test: "test_neuralview.js" },
   { what: "the brain is framed by its notes alone and runs off the screen", file: "src/scenes/neural.js", from: "keep: () => skin.concat(pos, ", to: "keep: () => pos.concat(", test: "test_neuralview.js" },
   { what: "a view keeps lighting what the pointer was on after the host changes the selection", file: "src/run.js", from: "if (over && scene.hover) scene.hover(null); over = null;", to: "over = null;", test: "test_neuralview.js" },
+  { what: "the brain's pulses stand still with motion on", file: "src/scenes/neural.js", from: "tick(t) { play((t * 1000) / SLOW); },", to: "tick() {},", test: "test_neuralview.js" },
   { what: "picking a lobe narrows nothing", file: "src/scenes/neural.js", from: "return topic == null ? null : new Set", to: "return true ? null : new Set", test: "test_neuralview.js" },
   { what: "a note of any age carries the City's crane", file: "src/scenes/city.js", from: "bornAt(t) >= week)", to: "bornAt(t) >= 0)", test: "test_city.js" },
   { what: "the City has no cranes", file: "src/scenes/city.js", from: "const cranes = L.fresh.map(id => byId.get(id)),", to: "const cranes = [],", test: "test_city.js" },

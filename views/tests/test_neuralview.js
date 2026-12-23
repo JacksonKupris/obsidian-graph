@@ -37,6 +37,28 @@ try {
   { const empty = (await page.grid()).find(p => !p.key); await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: empty.x, y: empty.y }); await page.drawn(); }
   { await ev(`${V}.update({ selected: ${JSON.stringify(ids[0])} })`); await page.drawn();
     ok((await ev(`${A}.lit()`)).includes(ids[0]), "the host's selection is lit"); await page.shot("neural-note"); }
+  // pulses: the host's recorded loop, drawn where each one is on its tract at that moment
+  { await page.mount("neural"); await page.drawn();
+    const busy = await ev(`${A}.play(1500)`);
+    ok(busy.length > 0, `pulses are under way part way through the loop (${busy.length})`);
+    const later = await ev(`${A}.play(1501)`);
+    ok(JSON.stringify(later) !== JSON.stringify(busy), "and they have moved a moment later");
+    same("the loop comes round to the same picture", await ev(`${A}.play(1500 + ${A}.loop())`), busy);
+    const first = (await ev(`${A}.lobes()`))[0];
+    await ev(`${A}.pick(${JSON.stringify(first.cluster)})`);
+    ok((await ev(`${A}.play(1500)`)).length < busy.length, "with a lobe picked, only its own pulses show");
+    await ev(`${A}.pick(${JSON.stringify(first.cluster)})`);
+    await ev(`${A}.play(0)`); await page.drawn(); const still = JSON.stringify(await page.pixels());
+    await ev(`${A}.play(1500)`); await page.drawn(); ok(JSON.stringify(await page.pixels()) !== still, "the pulses are in the picture, not only in the sums");
+    { let best = 0, when = 0; for (let ms = 0; ms < 3000; ms += 7) { const k = (await ev(`${A}.play(${ms})`)).length; if (k > best) { best = k; when = ms; } } await ev(`${A}.play(${when})`); await page.drawn(); await page.shot("neural-spikes"); }
+    // a host that asks for motion sees them run by themselves
+    await ev(`window.__rig = () => { const el = document.createElement("div"); el.style.cssText = "position:fixed;inset:0;z-index:9"; document.body.appendChild(el);
+      window.__m = VaultGraphViews.mountViews(el, { view: "neural", data: window.__DATA, inputs: { brain: window.__BRAIN }, motion: true, onOpen() {}, onAction() {} }); return window.__m.view; }`);
+    same("Neural mounts with motion on", await ev("window.__rig()"), "neural");
+    // the loop starts wherever the clock is, so wait (up to 5 s) for pulses to show and then move, not for a fixed time
+    const seen = new Set();
+    for (let i = 0; i < 50 && seen.size < 3; i++) { const now = await ev("window.__m.api.live()"); if (now.length) seen.add(JSON.stringify(now)); await new Promise(r => setTimeout(r, 100)); }
+    ok(seen.size >= 3, `with motion on the pulses run by themselves (${seen.size} different pictures of them)`); }
   same("anatomy of other data is refused", /other data/.test(await page.mount("neural", { brain: { ids: ["no/such.md"], at: [[0, 0, 0]], captions: [], surface: [] } }) || ""), true);
   same("no page errors", await page.errors(), []);
 } finally { await page.close(); }
