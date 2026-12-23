@@ -80,17 +80,22 @@ try {
   ok(Math.max(filled.w, filled.h / 0.68) > 0.85, `the dials fill the pane (${filled.w.toFixed(2)} of its width, ${filled.h.toFixed(2)} of its height)`);
   ok(Math.min(filled.left, filled.right, filled.top, filled.bottom) >= 0, "and none of them is cut off");
 
-  // the light, the enamel and the glass never make one heat read as another: the colour on screen at a cell's middle, ring by ring
+  // the light, the enamel and the glass never make one heat read as another: the colour on screen inside a cell, ring by ring.
+  // A tall cell leans away from the middle of the picture, over the near half of the next one, so the far half is read (a quarter of the way out), never the edge between them
   const heat = await ev(`(async () => { const L = ${A}.layout(), img = new Image(); img.src = ${V}.snapshot(); await img.decode();
     const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0);
     const r = document.querySelector("#host canvas").getBoundingClientRect();
-    return L.cells.map(k => { const d = L.dials[k.dial], a = k.a0 + (k.a1 - k.a0) * 0.3, rr = (k.r0 + k.r1) / 2, p = ${V}.pageAt([d.centre[0] + Math.cos(a) * rr, k.h, d.centre[1] + Math.sin(a) * rr]);
-      const q = x.getImageData(Math.round((p.x - r.left) / r.width * img.width), Math.round((p.y - r.top) / r.height * img.height), 1, 1).data; return { at: k.dial + "." + k.ring, t: k.v ? k.t : 0, hold: !!k.holding, rgb: [q[0], q[1], q[2]] }; }); })()`);
+    return L.cells.map(k => { const d = L.dials[k.dial], a = k.a0 + (k.a1 - k.a0) * 0.3, off = q => Math.hypot(q.x - r.left - r.width / 2, q.y - r.top - r.height / 2),
+      p = [0.25, 0.75].map(f => k.r0 + (k.r1 - k.r0) * f).map(rr => ${V}.pageAt([d.centre[0] + Math.cos(a) * rr, k.h, d.centre[1] + Math.sin(a) * rr])).sort((m, n) => off(n) - off(m))[0];
+      const px = Math.round((p.x - r.left) / r.width * img.width), py = Math.round((p.y - r.top) / r.height * img.height), q = x.getImageData(px, py, 1, 1).data, near = x.getImageData(px - 2, py - 2, 5, 5).data;
+      return { at: k.dial + "." + k.ring, t: k.v ? k.t : 0, hold: !!k.holding, rgb: [q[0], q[1], q[2]], near: Math.max(...near.filter((v, i) => i % 4 < 3)) }; }); })()`);
   const pairs = heat.flatMap((a, i) => heat.slice(i + 1).filter(b => b.at === a.at && b.hold === a.hold && Math.abs(a.t - b.t) >= 0.25).map(b => ({ a, b, gap: Math.hypot(...a.rgb.map((v, n) => v - b.rgb[n])) })));
   const faint = pairs.filter(p => p.gap < 14);
   ok(pairs.length > 10 && !faint.length, `heat steps of a ring stay apart on screen (${faint.length} of ${pairs.length} too close: ${JSON.stringify(faint.slice(0, 3))})`);
   const empties = heat.filter(c => c.t === 0);
   ok(empties.length > 0 && empties.every(c => Math.max(...c.rgb) < 70), `an empty cell is dark: ${JSON.stringify(empties.filter(c => Math.max(...c.rgb) >= 70).slice(0, 4))} of ${empties.length}`);
+  // two pixels around each point as well: a reading beside an edge changes from one computer to the next
+  ok(empties.every(c => c.near < 70), `no empty cell is read beside an edge: ${JSON.stringify(empties.filter(c => c.near >= 70).slice(0, 4))}`);
   // the instrument: a rim, a plate, a hub, a dome and its glint on each dial, with marks engraved where they can be read
   same("each dial has its plate, rim, hub, dome and glint", await ev(`${A}.furniture()`), 15);
   const wide = await ev(`${A}.engraved()`);
