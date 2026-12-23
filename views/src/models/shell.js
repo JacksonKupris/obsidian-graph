@@ -6,10 +6,15 @@ import { Mesh, BufferGeometry, BufferAttribute, ShaderMaterial, Color, FrontSide
 
 const VERTEX = `attribute float fold; attribute vec3 tint; varying vec3 vNormal; varying vec3 vView; varying float vFold; varying vec3 vTint;
 void main() { vec4 p = modelViewMatrix * vec4(position, 1.0); vNormal = normalize(normalMatrix * normal); vView = -p.xyz; vFold = fold; vTint = tint; gl_Position = projectionMatrix * p; }`;
+// The same light on the folds as the plugin's own brain (graph/view/12-gl.js): grooves (low fold) are dark lines, the ridges
+// between them are lit from one side, and the rim glows.
 const FRAGMENT = `uniform float strength; varying vec3 vNormal; varying vec3 vView; varying float vFold; varying vec3 vTint;
-void main() { float rim = pow(1.0 - abs(dot(normalize(vNormal), normalize(vView))), 2.0);
-  float a = (0.035 + 0.5 * rim + 0.12 * smoothstep(0.35, 1.0, vFold)) * strength;
-  gl_FragColor = vec4(vTint * (1.0 - 0.45 * vFold) * (0.7 + 0.6 * rim), a); }`;
+void main() { vec3 N = normalize(vNormal) * (gl_FrontFacing ? 1.0 : -1.0);
+  float fres = pow(1.0 - abs(dot(N, normalize(vView))), 2.1), relief = 0.45 + 0.55 * max(dot(N, normalize(vec3(-0.45, 0.65, 0.6))), 0.0);
+  float groove = 1.0 - smoothstep(0.12, 0.42, vFold);
+  vec3 c = mix(vTint * (0.45 + 1.15 * relief), vTint * 0.05, groove);
+  float a = (0.022 + fres * 0.3 + relief * relief * 0.09 + groove * 0.3) * strength;
+  gl_FragColor = vec4(c, a); }`;
 
 export function shell(grids, { scale = 1, colour }) {
   let points = 0; for (const g of grids) points += (g.lat + 1) * (g.lon + 1);
@@ -29,7 +34,7 @@ export function shell(grids, { scale = 1, colour }) {
   geometry.setIndex(index); geometry.computeVertexNormals();
   // the far wall first, then the near one, so both are seen through
   return [BackSide, FrontSide].map((side, i) => {
-    const mesh = new Mesh(geometry, new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { strength: { value: i ? 0.8 : 1 } }, transparent: true, depthWrite: false, side }));
+    const mesh = new Mesh(geometry, new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { strength: { value: i ? 1 : 0.4 } }, transparent: true, depthWrite: false, side }));
     mesh.renderOrder = i + 1; mesh.userData.backdrop = true;
     return mesh;
   });

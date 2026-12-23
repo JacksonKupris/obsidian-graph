@@ -35,7 +35,7 @@ export const neural = {
     const links = data.links.filter(l => l.kind === "link" && index.has(l.source) && index.has(l.target)).map(l => [index.get(l.source), index.get(l.target)]);
     const degree = ids.map(() => 0), near = ids.map(() => new Set());
     for (const [a, b] of links) { degree[a]++; degree[b]++; near[a].add(b); near[b].add(a); }
-    const size = i => 0.22 + 0.42 * Math.sqrt(Math.max(0, importance(byId.get(ids[i]))));
+    const size = i => 0.3 + 0.55 * Math.sqrt(Math.max(0, importance(byId.get(ids[i]))));
     const cells = add(own(copies(new SphereGeometry(1, 16, 12), stage.material("hull", "#ffffff"), ids, () => "#ffffff"), ids));
 
     // tracts: within a hemisphere they dip under the cortex; between hemispheres they cross above the thalamus, as the corpus callosum does
@@ -66,6 +66,9 @@ export const neural = {
       for (const s of [halo, core]) { s.object.geometry.setDrawRange(0, live.length); s.tick(); }
     }
     add(halo.object); add(core.object);
+    // a soft light round every note, in its lobe's colour, so it reads inside the skull from the opening view
+    const auras = sparks(ids.length, i => pos[i], { size: 26, opacity: 0.4 }), auraHues = new BufferAttribute(new Float32Array(Math.max(1, ids.length) * 3), 3);
+    auras.object.geometry.setAttribute("color", auraHues); auras.object.material.vertexColors = true; add(auras.object);
     // where every pulse is at this moment of the loop (simulated ms), and which cells have just fired
     function play(ms) {
       if (!loop) return [];
@@ -99,9 +102,9 @@ export const neural = {
       ids.forEach((id, i) => {
         col.set(i === f ? theme.fg : pal[(byId.get(id).cluster || 0) % pal.length]); if (some && !some.has(i)) col.multiplyScalar(0.22);
         if (glow.has(i)) col.lerp(white, 0.75);
-        cells.setColorAt(i, col);
+        cells.setColorAt(i, col); auraHues.setXYZ(i, col.r, col.g, col.b);
       });
-      cells.instanceColor.needsUpdate = true;
+      cells.instanceColor.needsUpdate = auraHues.needsUpdate = true;
     }
     function paint() {
       const f = hovered != null ? hovered : selected, some = lit();
@@ -112,7 +115,7 @@ export const neural = {
       colour();
       links.forEach(([a, b], e) => {
         const on = !some || (f != null ? a === f || b === f : some.has(a) && some.has(b));
-        col.set(pal[(byId.get(ids[a]).cluster || 0) % pal.length]).multiplyScalar(on ? (some ? 0.9 : 0.28) : 0.04);
+        col.set(pal[(byId.get(ids[a]).cluster || 0) % pal.length]).multiplyScalar(on ? (some ? 1 : 0.5) : 0.04);
         for (let k = 0; k < STEPS * 2; k++) tints.set([col.r, col.g, col.b], (e * STEPS * 2 + k) * 3);
       });
       cells.instanceMatrix.needsUpdate = true; wires.attributes.color.needsUpdate = true;

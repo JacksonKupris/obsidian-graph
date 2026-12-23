@@ -20,7 +20,7 @@ const captions = data.clusters.filter(c => L.centre[c.id]).map(c => {
   const d = L.centre[c.id], len = Math.hypot(...d), r = S.cortexAt(...d).r * 1.16;
   return { cluster: c.id, lobe: L.lobes[c.id], at: d.map(x => r3((x / len) * r)) };
 });
-const surface = S.brainSurface(36, 1).map(s => ({ lat: s.lat, lon: s.lon, p: Array.from(s.p, r3), f: Array.from(s.f, r3), l: Array.from(s.l) }));
+const surface = S.brainSurface(80, 1).map(s => ({ lat: s.lat, lon: s.lon, p: Array.from(s.p, r3), f: Array.from(s.f, r3), l: Array.from(s.l) }));
 // pulses: three seconds of the plugin's neuron network (src/graph/view/12-gl.js neuroNet: same delays, seed and background input),
 // after half a second to settle. A shot is [from, to, left at, arrives at, inhibitory], places in ids, times in simulated ms.
 const ids = active.filter(n => !special(n)).map(n => n.id), where = new Map(active.map((n, i) => [n.id, i]));
