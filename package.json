@@ -30,6 +30,7 @@
     "node": ">=22"
   },
   "devDependencies": {
+    "@cosmos.gl/graph": "^3.6.2",
     "acorn": "^8.19.0",
     "esbuild": "0.28.2",
     "three": "0.187.0"
