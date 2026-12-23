@@ -126,7 +126,7 @@
   const BOARD = [["planned", "Planned", "planned"], ["active", "In progress", "in-progress"], ["waiting", "Waiting on approval", "pending-approval"], ["closed", "Finished", "complete"]];
   const columnFor = p => (["active", "waiting", "closed"].includes(p.group) ? p.group : "planned");
   let areaOnly = "";
-  const epicNotes = () => projects().filter(p => p.epic);
+  const epicNotes = perDraw(() => projects().filter(p => p.epic));
   function areaNames() {
     const of = new Map();
     epicNotes().forEach(e => e.epic.notes.forEach(m => of.set(m, e.title)));

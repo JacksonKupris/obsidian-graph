@@ -76,6 +76,7 @@ export function runScene(el, def, o) {
       // paused, a move under way and a note growing back still finish
       if (!play.running && (going || veil.growing)) invalidate(); }
     settle(); stage.render();
+    if (stage.behind.waiting()) invalidate();   // the marks take turns being looked at: go on until each has been, from where the camera stopped
   };
   const pace = makePace(el, { frame: draw, moving: () => play.running }), invalidate = pace.invalidate;
   const keyAt = (x, y) => { const b = stage.canvas.getBoundingClientRect(); orbit.apply(); return nearest(stage, things(), x - b.left, y - b.top); };
