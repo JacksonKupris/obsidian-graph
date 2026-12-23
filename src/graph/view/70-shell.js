@@ -21,6 +21,7 @@
   function todayRoom() { const bar = $(".vg-today"), app = $(".vg-app"); if (!bar || !app) return; if (bar.hidden) app.style.removeProperty("--vg-today-h"); else if (bar.offsetHeight) app.style.setProperty("--vg-today-h", bar.offsetHeight + TODAY_GAP + "px"); }
   // what sits above the Cosmos toolbar (time bar, toasts) clears it, whatever number of rows it takes
   watch("ResizeObserver", () => { const h = $(".vg-dock").offsetHeight; if (h) root.style.setProperty("--vg-dock-h", h + "px"); }, $(".vg-dock"));
+  watch("ResizeObserver", () => { const h = $(".vg-status").offsetHeight; if (h) root.style.setProperty("--vg-status-h", h + "px"); }, $(".vg-status"));
   watch("ResizeObserver", todayRoom, $(".vg-today"));
   // chart text is drawn in the chart's own units and scaled with the drawing, so each chart gets the unit size that comes out at 11 px on screen
   const CHART_PX = 11.5, CHART_ROOM = 0.9, CHART_PAD = 2, LINE_EM = 1.2;

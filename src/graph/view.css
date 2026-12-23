@@ -29,7 +29,7 @@
   /* overlays pinned over the canvas: --vg-under-bar is just under the toolbar (its buttons grow in a narrow pane and on
      a phone, see below); --vg-under-today is under the today strip (--vg-today-h tall with its gap), for when the strip
      spans the pane. The camera frames each view below the same lines (fit() reads them). */
-  --vg-under-bar: 52px; --vg-today-h: 42px;
+  --vg-under-bar: 52px; --vg-today-h: 42px; --vg-under-status: max(46px, calc(var(--vg-status-h, 28px) + var(--ds-space-6)));   /* the last is from the pill's own top */
 
   position: relative; height: 100%; color: var(--vg-fg); font: var(--vg-fs)/1.45 var(--vg-font);
   container-type: inline-size; container-name: vg; overflow: hidden; outline: none;
@@ -256,7 +256,7 @@
     border-top: 1px solid var(--vg-line); border-radius: var(--ds-r-lg) var(--ds-r-lg) 0 0; box-shadow: var(--vg-shadow); animation-name: vg-sheet-in; }
   .vg-toasts { left: 12px; right: 12px; transform: none; }   /* pinned by its middle it could only be half the pane wide */
   .vg-searchbtn { min-width: 0; } .vg-searchbtn span, .vg-searchbtn kbd { display: none; }
-  .vg-legend { max-width: calc(100% - 20px); bottom: 42px; } .vg-status { max-width: calc(100% - 20px); }
+  .vg-legend { max-width: calc(100% - 20px); bottom: 42px; } .vg-status { max-width: calc(100% - 20px); white-space: normal; border-radius: var(--ds-r-md); }   /* read in full, on two lines when it needs them */
   .has-inspector .vg-legend, .has-inspector .vg-status, .vg-root.has-inspector .vg-today { display: none; }   /* a note fills half the screen: the rest is the graph */
 }
 /* the banner (up to 760px, centred) and the status pill (about 150 to 250px, at the right) share one edge: under 1600px wide they would touch,
@@ -914,8 +914,8 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
 /* the status pill sits at the frame's top right, at most 45% wide: the view's key stops before it. Where that would squeeze the key
    (a narrow pane), and for a view that says what it shows in a line (the courtyard), the key starts under the pill instead */
 .vg-lib .vgv-legend { max-width: calc(55% - 24px); }
-.vg-lib .vgv-head:has(> .vgv-line:not(:empty)) { top: 46px !important; }
-@container vg (max-width: 1179px) { .vg-lib .vgv-head { top: 46px !important; } .vg-lib .vgv-legend { max-width: none; } }
+.vg-lib .vgv-head:has(> .vgv-line:not(:empty)) { top: var(--vg-under-status) !important; }
+@container vg (max-width: 1179px) { .vg-lib .vgv-head { top: var(--vg-under-status) !important; } .vg-lib .vgv-legend { max-width: none; } }
 /* the triage bar sits over the top of the picture: the frame (its Key button and legend) starts below it */
 .vg-root.is-triaging .vg-lib .vgv-frame { top: calc(var(--vg-under-bar) + 50px) !important; }
 .vg-lib[hidden] { display: none; }
