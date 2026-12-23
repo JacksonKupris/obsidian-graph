@@ -3,8 +3,8 @@
   // plugin's. This is the one host side of it: the data, the selection and the theme go in, and what it asks for comes back (a
   // note opened, the stat line, the Today strip, the actions it names). It is used two ways: a scene that is only the
   // library's (src/graph/scenes/library.js, lib: true), and the 3D of a view whose 2D the plugin draws (deep: { view, inputs() }).
-  const LIBV = { host: null, key: null, handle: null, selected: undefined, size: "", marked: undefined, past: null, live: undefined, turn: null, again: false };
-  function libDrop() { if (LIBV.handle) LIBV.handle.dispose(); LIBV.handle = null; LIBV.key = null; }   // the next draw mounts the library view again
+  const LIBV = { host: null, key: null, handle: null, selected: undefined, size: "", marked: undefined, past: null, live: undefined, turn: null, again: false, clocks: {} };   // clocks: paused or not and how fast, for each view that moves
+  function libDrop() { const h = LIBV.handle; if (h) { if (h.play) LIBV.clocks[h.view] = h.play.state(); h.dispose(); } LIBV.handle = null; LIBV.key = null; }   // the next draw mounts the library view again
   // mounts it again where it is: the same angle, and the picked note in the middle
   function libAgain() { LIBV.turn = LIBV.handle.keep(); LIBV.again = true; libDrop(); }
   // The browser took the view's 3D away. It usually gives it back; when it hasn't, the view is mounted again on a new canvas.
@@ -74,6 +74,7 @@
       if (!LIBV.handle) {
         LIBV.host.innerHTML = "";
         LIBV.handle = VaultGraphViews.mountViews(LIBV.host, { view: libView, data: DATA, inputs: ofNow(inputs), onOpen: libOpen, onAction: (a, d) => (LIB_ACTIONS[a] || (() => {}))(d), onTilt: on => setDim(on ? "3d" : "2d"), theme: libTheme(), motion: true });
+        if (LIBV.handle.play && LIBV.clocks[libView]) LIBV.handle.play.set(LIBV.clocks[libView]);
         LIBV.selected = undefined; LIBV.size = ""; LIBV.marked = undefined; LIBV.past = null; LIBV.live = replay || !live ? undefined : live();   // part way through a time-lapse it is mounted as of today (ofNow)
       }
       LIBV.key = key; LIBV.host.hidden = false; LIBV.tilted = undefined;

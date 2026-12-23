@@ -5,6 +5,8 @@
 //   hover(key)     optional: the pointer is over one (or null)
 //   update(inputs) the host's state changed (a new scan, a selection)
 //   frame()        optional: once before every drawn frame
+//   tick(t, dt)    optional: it moves: t is the view's own time and dt how far it went since the last frame (play.js), so Pause and Speed
+//                  come with it. ctx.play says whether it is running now
 //   framing()      optional: points the model will reach as it moves, framed with what is drawn now
 //   keep()         optional: keep(view) points the opening view always holds (view: the angle it is fitted for), such as the room its names need
 //   fits(aspect)   optional: false when the pane's shape now calls for another arrangement than the one built
@@ -15,6 +17,7 @@ import { makeStage } from "./stage.js";
 import { wantsMotion } from "./motion.js";
 import { makeOrbit } from "./orbit.js";
 import { makePace } from "./pace.js";
+import { makePlay } from "./play.js";
 import { makeFrame } from "./frame.js";
 import { nearest, project } from "./pick.js";
 import { makeVeil } from "./veil.js";
@@ -46,10 +49,10 @@ export function runScene(el, def, o) {
   const frame = makeFrame(el, o.theme, { picture: !!def.picture });
   frame.goal(def.goal);
   frame.gestures("Click or tap a thing to see it. Drag to move the picture. Scroll or pinch to zoom.");
-  let over = null, marks = new Map(), hovering = false, last = 0;
+  let over = null, marks = new Map(), hovering = false;
   // Motion is on when the host asks for it (o.motion) and the person hasn't asked for less: a scene's tick(t) moves its lights, and a
   // scene that says drift turns slowly while the pointer is away from it. The drawing then repeats; otherwise only on change.
-  const moving = wantsMotion(o);
+  const moving = wantsMotion(o), play = makePlay({ on: moving, onChange: () => { frame.again(); pace.wake(); invalidate(); } });
   stage.canvas.addEventListener("pointerenter", () => { hovering = true; }); stage.canvas.addEventListener("pointerleave", () => { hovering = false; });
   // a ring on each marked note the scene shows (every scene lists its notes in targets(), kind "note")
   const names = new Map(((o.data && o.data.nodes) || []).map(n => [n.id, n.name]));
@@ -66,12 +69,15 @@ export function runScene(el, def, o) {
   const tiltTo = on => { forget(); leaving = stage.framing(); orbit.tilt(on); if (scene.relabel) scene.relabel(); refit(); };
   const settle = () => { if (stage.changed() || crowded()) refit(); stage.framed(leaving, leaving ? orbit.along : 1); if (orbit.along === 1) leaving = null; orbit.apply(); if (scene.frame) scene.frame(); ring(); frame.place(stage, veil.hides); };
   const draw = () => {
-    if (moving) { const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; if (scene.tick) scene.tick(now / 1000, dt); follow();
+    if (moving) { const { t, dt, real } = play.step(); if (scene.tick) scene.tick(t, dt); follow();
       // a move from one place to another is finished at once when nobody is looking: no more frames will follow this one
-      if (!orbit.step(pace.looking() ? dt : 1) && def.drift && !hovering && orbit.tilted) orbit.set({ yaw: orbit.yaw + dt * def.drift }); }
+      const going = orbit.step(pace.looking() ? real : 1);
+      if (!going && dt && def.drift && !hovering && orbit.tilted) orbit.set({ yaw: orbit.yaw + dt * def.drift });
+      // paused, a move under way and a note growing back still finish
+      if (!play.running && (going || veil.growing)) invalidate(); }
     settle(); stage.render();
   };
-  const pace = makePace(el, { frame: draw, moving: () => moving }), invalidate = pace.invalidate;
+  const pace = makePace(el, { frame: draw, moving: () => play.running }), invalidate = pace.invalidate;
   const keyAt = (x, y) => { const b = stage.canvas.getBoundingClientRect(); orbit.apply(); return nearest(stage, things(), x - b.left, y - b.top); };
   // the picture changed under the pointer: what was said about the thing it rested on goes
   const unrest = () => { frame.tip(null); frame.under(null); over = null; };
@@ -98,7 +104,9 @@ export function runScene(el, def, o) {
   });
   // lift(): the view's own Tilt / Flat button. The scene redraws its controls and the host is told (o.onTilt).
   const lift = () => { tiltTo(!orbit.tilted); invalidate(); if (o.onTilt) o.onTilt(orbit.tilted); };
-  const scene = def.build({ stage, frame, orbit, invalidate, lift, ...o });
+  const tilting = (up, down) => ({ label: orbit.tilted ? "Flat" : "Tilt", title: orbit.tilted ? down : up, run: lift });   // the button for it: what tilting shows here, and what laying it flat does
+  const scene = def.build({ stage, frame, orbit, invalidate, lift, tilting, play, ...o });
+  if (scene.tick) frame.play(play);
   // The camera is framed to what the scene really drew, in the room the controls leave. A pane taller than it is wide looks
   // further down on a lifted scene when that shows clearly more of it (a ground layout does; a standing column doesn't).
   const frameAt = view => stage.fit({ ...view, dist: (def.home && def.home.dist) || 48, room: frame.room(stage), fill: def.home && def.home.fill, also: scene.framing && scene.framing(), keep: scene.keep && scene.keep(view) });
@@ -165,8 +173,10 @@ export function runScene(el, def, o) {
     home() { forget(); orbit.home(); },
     zoom(by) { orbit.zoom(by); },
     nudge(dx, dy) { orbit.nudge(dx, dy); },
-    api: scene.api || {},
+    api: { hold: () => play.hold(), ...scene.api },
     pace,
+    // the view's clock: play.state() is what to give play.set() after mounting it again; play.hold(true) pauses it
+    play,
     dispose() { pace.dispose(); orbit.dispose(); if (scene.dispose) scene.dispose(); frame.dispose(); stage.dispose(); },
   };
 }

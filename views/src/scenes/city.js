@@ -185,7 +185,6 @@ export const city = {
     const neon = t => (t.kind === "stall" ? look.stall : t.kind === "hall" ? HALL : theme.palette[(t.n.cluster || 0) % theme.palette.length]);
     const nb = new Map(), join = (a, b) => { if (!nb.has(a)) nb.set(a, new Set()); nb.get(a).add(b); };
     for (const l of data.links) if (l.kind !== "wanted" && byId.has(l.source) && byId.has(l.target)) { join(l.source, l.target); join(l.target, l.source); }
-    const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
     const m4 = new Matrix4(), size = new Vector3();
     // one copy's matrix: sized, turned to face `a`, set down
     const place = (x, y, z, sx, sy, sz, a = 0) => m4.makeRotationY(a).scale(size.set(sx, sy, sz)).setPosition(x, y, z);
@@ -389,7 +388,7 @@ export const city = {
     const rounds = stand(roundAt, new IcosahedronGeometry(0.27, 1), solid(), 0.47, ["#6da34d", "#82b366", "#5c9448"]);
     const tallest = T.filter(t => t.kind === "tower").sort((a, b) => b.h - a.h)[0] || null;
 
-    let selected = inputs.selected && byId.has(inputs.selected) ? inputs.selected : null, hovered = null, only = null, held = reduced;
+    let selected = inputs.selected && byId.has(inputs.selected) ? inputs.selected : null, hovered = null, only = null;
     const focus = () => hovered || selected, lit = new Set(), showing = t => (only == null || t.d === only || t.d < 0) && (!focus() || lit.has(t.n.id));
     const dark = T.filter(t => t.kind === "tower" && t.level === 0), darkIn = d => dark.filter(t => t.d === d);
     const stat = () => {
@@ -450,7 +449,6 @@ export const city = {
       { label: `Plan: ${plan.name}`, title: "Show the next city plan", run: () => onAction("look", { night: look.night, plan: next.id }) },
     ] });
     paint();
-    const started = performance.now();
     // where a car is after `t` seconds: along its street, a little to its side, heading the way it goes
     const carAt = (c, t) => {
       const { way, r } = c.street, run = way.length, p = way.at((((c.from + c.side * c.speed * t) % run) + run) % run), off = c.side * r.w * 0.2;
@@ -466,14 +464,13 @@ export const city = {
       carMesh.instanceMatrix.needsUpdate = cabs.instanceMatrix.needsUpdate = true; if (carMesh.instanceColor) carMesh.instanceColor.needsUpdate = true;
     };
     drive(0);
-    let timer = 0;
     return {
       targets: () => T.filter(t => only == null || t.d === only || t.d < 0).map(t => ({ at: [t.x, t.h / 2, t.z], seen: [[t.x, t.h, t.z]], r: Math.max(t.w * 0.7, Math.min(t.h * 0.3, 1.5)), key: { kind: "note", id: t.n.id, tip: `${name(t)}${t.level === 0 ? " · dark" : ""}${t.n.tasks ? ` · ${plural(t.n.tasks, "open task")}` : ""}` } })),
       click(k) { if (k.kind === "note") open(k.id); },
       hover(k) { const h = k && k.kind === "note" ? k.id : null; if (h !== hovered) { hovered = h; paint(); } },
       update(next) { if ("selected" in next) { selected = next.selected && byId.has(next.selected) ? next.selected : null; paint(); } },
-      // beacons blink and cars drive while the view is open; held (or with reduced motion), the city stands still
-      frame() { if (held) return; const t = (performance.now() - started) / 1000; beacons.visible = Math.sin(t * 4) > -0.3; drive(t); clearTimeout(timer); timer = setTimeout(invalidate, 33); },
+      // beacons blink and cars drive; paused, they are where they were and the beacons are lit
+      tick(t, dt) { beacons.visible = !dt || Math.sin(t * 4) > -0.3; if (dt) drive(t); },
       stat,
       today: () => (worst && worst[0] ? { text: `Darkest district: ${L.districts[worst[1]].name} · ${plural(worst[0], "stale note")}`, label: "Go there", run: () => goTo(worst[1]) } : null),
       api: { surfaces: () => {
@@ -484,8 +481,8 @@ export const city = {
           for (let v = 0; v < at.count; v += 4) { const t = p.list[Math.floor(v / 16)]; if (((at.getX(v) + at.getX(v + 1)) / 2 - t.x) * n.getX(v) + ((at.getZ(v) + at.getZ(v + 1)) / 2 - t.z) * n.getZ(v) <= 0) inward++; }
         }
         return { spires: spires.count, awnings: awnings.count, kerbs: kerbs.count, kerbTints: new Set(kerbAt.map(k => kerbColour(k[5]).getHexString())).size, cars: cars.length, carsOffRoad: cars.filter(c => !onRoad(carAt(c, 0))).length, bare: [...pads.map(p => ["pavements", p]), ...[["greens", greens], ["water", water]].filter(([, o]) => o), ["market", street], ["roads", roads], ["roofs", roofs], ["crowns", crowns], ["halls", gables]].filter(([, o]) => !o.material.userData.surface).map(([n]) => n), windowSheet: { size: parts[0].mesh.material.map.image.width, blocky: parts[0].mesh.material.map.magFilter === NearestFilter }, land: land.counts, market: L.market ? { red: +street.material.color.r.toFixed(3), blue: +street.material.color.b.toFixed(3) } : null, doors: doors.count, doorsInside: doorAt.filter(([x, , z], i) => { const t = doored[i]; return (x - t.x) * Math.sin(t.a) + (z - t.z) * Math.cos(t.a) <= t.w / 2; }).length, parapets: rims.count / 4, tanks: tanks.count, parked: parked.length, trunks: trunks.count, roundTrees: rounds.count, trees: pines.count + rounds.count, treesInside: treeAt.filter(([x, z]) => ground.built(x, z)).length, treesOnRoad: treeAt.filter(([x, z]) => L.town.roads.some(r => offLine(r.pts, x, z) < r.w / 2)).length, parkedInside: parked.filter(c => ground.built(c.x, c.z)).length, water: L.town.water.length && water ? water.geometry.getAttribute("position").count : 0, monument: monument.count, gables: gables.count, offscreen: T.filter(t => [0, t.h].some(y => { size.set(t.x, y, t.z).project(stage.camera); return Math.abs(size.x) > 1 || Math.abs(size.y) > 1; })).length, flat: solids.filter(o => !o.material.isMeshStandardMaterial).map(o => o.material.type), inward, glow: parts[0].mesh.material.emissiveIntensity, feet: feet.count, roads: roads.count, shadows: stage.renderer.shadowMap.enabled, casting: parts.every(p => p.mesh.castShadow), sun: look.stage.sun };
-      }, night: () => look.night, back: () => stage.camera.position.distanceTo(stage.centre), sky: () => (glow ? { hour, glow, stars: night && darkTheme } : null), layout: () => L, selected: () => selected, district: () => (only == null ? null : L.districts[only].cluster), hold() { held = true; beacons.visible = true; invalidate(); }, towers: () => T.filter(t => t.kind === "tower").length, stalls: () => stalls.length, dark: () => dark.length, halls: () => halls.length, cranes: () => cranes.length, tallest: () => (tallest ? tallest.n.id : null) },
-      dispose() { held = true; clearTimeout(timer); for (const o of [feet, ...parts.map(p => p.mesh)]) for (const sheet of [o.material.map, o.material.emissiveMap, o.material.roughnessMap]) if (sheet) sheet.dispose(); },
+      }, night: () => look.night, back: () => stage.camera.position.distanceTo(stage.centre), sky: () => (glow ? { hour, glow, stars: night && darkTheme } : null), layout: () => L, selected: () => selected, district: () => (only == null ? null : L.districts[only].cluster), towers: () => T.filter(t => t.kind === "tower").length, stalls: () => stalls.length, dark: () => dark.length, halls: () => halls.length, cranes: () => cranes.length, tallest: () => (tallest ? tallest.n.id : null) },
+      dispose() { for (const o of [feet, ...parts.map(p => p.mesh)]) for (const sheet of [o.material.map, o.material.emissiveMap, o.material.roughnessMap]) if (sheet) sheet.dispose(); },
     };
   },
 };

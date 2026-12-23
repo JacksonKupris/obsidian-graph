@@ -88,6 +88,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
   // on a phone the colour key folds behind a Key button: open, it would take the top quarter of the screen. The button sits in the
   // view's own button row and opens the key just above that row, so nothing floats alone at the top of the picture
   const NARROW = 460;
+  let player = null;
   let legendOpen = false, folded = null;
   let keyRow = null;   // the view's button row, where the Key button goes when the pane is narrow; it is in the page only then
   const keyBtn = button(controlsEl, { label: "Key", title: "What the colours and shapes mean", run: () => toggleKey() }); keyBtn.remove();
@@ -217,10 +218,15 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
         css(e, { display: "", opacity: (it.seen || [it.at]).every(p => stage.behind(p, it.r)) ? FAINT : "1", width: d + "px", height: d + "px", border: `2px solid ${t.warn}`, boxShadow: it.n > 1 ? `inset 0 0 0 2px transparent, inset 0 0 0 3.5px ${t.warn}` : "none", transform: `translate(${Math.round(p.x + off.x - d / 2)}px, ${Math.round(p.y + off.y - d / 2)}px)` });
       });
     },
+    // a view that moves: its clock's buttons (play.js) stand in the row after the view's own
+    play(clock) { player = clock; this.again(); },
+    again() { if (lastControls) this.controls(lastControls); },
     controls(spec = {}) {
       lastControls = spec; const { at = "bottom", lines = [], buttons: own = [] } = spec;
       const flip = () => { drawCard(); this.controls(lastControls); };
+      const narrow = root.clientWidth > 0 && root.clientWidth < NARROW;
       const buttons = at !== "bottom" ? own : [...own,
+        ...(player ? player.buttons().map(b => (narrow && b.short ? { ...b, label: b.short } : b)) : []),
         ...(marked.length > MOST || (detail && marked.length) ? [{ label: listOpen ? "Close list" : detail ? `${marked.length} to fix` : `+${marked.length - MOST} marked`, title: listOpen ? "Close the list of marked notes" : detail ? `List the ${marked.length} notes with something to fix` : `List all ${marked.length} marked notes`, run: () => { listOpen = !listOpen; cardOpen = false; flip(); } }] : []),
         ...(info ? [{ label: cardOpen ? "Close" : "What is this?", title: cardOpen ? "Close the insights" : "How the notes relate to this view and how to improve them", run: () => { cardOpen = !cardOpen; listOpen = false; flip(); } }] : [])];
       controlsEl.replaceChildren();

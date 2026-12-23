@@ -126,7 +126,7 @@ export const cones = {
   id: "cones", name: "Before and after a note", goal: "See what a note was built on, and what came after it.", hint: "Notes stacked by date: below a note, the older notes it links to; above it, the later notes that could have used it",
   time: true, home: { yaw: 0.7, pitch: 0.32, dist: 52, min: 14, max: 120 }, night: true, stage: { light: "camera", fog: [70, 170], ambient: 0.6, glow: { strength: 0.5, radius: 0.4, threshold: 0.85 } },
   actions: ["graph"],
-  build({ stage, frame, orbit, lift, data, inputs, motion, onOpen, onAction, theme, invalidate }) {
+  build({ stage, frame, orbit, tilting, data, inputs, play, onOpen, onAction, theme, invalidate }) {
     const G = causalGraph(data.nodes, data.links), ids = [...G.day.keys()];
     if (ids.length < 2) {
       const stat = () => plural(ids.length, "dated note");
@@ -145,7 +145,7 @@ export const cones = {
     const flatL = flatLayout(data.nodes, G, tall), { from, to } = flatL, heightAt = heightOf(G);
     // a date is written only where it has room: after a quiet stretch the floors sit close
     const periods = periodsOf(from, to).reduceRight((out, p) => (!out.length || heightAt(out[0].day) - heightAt(p.day) > TOP * 0.16 ? [p, ...out] : out), []);
-    const quiet = !motion || !!(globalThis.matchMedia && globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const quiet = !play.on;
 
     let selected = inputs.selected && G.day.has(inputs.selected) ? inputs.selected : null, hovered = null;
     let flat = !orbit.tilted, L = conesLayout(data.nodes, G, selected);
@@ -325,7 +325,7 @@ export const cones = {
           ...(before ? [{ label: "Earlier", title: `Step back to ${name(before)}`, run: () => open(before) }] : []),
           ...(after ? [{ label: "Later", title: `Step on to ${name(after)}`, run: () => open(after) }] : []),
           ...(f ? [{ label: "Clear", title: "Show every note", run: () => choose(null) }] : most ? [{ label: "Furthest reach", title: `Show ${name(most)}`, run: () => open(most) }] : []),
-          { label: orbit.tilted ? "Flat" : "Tilt", title: orbit.tilted ? "Lay it flat as a timeline" : "Stand it up: time runs upward", run: lift },
+          tilting("Stand it up: time runs upward", "Lay it flat as a timeline"),
         ],
       });
     }
