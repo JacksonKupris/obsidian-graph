@@ -8,8 +8,9 @@
 //   data.links          the written links (kind "link"); similar, gap, person and map links don't carry cause
 //   inputs.selected     the host's selected note
 //   onOpen(id)          a note
-import { InstancedMesh, SphereGeometry, CylinderGeometry, CircleGeometry, TubeGeometry, QuadraticBezierCurve3, Vector3, Group, Mesh, MeshStandardMaterial, MeshBasicMaterial, LineSegments, LineBasicMaterial, LineLoop, BufferGeometry, Float32BufferAttribute, Matrix4, Color, DoubleSide } from "three";
+import { InstancedMesh, SphereGeometry, CylinderGeometry, CircleGeometry, TubeGeometry, QuadraticBezierCurve3, Vector3, Group, Mesh, MeshStandardMaterial, MeshBasicMaterial, LineSegments, LineBasicMaterial, LineLoop, TorusGeometry, PlaneGeometry, BufferGeometry, Float32BufferAttribute, Matrix4, Color, DoubleSide, AdditiveBlending, Raycaster, Plane, Vector2 } from "three";
 import { sparks } from "../models/parts.js";
+import { etched } from "../models/etched.js";
 import { importanceOf, special, hash } from "../notes.js";
 import { plural, clip, dayLabel, daysApart } from "../text.js";
 import { tag, whole } from "../veil.js";
@@ -42,6 +43,10 @@ export function reach(step, id) {
   while (todo.length) for (const next of step.get(todo.pop()) || []) if (!out.has(next)) { out.add(next); todo.push(next); }
   return out;
 }
+
+// How far along its link a spark is, the link running from the earlier note (0) to the later one (1): light leaves the
+// picked note, so it climbs the links of what it could have touched and descends those of what it rested on.
+export const outward = (later, share) => (later ? share : 1 - share);
 
 // How wide a picked note's cone is, this far up or down from it.
 export const coneRadius = dy => 2 + 0.45 * Math.abs(dy);
@@ -155,16 +160,24 @@ export const cones = {
     tag(bodies, ids).frustumCulled = false;
     const pairs = []; for (const [b, list] of G.older) for (const a of list) pairs.push([a, b]);
     const faint = add(lineOf(new Array(pairs.length * 6).fill(0), theme.muted, 0.14)); tag(faint, pairs, 2).frustumCulled = false;
-    const lit = add(new Group()), shell = add(new Group()), scale = add(new Group());
+    const lit = add(new Group()), shell = add(new Group()), scale = add(new Group()), present = add(new Group());
     let litPairs = [], flow = null;
 
-    // the time axis and, in 3D, a floor at the start of each period: height is a date you can read
-    const dust = sparks(24, (i, t) => [0, ((i / 24 + t * 0.03) % 1 - 0.5) * TOP * 2, 0], { color: "#9cc4ff", size: 1.6, opacity: 0.4 }); add(dust.object);
+    // the time axis and, in 3D, an etched glass floor at the start of each period: height is a date you can read
+    const glass = (color, opacity, extra) => new MeshBasicMaterial({ color, transparent: true, opacity, side: DoubleSide, depthWrite: false, ...extra });
+    const flatMesh = (geometry, material, y, to) => { const o = add(new Mesh(geometry, material), to); o.rotation.x = -Math.PI / 2; o.position.y = y; return o; };
+    let bands = [];
     stage.sky({ top: "#03050b", haze: "#0b1020" });
     const periodAt = periods.map(() => [0, 0, 0]);   // where each period's date is written; frame() keeps it at the left edge
     function drawScale() {
-      drop(scale);
+      drop(scale); bands = [];
       if (flat) {
+        // every other lane lies on a darker band, so a note is read back to its lane's name
+        flatL.lanes.forEach((lane, i) => {
+          if (i % 2) return;
+          const band = flatMesh(new PlaneGeometry(tall ? lane.width : flatL.long, tall ? flatL.long : lane.width), glass("#5b78b8", 0.09), -0.5, scale);
+          band.position.set(tall ? lane.at : 0, -0.5, tall ? 0 : lane.at); bands.push(lane.cluster);
+        });
         const half = flatL.across / 2, pts = [], xy = (t, c) => (tall ? [c, -0.4, t] : [t, -0.4, c]);
         for (const p of periods) { const t = flatL.timeAt(p.day); pts.push(...xy(t, -half), ...xy(t, half)); }
         for (const lane of flatL.lanes) pts.push(...xy(-flatL.long / 2, lane.at - lane.width / 2), ...xy(flatL.long / 2, lane.at - lane.width / 2));
@@ -175,12 +188,18 @@ export const cones = {
       add(lineOf([...L.axis[0], ...L.axis[1]], theme.muted, 0.5), scale);
       const ys = [-TOP, ...periods.map(p => heightAt(p.day))];
       ys.forEach((y, i) => {
-        const ring = [], R = SIZE * 1.05;
-        for (let k = 0; k < 96; k++) ring.push(Math.cos(k / 96 * Math.PI * 2) * R, y, Math.sin(k / 96 * Math.PI * 2) * R);
-        add(new LineLoop(new BufferGeometry().setAttribute("position", new Float32BufferAttribute(ring, 3)), new LineBasicMaterial({ color: PAST, transparent: true, opacity: i ? 0.22 : 0.45, depthWrite: false })), scale);
-        const disc = add(new Mesh(new CircleGeometry(R, 96), new MeshBasicMaterial({ color: "#16233f", transparent: true, opacity: i ? 0.05 : 0.4, side: DoubleSide, depthWrite: false })), scale);
-        disc.rotation.x = -Math.PI / 2; disc.position.y = y;
+        const R = SIZE * 1.05;
+        flatMesh(new CircleGeometry(R, 96), glass("#16233f", i ? 0.07 : 0.4), y, scale);
+        flatMesh(new TorusGeometry(R, 0.09, 6, 128), glass(PAST, i ? 0.2 : 0.4), y, scale);
+        const marks = add(lineOf(etched(R), PAST, i ? 0.3 : 0.5), scale); marks.position.y = y;
       });
+    }
+    // the picked note's own day: a lit pane through it, past below and future above
+    function drawNow() {
+      drop(present);
+      if (!selected || flat) return;
+      flatMesh(new CircleGeometry(SIZE * 1.05, 96), glass("#dbe7ff", 0.05, { blending: AdditiveBlending }), L.pos.get(selected)[1], present);
+      flatMesh(new TorusGeometry(SIZE * 1.05, 0.14, 8, 128), glass("#dbe7ff", 0.55), L.pos.get(selected)[1], present);
     }
 
     // the picked note's two cones: a see-through wall, a rim at the far end and ribs from the note to it
@@ -201,6 +220,14 @@ export const cones = {
           if (k % 6 === 0) ribs.push(Math.cos(a) * near, y, Math.sin(a) * near, Math.cos(a) * far, y + up * h, Math.sin(a) * far);
         }
         add(lineOf(ribs, color, 0.28), shell);
+        // where the glass passes through a floor, its edge catches the light
+        for (const p of periods) {
+          const at = heightAt(p.day), rise = (at - y) * up;
+          if (rise <= 0.5 || rise >= h) continue;
+          const ring = [], r = coneRadius(rise);
+          for (let k = 0; k < 72; k++) ring.push(Math.cos(k / 72 * Math.PI * 2) * r, at, Math.sin(k / 72 * Math.PI * 2) * r);
+          add(new LineLoop(new BufferGeometry().setAttribute("position", new Float32BufferAttribute(ring, 3)), new LineBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false })), shell);
+        }
       }
     }
 
@@ -225,8 +252,9 @@ export const cones = {
         else { whose[later ? 1 : 0].push([a, b]); const pts = curves[i].getPoints(12); for (let k = 0; k < 12; k++) plain[later ? 1 : 0].push(...pts[k].toArray(), ...pts[k + 1].toArray()); }
       });
       plain.forEach((pts, k) => { if (pts.length) add(tag(lineOf(pts, k ? FUTURE : PAST, 0.7), whose[k], 24), lit); });
-      const run = Math.min(curves.length, 80), at = new Vector3();
-      flow = sparks(run * 2, (i, t) => curves[i % run].getPoint((t * 0.25 + Math.floor(i / run) * 0.5 + (i % run) * 0.137) % 1, at).toArray(), { color: "#ffffff", size: 3.6, opacity: 0.85 });
+      // light leaves the picked note: down the links of what it rested on, up those of what it could have touched
+      const run = Math.min(curves.length, 80), at = new Vector3(), later = litPairs.map(([, b]) => C.future.has(b));
+      flow = sparks(run * 2, (i, t) => { const k = i % run, share = (t * 0.25 + Math.floor(i / run) * 0.5 + k * 0.137) % 1; return curves[k].getPoint(outward(later[k], share), at).toArray(); }, { color: "#ffffff", size: 3.6, opacity: 0.85 });
       add(tag(flow.object, Array.from({ length: run * 2 }, (_, i) => litPairs[i % run]))); flow.tick(0);
     }
 
@@ -259,14 +287,26 @@ export const cones = {
           if (C.future.size) labels.push({ text: `Could have touched ${C.future.size}`, at: [0, TOP, 0], dy: -16, color: FUTURE, strong: true });
         }
       }
+      laneAt = [];
       periods.forEach((p, i) => labels.push({ text: p.text, at: periodAt[i], color: theme.muted, dy: flat && !tall ? 14 : 0 }));
       // on a tall pane the lanes are narrower than their names: the names take three heights in turn
-      if (flat) flatL.lanes.forEach((lane, i) => { const t = -flatL.long / 2 - 0.6, c = lane.at; lanes.push({ text: clip(topic.get(lane.cluster) || "No topic", tall ? 12 : 22), at: tall ? [c, 0, t] : [t, 0, c - lane.width * 0.32], color: pal[lane.cluster % pal.length], ...(tall ? { dy: -(i % 3) * 22 } : { side: "right", dx: 12 }) }); });
+      if (flat) flatL.lanes.forEach((lane, i) => { const t = -flatL.long / 2 - 0.6, c = lane.at; lanes.push({ text: clip(topic.get(lane.cluster) || "No topic", tall ? 12 : 22), at: (laneAt[i] = tall ? [c, 0, t] : [t, 0, c - lane.width * 0.32]), color: pal[lane.cluster % pal.length], ...(tall ? { dy: -(i % 3) * 22 } : { side: "right", dx: 12 }) }); });
       else if (!f) for (const s of L.sectors.slice(0, 6)) labels.push({ text: clip(topic.get(s.cluster) || "No topic", 20), at: [Math.cos(s.angle) * SIZE * 0.95, TOP + 3, Math.sin(s.angle) * SIZE * 0.95], color: pal[s.cluster % pal.length] });
       if (!f) for (const id of byWeight(ids).slice(0, 4)) labels.push(note(id));
       labels.splice(f ? 1 : labels.length, 0, ...lanes);   // after the picked note's name, ahead of the names around it
       frame.labels(labels);
     }
+    // flat and zoomed in, a lane's name stays at the edge of the pane its lane starts from instead of leaving it
+    let laneAt = [];
+    const ray = new Raycaster(), ground = new Plane(new Vector3(0, 1, 0), 0), edge = new Vector2(), met = new Vector3();
+    function pinLanes() {
+      if (!flat || !laneAt.length) return;
+      ray.setFromCamera(edge.set(tall ? 0 : -0.96, tall ? 0.9 : 0), stage.camera);
+      if (!ray.ray.intersectPlane(ground, met)) return;
+      const axis = tall ? 2 : 0, start = -flatL.long / 2 - 0.6;
+      for (const at of laneAt) if (at) at[axis] = Math.min(Math.max(start, met[tall ? "z" : "x"]), flatL.long / 2);
+    }
+
     // where the period dates go: down the left edge in 3D whichever way it is turned, along the top or left edge when flat
     function placeDates() {
       periods.forEach((p, i) => {
@@ -296,8 +336,7 @@ export const cones = {
     function move() {
       L = conesLayout(data.nodes, G, selected);
       travel = { start: performance.now(), from: new Map(ids.map(id => [id, [...now.get(id)]])) };
-      dust.object.visible = !flat;
-      drawCones(); invalidate();
+      drawCones(); drawNow(); invalidate();
     }
     function step() {
       if (!travel) return;
@@ -317,12 +356,12 @@ export const cones = {
       legend: [{ color: PAST, text: "what it rested on" }, { color: FUTURE, text: "what it could have touched" }, { color: theme.muted, text: "a dot: a note, bigger with more links" }],
       insights: reachMost ? [{ text: `${clip(name(reachMost), 40)} reaches the most: ${plural(conesOf(reachMost).future.size, "note")} in its future.`, label: "Show it", run: () => open(reachMost) }] : [],
     });
-    drop(shell); drawScale(); drawCones(); placeDates(); dust.object.visible = !flat; paint();
+    drop(shell); drawScale(); drawCones(); drawNow(); placeDates(); paint();
 
     return {
       targets: () => ids.map(id => ({ at: now.get(id), r: size(id), key: { kind: "note", id, tip: `${name(id)} · ${byId.get(id).born}` } })),
-      tick(t) { dust.tick(t); if (flow) flow.tick(t); },
-      frame() { step(); placeDates(); },
+      tick(t) { if (flow) flow.tick(t); },
+      frame() { step(); placeDates(); pinLanes(); },
       click(k) { if (k.kind === "note") open(k.id); },
       hover(k) { const h = k && k.kind === "note" ? k.id : null; if (h !== hovered) { hovered = h; if (!selected) { drawLit(); drawNotes(); names(); } } },
       update(next) { if ("selected" in next && next.selected !== selected) choose(next.selected); },
@@ -332,8 +371,9 @@ export const cones = {
       keep: () => (flat && tall ? [[0, 0, -flatL.long / 2 - flatL.long * 0.13]] : []),
       stat,
       today: () => { const best = furthest(); return best ? { text: `${name(best)} reaches the most: ${plural(conesOf(best).future.size, "note")} in its future`, label: "Show it", run: () => { choose(best); invalidate(); } } : null; },
-      api: { layout: () => L, graph: () => G, cones: id => conesOf(id), selected: () => selected, notes: () => ids, pos: () => Object.fromEntries(now), settled: () => !travel, lit: () => (selected ? litPairs.length : 0), walls: () => shell.children.filter(o => o.isMesh).length, curves: () => lit.children.length, coneRadius },
-      dispose() { drop(lit); drop(shell); drop(scale); },
+      api: { layout: () => L, graph: () => G, cones: id => conesOf(id), selected: () => selected, notes: () => ids, pos: () => Object.fromEntries(now), settled: () => !travel, lit: () => (selected ? litPairs.length : 0), walls: () => shell.children.filter(o => o.isMesh).length, curves: () => lit.children.length, coneRadius,
+        heightAt, bands: () => bands, present: () => (present.children.length ? present.children[0].position.y : null), floors: () => scale.children.filter(o => o.isMesh), laneAt: () => laneAt },
+      dispose() { drop(lit); drop(shell); drop(scale); drop(present); },
     };
   },
 };
