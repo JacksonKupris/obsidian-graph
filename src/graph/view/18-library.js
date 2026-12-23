@@ -2,9 +2,15 @@
   // A view from the graphs in views/ (built into this file by build.js) draws on its own canvas laid over the
   // plugin's. This is the one host side of it: the data, the selection and the theme go in, and what it asks for comes back (a
   // note opened, the stat line, the Today strip, the actions it names). It is used two ways: a scene that is only the
+<<<<<<< HEAD
   // library's (src/graph/scenes/library.js, lib: true), and the 3D of a view whose 2D the plugin draws (deep: { view, inputs() }).
   const LIBV = { host: null, key: null, handle: null, selected: undefined, size: "", marked: undefined, past: null, live: undefined, turn: null, again: false, clocks: {} };   // clocks: paused or not and how fast, for each view that moves
   function libDrop() { const h = LIBV.handle; if (h) { if (h.play) LIBV.clocks[h.view] = h.play.state(); h.dispose(); } LIBV.handle = null; LIBV.key = null; }   // the next draw mounts the library view again
+=======
+  // library's (src/graph/scenes/library.js, lib: true), and the 3D of a view whose 2D the plugin draws (deep: { view, inputs(), ownPlaces: true when the scene sets where notes go }).
+  const LIBV = { host: null, key: null, handle: null, selected: undefined, size: "", marked: undefined, past: null, live: undefined, turn: null, again: false };
+  function libDrop() { if (LIBV.handle) LIBV.handle.dispose(); LIBV.handle = null; LIBV.key = null; }   // the next draw mounts the library view again
+>>>>>>> origin/main
   // mounts it again where it is: the same angle, and the picked note in the middle
   function libAgain() { LIBV.turn = LIBV.handle.keep(); LIBV.again = true; libDrop(); }
   // The browser took the view's 3D away. It usually gives it back; when it hasn't, the view is mounted again on a new canvas.
@@ -80,7 +86,7 @@
     if (arrived) {
       if (LIBV.handle && LIBV.handle.view !== libView) libDrop();
       if (!LIBV.handle) {
-        LIBV.host.innerHTML = "";
+        LIBV.host.innerHTML = ""; DATA.nodes.forEach(n => { n.record = isRecord(n); });   // the vault's own rule for records, so stale means one thing
         LIBV.handle = VaultGraphViews.mountViews(LIBV.host, { view: libView, data: DATA, inputs: ofNow(inputs), onOpen: libOpen, onAction: (a, d) => (LIB_ACTIONS[a] || (() => {}))(d), onTilt: on => setDim(on ? "3d" : "2d"), theme: libTheme(), motion: true });
         if (LIBV.row) { LIBV.row.disconnect(); LIBV.row.observe(LIBV.host.querySelector(".vgv-controls")); }   // this picture's row, not the last one's
         if (LIBV.handle.play && LIBV.clocks[libView]) LIBV.handle.play.set(LIBV.clocks[libView]);

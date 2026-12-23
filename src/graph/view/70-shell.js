@@ -277,7 +277,7 @@
   const PICK_TOOLS =[["vg-lassobtn", "lasso", "Lasso"], ["vg-savebtn", "star", "Save view"], ["vg-timebtn", "clock", "Time-lapse"],
     ["randomize", "sparkles", "Randomize layout"], ["resetlayout", "refresh", "Reset layout"]];
   // the tools, wherever they're offered (the Tools menu, the phone's picker sheet): which apply now, and one way to run one
-  const tools = () => PICK_TOOLS.filter(([c]) => (c !== "randomize" || !isGame()) && (c !== "resetlayout" || canReset())).sort((a, b) => byName({ name: a[2] }, { name: b[2] }));   // A–Z, like the views
+  const tools = () => PICK_TOOLS.filter(([c]) => (c !== "randomize" || canRandomize()) && (c !== "resetlayout" || canReset())).sort((a, b) => byName({ name: a[2] }, { name: b[2] }));   // A–Z, like the views
   const runTool = c => ({ randomize: randomizeLayout, resetlayout: resetLayout }[c] || (() => $("." + c).click()))();
   const toolOn = c => { const b = c.startsWith("vg-") && $("." + c); return !!b && b.getAttribute("aria-pressed") === "true"; };
   // The toolbar's select boxes: View, Display and Tools, built from the same lists the picker used (pickItems, PRESETS, tools).
@@ -479,13 +479,16 @@
     hideStats();
   };
   // Randomize / Reset layout (sidebar and the Views menu's tools): one pair of actions for every view
-  const canReset = () => !!layoutSeeds[st.view] || ((st.view === "2d" || st.view === "3d") && !!layoutBackup[mode()]);
+  // Randomize is offered where the plugin places the notes. A game, a view the library draws whole (lib) and a lifted view whose
+  // scene sets its own places (deep.ownPlaces) have nothing for it to move.
+  const canRandomize = () => { const d = SCENES[st.view], deep = deepOf(); return !(d && (d.game || d.lib)) && !(deep && deep.ownPlaces); };
+  const canReset = () => (canRandomize() && !!layoutSeeds[st.view]) || ((st.view === "2d" || st.view === "3d") && !!layoutBackup[mode()]);
   function syncLayoutBtns() {
-    $$(".vg-randlayout").forEach(b => b.hidden = isGame());   // a game builds its own map
+    $$(".vg-randlayout").forEach(b => b.hidden = !canRandomize());
     $$(".vg-resetlayout").forEach(b => b.hidden = !canReset());
   }
   function randomizeLayout() {
-    if (isGame()) return;
+    if (!canRandomize()) return;
     const v = st.view;
     if (isCosmos()) {
       if (!cos.bodies.length) { toast("Nothing to randomize: add a star from the bar below"); return; }
@@ -707,7 +710,7 @@
     setView, openLens,
     hasView: v => canvasView(VaultGraphViews.RETIRED[v] ? VaultGraphViews.RETIRED[v].view : v),   // a scene from a note exists once its block is in the state
     async snapshot() { return (await picture()).arrayBuffer(); },   // what is on screen as PNG (State of the vault)
-    _debug: { reheat() { alpha = 1; kick(); }, toast: (m, k) => toast(m, k), chartsSettled, topicReadouts: () => DATA.clusters.map(c => topicReadout(c.id)).filter(Boolean), select: id => select(id), focusClusters: ids => focusClusters(ids), gl: {
+    _debug: { reheat() { alpha = 1; kick(); }, toast: (m, k) => toast(m, k), chartsSettled, topicReadouts: () => DATA.clusters.map(c => topicReadout(c.id)).filter(Boolean), select: id => select(id), rulesOf: () => DATA.nodes.map(n => ({ id: n.id, record: n.record, stale: OVERLAYS.stale.test(n), importance: importance(n) })), focusClusters: ids => focusClusters(ids), gl: {
         info: () => GL.info(),
         // two spheres at one spot, in both drawing orders: the depth buffer decides, so the near (red) one must show either way. Pixels are read in the same task, before the page composites.
         depthCheck() { if (!GL.ok()) return null; const put = (a, b) => { GL.begin([0, 0, 0], 1); glSn = 0; for (const [d, c] of [a, b]) putSprite(W / 2, H / 2, d, 60, c, 1, 0, 0); GL.sprites("lit", glS, glSn, { light: [0, 0, -1], dark: true }); glSn = 0; return GL.pixel(W / 2, H / 2); }, near = [0.3, [1, 0, 0]], far = [0.35, [0, 0, 1]], out = { nearLast: put(far, near), nearFirst: put(near, far) }; dirty = true; kick(); return out; },

@@ -17,7 +17,7 @@ setTimeout(async () => {
   const settle = async () => { for (let i = 0; i < 60 && D.alpha() > 0.01; i++) await sleep(250); };
   const moved = (a, b) => a.filter((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1]) > 20).length / a.length;
   for (const v of D.views()) {
-    if (D.scenes()[v] && D.scenes()[v].game) { D.setView(v); await sleep(600); if (!document.querySelector(".vg-randlayout").hidden) errs.push(v + ": a game shouldn't offer Randomize"); continue; }
+    if (D.scenes()[v] && (D.scenes()[v].game || D.scenes()[v].lib)) continue;   // these set their own places: test_randomize_offer.js checks none offers it
     if (v === "cosmos") {
       try {
         D.setView(v); await sleep(1500); D.st.paused = true; await sleep(150);   // orbits held still, so only the buttons move a body

@@ -1070,17 +1070,17 @@ what when where which while who how why each other same see set use used using w
   const rowsOf = text => [...String(text).matchAll(ACT_ROW)].map(m => { let act = null; try { act = JSON.parse(m[3]); } catch (e) { /* a row edited by hand into nothing readable */ } return { state: m[1], label: m[2].trim(), act, at: m.index }; });
   // The weekly note: what's heating up, what's waiting, which keystone notes are going stale, when each topic comes up
   const WD_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-  function stateNote(d, { levels, isRecord }) {
+  function stateNote(d, { levels, isRecord, topicWeather }) {
     const notes = d.nodes.filter(n => !n.person && !n.moc), cname = new Map(d.clusters.map(c => [c.id, c.label || c.name])), stale = (d.quality || {}).stale_days ?? 180, names = {}; notes.forEach(n => { names[n.name] = (names[n.name] || 0) + 1; });
     const link = n => (names[n.name] > 1 ? `[[${n.id.slice(0, -3)}|${n.name}]]` : `[[${n.name}]]`), linked = notes.filter(n => !n.isolated).length;
     const L = ["---", `created: ${d.date}`, "type: report", "tags:", "  - meta/cleanup", "---", "", `# State of the vault: ${d.date}`, "", "_Written by Vault Graph from the same data as its maps. \"Unchanged\" means the note's text, not its file date (bulk link and tag passes don't count)._", "",
       `**${notes.length} notes** · ${linked} linked · ${notes.length - linked} unlinked · ${d.clusters.length} topics · ${notes.filter(n => (n.age || 0) > stale).length} unchanged for ${stale}+ days`, ""];
     const T = d.timeline || { clusters: {} }, w = [];
-    for (const [c, ser] of Object.entries(T.clusters)) { if (ser.length < 6 || !cname.has(+c)) continue; const sum = a => a.reduce((x, y) => x + y, 0), recent = sum(ser.slice(-3)) / 3, base = sum(ser.slice(0, -3)) / Math.max(1, ser.length - 3); w.push([(recent + 0.5) / (base + 0.5), +c, recent, base, ser[ser.length - 1]]); }
+    for (const [c, ser] of Object.entries(T.clusters)) { if (ser.length < 6 || !cname.has(+c)) continue; const t = topicWeather(ser, ser.length); w.push([t.ratio, +c, t.recent, t.base, t.storm]); }
     const desc = (a, b) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return b[i] - a[i]; return 0; }; w.sort(desc);
     L.push("## Weather: what your daily notes are talking about", "");
     const hot = w.filter(x => x[0] >= 1.4 && x[2] >= 1).slice(0, 4), cold = [...w].sort((a, b) => desc(b, a)).filter(x => x[0] <= 0.6 && x[3] >= 1).slice(0, 3);
-    if (hot.length) hot.forEach(([r, c, rec, base, last]) => L.push(`- 🔴 **${cname.get(c)}**: ${r.toFixed(1)}× its usual over the last three weeks (${rec.toFixed(1)} vs ${base.toFixed(1)} mentions a week)${last >= 4 && last >= 2.5 * (base + 0.5) ? " · ⛈ burst this week" : ""}`)); else L.push("- Nothing unusually busy.");
+    if (hot.length) hot.forEach(([r, c, rec, base, storm]) => L.push(`- 🔴 **${cname.get(c)}**: ${r.toFixed(1)}× its usual over the last three weeks (${rec.toFixed(1)} vs ${base.toFixed(1)} mentions a week)${storm ? " · ⛈ burst this week" : ""}`)); else L.push("- Nothing unusually busy.");
     cold.forEach(([, c, rec, base]) => L.push(`- 🔵 **${cname.get(c)}** has gone quiet (${rec.toFixed(1)} vs ${base.toFixed(1)} a week)`)); L.push("");
     const tn = notes.filter(n => n.taskAge != null).map((n, i) => [n, i]).sort((a, b) => b[0].taskAge - a[0].taskAge || a[1] - b[1]).map(x => x[0]);
     L.push("## Open tasks", "", `${notes.reduce((s, n) => s + (n.tasks || 0), 0)} open tasks in ${notes.filter(n => n.tasks).length} notes · ${tn.filter(n => n.taskAge > 90).length} notes with tasks waiting 90+ days. Oldest:`, "");
