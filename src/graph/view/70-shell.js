@@ -416,7 +416,7 @@
       applyMapLayout(true);
       animateTo({ cx: 0, cy: 0, cz: 0, ...turn }, 600);
       fitted = false; afterMorph(() => { fitted = true; fit(mapFitPred(), 700); }, 1000);
-      introduce(view, SCENES[view].lib ? "" : SCENES[view].toast || SCENES[view].hint);   // the library's views carry it on the picture
+      introduce(view, SCENES[view].lib ? "" : SCENES[view].toast ?? SCENES[view].hint);   // the library's views carry it on the picture, and so does a game's opening screen (toast: "")
     } else if (view === "neural") {
       if (was === "2d") nodes.forEach(n => { n.z = n.z0 * 0.6; });
       brainLayout(true);

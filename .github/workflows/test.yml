@@ -7,6 +7,11 @@ on:
   push:
     branches: [main]
     paths-ignore: [package.json, manifest.json]
+# A newer push to a pull request stops the run for the older one: its answer no longer matters, and it held up the queue.
+# Each push to main has its own group, so a release's run is never stopped.
+concurrency:
+  group: test-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 # The suite runs in 12 shards side by side (tests/run.js --shard=i/n; test_shards.js checks none is dropped). The workflow
 # passes only when every shard does, which is what a release checks.
 jobs:

@@ -81,29 +81,31 @@
     if (SV.xp >= SV.need) { SV.xp -= SV.need; SV.level++; SV.need = Math.round(SV.need * 1.32) + 2; SV.choices = svChoices(); SV.state = "choose"; SV.keys.clear(); SV.stick = null; }
   }
   const svClock = s => `${Math.floor(s / 60)}:${VGShared.pad2(Math.floor(s % 60))}`;
-  function svButton(x, y, w, h, label, run, font, primary, sub) {
-    ctx.fillStyle = primary ? "#f1b88a" : "#2a2522"; ctx.beginPath(); ctx.roundRect(x, y, w, h, 10); ctx.fill();
-    ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillStyle = primary ? "#2b1a0e" : "#f4efe9"; ctx.font = `600 14px ${font}`; ctx.fillText(label, x + w / 2, y + (sub ? h / 2 - 9 : h / 2 + 1));
-    if (sub) { ctx.font = `12px ${font}`; ctx.fillStyle = "#a79f97"; ctx.fillText(sub, x + w / 2, y + h / 2 + 11); }
-    ctx.textBaseline = "alphabetic"; SV.buttons.push([x, y, w, h, run]);
+  // you in the middle of what comes at you, in the colours it comes in
+  function svPicture(cx, cy, w, h) {
+    const dot = (x, y, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(cx + x * h, cy + y * h, r, 0, 7); ctx.fill(); };
+    ctx.strokeStyle = "rgba(241,184,138,.3)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(cx, cy, h * 0.46, 0, 7); ctx.stroke();
+    const kinds = Object.keys(SV_COLOUR).filter(k => k !== "boss");
+    [[-0.78, -0.2], [-0.62, 0.22], [-0.4, -0.34], [0.36, 0.36], [0.6, -0.3], [0.86, 0.24], [-0.95, 0.3], [0.3, -0.42]].forEach(([x, y], i) => dot(x, y, 7 + i % 3 * 2, SV_COLOUR[kinds[i % kinds.length]]));
+    dot(0.72, 0.02, 17, SV_COLOUR.boss); [[0.14, 0.004], [0.28, 0.008], [0.42, 0.012]].forEach(([x, y]) => dot(x, y, 2.5, GAME.ink)); [[-0.2, 0.2], [-0.12, -0.28]].forEach(([x, y]) => dot(x, y, 3, GAME.warm));
+    dot(0, 0, SV_ME_R, GAME.warm);
   }
   function svDraw(now) {
     const { font } = mapFrame(); SV.buttons = [];
     const dt = SV.last ? Math.min(0.05, (now - SV.last) / 1000) : 0; SV.last = now; svStep(dt);
-    ctx.fillStyle = "#14110f"; ctx.fillRect(0, 0, W, H);
-    const cx = W / 2, narrow = W < 520;
     if (SV.state === "title" || SV.state === "over") {
-      const best = (cos.survivors || {}).best || 0, n = svNotes().length; ctx.textAlign = "center";
-      ctx.fillStyle = "#f4efe9"; ctx.font = `700 ${narrow ? 30 : 40}px ${font}`; ctx.fillText(SV.state === "title" ? "Vault Survivors" : SV.won ? "You survived" : `${SV.score} points`, cx, H * 0.27);
-      ctx.font = `15px ${font}`; ctx.fillStyle = "#c9c1b8"; let y = H * 0.27 + 36;
-      const lines = SV.state === "over" ? [`${svClock(SV.t)} · ${SV.kills} notes · Level ${SV.level}`, ...(SV.won ? [`${SV.score} points`] : SV.killer ? [`Stopped by ${SV.killer}`] : []), SV.newBest ? "New best" : best ? `Best ${best}` : ""].filter(Boolean)
-        : n ? ["Five minutes against your notes. Move, and the gun aims itself.", "Tags that fall choose your upgrades. The longest notes are bosses.", ...(best ? [`Best ${best}`] : [])] : ["No notes to fight yet."];
-      lines.forEach(l => { ctx.fillText(l.length * 7.4 > W - 32 ? l.slice(0, Math.floor((W - 32) / 7.4) - 1) + "…" : l, cx, y); y += 22; });
-      const bw = narrow ? Math.min(170, (W - 44) / 2) : 170; y += 12;
-      if (n) svButton(SV.state === "over" ? cx - bw - 6 : cx - bw / 2, y, bw, 44, SV.state === "over" ? "Play again" : "Start", svStart, font, true);
-      if (SV.state === "over" || !n) svButton(n ? cx + 6 : cx - bw / 2, y, bw, 44, "Back to the graph", () => setView("2d"), font, !n);
+      const best = (cos.survivors || {}).best || 0, n = svNotes().length, leave = ["Back to the graph", () => setView("2d"), !n];
+      gameScreen(SV.buttons, font, SV.state === "over"
+        ? { title: SV.won ? "You survived" : `${SV.score} points`, lines: [`${svClock(SV.t)} · ${SV.kills} notes · Level ${SV.level}`, SV.won ? `${SV.score} points` : SV.killer ? `Stopped by ${SV.killer}` : "", SV.newBest ? "New best" : best ? `Best ${best}` : ""],
+          choices: [...(n ? [["Play again", svStart, true]] : []), leave] }
+        : !n ? { title: "Vault Survivors", lines: ["No notes to fight yet."], choices: [leave] }
+          : { title: "Vault Survivors", lines: ["Stay alive for five minutes while your notes chase you. You only move: the gun aims and fires by itself.",
+            "Collect what they drop to pick upgrades, which come from the notes' tags. The longest notes are bosses.", best ? `Best ${best}` : ""],
+            choices: [["Start", svStart, true]], picture: svPicture });
       return;
     }
+    ctx.fillStyle = GAME.back; ctx.fillRect(0, 0, W, H);
+    const cx = W / 2;
     const me = SV.me, ox = cx - me.x, oy = H / 2 - me.y;
     // the floor moves under you, so you can tell you're moving
     ctx.strokeStyle = "rgba(255,255,255,.05)"; ctx.lineWidth = 1; ctx.beginPath();
@@ -125,12 +127,12 @@
     ctx.textAlign = "left"; ctx.font = `600 14px ${font}`; ctx.fillStyle = "#c9c1b8"; ctx.fillText(`${SV.score}`, 16, 90); ctx.textAlign = "right"; ctx.fillText(`Level ${SV.level}`, W - 16, 112);
     if (SV.state === "choose") {
       ctx.fillStyle = "rgba(10,8,7,.72)"; ctx.fillRect(0, 0, W, H); ctx.fillStyle = "#f4efe9"; ctx.textAlign = "center"; ctx.font = `700 22px ${font}`; ctx.fillText(`Level ${SV.level}: pick one`, cx, H * 0.28);
-      const bw = Math.min(380, W - 40); SV.choices.forEach((c, i) => svButton(cx - bw / 2, H * 0.28 + 24 + i * 70, bw, 60, `${i + 1}. ${c.name}`, () => svChoose(i), font, false, c.from || ""));
+      const bw = Math.min(380, W - 40); SV.choices.forEach((c, i) => gameButton(SV.buttons, [cx - bw / 2, H * 0.28 + 24 + i * 70, bw, 60], `${i + 1}. ${c.name}`, () => svChoose(i), font, { sub: c.from }));
     }
   }
   scene("survivors", {
     name: "Vault Survivors", icon: "survivors", fps: 60, game: true,
-    menu: "play", hint: "Five minutes against a swarm of your notes: tags choose your upgrades, the longest notes are bosses",
+    menu: "play", hint: "Stay alive for five minutes while your notes chase you: you move, the gun aims itself",
     toast: "",
     legend: item => item("<b>WASD</b>", "move (or the arrow keys)") + item("<b>1 2 3</b>", "pick an upgrade") + item("<b style='color:#c9c1b8'>●</b>", "grey = a note chasing you") + item("<b style='color:#e0796f'>●</b>", "red = a boss, one of the longest notes") + item("<b style='color:#f1b88a'>●</b>", "orange = what a note drops, to collect"),
     layout() { const pos = new Map(), span = 800; nodes.forEach(n => { const [u, v] = scatter("sv:" + n.id); pos.set(n.id, [u * span, v * span]); }); if (SV.state !== "play" && SV.state !== "choose") SV.state = "title"; return { pos, bounds: [[0, 0], [span, 0], [span, span], [0, span]] }; },
@@ -143,7 +145,7 @@
       else if ((k === "enter" || k === " ") && SV.state !== "choose") svStart();
     },
     pointer(phase, e, x, y) {
-      if (phase === "down") { const b = SV.buttons.find(([bx, by, w, h]) => x >= bx && x <= bx + w && y >= by && y <= by + h); if (b) { b[4](); return true; }
+      if (phase === "down") { const b = pressed(SV.buttons, x, y); if (b) { b[4](); return true; }
         if (SV.state === "play") { SV.stick = { x0: x, y0: y, x, y }; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* it still works inside the canvas */ } } return true; }
       if (phase === "move") { if (SV.stick) { SV.stick.x = x; SV.stick.y = y; } return SV.state === "play"; }
       if (phase === "up" || phase === "cancel") { SV.stick = null; return true; }

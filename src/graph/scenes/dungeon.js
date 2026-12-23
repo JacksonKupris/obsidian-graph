@@ -668,6 +668,7 @@
       return { pos, bounds: [[0, 0], [span, 0], [span, span], [0, span]] };
     },
     fit: n => !n.ghost,
+    moves: () => G.state !== "paused" && !reducedMotion(),   // the room turns behind its title, and what is in it moves; a pause stops it
     keys: { test: k => G.state === "play" ? !/^f\d+$/.test(k) && k !== "escape" : MENU_KEYS.test(k) },
     key,
     pointer,
@@ -685,7 +686,7 @@
       if (!G.L) { loadProgress(); showLevel(G.sel); }
       if (G.state === "play") step(dt, now); else if (G.state === "title" && !reducedMotion()) G.me.a += dt * 0.12;
       buffers(viewH);
-      const labels = render3D(now);
+      const labels = render3D(G.state === "paused" ? G.pausedAt : now);
       if (G.state !== "title") drawGun(now);
       ctx.imageSmoothingEnabled = false; ctx.drawImage(R.cv, 0, 0, R.rw, R.rh, 0, 0, W, viewH); ctx.imageSmoothingEnabled = true;
       if (G.state !== "title") { drawPlayOverlay(labels, viewH, font); drawHud(viewH); }
