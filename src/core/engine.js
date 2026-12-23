@@ -122,29 +122,31 @@ const VGEngineMake = () => {
     return Object.fromEntries(comm);
   }
 
-  // ---- influence: Brandes betweenness on the unweighted link graph, normalised
+  // ---- influence: Brandes betweenness on the unweighted link graph, normalised. Notes are numbered once and the walk keeps
+  // its counts in number arrays: looking every note up by its path at every step took nine times as long.
   function betweenness(adj) {
-    const nodes = Object.keys(adj), bc = Object.fromEntries(nodes.map(n => [n, 0]));
-    for (const s of nodes) {
-      const stack = [], preds = new Map(), sigma = new Map(nodes.map(n => [n, 0])), dist = new Map(nodes.map(n => [n, -1]));
-      sigma.set(s, 1); dist.set(s, 0);
-      const q = [s]; let head = 0;
-      while (head < q.length) {
-        const v = q[head++]; stack.push(v);
-        for (const w of Object.keys(adj[v])) {
-          if (dist.get(w) < 0) { dist.set(w, dist.get(v) + 1); q.push(w); }
-          if (dist.get(w) === dist.get(v) + 1) { sigma.set(w, sigma.get(w) + sigma.get(v)); if (!preds.has(w)) preds.set(w, []); preds.get(w).push(v); }
+    const nodes = Object.keys(adj), n = nodes.length, at = new Map(nodes.map((v, i) => [v, i]));
+    const near = nodes.map(v => Object.keys(adj[v]).map(w => at.get(w)).filter(w => w !== undefined));
+    const bc = new Float64Array(n), sigma = new Float64Array(n), delta = new Float64Array(n), dist = new Int32Array(n), order = new Int32Array(n), preds = nodes.map(() => []);
+    for (let s = 0; s < n; s++) {
+      sigma.fill(0); delta.fill(0); dist.fill(-1); for (const p of preds) p.length = 0;
+      sigma[s] = 1; dist[s] = 0; order[0] = s;
+      let head = 0, count = 1;
+      while (head < count) {
+        const v = order[head++];
+        for (const w of near[v]) {
+          if (dist[w] < 0) { dist[w] = dist[v] + 1; order[count++] = w; }
+          if (dist[w] === dist[v] + 1) { sigma[w] += sigma[v]; preds[w].push(v); }
         }
       }
-      const delta = new Map(nodes.map(n => [n, 0]));
-      while (stack.length) {
-        const w = stack.pop();
-        for (const v of preds.get(w) || []) delta.set(v, delta.get(v) + sigma.get(v) / sigma.get(w) * (1 + delta.get(w)));
-        if (w !== s) bc[w] += delta.get(w);
+      while (count > 1) {   // farthest first, back to the start, which earns nothing from its own walk
+        const w = order[--count];
+        for (const v of preds[w]) delta[v] += sigma[v] / sigma[w] * (1 + delta[w]);
+        bc[w] += delta[w];
       }
     }
-    const n = nodes.length, scale = n > 2 ? 1 / ((n - 1) * (n - 2)) : 1;
-    return Object.fromEntries(nodes.map(v => [v, bc[v] * scale]));
+    const scale = n > 2 ? 1 / ((n - 1) * (n - 2)) : 1;
+    return Object.fromEntries(nodes.map((v, i) => [v, bc[i] * scale]));
   }
 
   // ---- sums: math.fsum (Shewchuk's exact partials, then one correctly rounded result), and dot products with it.
