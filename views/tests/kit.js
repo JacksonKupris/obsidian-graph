@@ -42,6 +42,9 @@ export async function openDev(o = {}) {
   const { ev, send } = tab;
   if (!await tab.waitFor("!!(window.__views || window.__error)", 20000)) { await tab.close(); throw new Error("the dev page didn't start within 20 s"); }
   await ev(`window.__errs = []; addEventListener("error", e => window.__errs.push(String(e.message)))`);
+  // a headless window never has the keyboard, and pace.js holds a view still behind another program: a test page counts as the one
+  // in front (a test of the other case says otherwise)
+  await ev(`document.hasFocus = () => true; dispatchEvent(new Event("focus"))`);
   const drawn = () => ev("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(1))))");
   const mouse = (type, p, extra = {}) => send("Input.dispatchMouseEvent", { type, x: p.x, y: p.y, button: "left", clickCount: 1, ...extra });
   const page = {

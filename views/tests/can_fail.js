@@ -99,7 +99,7 @@ const BREAKS = [
   { what: "sliding in 3D can take the camera under the ground", file: "src/orbit.js", from: `y = reach("y", want)`, to: "y = want", test: "test_orbit.js" },
   { what: "moves ignore the wish for no motion", file: "src/run.js", from: "calm: () => !moving,", to: "calm: () => false,", test: "test_focus.js" },
   { what: "a drag that starts on a name does nothing", file: "src/run.js", from: "frame.through(stage.canvas);", to: "", test: "test_focus.js" },
-  { what: "a note that moves is not followed", file: "src/run.js", from: "follow(); if (!orbit.step(dt)", to: "if (!orbit.step(dt)", test: "test_focus.js" },
+  { what: "a note that moves is not followed", file: "src/run.js", from: "scene.tick(now / 1000, dt); follow();", to: "scene.tick(now / 1000, dt);", test: "test_focus.js" },
   { what: "a view turned by its host is not kept behind a picked note", file: "src/run.js", from: "before.opened ? null : before.at", to: "null", test: "test_focus.js" },
   { what: "a right click opens a note", file: "src/orbit.js", from: "&& !e.button && onClick", to: "&& onClick", test: "test_orbit.js" },
   { what: "a shaky tap is taken for a drag", file: "src/orbit.js", from: `e.pointerType === "touch" ? 10 : 3`, to: "3", test: "test_orbit.js" },
