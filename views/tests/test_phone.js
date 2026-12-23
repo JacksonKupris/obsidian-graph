@@ -11,7 +11,7 @@ const { ev } = page, V = "window.__views";
 try {
   same("the page is phone sized", await ev("[innerWidth, innerHeight]"), [420, 900]);
   const views = await ev("VaultGraphViews.VIEWS.map(v => v.id)");
-  same("the views", views, ["cas9", "genome", "cones", "loadpaths", "modes", "slime", "clock", "foodweb", "subway", "weather", "city", "atom", "station", "reactor", "cosmos"]);
+  same("the views", views, ["neural", "cas9", "genome", "cones", "loadpaths", "modes", "slime", "clock", "foodweb", "subway", "weather", "city", "atom", "station", "reactor", "cosmos"]);
   const L = await ev("window.__DATA.nodes.filter(n => !n.ghost && !n.person && !n.moc).map(n => n.id).sort()");
   const scan = { guide: "kiosk", where: "in every note", notes: L.filter((_, i) => i % 9 === 4).map(path => ({ path, hits: 1 })) };
   // drawn as a phone draws it: this computer may only draw in software, which a phone doesn't

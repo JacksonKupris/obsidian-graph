@@ -21,7 +21,7 @@ const INHIBITORY = "#6bb8ff";   // a pulse that quietens; one that excites has i
 
 export const neural = {
   id: "neural", name: "Neural", hint: "Your vault as a brain: topics are lobes, links are its wiring",
-  home: { yaw: 1.15, pitch: 0.22, dist: 62, min: 14, max: 140 }, night: true, stage: { fog: [80, 220], ambient: 0.9, lit: true, sun: 2, toSun: [20, 30, 25], whole: true },
+  home: { yaw: 1.15, pitch: 0.28, dist: 62, min: 14, max: 140 }, night: true, stage: { fog: [80, 220], ambient: 0.9, lit: true, sun: 2, toSun: [20, 30, 25], whole: true },
   build({ stage, frame, data, inputs, onOpen, theme, invalidate }) {
     const B = inputs.brain, byId = new Map(data.nodes.map(n => [n.id, n])), importance = importanceOf(data.nodes);
     // the first solid is the host's cortex: a measured one takes its place, the cerebellum and stem stay the host's
