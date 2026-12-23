@@ -53,14 +53,14 @@
     // 3D is the library's Subway: this same map with each line on a level of its own. The map is worked out here, once, for both.
     deep: { view: "subway", inputs: () => ({ subway: subwayShown() }) },
     layout: geo => subwayLayout(geo), draw: now => drawSubway(now), fit: n => mapCache.subway && mapCache.subway.stations.has(n.id),
-    legend: item => item(`<i class="vg-lg-line" style="height:4px;background:${colorOf(0)}"></i>`, "line = topic") + item(`<i class="vg-lg-stn"></i>`, "note") + (mapCache.subway && [...mapCache.subway.stations.values()].some(interchange) ? item(`<i class="vg-lg-stn is-x"></i>`, "connects topics") : ""),
+    legend: item => item(`<i class="vg-lg-line" style="height:4px;background:${colorOf(0)}"></i>`, "line = topic") + item(`<i class="vg-lg-stn"></i>`, `circle = a note, bigger the more daily notes named it in ${DATA.recent_days} days`) + (mapCache.subway && [...mapCache.subway.stations.values()].some(interchange) ? item(`<i class="vg-lg-stn is-x"></i>`, "black ring = connects topics") : ""),
     today() { if (!mapCache.subway) return null; const sum = l => l.stops.reduce((a, id) => a + (byId[id].recent || 0), 0), L = topBy(mapCache.subway.lines, sum);
       return L ? { text: `Busiest line: ${clusterName(L.c)} · ${sum(L)} mentions in daily notes, last 30 days`, label: "Show it", run: () => focusClusters([L.c]) } : null; } });
   scene("weather", { name: "Weather", icon: "cloud", menu: "see",
     // 3D is the library's Weather: this same pressure as land under a sky. live: it is worked out again as a time-lapse reaches another week.
     deep: { view: "weather", live: () => mapCache.weather.weeks, inputs: () => ({ weather: weatherShown() }) },
     layout: geo => weatherLayout(geo), draw: now => drawWeather(now),
-    legend: item => item("<b style='color:#b91c1c'>L</b>", "busier than usual") + item("<b style='color:#1d4ed8'>H</b>", "quieter") + item("⛈", "burst this week") + item("<i class='vg-lg-line' style='border-color:#dc2626'></i>", "front = come up together"),
+    legend: item => item("<b style='color:#b91c1c'>L</b>", "low = named more than usual in daily notes") + item("<b style='color:#1d4ed8'>H</b>", "high = named less than usual") + item("⛈", "storm = jumped this week") + item("<i class='vg-lg-line' style='border-color:#dc2626'></i>", "front = two topics named in the same daily notes"),
     today() { const t = mapCache.weather && topBy(mapCache.weather.tops, x => x.a);
       return t && t.a > 0.35 ? { text: `${clusterName(t.c)} is ${t.ratio.toFixed(1)}× busier than usual in your daily notes${t.storm ? " (storm this week)" : ""}`, label: mocOf[t.c] && opts.openNote ? "Open its map" : "Show topic",
         run: () => mocOf[t.c] && opts.openNote ? opts.openNote(mocOf[t.c].id, false) : focusClusters([t.c]) } : null; } });
@@ -69,7 +69,7 @@
     // (webForViews); with no host index (the test page) no link has a direction, so every note sits at level 1.
     deep: { view: "foodweb", ownPlaces: true, inputs: () => ({ web: VGScience.webForViews(directedNotes() || VGScience.directedGraph(sciNotes().map(n => n.id), [])) }) },
     layout: geo => foodwebLayout(geo), draw: now => drawFoodweb(now),
-    legend: item => item("↑", "low = others rest on it, high = it rests on others") + item("<b style='color:#f87171'>◯</b>", "stale, and others rest on it"),
+    legend: item => item("↑", "bottom = other notes link to it, top = it links to others") + item("<b style='color:#f87171'>◯</b>", `red ring = not edited in ${Q.stale_days}+ days, and others link to it`),
     today() { const ks = keystones(), x = ks[0];
       return x ? { text: `Relied on and stale: ${x.n.name} · ${x.deps} notes depend on it, unchanged for ${x.n.age} days (${ks.length} like it)`, label: "Review", run: () => { reveal(x.n.id); } } : null; } });
   /*@scenes*/

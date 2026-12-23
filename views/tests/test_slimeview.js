@@ -11,7 +11,7 @@ const { ev } = page, V = "window.__views", A = `${V}.api`;
 const text = sel => ev(`(document.querySelector(${JSON.stringify(sel)}) || {}).innerText || ""`);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 try {
-  same("Slime mould mounts with the sample graph", await page.mount("slime"), null);
+  same("Slime mould mounts with the sample graph", await page.mount("slime", undefined, undefined, { motion: true }), null);
   same("the view says which it is, and what it asks of the host", await ev(`[${V}.view, VaultGraphViews.VIEWS.find(v => v.id === "slime").actions]`), ["slime", ["graph", "add-link", "decline-link"]]);
   const ids = await ev(`${A}.ids()`), hubs = await ev(`${A}.hubs()`), links = await ev(`${A}.links()`);
   ok(ids.length >= 10 && hubs.length >= 2 && links >= ids.length - 1, `notes, hubs and links (${ids.length} notes, ${hubs.length} hubs, ${links} links)`);
@@ -59,18 +59,18 @@ try {
     await ev(`${V}.update({ selected: ${JSON.stringify(ids[0])} })`); same("picking a note lets the link go", await ev(`${A}.link()`), null); await ev(`${V}.update({ selected: null })`);
   }
 
-  ok(await page.press("Back to tubes of equal width") && await ev(`${A}.step()`) === 0, "Start goes back to tubes of equal width");
-  ok(await page.press("Let the mould grow") && await ev(`${A}.playing()`), "Play sets it growing");
+  ok(await page.press("Grow it again from tubes of equal width"), "Start over is there to press");
+  same("which sets it growing from the start", [await ev(`${A}.step()`) < await ev(`${A}.steps()`) / 2, await ev(`${A}.playing()`)], [true, true]);
   for (let i = 0; i < 60 && !(await ev(`${A}.step()`) > 1); i++) await wait(250);
   ok(await ev(`${A}.step()`) > 1, `and the mould grows (step ${await ev(`${A}.step()`)})`);
-  ok(await page.press("Hold the growth") && !(await ev(`${A}.playing()`)), "Hold stops it");
+  ok(await page.press("Hold the picture still") && !(await ev(`${A}.playing()`)), "Pause stops it");
   const held = await ev(`${A}.widths()`); await wait(300); await page.drawn();
-  same("held, it does not change", await ev(`${A}.widths()`), held);
+  same("paused, it does not change", await ev(`${A}.widths()`), held);
   await ev(`${A}.setStep(2)`); await page.drawn();   // a slow computer can have grown to the end already, where End is off
   ok(await page.press("Jump to the finished picture"), "End is there to press");
   same("it jumps to the last step", await ev(`${A}.step()`), await ev(`${A}.steps()`));
-  ok(await page.press("Start again from tubes of equal width"), "and at the end Play becomes Grow again");
-  same("which sets it growing from the start", [await ev(`${A}.step()`) < await ev(`${A}.steps()`) / 2, await ev(`${A}.playing()`)], [true, true]);
+  ok(await page.press("Grow it again from tubes of equal width"), "Start over works from the end too");
+  same("and lets a paused view go on", await ev(`${A}.playing()`), true);
   await ev(`${A}.hold()`);
 
   await ev(`${A}.setStep(${A}.steps())`); await page.drawn();

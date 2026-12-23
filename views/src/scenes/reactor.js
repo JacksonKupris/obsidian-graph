@@ -4,7 +4,7 @@
 //   data.nodes[]  age, recent, inlinks, cluster · data.clusters[] · data.quality.stale_days
 //   onOpen(id) a note · onAction("graph") when nothing was edited and nothing is stale
 import { Mesh, Group, BoxGeometry, CylinderGeometry, SphereGeometry, CircleGeometry, RingGeometry, TorusGeometry, LatheGeometry, PlaneGeometry, PointLight, MeshBasicMaterial, ShaderMaterial, CanvasTexture, SRGBColorSpace, AdditiveBlending, Vector2, Vector3 } from "three";
-import { special, activityOf, staleOf } from "../notes.js";
+import { special, activityOf, staleOf, staleWords } from "../notes.js";
 import { sparks, copies, span, mix, scrap } from "../models/parts.js";
 import { cutaway, pipe, figure, round } from "../models/plant.js";
 import { surface } from "../surfaces.js";
@@ -220,7 +220,7 @@ export const reactor = {
     frame.explain({
       plain: "Picture a reactor. Every note you edited this month is a fuel rod giving off heat. A note left untouched that others still link to is a control rod: the more notes link to it, the further it is pushed in.",
       about: `A fuel rod is a note edited in the last ${WINDOW} days, taller and brighter the livelier it is; the ${FUEL} liveliest are drawn, the liveliest in the middle. A control rod is a stale note that other notes still link to, pushed deeper the more notes link to it; the ${CONTROL} most linked are drawn. Each coolant loop is one of the ${LOOPS} topics with the most edited notes; its pipes are wider the bigger its share.`,
-      legend: [{ color: theme.palette[0], text: "bright rod = a note edited lately, colour = topic" }, { color: mix(theme.fg, theme.bg, 0.25), text: "grey rod = a stale note others link to" }, { color: HOT, text: "pipe out = one of the busiest topics, wider = more edits" }, { color: COLD, text: "pipe back, the same topic" }], insights: out,
+      legend: [{ color: theme.palette[0], text: `bright rod = a note edited in the last ${WINDOW} days, colour = topic` }, { color: mix(theme.fg, theme.bg, 0.25), text: `grey rod = a note others link to, ${staleWords(data)}` }, { color: HOT, text: "red pipe = one of the busiest topics, wider = more edits" }, { color: COLD, text: "blue pipe = the same topic, on its way back" }], insights: out,
     });
     frame.controls({ lines: ["Pick a rod to open its note, a loop to see only its topic"], buttons: [] });
     stage.sky({ top: "#04060c", haze: "#0e121c" });   // dark all round, so the glow has something to shine against

@@ -36,7 +36,7 @@ export const modes = {
   id: "modes", name: "Natural splits", goal: "See where your notes fall into two groups, and which notes join them.", hint: "Where the vault divides most cleanly into halves, with links as springs shaken like a drum skin",
   home: { yaw: 0.7, pitch: 0.8, dist: 50, min: 14, max: 110 }, night: true, stage: { light: "camera", fog: [70, 170], ambient: 0.6, glow: { strength: 0.55, radius: 0.5, threshold: 0.8 } },
   actions: ["graph"],
-  build({ orbit, stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
+  build({ orbit, stage, frame, data, inputs, onOpen, onAction, theme, invalidate, play }) {
     const V = vaultModes(data.nodes, data.links, { max: 80 }), n = V.ids.length;
     if (!V.modes.length) {
       const stat = () => plural(n, "linked note");
@@ -88,10 +88,9 @@ export const modes = {
     stage.sky({ top: "#03050b", haze: "#0a0f1c" });   // a dark room, so the lit sheet is the brightest thing in it
     const size = i => 0.4 + (i < 6 ? 0.2 : 0);   // the most important notes are a little bigger
 
-    const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let touching = false, settle = 0, k = 0, playing = !reduced, phase = reduced ? 0.25 : 0, last = null, selected = inputs.selected && at.has(inputs.selected) ? at.get(inputs.selected) : null, hovered = null;
+    let touching = false, settle = 0, k = 0, phase = play.on ? 0 : 0.25, selected = inputs.selected && at.has(inputs.selected) ? at.get(inputs.selected) : null, hovered = null;
     // the sand's way to the still lines of this mode, how far along it is, and a strike's age (null: none ringing)
-    let grains = [], gather = reduced ? 1 : 0, struck = null, coiled = false;
+    let grains = [], gather = play.on ? 0 : 1, struck = null, coiled = false;
     const at2 = (x, z, v) => { let s = 0, t = 0; for (let i = 0; i < n; i++) { const [px, pz] = place(i), w = 1 / ((x - px) ** 2 + (z - pz) ** 2 + 4); s += w * v[i]; t += w; } return s / t; };
     const near = () => orbit.dist < frameDist * CLOSE;   // the zoom itself: zooming toward a corner leaves the camera far from the sheet's centre
     let frameDist = Infinity;
@@ -111,7 +110,6 @@ export const modes = {
         { label: "◀", title: "Previous split (cleaner)", off: k === 0, run: () => setMode(k - 1) },
         { label: `Split ${k + 1}`, title: "Back to split 1, the cleanest", run: () => setMode(0) },
         { label: "▶", title: "Next split (less clean)", off: k === V.modes.length - 1, run: () => setMode(k + 1) },
-        { label: playing ? "Hold" : "Ring", title: playing ? "Hold the sheet still" : "Let the sheet ring", run: () => { playing = !playing; last = null; controls(); invalidate(); } },
       ] });
     }
     function labels() {
@@ -131,7 +129,7 @@ export const modes = {
     }
     function explain() {
       const I = modeInsights({ bars: V.bars, vector: mode().vector, freq: mode().freq, k, count: V.modes.length }, name);
-      frame.explain({ plain: I.plain, about: I.about, legend: [{ color: UP, text: "one group" }, { color: DOWN, text: "the other group" }, { color: theme.muted, text: "the line between them" }, { color: SAND, text: "sand = gathers on the line between" }],
+      frame.explain({ plain: I.plain, about: I.about, legend: [{ color: UP, text: "amber = one group of notes" }, { color: DOWN, text: "blue = the other group" }, { color: theme.muted, text: "line = the border between the two" }, { color: SAND, text: "sand = gathers on that border" }],
         insights: I.insights.map(it => ({ text: it.text, label: it.label, run: () => { if (it.note != null) open(it.note); else { selected = null; setMode(k); } } })) });
     }
     function refresh() { labels(); frame.stat(stat()); }
@@ -167,13 +165,13 @@ export const modes = {
     }
     function pour() { const v = mode().vector; grains = gatherSand((x, z) => at2(x, z, v), { x0: -hx + 0.2, x1: hx - 0.2, z0: -hz + 0.2, z1: hz - 0.2 }, { count: GRAINS });
       for (const g of grains) { g.was = at2(...g.from, v); g.now = at2(...g.to, v); }   
-      gather = reduced || !playing ? 1 : 0; }
-    function strike() { if (!reduced && playing && selected != null) { struck = 0; controls(); } }
+      gather = play.running ? 0 : 1; }
+    function strike() { if (play.running && selected != null) { struck = 0; controls(); } }
     function setMode(next) { k = Math.max(0, Math.min(V.modes.length - 1, next)); pour(); paintStill(); explain(); controls(); shape(); invalidate(); }
     function open(i) { selected = i; strike(); refresh(); shape(); invalidate(); onOpen(V.ids[i]); }
     const targets = () => V.ids.map((id, i) => { const [x, z] = place(i); return { at: [x, height[i] + 0.4, z], r: size(i) * 1.2, key: { kind: "note", id, tip: `${name(i)} · ${["down", "still", "up"][sideOf(swing(i)) + 1]} ${Math.abs(swing(i)).toFixed(2)}` } }; });
     // a note moving under a finger is hard to hit: the sheet holds while a finger or the mouse is down, and rings again a moment after
-    const down_ = () => { touching = true; clearTimeout(settle); }, up_ = () => { clearTimeout(settle); settle = setTimeout(() => { touching = false; last = null; invalidate(); }, 1500); };
+    const down_ = () => { touching = true; clearTimeout(settle); }, up_ = () => { clearTimeout(settle); settle = setTimeout(() => { touching = false; invalidate(); }, 1500); };
     stage.canvas.addEventListener("pointerdown", down_, true); addEventListener("pointerup", up_); addEventListener("pointercancel", up_);
     pour(); explain(); paintStill(); controls(); shape();
     return {
@@ -183,20 +181,18 @@ export const modes = {
       update(next) { if ("selected" in next) { const was = selected; selected = next.selected && at.has(next.selected) ? at.get(next.selected) : null; if (selected !== was) strike(); refresh(); shape(); } },
       frame() {
         if (frameDist === Infinity && orbit.dist) frameDist = orbit.dist;
-        if (playing && !touching) {
-          const now = performance.now();
-          if (last != null) {
-            const dt = (now - last) / 1000;
-            phase = (phase + dt * 0.5 * Math.min(2.2, 0.45 + mode().freq * 0.8)) % 1; gather = Math.min(1, gather + dt / GATHER);
-            if (struck != null && (struck += dt) >= STRIKE) { struck = null; controls(); }
-          }
-          last = now; shape(); invalidate();
-        } else { last = null; if (near() !== coiled) shape(); }
+        if (near() !== coiled) shape();
+      },
+      tick(t, dt) {
+        if (!dt || touching) return;
+        phase = (phase + dt * 0.5 * Math.min(2.2, 0.45 + mode().freq * 0.8)) % 1; gather = Math.min(1, gather + dt / GATHER);
+        if (struck != null && (struck += dt) >= STRIKE) { struck = null; controls(); }
+        shape();
       },
       stat,
       today: () => { const h = halves(V.modes[0].vector); return { text: `The vault's cleanest cut is ${h.up.length} notes against ${h.down.length}`, label: "Show it", run: () => { selected = null; setMode(0); } }; },
       api: {
-        modes: () => V.modes, ids: () => V.ids, mode: () => k, setMode, playing: () => playing, moving: () => playing && !touching, hold(p) { playing = false; struck = null; if (p != null) phase = p; shape(); controls(); invalidate(); },
+        modes: () => V.modes, ids: () => V.ids, mode: () => k, setMode, moving: () => play.running && !touching, hold(p) { struck = null; if (p != null) phase = p; shape(); controls(); play.hold(); },
         sand: () => Array.from(sandGeo.attributes.position.array.slice(0, grains.length * 3)), still: (x, z) => at2(x, z, mode().vector), gathered: () => gather, struck: () => struck, coiled: () => coiled, rim: () => hardware.length, half: () => [hx, hz],
         span: () => Math.max(spanX, spanZ), rise: () => rise, selected: () => (selected == null ? null : V.ids[selected]), heights: () => Array.from(height), sheetHeights: () => Array.from(sheet.attributes.position.array.filter((_, i) => i % 3 === 1)), split,
         tones: () => V.ids.map((_, i) => { beads.getColorAt(i, col); return col.getHexString(); }),

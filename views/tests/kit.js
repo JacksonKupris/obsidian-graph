@@ -17,7 +17,7 @@ export function checks(name) {
 // ---- the dev page (dist/dev.html) in headless Chrome, for every test that needs a real page.
 //   const page = await openDev({ mobile })   builds first (run.js builds once for all and sets VGV_BUILT). null when this computer has no Chrome: the test calls skip(name).
 //   page.ev · send · waitFor · close         cdp.cjs's own
-//   page.mount(view, inputs, data)           mounts again; returns the error message, or null
+//   page.mount(view, inputs, data)           mounts again; returns the error message, or null; a 4th { motion: true } lets it move
 //   page.click(p) · drag(a, b) · tap(p)      a real mouse press at { x, y } (client pixels), a real drag, a real finger
 //   page.press(title)                        a real click on the frame's button with that title; false when it isn't there or is covered
 //   page.find(kind, id)                      a point of the canvas where that thing is what a click would get, or null
@@ -49,7 +49,8 @@ export async function openDev(o = {}) {
   const mouse = (type, p, extra = {}) => send("Input.dispatchMouseEvent", { type, x: p.x, y: p.y, button: "left", clickCount: 1, ...extra });
   const page = {
     ...tab, drawn,
-    async mount(view, inputs, data) {
+    async mount(view, inputs, data, { motion = false } = {}) {
+      await ev(`window.__motion = ${motion}`);
       const err = await ev(`(() => { window.__mount(${JSON.stringify(view)}, ${JSON.stringify(inputs === undefined ? null : inputs)} || undefined, ${JSON.stringify(data === undefined ? null : data)} || undefined); return window.__error; })()`);
       await drawn();
       return err || null;

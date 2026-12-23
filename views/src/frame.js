@@ -88,6 +88,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
   // on a phone the colour key folds behind a Key button: open, it would take the top quarter of the screen. The button sits in the
   // view's own button row and opens the key just above that row, so nothing floats alone at the top of the picture
   const NARROW = 460;
+  let player = null;
   let legendOpen = false, folded = null;
   let keyRow = null;   // the view's button row, where the Key button goes when the pane is narrow; it is in the page only then
   const keyBtn = button(controlsEl, { label: "Key", title: "What the colours and shapes mean", run: () => toggleKey() }); keyBtn.remove();
@@ -103,6 +104,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     if (!open && legendEl.parentElement !== headEl) headEl.insertBefore(legendEl, chipEl);
     css(legendEl, open ? { background: t.bg, color: t.fg, padding: "8px 12px", borderRadius: "8px", alignSelf: "center" } : { background: "", padding: "", borderRadius: "", alignSelf: "", ...quiet });
     keyBtn.setAttribute("aria-expanded", String(legendOpen));
+    shortKey();
   }
   // where the canvas's top left is inside this overlay: a host can lay the overlay and the canvas out differently (a toolbar above one),
   // so a point projected onto the canvas is moved by this before it is drawn here
@@ -118,8 +120,21 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     const old = legendEl.querySelector(".vgv-mark"); if (old) old.remove();
     if (!markText) return;
     const it = make("span", { display: "inline-flex", alignItems: "center", gap: "5px" }, legendEl); it.className = "vgv-mark";
-    make("i", { width: "9px", height: "9px", borderRadius: "50%", border: `2px solid ${t.warn}`, boxSizing: "border-box" }, it); it.append(markText);
+    make("i", { width: "9px", height: "9px", borderRadius: "50%", border: `2px solid ${t.warn}`, boxSizing: "border-box" }, it); it.append("ring = " + markText);
+    shortKey();
   };
+  // a key of more than SHORT_KEY entries starts with the first ones, and its last button shows the others; behind the phone's Key button it is always whole
+  const SHORT_KEY = 7;
+  let wholeKey = false;
+  const moreBtn = button(legendEl, { label: "", run: () => { wholeKey = !wholeKey; shortKey(); placeCard(); } }, { minHeight: "24px", padding: "0 8px", fontSize: "11px" }); moreBtn.remove(); moreBtn.className = "vgv-more";
+  function shortKey() {
+    const entries = [...legendEl.children].filter(e => e !== moreBtn && !e.classList.contains("vgv-mark")), long = entries.length > SHORT_KEY + 1, narrow = root.clientWidth > 0 && root.clientWidth < NARROW;
+    entries.forEach((e, i) => { e.style.display = long && !wholeKey && !narrow && i >= SHORT_KEY ? "none" : "inline-flex"; });
+    if (!long || narrow) { moreBtn.remove(); return; }
+    legendEl.append(moreBtn);
+    moreBtn.textContent = wholeKey ? "Shorter key" : `${entries.length - SHORT_KEY} more`;
+    moreBtn.title = wholeKey ? "Show only the first entries of the key" : "Show the whole key"; moreBtn.setAttribute("aria-label", moreBtn.title); moreBtn.setAttribute("aria-expanded", String(wholeKey));
+  }
   const cardRow = text => {
     const row = make("div", { display: "flex", gap: "8px", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }, cardEl);
     make("div", { color: t.muted, flex: "1 1 160px", lineHeight: "1.35" }, row).textContent = text;
@@ -158,6 +173,13 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     const head = text => { make("div", { color: t.muted, fontSize: "11px", fontWeight: "600", textTransform: "uppercase", letterSpacing: "0.05em", marginTop: "4px" }, cardEl).textContent = text; };
     const say = text => { make("div", { color: t.fg, lineHeight: "1.35" }, cardEl).textContent = text; };
     if (info.plain) say(info.plain);
+    // the suggestions come before the explanations, so the next step shows without scrolling
+    if ((info.insights || []).length) head("What to do next");
+    for (const it of info.insights || []) {
+      const row = cardRow(it.text);
+      const own = [...(it.run ? [{ label: it.label || "Show", title: it.title || it.label || "Show", run: it.run }] : []), ...(it.extra || [])];
+      for (const b of own) cardButton(row, b);
+    }
     if ((info.legend || []).length) {
       head("What the marks mean");
       for (const l of info.legend) say("• " + (l.means || l.text));
@@ -168,12 +190,6 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     // every button the view has on screen, with what it does: the same words as its hover text, which a phone never shows
     for (const b of lastControls.buttons || []) if (b.title) say(b.label + ": " + b.title);
     if (keyBtn.isConnected) say(keyBtn.textContent + ": " + keyBtn.title);
-    if ((info.insights || []).length) head("What to do next");
-    for (const it of info.insights || []) {
-      const row = cardRow(it.text);
-      const own = [...(it.run ? [{ label: it.label || "Show", title: it.title || it.label || "Show", run: it.run }] : []), ...(it.extra || [])];
-      for (const b of own) cardButton(row, b);
-    }
     if (info.about) { head("How it is worked out"); say(info.about); }
   };
   const frame = {
@@ -182,7 +198,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     stat(text) { statEl.textContent = text || ""; },
     explain(next) {
       info = next || null; legendEl.replaceChildren();
-      for (const l of (info && info.legend) || []) { const it = make("span", { display: "inline-flex", alignItems: "center", gap: "5px" }, legendEl); make("i", { width: "9px", height: "9px", borderRadius: l.shape === "square" ? "1px" : "50%", background: l.color, boxShadow: picture ? `0 0 0 1px ${t.muted}` : "none", display: "inline-block", flex: "none" }, it); make("span", {}, it).textContent = l.text; }
+      for (const l of (info && info.legend) || []) { const it = make("span", { display: "inline-flex", alignItems: "center", gap: "5px" }, legendEl); make("i", { width: "9px", height: "9px", borderRadius: l.shape === "square" ? "1px" : "50%", background: l.color || "transparent", border: l.color ? "" : `1px solid ${t.muted}`, boxSizing: "border-box", boxShadow: picture ? `0 0 0 1px ${t.muted}` : "none", display: "inline-block", flex: "none" }, it); make("span", {}, it).textContent = l.text; }
       if (!info) cardOpen = false;
       markLegend(); fold(true); drawCard(); this.controls(lastControls);
     },
@@ -217,17 +233,23 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
         css(e, { display: "", opacity: (it.seen || [it.at]).every(p => stage.behind(p, it.r)) ? FAINT : "1", width: d + "px", height: d + "px", border: `2px solid ${t.warn}`, boxShadow: it.n > 1 ? `inset 0 0 0 2px transparent, inset 0 0 0 3.5px ${t.warn}` : "none", transform: `translate(${Math.round(p.x + off.x - d / 2)}px, ${Math.round(p.y + off.y - d / 2)}px)` });
       });
     },
+    // a view that moves: its clock's buttons (play.js) stand in the row after the view's own
+    play(clock) { player = clock; this.again(); },
+    again() { if (lastControls) this.controls(lastControls); },
     controls(spec = {}) {
       lastControls = spec; const { at = "bottom", lines = [], buttons: own = [] } = spec;
       const flip = () => { drawCard(); this.controls(lastControls); };
+      const narrow = root.clientWidth > 0 && root.clientWidth < NARROW;
       const buttons = at !== "bottom" ? own : [...own,
+        ...(player ? player.buttons().map(b => (narrow && b.short ? { ...b, label: b.short } : b)) : []),
         ...(marked.length > MOST || (detail && marked.length) ? [{ label: listOpen ? "Close list" : detail ? `${marked.length} to fix` : `+${marked.length - MOST} marked`, title: listOpen ? "Close the list of marked notes" : detail ? `List the ${marked.length} notes with something to fix` : `List all ${marked.length} marked notes`, run: () => { listOpen = !listOpen; cardOpen = false; flip(); } }] : []),
         ...(info ? [{ label: cardOpen ? "Close" : "What is this?", title: cardOpen ? "Close the insights" : "How the notes relate to this view and how to improve them", run: () => { cardOpen = !cardOpen; listOpen = false; flip(); } }] : [])];
       controlsEl.replaceChildren();
       css(controlsEl, at === "centre" ? { top: "50%", bottom: "auto", transform: "translateY(-50%)" } : { top: "auto", bottom: "18px", transform: "none" });
       lines.forEach((text, i) => { make("div", { textAlign: "center", textShadow: halo, ...(i || at !== "centre" ? { ...quiet, alignSelf: "center" } : { color: t.fg }), fontWeight: i || at !== "centre" ? "400" : "600", fontSize: i || at !== "centre" ? "13px" : "14px" }, controlsEl).textContent = text; });
-      const row = make("div", { display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", justifyContent: "center", maxWidth: "100%" }, controlsEl); buttons.forEach(b => button(row, b, b.wide ? { maxWidth: "70vw", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : null));
-      keyRow = row; fold(true); placeCard();
+      const row = make("div", { display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", justifyContent: "center", maxWidth: "100%" }, controlsEl); const slim = narrow ? { padding: "6px 10px" } : null;   // as tall for a finger, and one more of them to a line
+      buttons.forEach(b => button(row, b, b.wide ? { ...slim, maxWidth: "70vw", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : slim));
+      css(keyBtn, { padding: narrow ? "6px 10px" : "6px 14px" }); keyRow = row; fold(true); placeCard();
     },
     chip(text, clear) {
       chipEl.replaceChildren();

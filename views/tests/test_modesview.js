@@ -11,7 +11,7 @@ const { ev } = page, V = "window.__views", A = `${V}.api`;
 const text = sel => ev(`(document.querySelector(${JSON.stringify(sel)}) || {}).innerText || ""`);
 const wait = ms => new Promise(r => setTimeout(r, ms));
 try {
-  same("Normal modes mounts with the sample graph", await page.mount("modes"), null);
+  same("Normal modes mounts with the sample graph", await page.mount("modes", undefined, undefined, { motion: true }), null);
   same("the view says which it is, and what it asks of the host", await ev(`[${V}.view, VaultGraphViews.VIEWS.find(v => v.id === "modes").actions]`), ["modes", ["graph"]]);
   const ids = await ev(`${A}.ids()`), nModes = await ev(`${A}.modes().length`);
   ok(ids.length >= 10 && nModes === ids.length - 1, `the notes are masses and there is a mode for each way they can move (${ids.length} notes, ${nModes} modes)`);
@@ -38,7 +38,7 @@ try {
   await ev(`${A}.setMode(0)`); await page.drawn();
   const grains = await ev(`${A}.sand()`); await wait(300); await page.drawn();
   same("held, the sand does not move", await ev(`${A}.sand()`), grains);
-  same("the legend says what the sand is", /sand = gathers on the line between/.test(await ev("document.body.textContent")), true);
+  same("the legend says what the sand is", /sand = gathers on that border/.test(await ev("document.body.textContent")), true);
 
   // the skin is stretched in a rim that does not move
   ok(await ev(`${A}.rim()`) >= 12, "a rim with tension lugs around the skin");
@@ -55,13 +55,13 @@ try {
   await ev(`${A}.hold(0.25)`);
   const a = await ev(`${A}.heights()`); await wait(300); await page.drawn();
   same("held, it does not move", await ev(`${A}.heights()`), a);
-  ok(await page.press("Let the sheet ring"), "the Ring button is there to press");
+  ok(await page.press("Let it move again"), "the Play button is there to press");
   const b = await ev(`${A}.heights()`); await wait(500); await page.drawn();
-  ok(JSON.stringify(await ev(`${A}.heights()`)) !== JSON.stringify(b) && await ev(`${A}.playing()`), "pressing Ring sets it moving");
-  ok(await page.press("Hold the sheet still") && !(await ev(`${A}.playing()`)), "and Hold stills it");
+  ok(JSON.stringify(await ev(`${A}.heights()`)) !== JSON.stringify(b) && await ev(`${A}.moving()`), "pressing Play sets it moving");
+  ok(await page.press("Hold the picture still") && !(await ev(`${A}.moving()`)), "and Pause stills it");
 
   // ringing: a note moving under a finger is hard to hit, so the sheet holds while the pointer is down
-  ok(await page.press("Let the sheet ring") && await ev(`${A}.moving()`), "ringing again");
+  ok(await page.press("Let it move again") && await ev(`${A}.moving()`), "ringing again");
   const spot = (await page.grid(20)).find(p => !p.key), press = type => page.send("Input.dispatchMouseEvent", { type, x: spot.x, y: spot.y, button: "left", clickCount: 1 });
   await press("mousePressed");
   same("a mouse going down holds it still", await ev(`${A}.moving()`), false);
@@ -71,17 +71,20 @@ try {
   same("and it stays held just after the pointer lifts", await ev(`${A}.moving()`), false);
   await wait(1500);
   same("then it rings again", await ev(`${A}.moving()`), true);
-  ok(await page.press("Hold the sheet still") && !(await ev(`${A}.moving()`)), "Hold stills it again");
+  ok(await page.press("Hold the picture still") && !(await ev(`${A}.moving()`)), "Pause stills it again");
 
   // picking a note strikes the skin there: a ripple that says it is one, and dies into the mode
-  await page.press("Let the sheet ring");
+  await page.press("Let it move again");
   await ev(`${V}.update({ selected: ${JSON.stringify(ids[1])} })`); await page.drawn();
   ok(await ev(`${A}.struck() != null`), "picking a note strikes the skin");
   ok((await text(".vgv-controls")).includes("the ripple is an opening effect"), "and the ripple is labelled as an opening effect");
-  await wait(2600); await page.drawn();
+  // 2.6 seconds of the view's own time: a computer that draws few frames a second lives through them more slowly (play.js)
+  const from = await ev(`${V}.play.time`), lived = async () => (await ev(`${V}.play.time`)) - from;
+  for (let i = 0; i < 300 && (await lived()) < 2.6; i++) await wait(100);
+  ok((await lived()) >= 2.6, "the view's time runs on"); await page.drawn();
   same("the ripple dies away", await ev(`${A}.struck()`), null);
   ok(!(await text(".vgv-controls")).includes("opening effect"), "and its label goes with it");
-  await ev(`${V}.update({ selected: null })`); await page.press("Hold the sheet still");
+  await ev(`${V}.update({ selected: null })`); await page.press("Hold the picture still");
 
   // springs are drawn as coils only from close up
   same("from the opening distance a spring is a line", await ev(`${A}.coiled()`), false);

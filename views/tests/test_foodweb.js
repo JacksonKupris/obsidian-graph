@@ -61,7 +61,7 @@ try {
   const pic = await page.pixels();
   ok(pic.lit > 2000 && pic.colours > 3, `the web is drawn (${pic.lit} pixels, ${pic.colours} colour groups)`);
   ok(/^mean level [0-9.]+ · top [0-9.]+ · incoherence [0-9.]+ · \d+ endangered notes?$/.test(await text(".vgv-stat")), `the stat line: ${await text(".vgv-stat")}`);
-  ok((await text(".vgv-legend")).includes("stale, and others rest on it"), "the legend explains the red spheres");
+  ok((await text(".vgv-legend")).includes("red ring = not edited in"), "the legend explains the red spheres");
   await page.shot("foodweb");
   const drawn = await ev(`${A}.drawn()`), bands = await ev(`${A}.layout().bands`);
   const ends = await ev(`${A}.layout().notes.filter(t => t.band > 0 && !t.reliedOn).length`);
@@ -114,7 +114,7 @@ try {
   const all = await ev("window.__DATA");
   same("no today strip when nothing endangered", await ev(`${V}.today()`), null);
   same("an old, relied-on note mounts", await page.mount("foodweb", undefined, { ...all, nodes: all.nodes.map(n => (n.id === "03-Resources/Infrastructure/VPN Setup.md" ? { ...n, age: 400 } : n)) }), null);
-  ok((await text(".vgv-legend")).includes("dimmed: stands on a stale base note"), "the key says what a dimmed note is");
+  ok((await text(".vgv-legend")).includes("dimmed = links to a bottom note"), "the key says what a dimmed note is");
   same("a stale note others rest on is a dry plant, and the threads are what rests on it", await ev(`(d => [d.dry, d.stale, d.threads > 0])(${A}.drawn())`), [1, true, true]);
   await page.drawn(); await page.shot("foodweb-stale");
   const today = await ev(`(() => { const t = ${V}.today(); return t && { text: t.text, label: t.label }; })()`);

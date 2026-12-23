@@ -137,7 +137,7 @@ export const loadpaths = {
       ...hung.map(w => { const e = eye(w); return { at: [e[0], e[1] - 1.3 * w.r, e[2]], r: w.r, key: { kind: "weight", id: T.ids[w.i], tip: `${plural(w.tasks, "open task")} on ${name(w.i)}` } }; })];
     const explain = () => {
       const I = loadInsights({ n, bars: T.bars, ground: T.ground, sag: R.sag, sagging: R.sagging, weakest: R.weakest, busiest: R.busiest, carry: R.carry }, name);
-      frame.explain({ plain: I.plain, about: I.about, legend: [{ color: TENSION, text: "a link stretched by the notes it holds" }, { color: COMPRESSION, text: "a link squeezed by the notes on it" }, { color: GROUND, text: "a most linked note, holds the rest up" }, { color: theme.muted, text: "thicker, brighter = more rests on it" }, ...(hung.length ? [{ color: "#64748b", text: "weight = open tasks" }] : []), { color: theme.muted, text: "droop = held by few links (not to scale)" }],
+      frame.explain({ plain: I.plain, about: I.about, legend: [{ color: TENSION, text: "blue link = pulled tight by the notes it holds up" }, { color: COMPRESSION, text: "red link = pressed down by the notes on top of it" }, { color: GROUND, text: "amber note = one of the most linked, holds the rest up" }, { color: theme.muted, text: "thick, bright link = carries more notes" }, ...(hung.length ? [{ color: "#64748b", text: "hanging weight = open tasks" }] : []), { color: theme.muted, text: "droop = a note held by few links (not to scale)" }],
         insights: I.insights.map(it => ({ text: it.text, label: it.label, run: () => { if (it.bar != null) { bar = it.bar; selected = null; paint(); invalidate(); } else open(it.note); } })) });
     };
     explain(); paint();

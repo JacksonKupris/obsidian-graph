@@ -105,7 +105,7 @@ export const cas9 = {
     const ink = c => "#" + c.map(v => Math.round(v * 255).toString(16).padStart(2, "0")).join("");
     const legend = () => {
       const found = new Set(L.hits.values());
-      return [{ color: ink(C9.PROTEIN), text: "protein = moves from match to match" }, { color: ink(C9.RNA), text: "strand inside it = the words to find" }, { color: ink(C9.OTHER), text: "long strand = your notes, one step each" },
+      return [{ color: ink(C9.PROTEIN), text: "protein, the big shape = moves from match to match" }, { color: ink(C9.RNA), text: "short strand inside it = the words to find" }, { color: ink(C9.OTHER), text: "long strand = your notes, one after another" },
         ...(found.has("hit") ? [{ color: ink(C9.HIT), text: "gold = has your words" }] : []), ...(found.has("near") ? [{ color: ink(C9.NEAR), text: "violet = nearly your words" }] : [])];
     };
     function words() {

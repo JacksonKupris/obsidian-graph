@@ -698,5 +698,5 @@
       if (G.state === "play" && gap > 40) { G.spikes.push({ gap: Math.round(gap), work: +(performance.now() - t0).toFixed(1), after: G.lastEvent }); if (G.spikes.length > 60) G.spikes.shift(); }
       G.lastEvent = "";
     },
-    legend: item => item("<b style='color:#ef4444'>✛</b>", "every note is an enemy") + item("▮", "every topic is a level"),
+    legend: item => item("<b style='color:#ef4444'>✛</b>", "enemy = a note") + item("▮", "level = a topic"),
   });

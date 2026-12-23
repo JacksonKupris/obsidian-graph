@@ -209,7 +209,7 @@ export const weather = {
       frame.explain({
         plain: "Picture a relief map of your topics. Ground sinks where your daily notes name a topic more than usual, and rises where they name it less. Clouds gather over busy ground, and it rains where mentions jumped this week.",
         about: "A topic's usual is its average mentions a week before the last three, which are compared with it. The lines on the ground are isobars: each joins places of equal height, so close lines mean a sharp difference. A front marks two topics named in the same daily notes.",
-        legend: [{ color: WARM, text: "valley = busier than usual" }, { color: COOL, text: "hill = quieter" }, { color: "#cbd5e1", text: "cloud = busy, rain = jumped this week" }, { color: VIOLET, text: "front = named together" }], insights,
+        legend: [{ color: WARM, text: "valley = named more than usual in daily notes" }, { color: COOL, text: "hill = named less than usual" }, { color: "#cbd5e1", text: "cloud = a busy topic, rain = it jumped this week" }, { color: VIOLET, text: "front = two topics named in the same daily notes" }], insights,
       });
     }
     function redraw() {
@@ -224,7 +224,7 @@ export const weather = {
     return {
       keep: () => L.clouds.flatMap(c => [[c.at[0], c.at[1] + c.tall * 1.05, c.at[2]]]),   // the camera leaves room for every cloud, also one that has stepped aside
       fits: a => narrow(a) === shape,
-      tick(t, dt) { clock = t; drops.fall(t); strike(t); wind.move(Math.min(0.1, dt || 0)); },
+      tick(t, dt) { clock = t; drops.fall(t); strike(t); wind.move(dt); },
       targets: () => [
         ...L.notes.filter(n => lights(n.c) || n.id === selected).map(n => ({ at: [n.x, n.y + L.r * 0.7, n.z], r: Math.max(L.r * 1.4, 0.16), key: { kind: "note", id: n.id, tip: n.n.name } })),
         ...L.fronts.map((f, k) => ({ at: [f.x, L.ground(f.x, f.z) + 0.1, f.z], r: 0.5, key: { kind: "front", id: String(k), tip: `${f.ta.name} + ${f.tb.name}: ${plural(f.m, "shared daily note")}` } })),

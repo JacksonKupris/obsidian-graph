@@ -628,17 +628,17 @@
       inkLegend();
       return;
     }
-    const sizeWord = { bc: "size = most connecting", recent: "daily mentions" }[st.sizeBy];
+    const sizeWord = { bc: "biggest = most connecting, joins other notes", recent: "biggest = named most in daily notes" }[st.sizeBy];
     const colour = neural() && st.vision === "thermal" ? `<span class="vg-lg-item"><span class="vg-lg-grad is-thermal"></span>activity · ${DATA.recent_days}d</span>`
-      : st.colorBy === "cluster" ? `<span class="vg-lg-item"><span class="vg-lg-dots">${(neural() ? NEON : PALETTE).slice(0, 5).map(c => `<i style="background:${c}"></i>`).join("")}</span>topic</span>`
-      : `<span class="vg-lg-item"><span class="vg-lg-grad"></span>mentions · 30d</span>`;
+      : st.colorBy === "cluster" ? `<span class="vg-lg-item"><span class="vg-lg-dots">${(neural() ? NEON : PALETTE).slice(0, 5).map(c => `<i style="background:${c}"></i>`).join("")}</span>colour = topic</span>`
+      : `<span class="vg-lg-item"><span class="vg-lg-grad"></span>brighter = named more in daily notes, last 30 days</span>`;
     $(".vg-legend").innerHTML = `<span class="vg-lg-item"><span class="vg-lg-size"><i></i><i></i></span>${sizeWord}</span>${colour}` +
-      `<span class="vg-lg-item"><i class="vg-lg-line"></i>link</span>` +
+      `<span class="vg-lg-item"><i class="vg-lg-line"></i>line = link</span>` +
       (neural() ? `<span class="vg-lg-item" title="Pulses fire along links of notes edited or mentioned lately; lobes glow by the same activity">✦ pulse · activity in the last ${DATA.recent_days} days</span>` : "") +
-      (st.gaps ? `<span class="vg-lg-item"><i class="vg-lg-line is-gap"></i>mentioned together</span><span class="vg-lg-item"><i class="vg-lg-line is-sim"></i>similar wording</span>` : "") +
-      (st.layers.mocs && mocs.length ? `<span class="vg-lg-item"><i class="vg-lg-hex"></i>map</span>` : "") +
-      (st.layers.people ? `<span class="vg-lg-item"><i class="vg-lg-diamond"></i>person</span>` : "") +
-      (st.layers.wanted ? `<span class="vg-lg-item"><i class="vg-lg-ghost"></i>not written</span>` : "") + attentionLegend();
+      (st.gaps ? `<span class="vg-lg-item"><i class="vg-lg-line is-gap"></i>dashed = named together, not linked</span><span class="vg-lg-item"><i class="vg-lg-line is-sim"></i>dashed = similar wording, not linked</span>` : "") +
+      (st.layers.mocs && mocs.length ? `<span class="vg-lg-item"><i class="vg-lg-hex"></i>hexagon = map</span>` : "") +
+      (st.layers.people ? `<span class="vg-lg-item"><i class="vg-lg-diamond"></i>diamond = person</span>` : "") +
+      (st.layers.wanted ? `<span class="vg-lg-item"><i class="vg-lg-ghost"></i>hollow = linked to, not written yet</span>` : "") + attentionLegend();
   }
   // the ring drawAttention puts on notes with a problem to fix, explained the same way in every view
   // one entry, so the legend stays on one line: a dot per reason present, the labels in its tooltip
@@ -646,7 +646,7 @@
     if (!st.layers.attention || !attentionOf().size) return "";
     const tally = new Map(); for (const ks of attnWhy.values()) ks.forEach(k => tally.set(k, (tally.get(k) || 0) + 1));
     const looks = [...tally].sort((a, b) => b[1] - a[1]).map(([key, n]) => ({ key, n, ...VGActions.reasonLook(key) }));
-    return `<span class="vg-lg-item vg-lg-attn-set"><span class="vg-lg-attn-head" role="button" tabindex="0" aria-expanded="${root.classList.contains("legend-open")}" title="A number groups the flagged notes that sit close together on screen; zoom in or widen the pane to split it. A ring says why a note needs attention: ${looks.map(l => l.label).join(", ")}"><span class="vg-lg-dots">${looks.map(l => `<i class="vg-lg-attn" style="--ring:${l.color}"></i>`).join("")}</span>needs attention · reasons</span><span class="vg-lg-attn-names">${looks.map(l => `<button type="button" class="vg-lg-attn-name" data-why="${esc(l.key)}" style="--ring:${l.color}" title="${esc(`Show the ${plural(l.n, "note")}`)}">${esc(l.label)} · ${l.n}</button>`).join("")}<span class="vg-lg-attn-note">A number groups the flagged notes that sit close together; zoom in or widen the pane to split it.</span></span></span>`;
+    return `<span class="vg-lg-item vg-lg-attn-set"><span class="vg-lg-attn-head" role="button" tabindex="0" aria-expanded="${root.classList.contains("legend-open")}" title="A number groups the flagged notes that sit close together on screen; zoom in or widen the pane to split it. A ring says why a note needs attention: ${looks.map(l => l.label).join(", ")}"><span class="vg-lg-dots">${looks.map(l => `<i class="vg-lg-attn" style="--ring:${l.color}"></i>`).join("")}</span>ring = needs attention · reasons</span><span class="vg-lg-attn-names">${looks.map(l => `<button type="button" class="vg-lg-attn-name" data-why="${esc(l.key)}" style="--ring:${l.color}" title="${esc(`Show the ${plural(l.n, "note")}`)}">${esc(l.label)} · ${l.n}</button>`).join("")}<span class="vg-lg-attn-note">A number groups the flagged notes that sit close together; zoom in or widen the pane to split it.</span></span></span>`;
   };
   // A scene's own counts (alchemy's reactions, the food web's levels) go in the status pill like every other view's,
   // instead of text painted on the canvas where the banner or legend can cover it
@@ -697,7 +697,7 @@
   let lifting = 0;
   function liftToasts() {
     const stack = $(".vg-toasts"); if (!stack || !stack.children.length) { clearInterval(lifting); lifting = 0; return; }
-    const host = root.getBoundingClientRect(), rows = [...root.querySelectorAll(".vgv-controls, .vg-dock")].map(r => r.getBoundingClientRect()).filter(r => r.height && r.bottom > host.top);
+    const host = root.getBoundingClientRect(), rows = [...root.querySelectorAll(".vgv-controls, .vg-dock, .vg-legend")].map(r => r.getBoundingClientRect()).filter(r => r.height && r.top > host.top + host.height / 2);   // the key too, where it stands at the bottom
     stack.style.setProperty("--vg-toast-lift", (rows.length ? Math.max(...rows.map(r => host.bottom - r.top)) + 8 : 0) + "px");
   }
   function toast(msg, kind, undo) {

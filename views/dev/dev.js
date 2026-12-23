@@ -26,7 +26,7 @@
     pick.value = view; window.__views = null; window.__opened = null; window.__error = null; window.__actions.length = 0; said.textContent = "";
     try {
       window.__views = V.mountViews(host, {
-        view, data: data || window.__DATA, theme: window.__theme,   // __theme: a test draws in a host's colours
+        view, data: data || window.__DATA, theme: window.__theme, motion: !!window.__motion,   // __motion: a test of a view that moves · __theme: a test draws in a host's colours
         inputs: { ...(inputs || (NEEDS[view] ? { [NEEDS[view].input]: window[NEEDS[view].global] } : view === "cas9" ? { scan: scanFor(q.get("guide")) } : {})), ...(window.__quality ? { quality: window.__quality } : {}) },   // __quality: a test draws as another device would
         onOpen(id) { window.__opened = id; said.textContent = "Open: " + id; },
         onTilt(on) { window.__tilts.push(on); },

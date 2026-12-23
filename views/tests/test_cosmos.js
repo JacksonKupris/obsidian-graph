@@ -230,14 +230,15 @@ const page = await openDev();
 }
 if (!page) { done(); skip(NAME); }
 const { ev } = page, V = "window.__views", A = `${V}.api`;
-const text = sel => ev(`(document.querySelector(${JSON.stringify(sel)}) || {}).innerText || ""`);
+// textContent for the key: its later entries are folded behind its "more" button
+const text = sel => ev(`(document.querySelector(${JSON.stringify(sel)}) || {})[${JSON.stringify(sel === ".vgv-legend" ? "textContent" : "innerText")}] || ""`);
 try {
   same("the Cosmos mounts", await page.mount("cosmos"), null);
   await page.drawn();
   const pic = await page.pixels();
   ok(pic.lit > 20000 && pic.colours > 40, `the sky is drawn (${pic.lit} pixels, ${pic.colours} colour groups)`);
   ok(/^\d+ bod(y|ies) holds? \d+ notes?( · \d+ drift free)?$/.test(await text(".vgv-stat")), `the stat line: ${await text(".vgv-stat")}`);
-  ok((await text(".vgv-legend")).includes("black hole = stale notes"), "the key explains the black hole");
+  ok((await text(".vgv-legend")).includes("black hole = notes not edited in"), "the key explains the black hole");
   await page.shot("cosmos");
   const lay = await ev(`(() => { const l = ${A}.layout(); return { notes: l.notes.map(n => [n.id, n.body]), stars: l.bodies.filter(b => b.type === "star").map(b => [b.id, b.target]) }; })()`);
   let hit = null;
@@ -545,7 +546,7 @@ try {
     const body = await page.find("body", rings[0].id);
     ok(!!body, "a ringed body is on screen");
     if (body) { await page.hover(body); ok((await ev("document.body.innerText")).includes(rings[0].health + "% healthy"), "its tip says how healthy it is"); }
-    ok(/ring/.test(await ev("document.body.innerText")) && /moon/.test(await ev("document.body.innerText")), "the key explains rings and moons");
+    { const key = await text(".vgv-legend"); ok(/ring/.test(key) && /moon/.test(key), "the key explains rings and moons: " + key); }
     let moon = null;
     for (const id of held.slice(0, 40)) { moon = await page.find("moon", id); if (moon) break; }
     ok(!!moon, "a task moon is on screen to press");
@@ -624,7 +625,7 @@ try {
     ok(names.includes("Open tasks") && names.includes("My own star") && !names.includes("Stale notes"), "a body is called what its host calls it: " + names);
     ok(said.includes("black hole = notes its filter finds") && said.includes("falling into the black hole") && !/stale notes? (is|are) falling|is stale and falling|black hole = stale/i.test(said), "and nothing calls its notes stale: " + said.slice(0, 600));
     const [plain, stale] = await wording([{ id: "h", type: "blackhole", target: "stale", matches: held }]);
-    ok(plain.includes("Stale notes") && stale.includes("black hole = stale notes") && stale.includes("is stale and falling"), "a black hole of stale notes still says so: " + plain);
+    ok(plain.includes("Stale notes") && stale.includes("black hole = notes not edited in") && stale.includes("is stale and falling"), "a black hole of stale notes still says so: " + plain);
   }
   await page.mount("cosmos"); await page.drawn();
   const first = await ev(`${A}.layout().t`);

@@ -76,7 +76,7 @@ export const clock = {
   id: "clock", name: "Heat clock", goal: "See when you work on each topic, and where tasks have waited longest.", hint: "When topics come up, and how long their open tasks have waited",
   home: { yaw: 0, pitch: 1.5, dist: 60, fill: 0.87, min: 20, max: 140, minPitch: 0.55, maxPitch: 1.5, pan: true }, night: true, stage: { fog: false, ambient: 1, lit: true, sun: 1.3, toSun: [-14, 30, -10], around: 0.35, glow: { strength: 0.3, radius: 0.4, threshold: 0.85 } },
   actions: ["graph", "triage"],
-  build({ stage, frame, orbit, lift, data, inputs, onOpen, onAction, theme, invalidate }) {
+  build({ stage, frame, orbit, tilting, data, inputs, onOpen, onAction, theme, invalidate }) {
     const vertical = (stage.camera.aspect || 1) < 1, L = clockLayout(data, inputs.now ? new Date(inputs.now) : new Date(), vertical), add = o => { stage.scene.add(o); return o; };
     if (L.rings.length < 1) {
       const stat = () => "Nothing to show yet";
@@ -219,7 +219,7 @@ export const clock = {
     frame.explain({
       plain: "Picture clock faces where each topic is a ring. On the week and year faces a cell glows when the topic comes up in your daily notes then. On the Waiting face a cell shows notes whose open tasks have sat that long, red past three months.",
       about: `Each ring is a topic, the busiest outside. On the week and year dials a cell's heat, and its height when you tilt, is the topic's mentions on that weekday or month measured against its fullest one. It counts mentions in daily notes, not hours worked, and the yellow hand is right now. On the Waiting dial each note with open tasks counts once, by how long its oldest task has waited; pick a cell to open its notes and tick tasks off.`,
-      legend: [{ color: theme.fg, text: "bright, tall = when the topic comes up most" }, { color: "#1f2933", text: "dark = rarely, or nothing waiting" }, ...(L.tasks ? [{ color: RED, text: `tasks waiting ${HOLD_DAYS}+ days` }] : []), ...(timed.length ? [{ color: NOW, text: "now" }] : [])], insights,
+      legend: [{ color: theme.fg, text: "bright, tall = the topic comes up most then" }, { color: "#1f2933", text: "dark = comes up rarely, or nothing waiting" }, ...(L.tasks ? [{ color: RED, text: `red = open tasks waiting ${HOLD_DAYS}+ days` }] : []), ...(timed.length ? [{ color: NOW, text: "yellow hand = now" }] : [])], insights,
     });
     // a picked topic's mentions this week against its usual week
     const week = c => { const s = ((data.timeline || {}).clusters || {})[c]; if (!s || s.length < 2) return []; return [`This week ${plural(s[s.length - 1], "mention")} · usual ${(s.slice(0, -1).reduce((a, b) => a + b, 0) / (s.length - 1)).toFixed(1)}`]; };
@@ -231,7 +231,7 @@ export const clock = {
         ...(n ? [{ label: `Open ${clip(n.name, 18)}`, title: `Open ${n.name}, the topic's most linked note`, run: () => onOpen(n.id) }] : []),
         ...(L.tasks ? [{ label: "Triage", title: "Go through the open tasks one by one", run: triage }] : []),
         ...(focus != null ? [{ label: "Clear", title: "Show every topic again", run: clear }] : []),
-        { label: orbit.tilted ? "Flat" : "Tilt", title: orbit.tilted ? "Look straight down again" : "Tilt into 3D: a cell is as tall as its heat", run: lift }] });
+        tilting("Tilt into 3D: a cell is as tall as its heat", "Look straight down again")] });
     }
     if (inputs.selected) choose(inputs.selected);
     controls(); paint();
