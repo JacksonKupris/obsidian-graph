@@ -27,6 +27,9 @@ export const SUBWAY_SHAPE = { lines: "array", stations: "array" };
 // inputs.weather (Weather): how busy each topic is against its usual, as air pressure over the host's flat map. field.at holds the pressure
 // row by row (w a row, h rows, cell apart, from x0 y0), iso its contour lines, wind a coarser grid of [u, v] pairs. All in the map's units.
 export const WEATHER_SHAPE = { topics: "array", fronts: "array", field: "object", iso: "array", wind: "object", notes: "array" };
+// inputs.brain (Neural): the host's anatomy of the vault, in units of the brain's front-to-back half length, y downward. ids and
+// at (one [x, y, z] each) place the notes, captions name a lobe's topic, surface is the folded surface as grids of points.
+export const BRAIN_SHAPE = { ids: "array", at: "array", captions: "array", surface: "array" };
 export const THEME_TOKENS = ["bg", "fg", "muted", "accent", "warn", "palette"];
 
 const typeOf = v => (Array.isArray(v) ? "array" : v === null ? "null" : typeof v);
@@ -78,6 +81,17 @@ export function checkInputs(view, data, inputs) {
     if (f.n !== s.days.length || f.X.length !== f.n) out.push(`inputs.fold is for ${f.n} days (${f.X.length} points) and data.strand has ${s.days.length}: the fold is from other data`);
     const bad = f.loops.filter(l => !(l.a >= 0 && l.a < f.n && l.b >= 0 && l.b < f.n && typeof l.count === "number")).length;
     if (bad) out.push(`${bad} of inputs.fold.loops don't name two days of the strand and a count`);
+  }
+  if (view === "neural") {
+    if (typeOf(inp.brain) !== "object") return out.concat(`inputs.brain should be object, is ${typeOf(inp.brain)}`);
+    part(out, "inputs.brain", inp.brain, BRAIN_SHAPE);
+    if (out.length) return out;
+    const b = inp.brain;
+    if (b.at.length !== b.ids.length) out.push(`inputs.brain has ${b.ids.length} ids and ${b.at.length} places: they should be the same`);
+    const bad = b.surface.filter(g => !(g && g.p && g.f && g.l && g.p.length === (g.lat + 1) * (g.lon + 1) * 3)).length;
+    if (bad) out.push(`${bad} of inputs.brain.surface aren't grids of points`);
+    if (noneOf(data, b.ids)) out.push("inputs.brain names no note that is in data.nodes: it is from other data");
+    if (out.length) return out;
   }
   if (view === "foodweb") {
     if (typeOf(inp.web) !== "object") return out.concat(`inputs.web should be object, is ${typeOf(inp.web)}`);

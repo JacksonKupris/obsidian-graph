@@ -1,0 +1,43 @@
+// Neural in the real dev page (headless Chrome): the brain and its notes are drawn, lobes are named and narrow the view to their
+// topic, a real click on a note opens it, the host's selection lights the note and its neighbours, and anatomy of other data is
+// refused. Where notes sit is test_science.js in the plugin.
+//   node tests/test_neuralview.js [--shots dir]
+import { checks, openDev, skip } from "./kit.js";
+
+const NAME = "neuralview", { ok, same, done } = checks(NAME);
+const page = await openDev();
+if (!page) { done(); skip(NAME); }
+const { ev } = page, V = "window.__views", A = `${V}.api`;
+const text = sel => ev(`(document.querySelector(${JSON.stringify(sel)}) || {}).innerText || ""`);
+try {
+  same("Neural mounts with the sample graph", await page.mount("neural"), null);
+  const ids = await ev(`${A}.ids()`), lobes = await ev(`${A}.lobes()`), links = await ev(`${A}.links()`);
+  ok(ids.length >= 20 && lobes.length >= 2 && links >= 20, `notes, lobes and links (${ids.length}, ${lobes.length}, ${links})`);
+  await page.drawn();
+  const pic = await page.pixels();
+  ok(pic.lit > 4000 && pic.colours > 4, `the brain is drawn (${pic.lit} pixels, ${pic.colours} colour groups)`);
+  ok(pic.burnt / (pic.w * pic.h) < 0.01, "nothing burns out to white");
+  await page.shot("neural-home");
+  const fit = () => ev(`(() => { const c = document.querySelector("canvas").getBoundingClientRect(), p = ${A}.skin().map(q => ${V}.pageAt(q)); const xs = p.map(q => q.x), ys = p.map(q => q.y); return [Math.min(...xs) - c.left, c.right - Math.max(...xs), Math.min(...ys) - c.top, c.bottom - Math.max(...ys)].map(Math.round); })()`);
+  { const edges = await fit(); ok(edges.every(e => e >= 0), `the whole brain is on screen (room left, right, above, below: ${edges})`); }
+  ok(/^\d+ notes · \d+ links · \d+ lobe topics$/.test(await text(".vgv-stat")), `the stat line: ${await text(".vgv-stat")}`);
+  { const first = lobes[0]; await ev(`${A}.pick(${JSON.stringify(first.cluster)})`); await page.drawn();
+    same("picking a lobe lights its notes only", (await ev(`${A}.lit()`)).length, first.notes);
+    ok((await text(".vgv-stat")).startsWith(first.name), `and the stat line names it: ${await text(".vgv-stat")}`);
+    await page.shot("neural-lobe");
+    await ev(`${A}.pick(${JSON.stringify(first.cluster)})`);
+    same("picking it again shows everything", await ev(`${A}.lit()`), null); }
+  { let hit = null, at = null;
+    for (const id of ids) { at = await page.find("note", id); if (at) { hit = id; break; } }
+    ok(hit, "a note can be pointed at through the see-through brain");
+    await page.click(at); await page.drawn();
+    same("a click on a note opens it in the host", await ev("window.__opened"), hit);
+    same("and it stays picked", await ev(`${A}.selected()`), hit); }
+  // the pointer leaves first: what it rests on is lit ahead of the host's selection
+  { const empty = (await page.grid()).find(p => !p.key); await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: empty.x, y: empty.y }); await page.drawn(); }
+  { await ev(`${V}.update({ selected: ${JSON.stringify(ids[0])} })`); await page.drawn();
+    ok((await ev(`${A}.lit()`)).includes(ids[0]), "the host's selection is lit"); await page.shot("neural-note"); }
+  same("anatomy of other data is refused", /other data/.test(await page.mount("neural", { brain: { ids: ["no/such.md"], at: [[0, 0, 0]], captions: [], surface: [] } }) || ""), true);
+  same("no page errors", await page.errors(), []);
+} finally { await page.close(); }
+done();
