@@ -32,8 +32,12 @@ const pick = name => byKey(name)
   : ev(`(()=>{${TAB}const s=el.querySelector('.vg-viewsel'),o=[...s.options].find(x=>x.textContent===${JSON.stringify(name)});if(!o)return 'no view called that';s.value=o.value;s.dispatchEvent(new Event('change'));return 'ok'})()`);
 
 openGraph();
-// frames on a timer, once per page load (a reload of the plugin starts a fresh page state)
-ev(`(()=>{if(!window.__lookRaf){window.__lookRaf=1;window.requestAnimationFrame=cb=>setTimeout(()=>cb(performance.now()),16)}return 1})()`);
+// Frames on a timer while this runs. The window's own are put back at the end, however it ends: left in place, Obsidian
+// would go on drawing while hidden.
+ev(`(()=>{if(!window.__lookRaf){window.__lookRaf=window.requestAnimationFrame;window.requestAnimationFrame=cb=>setTimeout(()=>cb(performance.now()),16)}return 1})()`);
+const putBack = () => ev(`(()=>{if(window.__lookRaf){window.requestAnimationFrame=window.__lookRaf;delete window.__lookRaf}return window.requestAnimationFrame.toString().includes('[native code]')?'own frames':'still on a timer'})()`);
+process.on("exit", () => { const got = putBack(); if (got !== "own frames") { console.log(`FAIL Obsidian's own frames were not put back (${got}). Reload it: Ctrl+P, "Reload app without saving".`); process.exitCode = 1; } });
+for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => process.exit(1));
 fs.mkdirSync(out, { recursive: true });
 
 // a report has finished and fits its panel; a picture has a canvas and every label has a place
