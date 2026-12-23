@@ -12,6 +12,10 @@ import { build } from "../build.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BREAKS = [
+  { what: "a view keeps drawing while another program is in front", file: "src/pace.js", from: "seen() && doc.hasFocus()", to: "seen()", test: "test_pace.js" },
+  { what: "a view keeps drawing where nobody can see it", file: "src/pace.js", from: "onScreen = entries[entries.length - 1].isIntersecting;", to: "onScreen = true;", test: "test_pace.js" },
+  { what: "a change made while another program is in front stops halfway", file: "src/run.js", from: "orbit.step(pace.looking() ? dt : 1)", to: "orbit.step(dt)", test: "test_pace.js" },
+  { what: "a view draws as fast as the screen does", file: "src/pace.js", from: "t - last >= 1000 / fps() - 2", to: "t - last >= 0", test: "test_pace.js" },
   { what: "a dark view keeps the light theme's dark words", file: "src/run.js", from: "if (def.night) o =", to: "if (def.nightOff) o =", test: "test_night_ink.js" },
   { what: "pale label colours stay pale on a white page", file: "src/frame.js", from: "if (ratio() >= 4.5) return c;", to: "return c;", test: "test_night_ink.js" },
   { what: "Cas9's surface closes over the guide", file: "src/models/cas9-scenery.js", from: "&& !inWindow(x, y, z) ? 1 : 0", to: "? 1 : 0", test: "test_cas9.js" },
@@ -95,7 +99,7 @@ const BREAKS = [
   { what: "sliding in 3D can take the camera under the ground", file: "src/orbit.js", from: `y = reach("y", want)`, to: "y = want", test: "test_orbit.js" },
   { what: "moves ignore the wish for no motion", file: "src/run.js", from: "calm: () => !moving,", to: "calm: () => false,", test: "test_focus.js" },
   { what: "a drag that starts on a name does nothing", file: "src/run.js", from: "frame.through(stage.canvas);", to: "", test: "test_focus.js" },
-  { what: "a note that moves is not followed", file: "src/run.js", from: "follow(); if (!orbit.step(dt)", to: "if (!orbit.step(dt)", test: "test_focus.js" },
+  { what: "a note that moves is not followed", file: "src/run.js", from: "scene.tick(now / 1000, dt); follow();", to: "scene.tick(now / 1000, dt);", test: "test_focus.js" },
   { what: "a view turned by its host is not kept behind a picked note", file: "src/run.js", from: "before.opened ? null : before.at", to: "null", test: "test_focus.js" },
   { what: "a right click opens a note", file: "src/orbit.js", from: "&& !e.button && onClick", to: "&& onClick", test: "test_orbit.js" },
   { what: "a shaky tap is taken for a drag", file: "src/orbit.js", from: `e.pointerType === "touch" ? 10 : 3`, to: "3", test: "test_orbit.js" },
