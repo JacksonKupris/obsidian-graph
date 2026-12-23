@@ -67,7 +67,7 @@ export function makeFrame(el, t, { picture = false } = {}) {
   // the rings have their own layer: labels() rebuilds labelsEl, and rings kept in it were thrown away with the old labels
   const ringsEl = make("div", { position: "absolute", inset: "0", pointerEvents: "none" });
   ringsEl.className = "vgv-rings";
-  const controlsEl = make("div", { position: "absolute", left: "0", right: "0", display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", padding: "0 12px" });
+  const controlsEl = make("div", { position: "absolute", left: "0", right: "0", bottom: "18px", display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", padding: "0 12px" });
   controlsEl.className = "vgv-controls";
   const tipEl = make("div", { position: "absolute", display: "none", maxWidth: "260px", padding: "4px 8px", borderRadius: "6px", background: t.bg, border: `1px solid ${t.muted}`, color: t.fg, fontSize: "12px" });
   tipEl.className = "vgv-tip";
@@ -85,18 +85,23 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     b.addEventListener("click", e => { e.stopPropagation(); run(); });
     return b;
   }
-  // on a phone the colour key folds behind a Key button: open, it would take the top quarter of the screen
+  // on a phone the colour key folds behind a Key button: open, it would take the top quarter of the screen. The button sits in the
+  // view's own button row and opens the key just above that row, so nothing floats alone at the top of the picture
   const NARROW = 460;
   let legendOpen = false, folded = null;
-  const keyBtn = button(headEl, { label: "Key", title: "What the colours and shapes mean", run: () => { legendOpen = !legendOpen; fold(true); } }, { alignSelf: "flex-start", display: "none" });
+  const keyBtn = button(controlsEl, { label: "Key", title: "What the colours and shapes mean", run: () => { legendOpen = !legendOpen; fold(true); } }, { display: "none" });
   keyBtn.className = "vgv-key"; keyBtn.setAttribute("aria-expanded", "false");
-  headEl.insertBefore(keyBtn, legendEl);
   function fold(force) {
     const narrow = root.clientWidth > 0 && root.clientWidth < NARROW, has = legendEl.childElementCount > 0, state = [narrow, has, legendOpen].join();
     if (!force && state === folded) return;
     folded = state;
     css(legendEl, { display: narrow && has && !legendOpen ? "none" : "flex" });
-    css(keyBtn, { display: narrow && has ? "inline-flex" : "none" });
+    css(keyBtn, { display: narrow && has ? "" : "none" });
+    const row = keyBtn.parentElement, open = narrow && has && legendOpen;
+    if (row && row !== controlsEl) row.style.display = row.childElementCount > 1 || (narrow && has) ? "flex" : "none";
+    if (open && controlsEl.firstChild !== legendEl) controlsEl.prepend(legendEl);
+    if (!open && legendEl.parentElement !== headEl) headEl.insertBefore(legendEl, chipEl);
+    css(legendEl, open ? { background: t.bg, color: t.fg, padding: "8px 12px", borderRadius: "8px", alignSelf: "center" } : { background: "", padding: "", borderRadius: "", alignSelf: "", ...quiet });
     keyBtn.setAttribute("aria-expanded", String(legendOpen));
   }
   // where the canvas's top left is inside this overlay: a host can lay the overlay and the canvas out differently (a toolbar above one),
@@ -210,7 +215,8 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
       controlsEl.replaceChildren();
       css(controlsEl, at === "centre" ? { top: "50%", bottom: "auto", transform: "translateY(-50%)" } : { top: "auto", bottom: "18px", transform: "none" });
       lines.forEach((text, i) => { make("div", { textAlign: "center", textShadow: halo, ...(i || at !== "centre" ? { ...quiet, alignSelf: "center" } : { color: t.fg }), fontWeight: i || at !== "centre" ? "400" : "600", fontSize: i || at !== "centre" ? "13px" : "14px" }, controlsEl).textContent = text; });
-      if (buttons.length) { const row = make("div", { display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", justifyContent: "center", maxWidth: "100%" }, controlsEl); buttons.forEach(b => button(row, b, b.wide ? { maxWidth: "70vw", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : null)); }
+      const row = make("div", { display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", justifyContent: "center", maxWidth: "100%" }, controlsEl); buttons.forEach(b => button(row, b, b.wide ? { maxWidth: "70vw", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : null));
+      row.appendChild(keyBtn); fold(true);
     },
     chip(text, clear) {
       chipEl.replaceChildren();
@@ -236,7 +242,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     },
     // the room the controls leave on the canvas: under the stat line and legend, over the first line or button at the bottom
     room(stage) {
-      const o = origin(stage), H = stage.canvas.clientHeight, first = controlsEl.firstElementChild;
+      const o = origin(stage), H = stage.canvas.clientHeight, first = [...controlsEl.children].find(e => e.offsetHeight);
       const low = first && lastControls.at !== "centre" ? controlsEl.offsetTop + first.offsetTop - o.y : H;
       return { top: Math.max(0, headEl.offsetTop + headEl.offsetHeight - o.y), bottom: Math.min(H, low) };
     },
