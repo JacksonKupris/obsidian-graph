@@ -522,7 +522,7 @@
     }
     ctx.lineWidth = hw || 3; ctx.strokeStyle = halo; ctx.lineJoin = "round"; ctx.strokeText(text, x, y); ctx.fillStyle = fill; ctx.fillText(text, x, y);
   }
-  const clip = (s, n) => s.length > n ? s.slice(0, n - 1) + "…" : s;
+  const { clip } = VaultGraphViews;
   // The pane's backdrop: a top-to-bottom gradient through the colours given, evenly spaced, or [stop, colour] pairs
   // ... and a soft vignette (Neural's depth): the edges darken toward the corners. A last { vignette: false } skips it.
   function backdrop(...cols) {

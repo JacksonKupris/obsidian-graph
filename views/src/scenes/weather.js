@@ -15,7 +15,7 @@ import { clouds, rain, bolt, dice } from "../models/clouds.js";
 export const RADIUS = 14, RELIEF = 2.3, BUSY = 0.35;   // BUSY: doublings away from usual before a topic counts as busier or quieter
 const CLOUD_UP = 2.5, NARROW = 0.85, FLASH = 4.6;
 const LAND = "#5d6f5c", WARM = "#c2492f", COOL = "#3a78c9", PALE = "#e8eef5", RED = "#dc2626", BLUE = "#2563eb", VIOLET = "#7c3aed";
-export const FRONTS = { warm: { colour: RED, say: "both busier than usual" }, cold: { colour: BLUE, say: "one busier, one not" }, still: { colour: VIOLET, say: "neither busier than usual" } };
+export const FRONTS = { warm: { colour: RED, say: "both busier than usual", key: "red front = two busy topics" }, cold: { colour: BLUE, say: "one busier, one not", key: "blue front = a busy topic and one that isn't" }, still: { colour: VIOLET, say: "neither busier than usual", key: "purple front = two topics, neither busy" } };
 export const times = t => `${t.ratio >= 10 ? Math.round(t.ratio) : t.ratio.toFixed(1)}× usual`;
 export const state = t => (t.storm ? "storm" : t.a >= BUSY ? "busy" : t.a <= -BUSY ? "quiet" : "steady");
 
@@ -213,7 +213,7 @@ export const weather = {
       frame.explain({
         plain: "Picture a relief map of your topics. Ground sinks where your daily notes name a topic more than usual, and rises where they name it less. Clouds gather over busy ground, and it rains where mentions jumped this week.",
         about: "A topic's usual is its average mentions a week before the last three, which are compared with it. The lines on the ground are isobars: each joins places of equal height, so close lines mean a sharp difference. A front marks two topics named in the same daily notes.",
-        legend: [{ color: WARM, text: "valley = named more than usual in daily notes" }, { color: COOL, text: "hill = named less than usual" }, { color: "#cbd5e1", text: "cloud = a busy topic, rain = it jumped this week" }, { color: VIOLET, text: "front = two topics named in the same daily notes" }], insights,
+        legend: [{ color: WARM, text: "valley = named more than usual in daily notes" }, { color: COOL, text: "hill = named less than usual" }, { color: "#cbd5e1", text: "cloud = a busy topic, rain = it jumped this week" }, ...Object.entries(FRONTS).filter(([kind]) => L.fronts.some(f => f.kind === kind)).map(([, f]) => ({ color: f.colour, text: f.key + ", named in the same daily notes" }))], insights,
       });
     }
     function redraw() {

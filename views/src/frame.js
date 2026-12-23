@@ -89,7 +89,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
   // view's own button row and opens the key just above that row, so nothing floats alone at the top of the picture
   const NARROW = 460;
   let player = null;
-  let legendOpen = false, folded = null;
+  let legendOpen = false, folded = null, tight = false, lastLabels = [];   // tight: a narrow pane, where a label uses its short name
   let keyRow = null;   // the view's button row, where the Key button goes when the pane is narrow; it is in the page only then
   const keyBtn = button(controlsEl, { label: "Key", title: "What the colours and shapes mean", run: () => toggleKey() }); keyBtn.remove();
   keyBtn.className = "vgv-key"; keyBtn.setAttribute("aria-expanded", "false");
@@ -97,6 +97,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     const narrow = root.clientWidth > 0 && root.clientWidth < NARROW, has = legendEl.childElementCount > 0, state = [narrow, has, legendOpen].join();
     if (!force && state === folded) return;
     folded = state;
+    if (narrow !== tight) { tight = narrow; if (lastLabels.some(l => l.short)) frame.labels(lastLabels, drawn); }
     css(legendEl, { display: narrow && has && !legendOpen ? "none" : "flex" });
     const open = narrow && has && legendOpen;
     if (keyRow) { if (narrow && has) keyRow.appendChild(keyBtn); else keyBtn.remove(); keyRow.style.display = keyRow.childElementCount ? "flex" : "none"; }
@@ -256,12 +257,15 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
       chipEl.style.display = text ? "flex" : "none";
       if (text) button(chipEl, { label: `${text}  ✕`, title: `${text}. Clear`, run: clear }, { borderRadius: "18px", fontWeight: "400" });
     },
+    // short: what a label says on a narrow pane
     labels(list, things = []) {
-      labelsEl.replaceChildren(); leadsEl.replaceChildren(); drawn = things;
+      const said = l => (tight && l.short) || l.text;
+      labelsEl.replaceChildren(); leadsEl.replaceChildren(); drawn = things; lastLabels = list;
+      tight = root.clientWidth > 0 && root.clientWidth < NARROW;
       pinned = list.map(l => {
         const style = { position: "absolute", left: "0", top: "0", whiteSpace: "nowrap", color: l.plate ? inkOn(l.plate) : l.color ? readable(l.color, t.bg, t.fg) : t.fg, textShadow: l.plate ? "none" : halo, font: `${l.strong ? "700 15px" : "12px"} system-ui, sans-serif`, willChange: "transform", background: l.plate || backing, borderRadius: "5px", padding: "1px 5px" };
-        const n = l.run ? button(labelsEl, { label: l.text, title: l.title, run: l.run }, Object.assign(style, { minHeight: LABEL_MIN + "px", minWidth: LABEL_MIN + "px", padding: "3px 5px", border: "none", background: l.plate || backing, touchAction: "none" })) : make("div", style, labelsEl);
-        if (!l.run) n.textContent = l.text;
+        const n = l.run ? button(labelsEl, { label: said(l), title: l.title, run: l.run }, Object.assign(style, { minHeight: LABEL_MIN + "px", minWidth: LABEL_MIN + "px", padding: "3px 5px", border: "none", background: l.plate || backing, touchAction: "none" })) : make("div", style, labelsEl);
+        if (!l.run) n.textContent = said(l);
         if (l.note) n.dataset.note = l.note;
         // to: the point of the scene it names. A line runs there while the name stands away from it
         const lead = l.to && make("div", { position: "absolute", left: "0", top: "0", height: "2px", background: l.plate || l.color || t.fg, transformOrigin: "0 50%", pointerEvents: "none", display: "none" });

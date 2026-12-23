@@ -13,7 +13,7 @@ import { sparks, copies, span, mix, scrap } from "../models/parts.js";
 import { planet, sunDisc } from "../models/planet.js";
 import { solarWing, radiator } from "../models/orbital.js";
 import { surface } from "../surfaces.js";
-import { plural, clip } from "../text.js";
+import { plural, clip, named } from "../text.js";
 import { tooFew } from "./few.js";
 import { tag } from "../veil.js";
 
@@ -208,7 +208,7 @@ export const station = {
       stage.scene.add(model);
       const open = m => ({ run: () => onOpen(m.id), title: `Open ${name(m.id)}` });
       const labels = [{ text: clip(L.core.name, 34), at: [0, 1.7, 3.6], strong: true, dy: -16, run: () => onOpen(L.core.id), title: `Open ${L.core.name}` }];
-      for (const m of L.docked.slice(0, 5)) labels.push({ note: m.id, text: clip(name(m.id), 22), at: m.nameAt, dy: -8, ...open(m) });
+      for (const m of L.docked.slice(0, 5)) labels.push({ note: m.id, ...named(name(m.id), 22), at: m.nameAt, dy: -8, ...open(m) });
       if (L.docked.length) labels.push({ text: `docked (${shown(L.docked, L.counts.docked)})`, at: [0, -RING - 2, GAP], color: theme.muted, dy: 16 });
       if (L.second.length) labels.push({ text: `second ring (${shown(L.second, L.counts.second)})`, at: [RING + 2, 0, -GAP], color: theme.muted, dy: 16 });
       if (L.adrift.length) labels.push({ text: `adrift (${shown(L.adrift, L.counts.adrift)})`, at: L.adrift[0].at, color: theme.muted, dy: 16 });
