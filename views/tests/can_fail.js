@@ -14,7 +14,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BREAKS = [
   { what: "a view keeps drawing while another program is in front", file: "src/pace.js", from: "seen() && doc.hasFocus()", to: "seen()", test: "test_pace.js" },
   { what: "a view keeps drawing where nobody can see it", file: "src/pace.js", from: "onScreen = entries[entries.length - 1].isIntersecting;", to: "onScreen = true;", test: "test_pace.js" },
-  { what: "a change made while another program is in front stops halfway", file: "src/run.js", from: "orbit.step(pace.looking() ? dt : 1)", to: "orbit.step(dt)", test: "test_pace.js" },
+  { what: "a change made while another program is in front stops halfway", file: "src/run.js", from: "orbit.step(pace.looking() ? real : 1)", to: "orbit.step(real)", test: "test_pace.js" },
   { what: "a view draws as fast as the screen does", file: "src/pace.js", from: "t - last >= 1000 / fps() - 2", to: "t - last >= 0", test: "test_pace.js" },
   { what: "a dark view keeps the light theme's dark words", file: "src/run.js", from: "if (def.night) o =", to: "if (def.nightOff) o =", test: "test_night_ink.js" },
   { what: "pale label colours stay pale on a white page", file: "src/frame.js", from: "if (ratio() >= 4.5) return c;", to: "return c;", test: "test_night_ink.js" },
@@ -33,7 +33,7 @@ const BREAKS = [
   { what: "a phone looks at a ground layout from the same low angle", file: "src/run.js", from: "[0, 0.2, 0.4].map(", to: "[0].map(", test: "test_fit.js" },
   { what: "names are placed as if the picture were not re-centred", file: "src/pick.js", from: "v.applyMatrix4(cam.projectionMatrix);", to: "v.applyMatrix4(cam.projectionMatrix); v.x = 0;", test: "test_fit.js" },
   { what: "a name that comes up under the pointer takes the press", file: "src/run.js", from: "frame.under(k ? { x: x - b.left, y: y - b.top } : null);", to: "frame.under(null);", test: "test_fit.js" },
-  { what: "the Cosmos speed button does not change the pace", file: "src/scenes/cosmos.js", from: "step(L, dt * PACE * pace);", to: "step(L, dt * PACE);", test: "test_cosmos.js" },
+  { what: "the Speed button does not change the pace", file: "src/play.js", from: "real * speed : 0", to: "real : 0", test: "test_controls.js" },
   { what: "Cosmos Populate adds only the first proposed body", file: "src/scenes/cosmos.js", from: "const made = proposed().map(", to: "const made = proposed().slice(0, 1).map(", test: "test_cosmos.js" },
   { what: "Cosmos Arrange keeps the saved orbits", file: "src/scenes/cosmos.js", from: "was.map(({ orbit, ...rest }) => rest)", to: "was", test: "test_cosmos.js" },
   { what: "the Cosmos layer buttons hide nothing", file: "src/scenes/cosmos.js", from: "o.visible = !hidden.has(key); controls();", to: "controls();", test: "test_cosmos.js" },
