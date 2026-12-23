@@ -76,7 +76,7 @@ export const clock = {
   id: "clock", name: "Heat clock", goal: "See when you work on each topic, and where tasks have waited longest.", hint: "When topics come up, and how long their open tasks have waited",
   home: { yaw: 0, pitch: 1.5, dist: 60, fill: 0.87, min: 20, max: 140, minPitch: 0.55, maxPitch: 1.5, pan: true }, night: true, stage: { fog: false, ambient: 1, lit: true, sun: 1.3, toSun: [-14, 30, -10], around: 0.35, glow: { strength: 0.3, radius: 0.4, threshold: 0.85 } },
   actions: ["graph", "triage"],
-  build({ stage, frame, orbit, lift, data, inputs, onOpen, onAction, theme, invalidate }) {
+  build({ stage, frame, orbit, tilting, data, inputs, onOpen, onAction, theme, invalidate }) {
     const vertical = (stage.camera.aspect || 1) < 1, L = clockLayout(data, inputs.now ? new Date(inputs.now) : new Date(), vertical), add = o => { stage.scene.add(o); return o; };
     if (L.rings.length < 1) {
       const stat = () => "Nothing to show yet";
@@ -231,7 +231,7 @@ export const clock = {
         ...(n ? [{ label: `Open ${clip(n.name, 18)}`, title: `Open ${n.name}, the topic's most linked note`, run: () => onOpen(n.id) }] : []),
         ...(L.tasks ? [{ label: "Triage", title: "Go through the open tasks one by one", run: triage }] : []),
         ...(focus != null ? [{ label: "Clear", title: "Show every topic again", run: clear }] : []),
-        { label: orbit.tilted ? "Flat" : "Tilt", title: orbit.tilted ? "Look straight down again" : "Tilt into 3D: a cell is as tall as its heat", run: lift }] });
+        tilting("Tilt into 3D: a cell is as tall as its heat", "Look straight down again")] });
     }
     if (inputs.selected) choose(inputs.selected);
     controls(); paint();

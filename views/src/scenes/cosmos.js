@@ -53,7 +53,7 @@ const KIND = { star: "Star", planet: "Planet", binary: "Pair", blackhole: "Black
 const CAPTURE = 360;   // a planet let go this near a star circles it
 const BENT = 0.4;                  // how bright the light bent under a black hole is, against 0.9 over it
 const STRETCH = 3, CLOSE = [1.8, 4];   // a falling note is up to 1 + STRETCH times longer: fully at the first distance (in hole radii), not at all past the second
-const PACE = 60, SPEEDS = [0.25, 0.5, 1, 2, 4], LABELS = 8, HOT = "#fff3d0", FIRE = "#f97316", NET = "#4f6fb8";
+const PACE = 60, LABELS = 8, HOT = "#fff3d0", FIRE = "#f97316", NET = "#4f6fb8";
 // the grid: how far a pull dips it, how broad a dip is, the deepest it goes, the gap under the lowest orbit, and its fineness
 const WELL = 240, SOFT = 55, DEEPEST = 480, UNDER = 40, GRID = { lines: 37, points: 72 };
 
@@ -293,17 +293,17 @@ export const cosmos = {
   id: "cosmos", name: "Cosmos", goal: "Look around your vault by map, and clear out what has gone stale.", hint: "The vault as a sky: stars on maps, planets on searches, a black hole holding the stale notes",
   time: true, home: { yaw: 0.5, pitch: 0.9, fill: 0.99, dist: 80, min: 8, max: 300 }, night: true, stage: { light: "camera", fog: false, ambient: 0.45, sun: 0.5, glow: { strength: 0.75, radius: 0.55, threshold: 0.8 } },
   actions: ["graph", "add-link", "decline-link", "move-body", "add-body", "remove-body"],
-  build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate, motion }) {
+  build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
     let given = inputs || {}, L = cosmosLayout(data, given);
     let chosen = null, dealt = [];
     if (!L.bodies.length && !offers(data, L.asked).length) return tooFew(frame, onAction, plural(data.nodes.length, "note"), ["The Cosmos needs a map note that lists other notes, or stale notes."]);
     const byId = new Map(data.nodes.map(n => [n.id, n])), name = id => (byId.get(id) || { name: id }).name, act = activityOf(data.nodes);
     const colour = c => theme.palette[(c || 0) % theme.palette.length], colourOf = id => colour((byId.get(id) || {}).cluster);
     let targets = null;
-    let model = null, moving = [], noteMesh = null, fieldMesh = null, rockMesh = null, tailMesh = null, moonMesh = null, health = new Map(), wormLines = [], wake = null, grid = null, labels = [], focus = null, paused = false, over = false;
+    let model = null, moving = [], noteMesh = null, fieldMesh = null, rockMesh = null, tailMesh = null, moonMesh = null, health = new Map(), wormLines = [], wake = null, grid = null, labels = [], focus = null, over = false;
     let held = null, last = null;   // the body being dragged · the last change to the sky: what to say, and how to undo it
     let adding = null;              // null · "choose" a body to add · the one being placed
-    let populating = false, pace = 1;
+    let populating = false;
     const hidden = new Set(), layersOpen = { open: false };   // the layers switched off · whether their list is open   // the list of proposed bodies is open · how fast the sky moves, a multiple of normal
     const m = new Matrix4(), at3 = new Vector3(), way = new Vector3(), size3 = new Vector3(), turn = new Quaternion(), ALONG = new Vector3(1, 0, 0);
     let sizes = [], start = null, begun = null;
@@ -849,8 +849,6 @@ export const cosmos = {
         if (have.length) buttons.push({ label: layersOpen.open ? "Done" : "Layers", title: layersOpen.open ? "Close the layer list" : "Choose what the sky draws", run: () => { layersOpen.open = !layersOpen.open; controls(); } });
         if (layersOpen.open) for (const [key, name] of have) buttons.push({ label: `${name} ${hidden.has(key) ? "off" : "on"}`, title: hidden.has(key) ? `Show the ${name.toLowerCase()}` : `Hide the ${name.toLowerCase()}`, run: () => { hidden.has(key) ? hidden.delete(key) : hidden.add(key); for (const o of model.children) if (o.userData.layer === key) o.visible = !hidden.has(key); controls(); invalidate(); } });
       }
-      if (motion) buttons.push({ label: `Speed ${pace}×`, title: "Change how fast the sky moves", run: () => { pace = SPEEDS[(SPEEDS.indexOf(pace) + 1) % SPEEDS.length]; controls(); } });
-      if (motion) buttons.push({ label: paused ? "Play" : "Pause", title: paused ? "Let the sky move" : "Hold the sky still", run: () => { paused = !paused; controls(); invalidate(); } });
       if (last) buttons.unshift({ label: "Undo", title: "Put it back", run: () => { const { undo } = last; last = null; undo(); } });
       const about = only ? `${only.title}: ${plural(only.count, "note")}` : "Pick a note to open it, a body to see only its notes, or drag a body to move it";
       frame.controls({ lines: [last ? last.said : about], buttons });
@@ -1054,10 +1052,10 @@ export const cosmos = {
           const at = (id, p, r) => { const q = project(stage, stage3(p)); return q && { id, x: q.x, y: q.y, r: r * SCALE * q.px }; };
           return { width, ...room, spots: [...L.bodies.map(b => at(b.id, bodyAt(L, b.id), BODY_R[b.type] || 0)), L.cloud && at("cloud", L.cloud.p, L.cloud.r / 2)].filter(Boolean), count: L.bodies.length + (L.cloud ? 1 : 0) };
         },
-        pace: () => pace, layers: () => layersPresent().map(([k]) => [k, model.children.filter(o => o.userData.layer === k).every(o => o.visible)]), rings, moons: () => (moonMesh ? moonMesh.count : 0), layout: () => L, focus: () => focus, pick, dip, suns, worlds, holes, falls, gas, rocks, comets, worms, trails, chosen: () => { const w = offer(); return w && { id: w.id, from: w.from, to: w.to, why: w.why || "Suggested by the analysis" }; }, step: frames => { step(L, frames); invalidate(); } },
+        layers: () => layersPresent().map(([k]) => [k, model.children.filter(o => o.userData.layer === k).every(o => o.visible)]), rings, moons: () => (moonMesh ? moonMesh.count : 0), layout: () => L, focus: () => focus, pick, dip, suns, worlds, holes, falls, gas, rocks, comets, worms, trails, chosen: () => { const w = offer(); return w && { id: w.id, from: w.from, to: w.to, why: w.why || "Suggested by the analysis" }; }, step: frames => { step(L, frames); invalidate(); } },
       tick(t, dt) {
-        if (paused || over || held) return;
-        step(L, dt * PACE * pace);
+        if (!dt || over || held) return;
+        step(L, dt * PACE);
         for (const { g } of moving) {
           if (g.userData.disc) g.userData.disc.rotation.z -= dt * 0.5;
           const sun = g.userData.sun;

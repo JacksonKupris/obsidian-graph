@@ -160,7 +160,7 @@ const rim = Array.from({ length: 121 }, (_, i) => [Math.cos(i * Math.PI / 60) * 
       tick(t) { clock = t; dots.tick(t); },
       stat,
       today: () => (keystone ? { text: `${name(keystone)} is stale and ${plural(keystone.reliedOn, "note")} rest on it`, label: "Open note", run: () => open(keystone.n.id) } : null),
-      api: { layout: () => L, selected: () => selected, hold() {}, step: by => { clock += by; dots.tick(clock); invalidate(); }, notes: () => T.length, floors: () => floors.map(m => m && { radius: m.geometry.parameters.radius, opacity: m.material.opacity }),
+      api: { layout: () => L, selected: () => selected, step: by => { clock += by; dots.tick(clock); invalidate(); }, notes: () => T.length, floors: () => floors.map(m => m && { radius: m.geometry.parameters.radius, opacity: m.material.opacity }),
         drawn: () => ({ plants: kinds[0].list.length, dry: kinds[1].list.length, spheres: kinds[2].list.length, birds: kinds[3].list.length, roots: rooted.length, threads: faint.visible ? threads.links.length : 0, stale: threads.stale, links: rods.count / STEPS }),
         dots: () => running.map(([a, b], i) => ({ low: a.n.id, high: b.n.id, at: Array.from(dots.object.geometry.getAttribute("position").array.slice(i * 3, i * 3 + 3)) })) },
       dispose() {},

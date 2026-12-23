@@ -41,6 +41,8 @@ const { fails, ok: check } = checks();
         await tab.ev(`${V}.openView(${JSON.stringify(k)})`); await sleep(700);
         const has = await tab.ev(`[...document.querySelectorAll(".vgv-controls, .vg-dock")].some(r => r.getBoundingClientRect().height) ? 1 : 0`);
         if (!has) continue; rows++;
+        // as tall as the row gets where a font is wider and the hints wrap: a message must follow the row, not a height typed for one computer
+        await tab.ev(`document.querySelectorAll(".vgv-controls").forEach(r => { r.style.paddingTop = "60px"; })`);
         await tab.ev(`${V}.toast ? ${V}.toast("A message to check where it sits", "ok") : null`); await sleep(400);
         const hit = await tab.ev(`(() => { const t = document.querySelector(".vg-toast:last-child"); if (!t) return "no message shown"; const a = t.getBoundingClientRect();
           for (const r of document.querySelectorAll(".vgv-controls, .vg-dock")) { const b = r.getBoundingClientRect(); if (b.height && a.bottom > b.top + 1 && a.top < b.bottom - 1 && a.right > b.left && a.left < b.right) return "covers the buttons"; } return ""; })()`);

@@ -16,7 +16,7 @@ import { veins, flake, dish } from "../models/mould.js";
 import { tag } from "../veil.js";
 
 export const FRAMES_PER_SECOND = 8, CARRY = 0.1;
-const LONGEST = 100;   // ms of growth one drawn frame can show: a slow computer sees it grow slowly, not jump to the end
+const REACH = 0.9;   // seconds an offered link takes to grow across
 export const thick = share => 0.045 + 0.33 * Math.sqrt(Math.min(1, share));   // a vein's radius for its share of the widest one
 const LIVE = "#f0b000", DRY = "#6d6344", OAT = "#e3cb97", AGAR = "#2a2822", NEW = "#5eead4";
 const YAW = 0.6;
@@ -25,7 +25,7 @@ export const slime = {
   id: "slime", name: "Slime mould", goal: "Find the links that matter most, and the ones nothing uses.", hint: "Which written links carry the vault, and which fade away",
   time: true, home: { yaw: YAW, pitch: 0.85, dist: 46, min: 10, max: 110 }, night: true, stage: { fog: [80, 220], ambient: 0.6, lit: true, sun: 2.4, toSun: [Math.sin(YAW - 1) * 0.8, 0.9, Math.cos(YAW - 1) * 0.8], around: 0.55, glow: { strength: 0.25, radius: 0.5, threshold: 0.92 } },
   actions: ["graph", "add-link", "decline-link"],
-  build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
+  build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate, play }) {
     const S = vaultSlime(data.nodes, data.links, { max: 80 }), n = S.ids.length, T = S.frames.length - 1;
     if (n < 3 || S.hubs.length < 2) {
       const stat = () => plural(n, "linked note");
@@ -59,8 +59,7 @@ export const slime = {
     const barOf = e => S.bars[e].map(i => S.ids[i]);
     tag(tubes.mesh, S.bars.map((_, e) => barOf(e))).frustumCulled = tag(beads, S.ids).frustumCulled = tag(flakes, S.hubs.map(i => S.ids[i])).frustumCulled = false;
     tag(feel.mesh, Array.from({ length: n * FEEL }, (_, k) => S.ids[Math.floor(k / FEEL)]));
-    const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let t = reduced ? T : 0, playing = !reduced, last = null, selected = inputs.selected && at.has(inputs.selected) ? at.get(inputs.selected) : null, hovered = null, link = null;   // link: the picked vein
+    let t = play.on ? 0 : T, growing = play.on, selected = inputs.selected && at.has(inputs.selected) ? at.get(inputs.selected) : null, hovered = null, link = null;   // link: the picked vein
     const widths = () => { const a = S.frames[Math.floor(t)], b = S.frames[Math.min(T, Math.floor(t) + 1)], f = t - Math.floor(t); return Array.from(a, (x, e) => x + (b[e] - x) * f); };
     const carrying = w => w.filter(x => x / peak >= CARRY).length;
     const size = i => (hub.has(i) ? 1.05 : 0.42);
@@ -81,9 +80,8 @@ export const slime = {
     function controls() {
       const done = t >= T;
       frame.controls({ lines: [done ? `The links your ${FOOD} rely on` : "Lines thicken where they are used a lot and fade where they are not"], buttons: [
-        { label: playing && !done ? "Hold" : done ? "Grow again" : "Play", title: playing && !done ? "Hold the growth" : done ? "Start again from tubes of equal width" : "Let the mould grow", run: () => { if (t >= T) t = 0; playing = !(playing && !done); last = null; refresh(); invalidate(); } },
-        { label: "Start", title: "Back to tubes of equal width", off: t === 0, run: () => { t = 0; playing = false; last = null; refresh(); invalidate(); } },
-        { label: "End", title: "Jump to the finished picture", off: t >= T, run: () => { t = T; playing = false; refresh(); invalidate(); } },
+        { label: "Start over", title: play.on ? "Grow it again from tubes of equal width" : "Back to tubes of equal width", off: t === 0, run: () => { t = 0; growing = play.on; refresh(); play.hold(false); } },
+        { label: "End", title: "Jump to the finished picture", off: t >= T, run: finish },
         { label: "Simulate", title: `Find links that would shorten the routes between your ${FOOD}, and test each against random links`, run: runSim },
       ] });
     }
@@ -98,6 +96,7 @@ export const slime = {
       if (f != null) pin(f, { text: clip(name(f), 34), strong: true, dy: -20, run: () => open(f), title: `Open ${name(f)}` });
       frame.labels(out);
     }
+    function finish() { t = T; growing = false; refresh(); invalidate(); }
     function refresh() { current = widths(); shape(); labels(); controls(); frame.stat(stat()); }
     function shape() {
       heights();
@@ -160,15 +159,15 @@ export const slime = {
     };
     function addOffer(r) { gone.add(r.from + ">" + r.to); shown = null; explain(); redraw(); onAction("add-link", { from: r.from, to: r.to }); }
     const redraw = () => { refresh(); invalidate(); };
-    function look(k) { shown = rowsFor().findIndex(r => r.from + ">" + r.to === k); if (shown < 0) shown = null; selected = link = null; reach = reduced ? 1 : 0; last = null; frame.card(false); redraw(); }
+    function look(k) { shown = rowsFor().findIndex(r => r.from + ">" + r.to === k); if (shown < 0) shown = null; selected = link = null; reach = play.running ? 0 : 1; frame.card(false); redraw(); }
     function runSim() {
       const r = simulate(n, S.bars, S.hubs, { steps: 5, max: 200, shuffles: 50, seed: 1, skip: S.fed === "hubs" ? S.hubs : null });   // a hub is a generated map: a link is only offered between two notes
       let before = r.before; const rows = r.added.map(a => { const row = { from: S.ids[a.link[0]], to: S.ids[a.link[1]], p: a.p, pct: before > 0 ? a.gain / before : 0 }; before -= a.gain; return row; });
       sim = { rows }; shown = null; kept(); explain(); redraw(); frame.card(true);
     }
     function explain() {
-      const rows = rowsFor(), head = sim && !rows.length ? [{ text: sim.rows.length ? "No more links to test." : `No link does better than a random one would. Your ${FOOD} already reach each other about as well as links can.`, label: "Show it", run: () => { selected = null; t = T; playing = false; refresh(); invalidate(); } }] : [];
-      frame.explain({ plain: I.plain, about: I.about, legend: LEGEND, insights: [...rows.map(simRow), ...head, ...I.insights.map(it => ({ text: it.text, label: it.label, run: () => { if (it.note != null) open(it.note); else { selected = null; t = T; playing = false; refresh(); invalidate(); } } }))] });
+      const rows = rowsFor(), head = sim && !rows.length ? [{ text: sim.rows.length ? "No more links to test." : `No link does better than a random one would. Your ${FOOD} already reach each other about as well as links can.`, label: "Show it", run: () => { selected = null; finish(); } }] : [];
+      frame.explain({ plain: I.plain, about: I.about, legend: LEGEND, insights: [...rows.map(simRow), ...head, ...I.insights.map(it => ({ text: it.text, label: it.label, run: () => { if (it.note != null) open(it.note); else { selected = null; finish(); } } }))] });
     }
     const LEGEND = [{ color: LIVE, text: "yellow line = a link your notes rely on, thicker = more", means: "A yellow line is a link on a short way between your main notes. The thicker it is, the more those ways use it." },
       { color: DRY, text: "faint line = a link little used", means: "A faint line is a link that is rarely the short way anywhere." },
@@ -182,16 +181,19 @@ export const slime = {
       click(key) { if (key.kind === "note") open(at.get(key.id)); else if (key.kind === "link") { link = link === +key.id ? null : +key.id; selected = shown = null; redraw(); } },
       hover(key) { const h = key && key.kind === "note" ? at.get(key.id) : null; if (h !== hovered) { hovered = h; refresh(); } },
       update(next) { if ("declined" in next) { inputs = { ...inputs, declined: next.declined }; if (sim) { kept(); explain(); refresh(); } } if ("selected" in next) { selected = next.selected && at.has(next.selected) ? at.get(next.selected) : null; if (selected != null) link = shown = null; refresh(); } },
-      frame() {
-        if (shown != null && reach < 1) { const now = performance.now(); if (last != null) reach = Math.min(1, reach + (now - last) / 900); last = now; shape(); invalidate(); if (!playing || t >= T) return; }
-        if (playing && t < T) { const now = performance.now(); if (last != null) t = Math.min(T, t + (Math.min(now - last, LONGEST) / 1000) * FRAMES_PER_SECOND); last = now; if (t >= T) { playing = false; refresh(); } else { current = widths(); shape(); frame.stat(stat()); } invalidate(); } else last = null;
+      tick(now, dt) {
+        for (const v of [tubes, feel, offers]) v.time.value = now;
+        if (!dt) return;
+        const reaching = shown != null && reach < 1;
+        if (reaching) reach = Math.min(1, reach + dt / REACH);
+        if (growing && t < T) { t = Math.min(T, t + dt * FRAMES_PER_SECOND); if (t >= T) { growing = false; refresh(); return; } current = widths(); frame.stat(stat()); } else if (!reaching) return;
+        shape();
       },
-      tick(now) { for (const v of [tubes, feel, offers]) v.time.value = now; },
       stat,
-      today: () => ({ text: `${carrying(S.frames[T])} of ${plural(S.bars.length, "link")} are a short way between your ${S.hubs.length} ${FOOD}`, label: "Show it", run: () => { selected = null; t = T; playing = false; refresh(); } }),
+      today: () => ({ text: `${carrying(S.frames[T])} of ${plural(S.bars.length, "link")} are a short way between your ${S.hubs.length} ${FOOD}`, label: "Show it", run: () => { selected = null; finish(); } }),
       api: {
-        ids: () => S.ids, rim: () => rim, hubs: () => S.hubs.map(i => S.ids[i]), step: () => t, steps: () => T, playing: () => playing && t < T, widths: () => Array.from(current), final: () => Array.from(S.D),
-        setStep(v) { t = Math.max(0, Math.min(T, v)); playing = false; refresh(); invalidate(); }, hold() { playing = false; refresh(); }, selected: () => (selected == null ? null : S.ids[selected]),
+        ids: () => S.ids, rim: () => rim, hubs: () => S.hubs.map(i => S.ids[i]), step: () => t, steps: () => T, playing: () => play.running && growing && t < T, widths: () => Array.from(current), final: () => Array.from(S.D),
+        setStep(v) { t = Math.max(0, Math.min(T, v)); growing = false; refresh(); invalidate(); }, selected: () => (selected == null ? null : S.ids[selected]),
         carrying: () => carrying(current), links: () => S.bars.length, hubAt: () => S.hubs.map(lift), link: () => link, offers: () => offered().map(r => [r.from, r.to]), shown: () => shown,
         girths: () => { const e = new Matrix4(), a = new Vector3(); return S.bars.map((_, k) => { tubes.mesh.getMatrixAt(k, e); return a.setFromMatrixColumn(e, 0).length(); }); }, feelers: () => (feel.mesh.visible ? feel.mesh.count : 0),
       },

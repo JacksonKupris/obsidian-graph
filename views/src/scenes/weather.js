@@ -224,7 +224,7 @@ export const weather = {
     return {
       keep: () => L.clouds.flatMap(c => [[c.at[0], c.at[1] + c.tall * 1.05, c.at[2]]]),   // the camera leaves room for every cloud, also one that has stepped aside
       fits: a => narrow(a) === shape,
-      tick(t, dt) { clock = t; drops.fall(t); strike(t); wind.move(Math.min(0.1, dt || 0)); },
+      tick(t, dt) { clock = t; drops.fall(t); strike(t); wind.move(dt); },
       targets: () => [
         ...L.notes.filter(n => lights(n.c) || n.id === selected).map(n => ({ at: [n.x, n.y + L.r * 0.7, n.z], r: Math.max(L.r * 1.4, 0.16), key: { kind: "note", id: n.id, tip: n.n.name } })),
         ...L.fronts.map((f, k) => ({ at: [f.x, L.ground(f.x, f.z) + 0.1, f.z], r: 0.5, key: { kind: "front", id: String(k), tip: `${f.ta.name} + ${f.tb.name}: ${plural(f.m, "shared daily note")}` } })),
