@@ -89,7 +89,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
   // view's own button row and opens the key just above that row, so nothing floats alone at the top of the picture
   const NARROW = 460;
   let legendOpen = false, folded = null;
-  const keyBtn = button(controlsEl, { label: "Key", title: "What the colours and shapes mean", run: () => { legendOpen = !legendOpen; fold(true); } }, { display: "none" });
+  const keyBtn = button(controlsEl, { label: "Key", title: "What the colours and shapes mean", run: () => toggleKey() }, { display: "none" });
   keyBtn.className = "vgv-key"; keyBtn.setAttribute("aria-expanded", "false");
   function fold(force) {
     const narrow = root.clientWidth > 0 && root.clientWidth < NARROW, has = legendEl.childElementCount > 0, state = [narrow, has, legendOpen].join();
@@ -126,9 +126,18 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     return row;
   };
   const cardButton = (row, b) => button(row, b, { minHeight: TAP + "px", padding: "4px 10px", fontWeight: "500" });
+  // the card ends just above the lines and buttons under it, however many rows those take
+  const placeCard = () => { cardEl.style.bottom = Math.max(112, lastControls.at === "centre" ? 0 : root.clientHeight - controlsEl.offsetTop + 8) + "px"; };
+  // one panel at a time over the buttons: the key shuts the card or list that is open, and those shut the key
+  function toggleKey() {
+    legendOpen = !legendOpen;
+    if (legendOpen && (cardOpen || listOpen || picked)) { cardOpen = listOpen = false; picked = null; drawCard(); frame.controls(lastControls); keyBtn.focus(); } else { fold(true); placeCard(); }
+  }
   const drawCard = () => {
     const insights = !!info && cardOpen;
     cardEl.style.display = picked || listOpen || insights ? "flex" : "none"; cardEl.replaceChildren();
+    if (picked || listOpen || insights) { legendOpen = false; fold(); }
+    placeCard();
     if (picked) {
       const head = make("div", { display: "flex", gap: "8px", alignItems: "center", justifyContent: "space-between" }, cardEl);
       make("div", { color: t.fg, fontWeight: "600", lineHeight: "1.35" }, head).textContent = picked.title || "";
@@ -157,6 +166,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     if (gestures) say(gestures);
     // every button the view has on screen, with what it does: the same words as its hover text, which a phone never shows
     for (const b of lastControls.buttons || []) if (b.title) say(b.label + ": " + b.title);
+    if (keyBtn.style.display !== "none") say(keyBtn.textContent + ": " + keyBtn.title);
     if ((info.insights || []).length) head("What to do next");
     for (const it of info.insights || []) {
       const row = cardRow(it.text);
@@ -165,7 +175,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     }
     if (info.about) { head("How it is worked out"); say(info.about); }
   };
-  return {
+  const frame = {
     gestures(text) { gestures = text || ""; },
     stat(text) { statEl.textContent = text || ""; },
     explain(next) {
@@ -216,7 +226,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
       css(controlsEl, at === "centre" ? { top: "50%", bottom: "auto", transform: "translateY(-50%)" } : { top: "auto", bottom: "18px", transform: "none" });
       lines.forEach((text, i) => { make("div", { textAlign: "center", textShadow: halo, ...(i || at !== "centre" ? { ...quiet, alignSelf: "center" } : { color: t.fg }), fontWeight: i || at !== "centre" ? "400" : "600", fontSize: i || at !== "centre" ? "13px" : "14px" }, controlsEl).textContent = text; });
       const row = make("div", { display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", justifyContent: "center", maxWidth: "100%" }, controlsEl); buttons.forEach(b => button(row, b, b.wide ? { maxWidth: "70vw", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : null));
-      row.appendChild(keyBtn); fold(true);
+      row.appendChild(keyBtn); fold(true); placeCard();
     },
     chip(text, clear) {
       chipEl.replaceChildren();
@@ -320,4 +330,5 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     },
     dispose() { root.remove(); },
   };
+  return frame;
 }
