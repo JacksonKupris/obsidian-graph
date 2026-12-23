@@ -59,7 +59,7 @@
       const shown = lensFps(fps); if (!shown || now - lastMapAnim >= 1000 / shown - 2) { lastMapAnim = now; dirty = true; }
       more = true;
     }
-    if (neural()) {   // living view: pulses + slow drift while idle
+    if (neural() && !libShown()) {   // living view: pulses + slow drift while idle (the library's brain runs its own)
       // Frame budget: full rate while you're moving it, otherwise 30 fps (15 in small panes), and 3 fps while Obsidian isn't the focused window.
       const busy = morph || tween || drag || cam.spin;
       const fps = busy ? 0 : lensFps(!document.hasFocus() ? 3 : opts.compact ? 15 : 30);

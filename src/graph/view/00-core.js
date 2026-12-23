@@ -602,65 +602,26 @@ function mountVaultGraph(root, DATA, opts) {
   // ---------------------------------------------------------------- neural layout
   // Clusters become lobes on an ellipsoid "cortex" (left/right hemispheres alternate); the most
   // influential bridge notes sit in an inner core, so connections between lobes arc through it.
-  const BRAIN_R = 260;
+  const BRAIN_R = 260;   // the flat drawing's radius
   const BRAIN_SIZE = 320;   // the long half-axis: a brain's front-to-back, in world units
   let neuralLobes = {};     // topic -> which lobe, by number (the shell's tint reads it)
-  const LOBE_NUM = { frontal: 0, parietal: 1, temporal: 2, occipital: 3 };
   // a direction, out to the folded surface of the cerebrum
   const onCortex = (d, scale = 1) => { const L = Math.hypot(d[0], d[1], d[2]) || 1, c = VGScience.cortexAt(d[0], d[1], d[2]), r = c.r * BRAIN_SIZE * scale; return [d[0] / L * r, d[1] / L * r, d[2] / L * r]; };
   let lobeDir = {};   // cluster id -> unit direction of its lobe on the shell
   function brainLayout(animate) {
-    const R = BRAIN_R, bridgeNotes = nodes.filter(n => n.bridge && !special(n)).map(n => n.id);
-    const core = new Set([...bridgeNotes, ...ranked].slice(0, Math.max(18, bridgeNotes.length)));
-    const cl = topicOrder(), centre = {};
-    // topics go to lobes in the lobes' real shares of cortex, spread apart within each, on both hemispheres
-    const noteCount = {}; active.forEach(n => { if (!special(n) && n.cluster >= 0) noteCount[n.cluster] = (noteCount[n.cluster] || 0) + 1; });
-    const inLobe = VGScience.assignLobes(cl.map(c => ({ id: c.id, size: noteCount[c.id] || 1 }))), perLobe = {}; neuralLobes = {};
-    cl.forEach(c => { const lobe = inLobe[c.id]; (perLobe[lobe] = perLobe[lobe] || []).push(c.id); neuralLobes[c.id] = LOBE_NUM[lobe]; });
-    Object.entries(perLobe).forEach(([lobe, ids]) => { const spots = VGScience.lobeSpots(lobe, ids.length); ids.forEach((id, i) => { centre[id] = spots[i]; }); });
-    // lobes go by size, so a new order alone changes nothing: randomized, the topics swap the places themselves
-    if (layoutSeed()) { const ids = Object.keys(centre), slots = ids.map(id => [centre[id], neuralLobes[id]]).sort((x, y) => seededHash(String(x[0])) - seededHash(String(y[0]))); ids.forEach((id, i) => { centre[id] = slots[i][0]; neuralLobes[id] = slots[i][1]; }); }
-    lobeDir = centre;
-    const shell = onCortex;
-    const members = {};
-    active.forEach(n => { if (!core.has(n.id) && !special(n) && n.cluster >= 0 && centre[n.cluster]) (members[n.cluster] = members[n.cluster] || []).push(n); });
-    Object.entries(members).forEach(([c, ms]) => {
-      ms.sort(byInfluence);
-      const cdir = centre[c], up = Math.abs(cdir[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
-      const u = [cdir[1] * up[2] - cdir[2] * up[1], cdir[2] * up[0] - cdir[0] * up[2], cdir[0] * up[1] - cdir[1] * up[0]];
-      const ul = Math.hypot(...u); u.forEach((v, i) => u[i] = v / ul);
-      const v = [cdir[1] * u[2] - cdir[2] * u[1], cdir[2] * u[0] - cdir[0] * u[2], cdir[0] * u[1] - cdir[1] * u[0]];
-      const spread = 0.04 + 0.26 * Math.sqrt(ms.length / 110);
-      ms.forEach((n, j) => {   // golden-angle spiral on the tangent plane around the lobe centre
-        const rad = spread * Math.sqrt((j + 0.5) / ms.length), ang = j * 2.399963;
-        const d = [0, 1, 2].map(k => cdir[k] + u[k] * Math.cos(ang) * rad + v[k] * Math.sin(ang) * rad);
-        // a cell in the cortical sheet, on the near side of the fissure: the two hemispheres don't share grey matter
-        if (Math.sign(d[0]) !== Math.sign(cdir[0]) || Math.abs(d[0]) < 0.1) d[0] = Math.sign(cdir[0] || 1) * Math.max(0.1, Math.abs(d[0]));
-        const depth = 0.965 + 0.05 * ((hash(n.id) % 100) / 100);
-        [n.bx, n.by, n.bz] = shell(d, depth);
-      });
-    });
-    let ci = 0;
-    active.forEach(n => {
-      if (core.has(n.id)) {   // inner core: a small sphere of bridge notes
-        // the notes everything passes through: the thalamus, the brain's relay, a pair of ovals either side of the midline
-        const k = ci++, y = 1 - (k + 0.5) / core.size * 2, rr = Math.sqrt(1 - y * y), th = k * 2.399963, side = k % 2 ? 1 : -1;
-        n.bx = side * BRAIN_SIZE * 0.1 + Math.cos(th) * rr * BRAIN_SIZE * 0.085; n.by = BRAIN_SIZE * 0.04 + y * BRAIN_SIZE * 0.08; n.bz = -BRAIN_SIZE * 0.06 + Math.sin(th) * rr * BRAIN_SIZE * 0.14;
-      } else if (n.moc && centre[n.cluster]) {   // a map hovers just outside the lobe it maps
-        [n.bx, n.by, n.bz] = shell(centre[n.cluster], 1.24);
-      } else if (!special(n) && (n.cluster < 0 || !centre[n.cluster])) {   // notes with no topic: the cerebellum, under and behind
-        const h = hash(n.id), C = VGScience.CEREBELLUM, a = (h % 6283) / 1000, b = ((h >>> 12) % 3141) / 1000 - 1.57;
-        n.bx = (C.cx + Math.cos(a) * Math.cos(b) * C.rx) * BRAIN_SIZE; n.by = (C.cy + Math.sin(b) * C.ry) * BRAIN_SIZE; n.bz = (C.cz + Math.sin(a) * Math.cos(b) * C.rz) * BRAIN_SIZE;
-      } else if (n.bx == null || special(n)) {   // people and notes to write: a halo outside the skull, since neither is a cell of this brain
-        const h = hash(n.id), a = (h % 6283) / 1000, b = ((h >>> 12) % 3141) / 1000 - 1.57;
-        const s = n.person ? 1.42 : n.ghost ? 1.3 : 1.22;
-        [n.bx, n.by, n.bz] = shell([Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)], s);
-      }
-    });
+    const L = VGScience.brainPlaces({ nodes, active, ranked, topics: topicOrder(), size: BRAIN_SIZE, special, hash, byInfluence, shuffle: layoutSeed() ? spot => seededHash(String(spot)) : null });
+    neuralLobes = L.lobes; lobeDir = L.centre;
+    active.forEach(n => { const p = L.at.get(n.id); if (p) [n.bx, n.by, n.bz] = p; else if (n.bx == null || special(n)) [n.bx, n.by, n.bz] = L.halo(n); });
     const depth = st.angles && st.angles.neural === "flat" ? 0 : 1;   // the 2D switch: the same lobes, with no depth
     if (animate) morphTo(n => n.bx == null ? null : [n.bx, n.by, n.bz * depth], 1400);   // hidden notes stay where they are
     else active.forEach(n => { if (!morph) { n.x = n.bx; n.y = n.by; n.z = n.bz * depth; } });
   }
+  // the brain as the graphs library draws it: the notes and links showing, at the places brainLayout gave them
+  const brainShown = () => VGScience.brainForViews({ notes: active, special, at: n => [n.bx, n.by, n.bz].map(v => v / BRAIN_SIZE), lobes: neuralLobes, centre: lobeDir, topics: DATA.clusters,
+    links: visLinks.filter(l => l.kind === "link").map(l => [l.s.id, l.t.id]), rate: n => VGScience.neuroRate(activity(n)) });
+  // which notes, links and shuffle that brain is made of
+  let brainOf = null;
+  const brainKey = () => { const seed = layoutSeed(); if (!brainOf || brainOf.links !== visLinks || brainOf.seed !== seed) brainOf = { links: visLinks, seed, key: hash(active.map(n => n.id).join("|") + visLinks.map(l => l.kind === "link" ? l.s.id + ">" + l.t.id : "").join("|")) + ":" + seed }; return brainOf.key; };
   function morphTo(target, ms) {   // smooth position transition between layouts
     const from = new Map(nodes.map(n => [n.id, [n.x, n.y, n.z]]));
     const to = new Map(nodes.map(n => [n.id, target(n) || [n.x, n.y, n.z]]));

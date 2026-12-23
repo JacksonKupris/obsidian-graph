@@ -80,7 +80,8 @@ export function runScene(el, def, o) {
   const pace = makePace(el, { frame: draw, moving: () => play.running }), invalidate = pace.invalidate;
   const keyAt = (x, y) => { const b = stage.canvas.getBoundingClientRect(); orbit.apply(); return nearest(stage, things(), x - b.left, y - b.top); };
   // the picture changed under the pointer: what was said about the thing it rested on goes
-  const unrest = () => { frame.tip(null); frame.under(null); over = null; };
+  // the view is told too, or it keeps that thing lit until something else is pointed at
+  const unrest = () => { frame.tip(null); frame.under(null); if (over && scene.hover) scene.hover(null); over = null; };
   const rayAt = (x, y) => { const b = stage.canvas.getBoundingClientRect(); orbit.apply(); return stage.ray(x - b.left, y - b.top); };
   const orbit = makeOrbit(stage, {
     ...def.home, onChange: invalidate, calm: () => !moving,
