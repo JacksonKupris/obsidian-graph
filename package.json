@@ -22,6 +22,7 @@
     "queue": "node scripts/queue.js",
     "hunt": "node scripts/hunt.js",
     "look": "node scripts/look.js",
+    "perf": "node scripts/perf.js",
     "ship": "node scripts/ship.js",
     "build:views": "node views/build.js",
     "test:views": "node views/tests/run.js"

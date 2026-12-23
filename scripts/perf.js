@@ -1,0 +1,80 @@
+#!/usr/bin/env node
+// How hard each view works, measured in the running Obsidian. For every view: the frames it draws a second and how long
+// one takes (its drawing included, graphics card too) as it arrives, once it has come to rest, with Obsidian in the
+// background, and after you have left it for the graph. A view at rest that keeps drawing makes a computer run hot.
+// The window is held in front while it measures (Windows slows a covered one, which would make every number wrong).
+//   npm run perf                       every view in the running Obsidian
+//   npm run perf -- 2d neural city     only these (view keys)
+//   npm run perf -- --out perf.md      also write the table to a file
+//   npm run perf -- --gate             fail when a view goes over the budget below
+// Needs what look.js needs (scripts/lib/obsidian.js). It switches your open graph between views and puts it back.
+const fs = require("fs");
+const { obsidian, TAB, sleep } = require("./lib/obsidian.js");
+
+// share of one processor core a view may use: at rest, with Obsidian in the background, and once left
+const BUDGET = { idle: 35, background: 5, left: 5 };
+const SAMPLE = 3000, REST_WAIT = 60000;
+
+const { ev, openGraph, fail } = obsidian("perf");
+const args = process.argv.slice(2), gate = args.includes("--gate");
+if (gate) args.splice(args.indexOf("--gate"), 1);
+const outAt = args.indexOf("--out"), out = outAt >= 0 ? args.splice(outAt, 2)[1] : null;
+
+// Each frame is timed with every graphics context it drew into finished, so the card's share is counted.
+// focus: what document.hasFocus() answers.
+const WIN = `window.require('electron').remote.getCurrentWindow()`;
+const PATCH = `(()=>{if(window.__perf)return 1;const P=window.__perf={n:0,ms:0,draws:0,used:new Set(),raf:window.requestAnimationFrame,focus:true,gl:[]};
+  const w=${WIN};w.show();w.setAlwaysOnTop(true);
+  window.requestAnimationFrame=cb=>P.raf.call(window,at=>{const t=performance.now();P.used.clear();cb(at);for(const g of P.used)g.finish();P.n++;P.ms+=performance.now()-t});
+  document.hasFocus=()=>P.focus;
+  for(const C of [window.WebGL2RenderingContext,window.WebGLRenderingContext]){if(!C)continue;for(const k of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced']){const f=C.prototype[k];if(!f)continue;P.gl.push([C.prototype,k,f]);C.prototype[k]=function(...a){P.used.add(this);P.draws++;return f.apply(this,a)}}}return 1})()`;
+const UNPATCH = `(()=>{const P=window.__perf;if(!P)return 1;window.requestAnimationFrame=P.raf;${WIN}.setAlwaysOnTop(false);delete document.hasFocus;for(const [o,k,f] of P.gl)o[k]=f;delete window.__perf;return 1})()`;
+
+function sample(focus) {
+  ev(`(()=>{const P=window.__perf;P.focus=${focus};P.n=0;P.ms=0;P.draws=0;P.t=performance.now();return 1})()`);
+  sleep(SAMPLE);
+  const r = JSON.parse(ev(`(()=>{const P=window.__perf,s=(performance.now()-P.t)/1000;return JSON.stringify({fps:P.n/s,frame:P.n?P.ms/P.n:0,busy:P.ms/s/10,draws:P.draws/s})})()`));
+  return { fps: Math.round(r.fps), frame: +r.frame.toFixed(1), busy: Math.round(r.busy), draws: Math.round(r.draws) };
+}
+
+// until the layout and camera have stopped: the seconds it took
+function rest() {
+  const from = Date.now();
+  while (Date.now() - from < REST_WAIT && ev(`(()=>{${TAB}return d.moving()?1:0})()`) === "1") sleep(1000);
+  return Math.round((Date.now() - from) / 1000);
+}
+
+openGraph();
+const all = JSON.parse(ev(`(()=>{${TAB}return JSON.stringify(d.views())})()`));
+const keys = args.length ? args : all;
+const unknown = keys.filter(k => !all.includes(k));
+if (unknown.length) fail(`no view called ${unknown.join(", ")}. The views: ${all.join(", ")}`);
+const gpu = ev(`(()=>{const g=document.createElement('canvas').getContext('webgl2');if(!g)return 'none';const i=g.getExtension('WEBGL_debug_renderer_info');return String(g.getParameter(i?i.UNMASKED_RENDERER_WEBGL:g.RENDERER))})()`);
+ev(`(()=>{${TAB}window.__perfWas=d.saved.snapshot('perf');return 1})()`);
+const rows = [];
+ev(PATCH);
+try {
+  if (ev("document.visibilityState") !== "visible") fail("The Obsidian window is not on screen (minimised, or the PC is locked). Bring it up and run this again.");
+  for (const key of keys) {
+    ev(`(()=>{${TAB}d.setView(${JSON.stringify(key)});return 1})()`);
+    const arriving = sample(true), settle = rest() + SAMPLE / 1000;
+    sleep(SAMPLE);
+    const idle = sample(true), background = sample(false);
+    ev(`(()=>{${TAB}d.setView('2d');return 1})()`);
+    rest(); sleep(SAMPLE);
+    const left = sample(false);
+    rows.push({ key, arriving, settle, idle, background, left });
+    console.log(`${key.padEnd(14)} arriving ${arriving.busy}% (${arriving.fps} fps, ${arriving.frame} ms)  at rest ${idle.busy}% (${idle.fps} fps, ${idle.frame} ms)  background ${background.busy}% (${background.fps} fps)  left ${left.busy}% (${left.fps} fps)`);
+  }
+} finally {
+  ev(UNPATCH);
+  ev(`(()=>{${TAB}if(window.__perfWas)d.saved.apply(window.__perfWas);delete window.__perfWas;return 1})()`);
+}
+const over = rows.flatMap(r => Object.keys(BUDGET).filter(k => r[k].busy > BUDGET[k]).map(k => `${r.key}: ${k} ${r[k].busy}% (budget ${BUDGET[k]}%)`));
+const table = [`Graphics: ${gpu}`, "", "Busy = share of one processor core. Sorted by the heaviest at rest.", "",
+  "| View | Arriving | fps | ms a frame | Seconds to rest | At rest | fps | Background | Left |", "|---|---|---|---|---|---|---|---|---|",
+  ...[...rows].sort((a, b) => b.idle.busy - a.idle.busy).map(r => `| ${r.key} | ${r.arriving.busy}% | ${r.arriving.fps} | ${r.arriving.frame} | ${r.settle} | ${r.idle.busy}% | ${r.idle.fps} | ${r.background.busy}% | ${r.left.busy}% |`)].join("\n");
+console.log("\n" + table);
+if (out) fs.writeFileSync(out, table + "\n");
+console.log(over.length ? `\nOver budget:\n  ${over.join("\n  ")}` : "\nEvery view is within budget.");
+process.exit(gate && over.length ? 1 : 0);
