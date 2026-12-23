@@ -64,7 +64,9 @@ export function runScene(el, def, o) {
   const tiltTo = on => { forget(); leaving = stage.framing(); orbit.tilt(on); if (scene.relabel) scene.relabel(); refit(); };
   const settle = () => { if (stage.changed() || crowded()) refit(); stage.framed(leaving, leaving ? orbit.along : 1); if (orbit.along === 1) leaving = null; orbit.apply(); if (scene.frame) scene.frame(); ring(); frame.place(stage, veil.hides); };
   const draw = () => {
-    if (moving) { const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; if (scene.tick) scene.tick(now / 1000, dt); follow(); if (!orbit.step(dt) && def.drift && !hovering && orbit.tilted) orbit.set({ yaw: orbit.yaw + dt * def.drift }); }
+    if (moving) { const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; if (scene.tick) scene.tick(now / 1000, dt); follow();
+      // a move from one place to another is finished at once when nobody is looking: no more frames will follow this one
+      if (!orbit.step(pace.looking() ? dt : 1) && def.drift && !hovering && orbit.tilted) orbit.set({ yaw: orbit.yaw + dt * def.drift }); }
     settle(); stage.render();
   };
   const pace = makePace(el, { frame: draw, moving: () => moving }), invalidate = pace.invalidate;
@@ -143,7 +145,7 @@ export function runScene(el, def, o) {
     extent() { settle(); return stage.extent(scene.keep && scene.keep()); },
     cost() { settle(); return stage.cost(); },
     // tilt(true) shows it in 3D, tilt(false) lays it flat; returns how it is now (tilt() only asks)
-    tilt(on) { if (on !== undefined && !!on !== orbit.tilted) { tiltTo(on); invalidate(); } return orbit.tilted; },
+    tilt(on) { if (on !== undefined && !!on !== orbit.tilted) { pace.used(); tiltTo(on); invalidate(); } return orbit.tilted; },
     // goes to a note and answers whether the scene shows it; `spot`: where on the canvas to show it, { x, y } in CSS pixels, when
     // a panel covers part of the picture (else its middle). back() returns to the view before the first focus; false when there is none.
     focus(id, spot) {

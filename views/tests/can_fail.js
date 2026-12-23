@@ -14,6 +14,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BREAKS = [
   { what: "a view keeps drawing while another program is in front", file: "src/pace.js", from: "seen() && doc.hasFocus()", to: "seen()", test: "test_pace.js" },
   { what: "a view keeps drawing where nobody can see it", file: "src/pace.js", from: "onScreen = entries[entries.length - 1].isIntersecting;", to: "onScreen = true;", test: "test_pace.js" },
+  { what: "a change made while another program is in front stops halfway", file: "src/run.js", from: "orbit.step(pace.looking() ? dt : 1)", to: "orbit.step(dt)", test: "test_pace.js" },
   { what: "a view draws as fast as the screen does", file: "src/pace.js", from: "t - last >= 1000 / fps() - 2", to: "t - last >= 0", test: "test_pace.js" },
   { what: "a dark view keeps the light theme's dark words", file: "src/run.js", from: "if (def.night) o =", to: "if (def.nightOff) o =", test: "test_night_ink.js" },
   { what: "pale label colours stay pale on a white page", file: "src/frame.js", from: "if (ratio() >= 4.5) return c;", to: "return c;", test: "test_night_ink.js" },

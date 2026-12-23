@@ -39,7 +39,9 @@ export function makePace(el, { frame, moving = () => false }) {
     invalidate,
     // something moving() reads has changed
     wake: schedule,
-    seen, idle, fps,
+    seen, looking, idle, fps,
+    // something was asked of the view from outside it (the host's own buttons): the move it starts is in use
+    used,
     idleFor(ms) { input = performance.now() - ms; },
     dispose() {
       dead = true; win.cancelAnimationFrame(raf); sight.disconnect(); size.disconnect();

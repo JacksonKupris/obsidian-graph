@@ -31,6 +31,9 @@ try {
     await ev(`window.__focus = false`); await rest();
     const away = await perSecond();
     ok(away === 0, `${view}: nothing is drawn while another program is in front (${away.toFixed(1)} a second)`);
+    // the host flattens it while another program is in front: there is no second frame to glide over, so it arrives in the first
+    const flat = view === "slime" ? await ev(`(async () => { window.__m.tilt(false); await new Promise(r => setTimeout(r, 400)); return window.__m.turn().pitch; })()`) : null;
+    if (flat !== null) ok(flat >= 1.49, `${view}: laid flat while another program is in front, it is flat (pitch ${flat.toFixed(2)})`);
     await ev(`window.__focus = true; dispatchEvent(new Event("focus"))`); await rest();
     ok(await perSecond() > 8, `${view}: and it carries on when it is back in front`);
 
