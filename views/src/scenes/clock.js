@@ -77,7 +77,7 @@ export const clock = {
   home: { yaw: 0, pitch: 1.5, dist: 60, fill: 0.87, min: 20, max: 140, minPitch: 0.55, maxPitch: 1.5, pan: true }, night: true, stage: { fog: false, ambient: 1, lit: true, sun: 1.3, toSun: [-14, 30, -10], around: 0.35, glow: { strength: 0.3, radius: 0.4, threshold: 0.85 } },
   actions: ["graph", "triage"],
   build({ stage, frame, orbit, lift, data, inputs, onOpen, onAction, theme, invalidate }) {
-    const vertical = (stage.camera.aspect || 1) < 1, L = clockLayout(data, inputs.now || new Date(), vertical), add = o => { stage.scene.add(o); return o; };
+    const vertical = (stage.camera.aspect || 1) < 1, L = clockLayout(data, inputs.now ? new Date(inputs.now) : new Date(), vertical), add = o => { stage.scene.add(o); return o; };
     if (L.rings.length < 1) {
       const stat = () => "Nothing to show yet";
       frame.stat(stat());

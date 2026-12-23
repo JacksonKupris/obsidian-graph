@@ -50,7 +50,8 @@ if (!page) { done(); skip(NAME); }
 const { ev } = page, V = "window.__views", A = `${V}.api`;
 const text = sel => ev(`(document.querySelector(${JSON.stringify(sel)}) || {}).innerText || ""`);
 try {
-  same("Heat clock mounts with the sample graph", await page.mount("clock"), null);
+  // a fixed time: the hand marks right now, and on the real clock it can cross the very pixel a colour is read from
+  same("Heat clock mounts with the sample graph", await page.mount("clock", { now: "2026-11-11T09:00:00" }), null);
   await page.drawn();
   same("what it asks of the host", await ev(`VaultGraphViews.VIEWS.find(v => v.id === "clock").actions`), ["graph", "triage"]);
   same("Radar is not a view of its own", await ev(`VaultGraphViews.VIEWS.some(v => v.id === "radar")`), false);
