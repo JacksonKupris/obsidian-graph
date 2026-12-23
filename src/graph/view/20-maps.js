@@ -63,7 +63,7 @@
   scene("foodweb", { name: "Food web", icon: "leaf", menu: "see",
     // 3D is the library's layers in space. Levels come from the direction of the written links, through one converter
     // (webForViews); with no host index (the test page) no link has a direction, so every note sits at level 1.
-    deep: { view: "foodweb", inputs: () => ({ web: VGScience.webForViews(directedNotes() || VGScience.directedGraph(sciNotes().map(n => n.id), [])) }) },
+    deep: { view: "foodweb", ownPlaces: true, inputs: () => ({ web: VGScience.webForViews(directedNotes() || VGScience.directedGraph(sciNotes().map(n => n.id), [])) }) },
     layout: geo => foodwebLayout(geo), draw: now => drawFoodweb(now),
     legend: item => item("↑", "low = others rest on it, high = it rests on others") + item("<b style='color:#f87171'>◯</b>", "stale, and others rest on it"),
     today() { const ks = keystones(), x = ks[0];
@@ -238,7 +238,7 @@
     else if (neural()) { st.angles.neural = d === "2d" ? "flat" : "3d"; layNeural(); brainLayout(true); }
     else if (isSpace()) { st.angles[v] = d === "2d" ? "flat" : "3d"; laySpace(); }
     else { st.angles[v] = d === "3d" ? "tilt3d" : "flat"; }
-    syncDim(); persistSoon(); dirty = true; kick();
+    syncDim(); syncLayoutBtns(); syncSelects(); persistSoon(); dirty = true; kick();
   }
   function layNeural() { st.three = st.angles.neural !== "flat"; if (!st.three) { cam.spin = null; animateTo({ yaw: 0, pitch: 0 }, 500); } cv.style.cursor = st.three ? "grab" : "default"; }
   function syncDim() {
