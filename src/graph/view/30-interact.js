@@ -2,8 +2,33 @@
   let settledShown = false, lastNeural = 0, onScreen = true, lastMapAnim = 0, lastCosmos = 0, lastSettle = 0, drawMs = 0, statusAt = 0, statusWas = "";
   const liveEdits = [];   // notes edited while the graph is open (from live sync): {id, t}
   const tickOf = (o, now) => { const dt = Math.min(100, now - (o.last || now)); o.last = now; return reducedMotion() ? 0 : dt; };
-  const PHONE_REST_MS = 20000, PHONE_FPS = 20;
-  // a scene's frame rate is its own (fps, default 30): divisors of 60 Hz, an even cadence, no judder
+  // How often a view that moves by itself is drawn, for every view (the library's own views: views/src/pace.js, the same numbers).
+  //   being moved (busy)                      every screen refresh
+  //   behind another program                  FPS_AWAY
+  //   in use                                  FPS, on a phone FPS_PHONE; in a small pane at most FPS_COMPACT; under a report less (lensFps)
+  //   no input for REST_MS                    FPS_REST: it is still looked at, but nobody is waiting on it
+  // A scene with cheap frames says what it can afford on a phone (phoneFps, restFps), and a game has its own rate (fps) while it is played.
+  // The rates divide 60 Hz: an even cadence, no judder. 0 = no limit.
+  const FPS = 30, FPS_PHONE = 20, FPS_REST = 10, FPS_COMPACT = 15, FPS_AWAY = 3, REST_MS = MOBILE ? 20000 : 60000;
+  let lastInput = performance.now();   // any sign of use, the mouse passing over too (lastInteract is a press, a wheel turn or a key)
+  const inUse = () => { lastInput = performance.now(); };
+  for (const type of ["pointerdown", "pointermove", "wheel", "keydown"]) root.addEventListener(type, inUse, { passive: true, capture: true });
+  const isPlayed = sc => !!(sc && sc.game && sc.state && sc.state.state === "play");
+  function paceFps(now, busy, sc = {}) {
+    if (busy) return 0;
+    if (!document.hasFocus()) return FPS_AWAY;
+    if (isPlayed(sc)) return lensFps(opts.compact ? Math.min(FPS_COMPACT, sc.fps || FPS) : sc.fps || FPS);
+    const fps = now - lastInput > REST_MS ? (MOBILE && sc.restFps) || FPS_REST : MOBILE ? sc.phoneFps || FPS_PHONE : FPS;
+    return lensFps(Math.min(fps, opts.compact ? FPS_COMPACT : FPS));
+  }
+  // Movement worked out a step at a time runs at STEP_HZ on every screen, whatever rate it is drawn at: how many steps are due now.
+  const STEP_HZ = 60, STEPS_MOST = 10;
+  let stepAt = 0;
+  function stepsDue(now) {
+    const due = Math.floor((now - stepAt) * STEP_HZ / 1000 + 0.01);
+    if (due > STEPS_MOST || due < 0) { stepAt = now; return 1; }   // back from a pause: carry on from here
+    stepAt += due * 1000 / STEP_HZ; return due;
+  }
   // An embed scrolled out of view (or a hidden pane) costs nothing: the loop stops and restarts when it's back
   const io = typeof IntersectionObserver === "function" ? new IntersectionObserver(es => {
     onScreen = es[es.length - 1].isIntersecting; if (onScreen) { dirty = true; kick(); }
@@ -25,11 +50,13 @@
     }
     if (replay && replay.playing) { stepTime(now); more = true; dirty = true; }
     if (isCosmos() && !morph) alpha = Math.max(alpha, 0.1);   // orbits keep moving
+    const steps = isCosmos() && !away ? stepsDue(now) : 1;
     if (alpha > 0.005 && !neural() && !mapView() && !(isCosmos() && (st.paused || away))) {
-      tick(); more = true;
+      for (let i = 0; i < steps; i++) tick();
+      more = true;
       // behind another program the layout still settles at full speed, but is drawn 3 times a second
       const unseen = !morph && !tween && !drag && !document.hasFocus() && alpha > 0.005;
-      if (!(MOBILE && isCosmos()) && (!unseen || now - lastSettle >= 1000 / 3)) { lastSettle = now; dirty = true; }   // Cosmos on a phone keeps its own rate, below
+      if (!isCosmos() && (!unseen || now - lastSettle >= 1000 / FPS_AWAY)) { lastSettle = now; dirty = true; }   // Cosmos never settles: its pace is below
       if (alpha <= 0.005) { persistSoon(); renderStatus(); }   // settled: remember layout
       else if (settledShown && now - statusAt >= 250) { statusAt = now; renderStatus(); }
     }
@@ -45,24 +72,19 @@
       if (u >= 1) tween = null; else more = true;
       dirty = true;
     }
-    if (isCosmos()) {   // a phone gets the rate the other views get there; moving it stays smooth
-      const busy = morph || tween || drag || st.ship, fps = away ? 3 : !MOBILE || busy ? 0 : now - lastInteract > PHONE_REST_MS ? 10 : PHONE_FPS;
+    if (isCosmos()) {
+      const fps = paceFps(now, morph || tween || drag || cam.spin || (st.ship && !away));
       if (!fps || now - lastCosmos >= 1000 / fps - 2) { lastCosmos = now; dirty = true; if (away && !st.paused) tick(); }
-      more = true; if (st.ship && !away) shipStep(); }
-    // Animated maps (ships, wind, twinkling, swaying plants, pulses) redrew only on input, so they
-    // jumped. Like neural: a steady budget while visible, full rate while moving, 3 fps when Obsidian isn't focused.
-    // A phone gets less, and less again once it's left alone: it's held in the hand and runs on a battery. A game keeps its rate;
-    // a scene with cheap frames says what it can afford (phoneFps, restFps).
-    const animFps = mapView() && (!reducedMotion() || (SCENES[st.view] && SCENES[st.view].game)) ? SCENES[st.view].fps || 30 : 0;
-    if (animFps) {
-      const busy = morph || tween || drag, phone = MOBILE && !(SCENES[st.view] && SCENES[st.view].game), fps = busy ? 0 : !document.hasFocus() ? 3 : opts.compact ? Math.min(15, animFps) : phone ? Math.min(now - lastInteract > PHONE_REST_MS ? SCENES[st.view] && SCENES[st.view].restFps || 10 : SCENES[st.view] && SCENES[st.view].phoneFps || 20, animFps) : animFps;
-      const shown = lensFps(fps); if (!shown || now - lastMapAnim >= 1000 / shown - 2) { lastMapAnim = now; dirty = true; }
+      more = true; if (st.ship && !away) for (let i = 0; i < steps; i++) shipStep(); }
+    // Animated maps (ships, wind, twinkling, swaying plants, pulses) and games. Under reduced motion a map holds still; a game runs.
+    const sc = mapView() ? SCENES[st.view] || {} : null;
+    if (sc && (!reducedMotion() || sc.game)) {
+      const fps = paceFps(now, morph || tween || drag, sc);
+      if (!fps || now - lastMapAnim >= 1000 / fps - 2) { lastMapAnim = now; dirty = true; }
       more = true;
     }
     if (neural() && !libShown()) {   // living view: pulses + slow drift while idle (the library's brain runs its own)
-      // Frame budget: full rate while you're moving it, otherwise 30 fps (15 in small panes), and 3 fps while Obsidian isn't the focused window.
-      const busy = morph || tween || drag || cam.spin;
-      const fps = busy ? 0 : lensFps(!document.hasFocus() ? 3 : opts.compact ? 15 : 30);
+      const fps = paceFps(now, morph || tween || drag || cam.spin);
       const dt = Math.min(250, now - (lastNeural || now));
       if (!fps || dt >= 1000 / fps) {
         if (st.three && !isCosmos() && !opts.compact && !drag && !tween && !reducedMotion() && now - lastInteract > 3500) cam.yaw += 0.0016 * dt / 16.7;   // not in small panes: it drifts a few notes out of view
