@@ -105,7 +105,7 @@ const env = require("./env");
       for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) { await tab.send("Input.dispatchMouseEvent", { type, x: lnote.x, y: lnote.y, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 }); await sleep(60); }
       await sleep(300); await calm();
       ok((await tab.ev(`window.vaultGraph.viewport().selected`)) === lnote.id, "a click on a note selects it in the plugin");
-      ok((await tab.ev(`${truss}.handle().api.selected()`)) === lnote.id && /bars? carrying/.test(await tab.ev(`${truss}.handle().stat()`)), "and Load paths gives its bars");
+      ok((await tab.ev(`${truss}.handle().api.selected()`)) === lnote.id && / · (holds the rest up|droops .+) · [0-9]+ links?$/.test(await tab.ev(`${truss}.handle().stat()`)), "and Load paths says how it is held");
     }
 
     // Normal modes: the vault as a ringing sheet; a real click on a note selects it in the plugin, and the arrows step the mode
