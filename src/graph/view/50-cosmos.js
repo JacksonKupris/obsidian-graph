@@ -404,7 +404,8 @@
   function setPaused(on, auto) {
     st.paused = on; st.autoPaused = on && !!auto;
     const pill = $(".vg-pausepill"); if (pill) pill.hidden = !on || !isCosmos();
-    $$(".vg-pausebtn").forEach(x => x.setAttribute("aria-pressed", on)); dirty = true; kick();
+    const is = on ? VaultGraphViews.PLAY.play : VaultGraphViews.PLAY.pause;
+    $$(".vg-pausebtn").forEach(x => { x.innerHTML = `<span>${on ? "▶" : "❚❚"}</span>${is.label}`; x.title = `${is.title} (Space)`; x.setAttribute("aria-pressed", on); }); dirty = true; kick();
   }
   // Depth. Orbits are worked out in one plane; in 3D each system gets its own level and its notes' orbits lean, both fixed by
   // the body's id, so every computer draws the same sky. 2D ignores z.
@@ -925,5 +926,4 @@
   $$(".vg-shipbtn").forEach(b => b.onclick = () => setShip(!st.ship));
   $$(".vg-pausebtn").forEach(b => b.onclick = () => setPaused(!st.paused));
   $(".vg-pausepill").onclick = () => setPaused(false);
-  const WARPS = [0.25, 0.5, 1, 2, 4];
-  $$(".vg-warpbtn").forEach(b => b.onclick = () => { st.warp = WARPS[(WARPS.indexOf(st.warp || 1) + 1) % WARPS.length]; $$(".vg-warpval").forEach(x => x.textContent = st.warp + "×"); });
+  $$(".vg-warpbtn").forEach(b => b.onclick = () => { st.warp = VaultGraphViews.PLAY.next(st.warp || 1); $$(".vg-warpval").forEach(x => x.textContent = st.warp + "×"); });

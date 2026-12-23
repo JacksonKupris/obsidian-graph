@@ -12,6 +12,7 @@
 import { makeFrame } from "../frame.js";
 import { wantsMotion, REDUCE } from "../motion.js";
 import { makePace, FPS } from "../pace.js";
+import { makePlay } from "../play.js";
 import { toCanvas, sprite, residentSprite } from "./art/kit.js";
 import { PALETTE } from "./art/palette.js";
 import { picture, skyLayer, CORE_W, RATES, CLOUDS } from "./picture.js";
@@ -331,16 +332,17 @@ export const courtyard = {
       marked = [...best].sort((p, q) => q[1] - p[1]).slice(0, MARKS_MAX).map(([a]) => a); };
 
     // ---- the loop: pace.js says when a frame is due; the life steps on only in a frame that moves --------------------------
-    let last = 0, skyTimer = 0;
-    const live = () => moving && !still && !!view;
+    let skyTimer = 0;
+    const play = makePlay({ on: () => moving && !!view, onChange: () => { frame.again(); pace.wake(); invalidate(); } });
+    const live = () => play.running && !still;
     function draw() {
       if (!view || !pic) return;
+      const { dt } = play.step();
       if (live() && pace.fps()) {
-        const t = performance.now(), dt = Math.min(0.1, last ? (t - last) / 1000 : 0); last = t;
         if (life) life.step(dt);
         stepFall(dt);
         if (replay) { replay.t += dt; if (replay.t > REPLAY_S) { replay = null; say(); } }
-      } else last = 0;
+      }
       paint();
     }
     const pace = makePace(el, { frame: draw, moving: live }), invalidate = pace.invalidate;
@@ -475,13 +477,13 @@ export const courtyard = {
     }
     const forecast = w => (w === (model.weather && model.weather.state) ? model.weather.line : `${w[0].toUpperCase()}${w.slice(1)} (shown for a picture)`);
 
-    say(); layout(); say(); invalidate();
+    say(); layout(); frame.play(play); say(); invalidate();
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => { layout(); invalidate(); }) : null;
     if (ro) ro.observe(el);
     const shown = () => pic.placed.map(p => { const b = cv.getBoundingClientRect(), o = offOf(1), s = view.scale; return { id: p.id, name: p.name, x: b.left + (p.x + o.x + pic.core.x) * s, y: b.top + (p.y + o.y + pic.core.y) * s, w: p.w * s, h: p.h * s }; });
     const toPage = a => { const b = cv.getBoundingClientRect(), o = offOf(1); return { x: b.left + (a.x + o.x + pic.core.x) * view.scale, y: b.top + (a.y + o.y + pic.core.y) * view.scale }; };
     const handle = {
-      view: courtyard.id,
+      view: courtyard.id, play,
       resize() { layout(); invalidate(); },
       fits: () => true,
       hide() {},   // its house is what the vault needs today: it has no past to play
