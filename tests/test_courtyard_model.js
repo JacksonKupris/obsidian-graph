@@ -132,7 +132,7 @@ const rng = seed => () => { seed |= 0; seed = (seed + 0x6D2B79F5) | 0; let t = M
   assert.strictEqual(B("Gamma").careParts.recent, 0, "Gamma's only note is 500 days old: stale by VGRules.isStale");
   // litter: the analysis's problems, then untagged, the Inbox and the duplicates
   const keys = m.litter.map(l => `${l.key}:${path.basename(l.note, ".md")}:${l.sprite}:${l.fix}`).sort();
-  assert.deepStrictEqual(keys, ["broken:Thing:broken-bottle:open", "deadend:Old Log 2024-01-01:torn-ticket:link", "duplicate:Codes:twin-bins:compare", "inbox:Capture:pinned-paper:file", "orphan:Old Log 2024-01-01:crumpled-paper:link", "stale:Thing:cobweb:current", "untagged:Old Log 2024-01-01:unlabelled-box:tag"].sort(), `litter: ${JSON.stringify(keys)}`);
+  assert.deepStrictEqual(keys, ["broken:Thing:broken-bottle:missing", "deadend:Old Log 2024-01-01:torn-ticket:link", "duplicate:Codes:twin-bins:compare", "inbox:Capture:pinned-paper:file", "orphan:Old Log 2024-01-01:crumpled-paper:link", "stale:Thing:cobweb:current", "untagged:Old Log 2024-01-01:unlabelled-box:tag"].sort(), `litter: ${JSON.stringify(keys)}`);
   assert.strictEqual(m.litter.find(l => l.key === "inbox").building, null, "Inbox litter is on the notice board");
   assert.deepStrictEqual(m.board, [{ id: "Inbox/Capture.md", name: "Capture" }]);
   // the yard: Hub Note joins Beta, Alpha and Gamma; a path per pair of linked buildings; the gap is between Alpha and Beta's topics

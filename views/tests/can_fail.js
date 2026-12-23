@@ -320,6 +320,15 @@ if (only === "--anchors") {
   console.log(`${BREAKS.length - lost.length} of ${BREAKS.length} planted faults find their code`);
   process.exit(lost.length ? 1 : 0);
 }
+// one run at a time in a folder: two would each keep and put back the other's planted fault (2026-12-23: one reached a commit)
+const LOCK = path.join(root, "..", ".out", "can_fail.pid");
+const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } };
+if (fs.existsSync(LOCK) && alive(Number(fs.readFileSync(LOCK, "utf8")))) {
+  console.log(`FAIL - can-fail: another run (process ${fs.readFileSync(LOCK, "utf8")}) is planting faults in this folder. Wait for it to end, and don't commit until it has.`);
+  process.exit(1);
+}
+fs.mkdirSync(path.dirname(LOCK), { recursive: true }); fs.writeFileSync(LOCK, String(process.pid));
+process.on("exit", () => fs.rmSync(LOCK, { force: true }));
 if (fs.existsSync(KEPT)) {
   const k = JSON.parse(fs.readFileSync(KEPT, "utf8")), file = path.join(root, k.file);
   if (fs.readFileSync(file, "utf8") === k.broken) { fs.writeFileSync(file, k.was); console.log(`Put ${k.file} back: an earlier run was stopped while "${k.what}" was planted in it.`); }
