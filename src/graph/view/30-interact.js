@@ -13,6 +13,8 @@
     raf = 0;
     if (destroyed || !onScreen) return;
     let more = false;
+    // with another program in front, Cosmos's endless orbits are worked out and drawn 3 times a second, not at every frame
+    const away = isCosmos() && !morph && !tween && !drag && !document.hasFocus();
     if (morph) {   // layout transition (2D/3D <-> neural)
       const u = Math.min(1, (now - morph.t0) / morph.ms), e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
       for (const n of nodes) {
@@ -24,7 +26,7 @@
     }
     if (replay && replay.playing) { stepTime(now); more = true; dirty = true; }
     if (isCosmos() && !morph) alpha = Math.max(alpha, 0.1);   // orbits keep moving
-    if (alpha > 0.005 && !neural() && !mapView() && !(isCosmos() && st.paused)) {
+    if (alpha > 0.005 && !neural() && !mapView() && !(isCosmos() && (st.paused || away))) {
       tick(); more = true; if (!(MOBILE && isCosmos())) dirty = true;   // Cosmos on a phone keeps its own rate, below
       if (alpha <= 0.005) { persistSoon(); renderStatus(); }   // settled: remember layout
       else if (settledShown) renderStatus();
@@ -42,9 +44,9 @@
       dirty = true;
     }
     if (isCosmos()) {   // a phone gets the rate the other views get there; moving it stays smooth
-      const busy = morph || tween || drag || st.ship, fps = !MOBILE || busy ? 0 : now - lastInteract > PHONE_REST_MS ? 10 : PHONE_FPS;
-      if (!fps || now - lastCosmos >= 1000 / fps - 2) { lastCosmos = now; dirty = true; }
-      more = true; if (st.ship) shipStep(); }
+      const busy = morph || tween || drag || st.ship, fps = away ? 3 : !MOBILE || busy ? 0 : now - lastInteract > PHONE_REST_MS ? 10 : PHONE_FPS;
+      if (!fps || now - lastCosmos >= 1000 / fps - 2) { lastCosmos = now; dirty = true; if (away && !st.paused) tick(); }
+      more = true; if (st.ship && !away) shipStep(); }
     // Animated maps (ships, wind, twinkling, swaying plants, pulses) redrew only on input, so they
     // jumped. Like neural: a steady budget while visible, full rate while moving, 3 fps when Obsidian isn't focused.
     // A phone gets less, and less again once it's left alone: it's held in the hand and runs on a battery. A game keeps its rate;
