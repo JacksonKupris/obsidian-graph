@@ -13,6 +13,72 @@ const VGScienceMake = () => {
     return { ids, at, adj, edges, n: ids.length };
   }
 
+  // ---- repulsion between every pair of points (Barnes & Hut 1986): a group far enough away pushes as one heavy point at its
+  // centre, so a step costs about n log n instead of n squared. pts: { x, y, z, vx, vy, vz }; rad: how big each is (two that
+  // overlap push apart firmly); push: strength over distance. Changes the velocities; returns how many pushes it worked out.
+  const FAR = 0.9, LEAF = 12, DEEP = 24;
+  function repel(pts, rad, push, three) {
+    const n = pts.length;
+    if (n < 2) return 0;
+    // flat arrays: this runs every frame while a layout settles
+    const X = new Float64Array(n), Y = new Float64Array(n), Z = new Float64Array(n), R = Float64Array.from(rad);
+    for (let i = 0; i < n; i++) { const p = pts[i]; X[i] = p.x; Y[i] = p.y; Z[i] = three ? p.z : 0; }
+    const order = new Int32Array(n), spare = new Int32Array(n), at = new Int32Array(9);
+    for (let i = 0; i < n; i++) order[i] = i;
+    // the cells, each a run of `order`: centre, weight, reach and where to go next (cells are stored parent first)
+    const cx = [], cy = [], cz = [], count = [], size2 = [], reach = [], from = [], skip = [], leaf = [];
+    function cell(lo, hi, depth) {
+      let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity, sx = 0, sy = 0, sz = 0, big = 0;
+      for (let k = lo; k < hi; k++) {
+        const i = order[k], x = X[i], y = Y[i], z = Z[i];
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+        sx += x; sy += y; sz += z; if (R[i] > big) big = R[i];
+      }
+      const c = cx.length, m = hi - lo, size = Math.max(x1 - x0, y1 - y0, z1 - z0);
+      cx.push(sx / m); cy.push(sy / m); cz.push(sz / m); count.push(m); size2.push(size * size); reach.push(big + 2 + size * 1.75); from.push(lo); skip.push(0); leaf.push(true);
+      if (m > LEAF && depth < DEEP && size) {
+        leaf[c] = false;
+        const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2, part = i => (X[i] > mx ? 1 : 0) | (Y[i] > my ? 2 : 0) | (Z[i] > mz ? 4 : 0);
+        at.fill(0);
+        for (let k = lo; k < hi; k++) at[part(order[k]) + 1]++;
+        for (let q = 1; q < 9; q++) at[q] += at[q - 1];
+        const ends = Array.from(at);
+        for (let k = lo; k < hi; k++) { const i = order[k]; spare[lo + at[part(i)]++] = i; }
+        order.set(spare.subarray(lo, hi), lo);
+        for (let q = 0; q < 8; q++) if (ends[q + 1] > ends[q]) cell(lo + ends[q], lo + ends[q + 1], depth + 1);
+      }
+      skip[c] = cx.length;
+      return c;
+    }
+    cell(0, n, 0);
+    const cells = cx.length, far2 = FAR * FAR;
+    let worked = 0;
+    for (let k = 0; k < n; k++) {
+      const i = order[k], x = X[i], y = Y[i], z = Z[i], r = R[i];
+      let vx = 0, vy = 0, vz = 0;
+      for (let c = 0; c < cells;) {
+        let dx = x - cx[c], dy = y - cy[c], dz = z - cz[c], l2 = dx * dx + dy * dy + dz * dz;
+        const near = r + reach[c];   // nothing in a group farther than this can overlap this point
+        if (size2[c] < far2 * l2 && l2 > near * near) { const w = count[c] * push / l2; worked++; vx += dx * w; vy += dy * w; vz += dz * w; c = skip[c]; continue; }
+        if (leaf[c]) {
+          for (let q = from[c], end = q + count[c]; q < end; q++) {
+            const j = order[q];
+            if (j === i) continue;
+            dx = x - X[j]; dy = y - Y[j]; dz = z - Z[j]; l2 = dx * dx + dy * dy + dz * dz; worked++;
+            if (l2 < 1) { const a = i < j ? i : j, b = i < j ? j : i; dx = (((a * 31 + b) % 7) - 3 || 1) * (i === a ? 1 : -1); l2 = dx * dx; }
+            let w = push / l2;
+            const min = r + R[j] + 2;
+            if (l2 < min * min) { const d = Math.sqrt(l2); w += (min - d) / d * 0.35; }
+            vx += dx * w; vy += dy * w; vz += dz * w;
+          }
+        }
+        c++;
+      }
+      const p = pts[i]; p.vx += vx; p.vy += vy; if (three) p.vz += vz;
+    }
+    return worked;
+  }
+
   // ---- survival. rows: { t: days followed, event: true when it happened, false when still open (censored) }.
   function kaplanMeier(rows) {
     const list = rows.filter(r => r.t >= 0).slice().sort((a, b) => a.t - b.t), steps = [{ t: 0, s: 1, lo: 1, hi: 1, atRisk: list.length, events: 0, censored: 0 }]; let s = 1, v = 0, i = 0, atRisk = list.length;
@@ -556,6 +622,6 @@ const VGScienceMake = () => {
   // the Food web as the graphs library takes it (inputs.web): each note's trophic level, which way each written link points
   // (edges are [from, to] indexes into ids: from links to to), and the web's overall figures. dg: directedGraph(ids, pairs).
   const webForViews = dg => { const t = trophic(dg.adj); return { ids: dg.ids, level: Array.from(t.level, r4), edges: dg.edges.map(([a, b]) => [a, b]), stats: { mean: r4(t.meanLevel), maxLevel: r4(t.maxLevel), incoherence: r4(t.incoherence), connectance: r4(t.connectance), links: t.links } }; };
-  return { brainSurface, brainPlaces, contactMap, balance, contactDistances, symEigen, topEigen, classicalMDS, stress, stressGrade, foldForViews, webForViews, insulation, contactLoops, genomeFold, GUIDE_WHERE, GUIDE_DEFAULT, guideOfPreset, guideMismatches, guideLines, guideScan, guideExcerpt, guideSurvey, guideCuts, guideApply, guideReport, areaBalance, serviceLevel, hill, chao1, locationQuotient, twoWayPairs, incoherenceWithout, debtRanks, graphKey, flow, reliance, trophic, surfaceWind, WIND_INFLOW, topicWeather, contourSegs, ISOBAR, pressureMap, weatherFronts, weatherForViews, directedGraph, rng, graphOf, kaplanMeier, survivalAt, conditional, taskLives, concentration, LIF, lifNetwork, BRAIN, lobeOf, gyri, cortexAt, CEREBELLUM, STEM, LOBE_SHARE, assignLobes, lobeSpots };
+  return { repel, brainSurface, brainPlaces, contactMap, balance, contactDistances, symEigen, topEigen, classicalMDS, stress, stressGrade, foldForViews, webForViews, insulation, contactLoops, genomeFold, GUIDE_WHERE, GUIDE_DEFAULT, guideOfPreset, guideMismatches, guideLines, guideScan, guideExcerpt, guideSurvey, guideCuts, guideApply, guideReport, areaBalance, serviceLevel, hill, chao1, locationQuotient, twoWayPairs, incoherenceWithout, debtRanks, graphKey, flow, reliance, trophic, surfaceWind, WIND_INFLOW, topicWeather, contourSegs, ISOBAR, pressureMap, weatherFronts, weatherForViews, directedGraph, rng, graphOf, kaplanMeier, survivalAt, conditional, taskLives, concentration, LIF, lifNetwork, BRAIN, lobeOf, gyri, cortexAt, CEREBELLUM, STEM, LOBE_SHARE, assignLobes, lobeSpots };
 };
 const VGScience = VGScienceMake();

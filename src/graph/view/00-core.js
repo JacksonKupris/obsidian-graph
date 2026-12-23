@@ -529,21 +529,7 @@ function mountVaultGraph(root, DATA, opts) {
     for (const a of active) if (!isFinite(a.x) || !isFinite(a.y) || !isFinite(a.z)) { const h = hash(a.id); a.x = (h % 400) - 200; a.y = ((h >>> 9) % 400) - 200; a.z = 0; a.vx = a.vy = a.vz = 0; }
     const n = active.length, three = st.three && !isCosmos();   // Cosmos moves in its plane; cosmosLift() gives it depth
     const rad = active.map(worldRadius);
-    if (isCosmos()) repelNear(rad); else
-    for (let i = 0; i < n; i++) {
-      const a = active[i];
-      for (let j = i + 1; j < n; j++) {
-        const b = active[j];
-        let dx = a.x - b.x, dy = a.y - b.y, dz = three ? a.z - b.z : 0, l2 = dx * dx + dy * dy + dz * dz;
-        if (l2 < 1) { dx = ((i * 31 + j) % 7) - 3 || 1; l2 = dx * dx; }
-        let w = 40 * alpha / l2;
-        // collision: overlapping nodes push apart firmly (same pass, so no extra O(n²) cost)
-        const minD = rad[i] + rad[j] + 2;
-        if (l2 < minD * minD) w += (minD - Math.sqrt(l2)) / Math.sqrt(l2) * 0.35;
-        a.vx += dx * w; a.vy += dy * w; b.vx -= dx * w; b.vy -= dy * w;
-        if (three) { a.vz += dz * w; b.vz -= dz * w; }
-      }
-    }
+    if (isCosmos()) repelNear(rad); else VGScience.repel(active, rad, 40 * alpha, three);
     if (st.cohesion) {   // cluster gravity: a gentle pull toward each topic's centre keeps clusters legible
       const cen = {};
       for (const a of active) {
