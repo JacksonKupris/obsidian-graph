@@ -36,6 +36,10 @@ try {
     for (const text of [goal, hint, ...key]) ok(!JARGON.test(text), `${id}: everyday words only (${text})`);
     ok(await page.press("How the notes relate to this view and how to improve them"), `${id}: "What is this?" is there to press`);
     ok((await seen(".vgv-insights")).startsWith(goal), `${id}: the card opens with what the view is for`);
+    // what to do next comes before the explanations: its first button is on screen as the card opens, also where letters are wider (Linux)
+    const first = await ev(`(() => { const c = document.querySelector(".vgv-insights"); c.style.letterSpacing = "0.06em"; const b = c.querySelector("button"); if (!b) return null;
+      const r = b.getBoundingClientRect(), box = c.getBoundingClientRect(); return { label: b.innerText, below: Math.max(0, Math.round(r.bottom - box.bottom)) }; })()`);
+    ok(first && first.below === 0, `${id}: the first suggestion shows without scrolling (${JSON.stringify(first)})`);
   }
   same("no errors in the page", await page.errors(), []);
 } catch (e) { ok(false, "the test itself failed: " + e.message); } finally { await page.close(); }

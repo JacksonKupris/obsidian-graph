@@ -173,6 +173,13 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     const head = text => { make("div", { color: t.muted, fontSize: "11px", fontWeight: "600", textTransform: "uppercase", letterSpacing: "0.05em", marginTop: "4px" }, cardEl).textContent = text; };
     const say = text => { make("div", { color: t.fg, lineHeight: "1.35" }, cardEl).textContent = text; };
     if (info.plain) say(info.plain);
+    // the suggestions come before the explanations, so the next step shows without scrolling
+    if ((info.insights || []).length) head("What to do next");
+    for (const it of info.insights || []) {
+      const row = cardRow(it.text);
+      const own = [...(it.run ? [{ label: it.label || "Show", title: it.title || it.label || "Show", run: it.run }] : []), ...(it.extra || [])];
+      for (const b of own) cardButton(row, b);
+    }
     if ((info.legend || []).length) {
       head("What the marks mean");
       for (const l of info.legend) say("• " + (l.means || l.text));
@@ -183,12 +190,6 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     // every button the view has on screen, with what it does: the same words as its hover text, which a phone never shows
     for (const b of lastControls.buttons || []) if (b.title) say(b.label + ": " + b.title);
     if (keyBtn.isConnected) say(keyBtn.textContent + ": " + keyBtn.title);
-    if ((info.insights || []).length) head("What to do next");
-    for (const it of info.insights || []) {
-      const row = cardRow(it.text);
-      const own = [...(it.run ? [{ label: it.label || "Show", title: it.title || it.label || "Show", run: it.run }] : []), ...(it.extra || [])];
-      for (const b of own) cardButton(row, b);
-    }
     if (info.about) { head("How it is worked out"); say(info.about); }
   };
   const frame = {

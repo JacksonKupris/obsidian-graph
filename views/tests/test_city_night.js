@@ -48,7 +48,7 @@ try {
   const pic = await page.pixels();
   ok(pic.lit > 2000 && pic.colours > 3, `the city is drawn (${pic.lit} pixels, ${pic.colours} colour groups)`);
   ok(/^\d+ buildings? · \d+ new this week · tallest: .+$/.test(await text(".vgv-stat")), `the stat line: ${await text(".vgv-stat")}`);
-  ok((await text(".vgv-legend")).includes("beacon = open task"), "the legend explains the beacon");
+  ok((await text(".vgv-legend")).includes("beacon = an open task"), "the legend explains the beacon");
   await page.shot("city-night");
 
   const note = await page.find("note");
