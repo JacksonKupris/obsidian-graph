@@ -8,6 +8,7 @@ import { SphereGeometry, BufferGeometry, BufferAttribute, LineSegments, LineBasi
 import { copies, sparks } from "../models/parts.js";
 import { shell } from "../models/shell.js";
 import { cortex } from "../models/brain.js";
+import { tooFew } from "./few.js";
 import { importanceOf, special } from "../notes.js";
 import { plural, clip } from "../text.js";
 import { tag as own } from "../veil.js";
@@ -22,8 +23,9 @@ const INHIBITORY = "#6bb8ff";   // a pulse that quietens; one that excites has i
 export const neural = {
   id: "neural", name: "Neural", goal: "See which topics talk to each other, and which notes join them.", hint: "Your vault as a brain: topics are lobes, links are its wiring",
   home: { yaw: 1.15, pitch: 0.28, dist: 62, min: 14, max: 140 }, night: true, stage: { fog: [80, 220], ambient: 0.9, lit: true, sun: 2, toSun: [20, 30, 25], whole: true },
-  build({ stage, frame, data, inputs, onOpen, theme, invalidate }) {
+  build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
     const B = inputs.brain, byId = new Map(data.nodes.map(n => [n.id, n])), importance = importanceOf(data.nodes);
+    if (!inputs.brain.ids.length) return tooFew(frame, onAction, "0 notes", ["The brain is built from the notes showing.", "No notes match the filters."]);
     // the first solid is the host's cortex: a measured one takes its place, the cerebellum and stem stay the host's
     const real = B.surface.length ? cortex(B.surface[0]) : null, solids = real ? [real.mesh, ...B.surface.slice(1)] : [];
     const ids = B.ids.filter(id => byId.has(id)), place = q => { const p = real ? real.fit(q) : q; return [p[0] * S, -p[1] * S, p[2] * S]; }, at = new Map(B.ids.map((id, i) => [id, place(B.at[i])]));

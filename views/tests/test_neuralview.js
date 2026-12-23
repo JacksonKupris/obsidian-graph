@@ -67,6 +67,9 @@ try {
     ok(built.includes("fsaverage5, the average of 40 real brains"), "and the view says which brain it draws");
     ok(cortex({ p: new Float32Array([-1, -1, -1, 1, 1, 1]), l: new Float32Array(2) }).mesh.index.length === 40960 * 3, "the whole surface is there"); }
   same("anatomy of other data is refused", /other data/.test(await page.mount("neural", { brain: { ids: ["no/such.md"], at: [[0, 0, 0]], captions: [], surface: [] } }) || ""), true);
+  // no note showing (every topic filtered off): the empty screen, with a way on
+  same("Neural mounts with no notes showing", await page.mount("neural", { brain: { ids: [], at: [], captions: [], surface: [], spikes: { ms: 1000, shots: [] } } }), null);
+  same("and says so", await ev(`${A}.empty`), true);
   same("no page errors", await page.errors(), []);
 } finally { await page.close(); }
 done();
