@@ -139,7 +139,7 @@ const env = require("./env");
       for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) { await tab.send("Input.dispatchMouseEvent", { type, x: snote.x, y: snote.y, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 }); await sleep(60); }
       await sleep(300); await calm();
       ok((await tab.ev(`window.vaultGraph.viewport().selected`)) === snote.id, "a click on a note selects it in the plugin");
-      ok((await tab.ev(`${mould}.handle().api.selected()`)) === snote.id && / links? carry on$/.test(await tab.ev(`${mould}.handle().stat()`)), "and Slime mould gives its links");
+      ok((await tab.ev(`${mould}.handle().api.selected()`)) === snote.id && / links? used$/.test(await tab.ev(`${mould}.handle().stat()`)), "and Slime mould gives its links");
     }
 
     // Slime mould Simulate: Decline is remembered and writes nothing; Add link goes through the shared link action (confirmation, then one write)

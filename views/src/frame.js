@@ -10,6 +10,7 @@
 //   list({ title, rows: [{ text, label, title, run }] })  a card listing several things (a press on a spot that holds many), each
 //                                       with its button and a Close; list(null) closes it
 //   card(open)                          open or close that card
+//   mark(text, detail)                  what a ring means; detail(id) -> { why, fixes } lists each marked note with its remedy
 //   chip(text, clear)                   a filter in force, with its way out; chip(null) takes it away
 //   labels([{ text, at, color, dy, run, title, strong, note, spots, to }], things)   names pinned to points of the scene, first wins a clash; note: the id of the
 //                                       note it names; things [{ id, at, r }]: what is drawn there. A name keeps clear of its own thing, and a label with
@@ -105,6 +106,8 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
   let pinned = [], drawn = [], info = null, cardOpen = false, lastControls = {}, markText = null, picked = null;
   // the host's marked notes: a ring on each and one legend item (see rings, mark)
   const ringEls = [], ringed = new Map();   // ringed: id -> { x, y, r }, where each ring is drawn now
+  let gestures = "";   // how a press, a drag and the wheel move the picture; a view with no camera says nothing
+  let detail = null;   // the host's answer to what is wrong with a marked note: id -> { why, fixes: [{ label, title, run }] }
   let marked = [], listOpen = false;   // every marked note the view shows, the most wrong first
   const markLegend = () => {
     const old = legendEl.querySelector(".vgv-mark"); if (old) old.remove();
@@ -129,19 +132,36 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
       return;
     }
     if (listOpen) {
-      for (const m of marked) cardButton(cardRow(m.n > 1 ? `${m.name} · ${m.n} things` : m.name), { label: "Open", title: "Open " + m.name, run: m.open });
+      for (const m of marked) {
+        const d = detail && detail(m.id), row = cardRow(d && d.why ? m.name + ": " + d.why : m.n > 1 ? `${m.name} · ${m.n} things` : m.name);
+        for (const f of (d && d.fixes) || []) cardButton(row, { label: f.label, title: f.title || f.label + " " + m.name, run: f.run });
+        cardButton(row, { label: "Open", title: "Open " + m.name, run: m.open });
+      }
       return;
     }
     if (!insights) return;
     if (info.plain) { const p = make("div", { color: t.fg, lineHeight: "1.35", fontWeight: "600" }, cardEl); p.textContent = info.plain; }
-    if (info.about) make("div", { color: t.fg, lineHeight: "1.35" }, cardEl).textContent = info.about;
+    const head = text => { make("div", { color: t.muted, fontSize: "11px", fontWeight: "600", textTransform: "uppercase", letterSpacing: "0.05em", marginTop: "4px" }, cardEl).textContent = text; };
+    const say = text => { make("div", { color: t.fg, lineHeight: "1.35" }, cardEl).textContent = text; };
+    if ((info.legend || []).length) {
+      head("What the marks mean");
+      for (const l of info.legend) say("• " + (l.means || l.text));
+      if (markText) say("• A ring means: " + markText + ".");
+    }
+    head("What you can do");
+    if (gestures) say(gestures);
+    // every button the view has on screen, with what it does: the same words as its hover text, which a phone never shows
+    for (const b of lastControls.buttons || []) if (b.title) say(b.label + ": " + b.title);
+    if ((info.insights || []).length) head("What to do next");
     for (const it of info.insights || []) {
       const row = cardRow(it.text);
       const own = [...(it.run ? [{ label: it.label || "Show", title: it.title || it.label || "Show", run: it.run }] : []), ...(it.extra || [])];
       for (const b of own) cardButton(row, b);
     }
+    if (info.about) { head("How it is worked out"); say(info.about); }
   };
   return {
+    gestures(text) { gestures = text || ""; },
     stat(text) { statEl.textContent = text || ""; },
     explain(next) {
       info = next || null; legendEl.replaceChildren();
@@ -155,7 +175,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     list(spec) { picked = spec || null; if (picked) { cardOpen = false; listOpen = false; } drawCard(); this.controls(lastControls); },
     listing: () => !!picked,
     // text: what a ring means (null takes the legend item away); the rings themselves are placed by rings()
-    mark(text) { markText = text || null; markLegend(); },
+    mark(text, how) { markText = text || null; detail = (markText && how) || null; markLegend(); },
     // items [{ id, name, at, r, seen, n, open }] (seen: the points that say whether the note is in view, when `at` alone doesn't: any one in the open will do): a ring round a point (two rings when n > 1), kept where the point is now. More than
     // MOST rings would bury the picture, so the most wrong that are on screen get one and a button counts the others.
     rings(items, stage) {
@@ -169,8 +189,8 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
       if (changed) {
         const had = marked.length;
         marked = all;
-        if (all.length <= MOST) listOpen = false;
-        if (had > MOST || all.length > MOST) { drawCard(); this.controls(lastControls); }
+        if (all.length <= (detail ? 0 : MOST)) listOpen = false;
+        if (detail || had > MOST || all.length > MOST) { drawCard(); this.controls(lastControls); }
       }
       while (ringEls.length < shown.length) { const e = make("div", { position: "absolute", left: "0", top: "0", borderRadius: "50%", boxSizing: "border-box", willChange: "transform" }, ringsEl); ringEls.push(e); }
       const off = origin(stage); ringed.clear();
@@ -185,8 +205,8 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
       lastControls = spec; const { at = "bottom", lines = [], buttons: own = [] } = spec;
       const flip = () => { drawCard(); this.controls(lastControls); };
       const buttons = at !== "bottom" ? own : [...own,
-        ...(marked.length > MOST ? [{ label: listOpen ? "Close list" : `+${marked.length - MOST} marked`, title: listOpen ? "Close the list of marked notes" : `List all ${marked.length} marked notes`, run: () => { listOpen = !listOpen; cardOpen = false; flip(); } }] : []),
-        ...(info ? [{ label: cardOpen ? "Close" : "Insights", title: cardOpen ? "Close the insights" : "How the notes relate to this view and how to improve them", run: () => { cardOpen = !cardOpen; listOpen = false; flip(); } }] : [])];
+        ...(marked.length > MOST || (detail && marked.length) ? [{ label: listOpen ? "Close list" : detail ? `${marked.length} to fix` : `+${marked.length - MOST} marked`, title: listOpen ? "Close the list of marked notes" : detail ? `List the ${marked.length} notes with something to fix` : `List all ${marked.length} marked notes`, run: () => { listOpen = !listOpen; cardOpen = false; flip(); } }] : []),
+        ...(info ? [{ label: cardOpen ? "Close" : "What is this?", title: cardOpen ? "Close the insights" : "How the notes relate to this view and how to improve them", run: () => { cardOpen = !cardOpen; listOpen = false; flip(); } }] : [])];
       controlsEl.replaceChildren();
       css(controlsEl, at === "centre" ? { top: "50%", bottom: "auto", transform: "translateY(-50%)" } : { top: "auto", bottom: "18px", transform: "none" });
       lines.forEach((text, i) => { make("div", { textAlign: "center", textShadow: halo, ...(i || at !== "centre" ? { ...quiet, alignSelf: "center" } : { color: t.fg }), fontWeight: i || at !== "centre" ? "400" : "600", fontSize: i || at !== "centre" ? "13px" : "14px" }, controlsEl).textContent = text; });

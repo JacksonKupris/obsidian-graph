@@ -31,6 +31,10 @@ try {
     const cr = await rect(".vgv-insights"), bar = await rect(".vgv-controls");
     ok(cr && cr.l >= 0 && cr.r <= W && cr.t >= 0, `${view}: the card fits the pane`);
     ok(cr && bar && cr.b <= bar.t + 1, `${view}: and ends above the buttons (card ${cr && cr.b}, buttons ${bar && bar.t})`);
+    for (const head of ["What the marks mean", "What you can do", "What to do next", "How it is worked out"]) ok(card.toUpperCase().includes(head.toUpperCase()), `${view}: the card has a part headed ${head}`);
+    ok(/Drag/.test(card) && /zoom/.test(card), `${view}: it says how to move the picture`);
+    for (const name of await ev(`[...document.querySelectorAll(".vgv-controls button")].map(b => b.innerText.trim()).filter(t => t !== "Close")`)) ok(card.includes(name + ":"), `${view}: it says what the ${name} button does`);
+    for (const key of legend) if (view === "slime") ok(!/oat|flow|hub/i.test(key), `slime: the key uses everyday words (${key})`);
     const rows = await ev(`[...document.querySelectorAll(".vgv-insights button")].length`);
     ok(rows >= 2, `${view}: its insights carry actions (${rows})`);
     await ev("window.__opened = null");

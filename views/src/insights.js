@@ -34,8 +34,8 @@ export function modeInsights({ bars, vector, freq, k, count }, name) {
 export function slimeInsights({ n, bars, kept, hubs, order }, name) {
   const on = new Array(n).fill(0); bars.forEach(([i, j], e) => { if (kept[e]) { on[i]++; on[j]++; } });
   const off = order.filter(i => !on[i] && !hubs.includes(i)), deg = degree(n, bars), carrying = kept.filter(Boolean).length, out = [];
-  out.push({ text: `${carrying} of ${plural(bars.length, "link")} carry the vault between its ${hubs.length} hubs. The rest are never the short way from one hub to another.`, label: "Show it", show: true });
-  if (off.length) out.push({ text: `${plural(off.length, "note")} are off the backbone. ${name(off[0])} has ${plural(deg[off[0]], "link")} but none that leads to a hub; link it to one.`, label: "Open note", note: off[0] });
-  out.push({ text: `Links off the backbone are not wrong, but they add detours. Where two notes say the same thing, keep the one on the backbone.`, label: "Show it", show: true });
-  return { plain: "Picture your notes as a slime mould finding food. It keeps the tubes that get used and lets the rest dry up. The links that stay thick are the ones your notes really rely on.", about: "A slime mould thickens the tubes that carry the most flow and lets the rest die. Here each written link is a tube and the hubs are the food: what survives is the set of links that carries most between the hubs.", insights: out };
+  out.push({ text: `${carrying} of ${plural(bars.length, "link")} are a short way between your ${hubs.length} main notes. The rest are never the short way from one to another.`, label: "Show it", show: true });
+  if (off.length) out.push({ text: `${plural(off.length, "note")} sit outside those links. ${name(off[0])} has ${plural(deg[off[0]], "link")} but none that leads to a main note; link it to one.`, label: "Open note", note: off[0] });
+  out.push({ text: `The faint links are not wrong, but they add detours. Where two notes say the same thing, keep the one on a thick line.`, label: "Show it", show: true });
+  return { plain: "Picture your notes as a slime mould finding food. It keeps the tubes that get used and lets the rest dry up. The links that stay thick are the ones your notes really rely on.", about: "A slime mould thickens the tubes that are used most and lets the rest die. Here each link you wrote is a tube and your main notes are the food: what is left is the links that give short ways between them.", insights: out };
 }

@@ -22,6 +22,18 @@ try {
     await ev(`${V}.mark(null)`); await page.drawn();
     same(`${view}: clearing takes the rings and the legend item away`, [await rings(), (await legend()).length], [0, 0]);
   }
+  // a host that knows what is wrong with a marked note gets the reason and the fix listed beside Open, from one button, however few
+  if (await page.mount("slime") === null) {
+    await page.drawn();
+    const two = [...new Set((await page.grid(16)).filter(p => p.key && p.key.kind === "note").map(p => p.key.id))].slice(0, 2);
+    await ev(`window.__fixed = []; ${V}.mark(${JSON.stringify(Object.fromEntries(two.map(id => [id, 1])))}, "needs attention", id => ({ why: "Nothing links here", fixes: [{ label: "Link to…", run: () => window.__fixed.push(id) }] }))`); await page.drawn();
+    ok(await page.press("List the 2 notes with something to fix"), "one button lists what is wrong");
+    const card = await ev(`document.querySelector(".vgv-insights").innerText`);
+    ok(/Nothing links here/.test(card), `each row says what is wrong (${card.slice(0, 120)})`);
+    await ev(`[...document.querySelectorAll(".vgv-insights button")].find(b => b.textContent === "Link to…").click()`);
+    ok(two.includes((await ev("window.__fixed"))[0]), "and its button runs the fix on that note");
+    await ev(`${V}.mark(null)`);
+  }
   // a host can lay the overlay out lower than the canvas (the plugin has a toolbar above it): a ring still sits on its note
   if (await page.mount("slime") === null) {
     await page.drawn();
