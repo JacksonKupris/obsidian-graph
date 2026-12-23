@@ -146,7 +146,8 @@ const VGScienceMake = () => {
   const BRAIN = { x: 0.84, y: 0.62, z: 1 };
   const smooth = (a, b, v) => { const u = Math.max(0, Math.min(1, (v - a) / (b - a))); return u * u * (3 - 2 * u); };
   // cortex: lobes by landmarks. The central sulcus separates frontal from parietal; the Sylvian fissure lifts off the temporal lobe;
-  // the parieto-occipital line marks the occipital. Shares of cortex are roughly frontal 41%, temporal 22%, parietal 19%, occipital 18%.
+  // the parieto-occipital line marks the occipital. The shares below are approximate and have no single source:
+  // Tramo et al. 1995 (20 adults, cingulate and insula left out) measured about 28, 20, 26 and 26% in the same order.
   const LOBE_SHARE = { frontal: 0.41, temporal: 0.22, parietal: 0.19, occipital: 0.18 };
   function lobeOf(x, y, z) {
     if (z < -0.62 - y * 0.15) return "occipital";
@@ -177,7 +178,7 @@ const VGScienceMake = () => {
   // the cerebellum and brainstem as their own solids, behind and under: fine folia run across it
   const CEREBELLUM = { cx: 0, cy: 0.5, cz: -0.62, rx: 0.5, ry: 0.27, rz: 0.3 };
   const STEM = { cx: 0, cy: 0.66, cz: -0.24, r: 0.085 };
-  // spread the topics over the lobes in the lobes' real shares of cortex, biggest first into whichever lobe is most under its share.
+  // spread the topics over the lobes in the lobes' approximate shares of cortex, biggest first into whichever lobe is most under its share.
   // Where a topic lands says nothing about what it's about: real anatomy has no place for "Odoo". Sizes are what's true here.
   function assignLobes(sizes) {
     const names = Object.keys(LOBE_SHARE), have = Object.fromEntries(names.map(k => [k, 0])), total = sizes.reduce((s, x) => s + x.size, 0) || 1, out = {};
@@ -192,7 +193,7 @@ const VGScienceMake = () => {
     return out;
   }
   // Where every note of the vault sits in the brain: the Neural view, and the library's sample of it. Topics go to lobes in the
-  // lobes' real shares of cortex, on both hemispheres; the most connecting notes sit in the thalamus, so links between lobes arc
+  // lobes' approximate shares of cortex, on both hemispheres; the most connecting notes sit in the thalamus, so links between lobes arc
   // through it; maps hover outside their lobe; notes with no topic are the cerebellum.
   //   o: { nodes, active, ranked, topics [{ id }], size (the long half-axis), special(n), hash(id), byInfluence, shuffle(lobe spot) | null }
   //   returns { at: Map id -> [x, y, z], lobes: { topic: 0 frontal, 1 parietal, 2 temporal, 3 occipital }, centre: { topic: unit
@@ -203,7 +204,7 @@ const VGScienceMake = () => {
     const bridgeNotes = nodes.filter(n => n.bridge && !special(n)).map(n => n.id);
     const core = new Set([...bridgeNotes, ...ranked].slice(0, Math.max(18, bridgeNotes.length)));
     const cl = topics;
-    // topics go to lobes in the lobes' real shares of cortex, spread apart within each, on both hemispheres
+    // topics go to lobes in the lobes' approximate shares of cortex, spread apart within each, on both hemispheres
     const noteCount = {}; active.forEach(n => { if (!special(n) && n.cluster >= 0) noteCount[n.cluster] = (noteCount[n.cluster] || 0) + 1; });
     const inLobe = assignLobes(cl.map(c => ({ id: c.id, size: noteCount[c.id] || 1 }))), perLobe = {};
     cl.forEach(c => { const lobe = inLobe[c.id]; (perLobe[lobe] = perLobe[lobe] || []).push(c.id); lobes[c.id] = LOBE_NUM[lobe]; });

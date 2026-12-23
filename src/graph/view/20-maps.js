@@ -53,7 +53,7 @@
     // 3D is the library's Subway: this same map with each line on a level of its own. The map is worked out here, once, for both.
     deep: { view: "subway", inputs: () => ({ subway: subwayShown() }) },
     layout: geo => subwayLayout(geo), draw: now => drawSubway(now), fit: n => mapCache.subway && mapCache.subway.stations.has(n.id),
-    legend: item => item(`<i class="vg-lg-line" style="height:4px;background:${colorOf(0)}"></i>`, "line = topic") + item(`<i class="vg-lg-stn"></i>`, "circle = a note") + (mapCache.subway && [...mapCache.subway.stations.values()].some(interchange) ? item(`<i class="vg-lg-stn is-x"></i>`, "black ring = connects topics") : ""),
+    legend: item => item(`<i class="vg-lg-line" style="height:4px;background:${colorOf(0)}"></i>`, "line = topic") + item(`<i class="vg-lg-stn"></i>`, `circle = a note, bigger the more daily notes named it in ${DATA.recent_days} days`) + (mapCache.subway && [...mapCache.subway.stations.values()].some(interchange) ? item(`<i class="vg-lg-stn is-x"></i>`, "black ring = connects topics") : ""),
     today() { if (!mapCache.subway) return null; const sum = l => l.stops.reduce((a, id) => a + (byId[id].recent || 0), 0), L = topBy(mapCache.subway.lines, sum);
       return L ? { text: `Busiest line: ${clusterName(L.c)} · ${sum(L)} mentions in daily notes, last 30 days`, label: "Show it", run: () => focusClusters([L.c]) } : null; } });
   scene("weather", { name: "Weather", icon: "cloud", menu: "see",
