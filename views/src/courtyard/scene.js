@@ -11,6 +11,7 @@
 // second, 10 after a minute with no input, none while hidden. Without motion it is the still scene at the time of day.
 import { makeFrame } from "../frame.js";
 import { wantsMotion, REDUCE } from "../motion.js";
+import { makePace, FPS } from "../pace.js";
 import { toCanvas, sprite, residentSprite } from "./art/kit.js";
 import { PALETTE } from "./art/palette.js";
 import { picture, skyLayer, CORE_W, RATES, CLOUDS } from "./picture.js";
@@ -20,7 +21,7 @@ import { VISIT_KEY, readVisit, saveVisit, changes } from "./visit.js";
 
 // the pane's width the picture needs on a phone (a crop that scrolls); its least scale is 1
 export const NEED_W_TALL = 180, NUDGE = 14, EDGE = 8, MARKS_MAX = 12;
-export const FPS = 30, FPS_IDLE = 10, IDLE_MS = 60000, SKY_EVERY = 60000, REPLAY_S = 5.5;
+export const SKY_EVERY = 60000, REPLAY_S = 5.5;
 // weather drawn over the whole screen: drops (or flakes) for a 480 x 270 view, and how dark it makes the yard
 export const FALL = { clear: 0, clouds: 0, rain: 170, storm: 260 }, GLOOM = { clear: 0, clouds: 0.06, rain: 0.17, storm: 0.27 };
 // the frame's words sit over the sky and its buttons over the pavement: a soft band of the pane's own colour behind each
@@ -44,7 +45,7 @@ export const courtyard = {
     const frame = makeFrame(el, o.theme, { picture: true }), g = cv.getContext("2d");
     // the scene under the sky, drawn each frame at native size, then tinted by the time of day and lit
     const under = document.createElement("canvas"), u = under.getContext("2d");
-    let model = o.inputs.model, selected = o.inputs.selected || null, yi = 0, dead = false, raf = 0;
+    let model = o.inputs.model, selected = o.inputs.selected || null, yi = 0;
     let composeMs = 0, view = null, pic = null, layers = [], cam = 0, camRest = 0, camMin = 0, camMax = 0, hover = null, marks = new Map();
     const stage = { canvas: cv };   // what the frame measures against
 
@@ -55,7 +56,7 @@ export const courtyard = {
     const weather = () => fixedWeather || (model.weather && model.weather.state) || "clear";
     let moving = wantsMotion(o);
     const mq = globalThis.matchMedia ? globalThis.matchMedia(REDUCE) : null;
-    const onMotionPref = () => { moving = wantsMotion(o); if (!moving) { replay = null; say(); } loop(); invalidate(); };
+    const onMotionPref = () => { moving = wantsMotion(o); if (!moving) { replay = null; say(); } invalidate(); };
     if (mq && mq.addEventListener) mq.addEventListener("change", onMotionPref);
 
     // ---- size: the scale, the native view, the layers ------------------------------------------------------------------
@@ -223,7 +224,7 @@ export const courtyard = {
 
     // ---- drawing: sky, then the scene under it (tinted and lit), the weather, then outlines over what is picked ------------
     function paint() {
-      raf = 0; if (dead || !view || !pic) return;
+      if (!view || !pic) return;
       const sk = layers.find(l => l.id === "sky"), oS = offOf(sk.rate);
       g.clearRect(0, 0, view.vw, view.vh);
       g.drawImage(sk.canvas, Math.round(oS.x), Math.round(oS.y));
@@ -328,31 +329,24 @@ export const courtyard = {
     const remark = () => { const best = new Map(); for (const a of pic.anchors) if (a.kind === "window") { const n = Math.max(0, ...(a.ids || [a.id]).map(id => marks.get(id) || 0)); if (n) best.set(a, n); }
       marked = [...best].sort((p, q) => q[1] - p[1]).slice(0, MARKS_MAX).map(([a]) => a); };
 
-    // ---- the loop: 30 frames a second while it moves, 10 after a minute with no input, none while hidden ---------------
-    let last = 0, lastInput = performance.now(), running = false, skyTimer = 0;
-    const hidden = () => (typeof document !== "undefined" && document.visibilityState === "hidden") || !el.isConnected || el.clientWidth === 0;
-    const idle = () => performance.now() - lastInput > IDLE_MS;
-    const live = () => moving && !still && !hidden() && !!view;
-    function tick(t) {
-      raf = 0; if (dead) return;
-      if (!live()) { running = false; return; }
-      const gap = 1000 / (idle() ? FPS_IDLE : FPS);
-      if (t - last >= gap - 2) {
-        const dt = Math.min(0.1, last ? (t - last) / 1000 : 0); last = t;
+    // ---- the loop: pace.js says when a frame is due; the life steps on only in a frame that moves --------------------------
+    let last = 0, skyTimer = 0;
+    const live = () => moving && !still && !!view;
+    function draw() {
+      if (!view || !pic) return;
+      if (live() && pace.fps()) {
+        const t = performance.now(), dt = Math.min(0.1, last ? (t - last) / 1000 : 0); last = t;
         if (life) life.step(dt);
         stepFall(dt);
         if (replay) { replay.t += dt; if (replay.t > REPLAY_S) { replay = null; say(); } }
-        paint();
-      }
-      raf = requestAnimationFrame(tick);
+      } else last = 0;
+      paint();
     }
-    function loop() { if (live() && !running) { running = true; last = 0; if (!raf) raf = requestAnimationFrame(tick); } }
-    const invalidate = () => { if (live()) return loop(); if (!raf && !dead) raf = requestAnimationFrame(paint); };
-    const onVisible = () => { if (hidden()) { running = false; cancelAnimationFrame(raf); raf = 0; } else { retime(); loop(); invalidate(); } };
+    const pace = makePace(el, { frame: draw, moving: live }), invalidate = pace.invalidate;
+    const onVisible = () => { if (pace.seen()) { retime(); invalidate(); } };
     document.addEventListener("visibilitychange", onVisible);
     // the sky and season follow the clock even when nothing moves
-    skyTimer = setInterval(() => { if (dead || hidden() || fixedNow != null) return; retime(); invalidate(); }, SKY_EVERY);
-    const touched = () => { const was = idle(); lastInput = performance.now(); if (was) loop(); };
+    skyTimer = setInterval(() => { if (!pace.seen() || fixedNow != null) return; retime(); invalidate(); }, SKY_EVERY);
 
     // ---- what is under a point --------------------------------------------------------------------------------------------
     const ORDER = ["request", "window", "door", "litter", "board", "resident", "feature", "arch", "building"];
@@ -407,9 +401,8 @@ export const courtyard = {
 
     // ---- the pointer: hover, press, drag (parallax, and a scroll when the yard is wider than the pane) ---------------------
     let down = null;
-    cv.addEventListener("pointerdown", e => { touched(); down = { x: e.clientX, cam, moved: false, id: e.pointerId }; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* a synthetic event */ } });
+    cv.addEventListener("pointerdown", e => { down = { x: e.clientX, cam, moved: false, id: e.pointerId }; try { cv.setPointerCapture(e.pointerId); } catch (err) { /* a synthetic event */ } });
     cv.addEventListener("pointermove", e => {
-      touched();
       if (down) {
         const dx = (e.clientX - down.x) / view.scale;
         if (Math.abs(dx) > 2) down.moved = true;
@@ -426,7 +419,7 @@ export const courtyard = {
     cv.addEventListener("pointerup", up);
     cv.addEventListener("pointercancel", () => { down = null; });
     cv.addEventListener("pointerleave", () => { if (!down) { hover = null; frame.tip(null); invalidate(); } });
-    cv.addEventListener("wheel", e => { touched(); if (view.wide || !(Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey)) return; e.preventDefault(); cam = Math.max(camMin, Math.min(camMax, cam + Math.round((e.deltaX || e.deltaY) / view.scale))); invalidate(); }, { passive: false });
+    cv.addEventListener("wheel", e => { if (view.wide || !(Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey)) return; e.preventDefault(); cam = Math.max(camMin, Math.min(camMax, cam + Math.round((e.deltaX || e.deltaY) / view.scale))); invalidate(); }, { passive: false });
 
     // ---- the frame: stat line, what it shows, the legend, the next step, the forecast --------------------------------------
     // the next step: the building with the lowest care, and the first of its notes with a problem
@@ -483,7 +476,7 @@ export const courtyard = {
     const forecast = w => (w === (model.weather && model.weather.state) ? model.weather.line : `${w[0].toUpperCase()}${w.slice(1)} (shown for a picture)`);
 
     say(); layout(); say(); invalidate();
-    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => { if (!dead) { layout(); invalidate(); } }) : null;
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => { layout(); invalidate(); }) : null;
     if (ro) ro.observe(el);
     const shown = () => pic.placed.map(p => { const b = cv.getBoundingClientRect(), o = offOf(1), s = view.scale; return { id: p.id, name: p.name, x: b.left + (p.x + o.x + pic.core.x) * s, y: b.top + (p.y + o.y + pic.core.y) * s, w: p.w * s, h: p.h * s }; });
     const toPage = a => { const b = cv.getBoundingClientRect(), o = offOf(1); return { x: b.left + (a.x + o.x + pic.core.x) * view.scale, y: b.top + (a.y + o.y + pic.core.y) * view.scale }; };
@@ -533,16 +526,16 @@ export const courtyard = {
         listing: () => frame.listing(),
         chevrons: () => { const b = cv.getBoundingClientRect(), s = view.scale; return chevrons().map(c => ({ dir: c.dir, x: b.left + c.x * s, y: b.top + c.y * s, w: c.w * s, h: c.h * s })); },
         // a fixed clock and weather (a test, or a picture of golden hour in the rain); still: hold the life where it is
-        freeze({ now: at, weather: w, still: s } = {}) { if (at !== undefined) fixedNow = at == null ? null : +new Date(at); if (w !== undefined) fixedWeather = w || null; if (s !== undefined) still = !!s; if (still) replay = null; layout(); say(); loop(); paint(); return { sky: sky.name, season: season.season, weather: weather() }; },
+        freeze({ now: at, weather: w, still: s } = {}) { if (at !== undefined) fixedNow = at == null ? null : +new Date(at); if (w !== undefined) fixedWeather = w || null; if (s !== undefined) still = !!s; if (still) replay = null; layout(); say(); paint(); pace.wake(); return { sky: sky.name, season: season.season, weather: weather() }; },
         sky: () => ({ ...sky, season: season.season, holiday: season.holiday, weather: weather() }),
         // the loop: whether it runs, at what rate, and why not
-        loop: () => ({ running, moving, still, hidden: hidden(), idle: idle(), fps: !live() ? 0 : idle() ? FPS_IDLE : FPS }),
-        idleFor(ms) { lastInput = performance.now() - ms; },
+        loop: () => ({ running: pace.fps() > 0 && live(), moving, still, hidden: !pace.seen(), idle: pace.idle(), fps: live() ? pace.fps() : 0 }),
+        idleFor(ms) { pace.idleFor(ms); },
         life: () => (life ? { residents: life.residents.map(r => ({ id: r.id, name: r.name, x: r.x, y: r.y, state: r.state, pose: r.pose, request: !!r.request })), pigeons: life.pigeons.map(p => ({ x: p.x, y: p.y, state: p.state })), cat: { ...life.cat }, walker: { ...life.walker }, fall: fall.length, time: life.time() } : null),
         replay: () => ({ playing: !!replay, changes: since, words: sinceWords(), key: visitKey }),
         fill: () => { const b = cv.getBoundingClientRect(); return { canvas: b.height / Math.max(1, el.clientHeight), buildings: (pic.span.bottom - pic.span.top) * view.scale / Math.max(1, el.clientHeight) }; },
       },
-      dispose() { dead = true; cancelAnimationFrame(raf); clearInterval(skyTimer); document.removeEventListener("visibilitychange", onVisible); if (mq && mq.removeEventListener) mq.removeEventListener("change", onMotionPref); if (ro) ro.disconnect(); frame.dispose(); cv.remove(); },
+      dispose() { pace.dispose(); clearInterval(skyTimer); document.removeEventListener("visibilitychange", onVisible); if (mq && mq.removeEventListener) mq.removeEventListener("change", onMotionPref); if (ro) ro.disconnect(); frame.dispose(); cv.remove(); },
     };
     return handle;
   },

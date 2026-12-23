@@ -177,6 +177,10 @@ const D = "window.vaultGraph._debug", H = `${D}.scenes().courtyard.api.handle()`
       ok(!hid.running && hid.fps === 0 && t0 === await ev(`${H}.api.life().time`), `${at}: hidden, the loop stops (${JSON.stringify(hid)})`);
       await ev(`(() => { delete document.visibilityState; document.dispatchEvent(new Event("visibilitychange")); })()`); await sleep(300);
       ok((await ev(`${H}.api.loop()`)).running, `${at}: shown again, it carries on`);
+      await ev(`(() => { document.hasFocus = () => false; })()`); await sleep(200);
+      const away = await ev(`${H}.api.loop()`), t1 = await ev(`${H}.api.life().time`); await sleep(500);
+      ok(!away.running && t1 === await ev(`${H}.api.life().time`), `${at}: with another program in front, the yard holds still (${JSON.stringify(away)})`);
+      await ev(`(() => { delete document.hasFocus; dispatchEvent(new Event("focus")); })()`); await sleep(300);
       await tab.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] }); await sleep(300);
       await ev(`${H}.api.freeze({ now: ${STORM_NIGHT}, weather: "storm", still: false })`); await sleep(200);
       const calm = await (async () => { const a = await lifeAt(), p0 = await ev(`${H}.snapshot()`); await sleep(1500); return { life: a === await lifeAt(), picture: p0 === await ev(`${H}.snapshot()`), loop: await ev(`${H}.api.loop()`), sky: await ev(`${H}.api.sky().name`) }; })();
