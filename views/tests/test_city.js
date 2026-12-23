@@ -150,7 +150,7 @@ try {
   const stat = await text(".vgv-stat");
   ok(new RegExp(`^${towers} buildings · ${cranes} new this week · tallest: .+$`).test(stat), `the stat line: ${stat}`);
   const legend = await text(".vgv-legend");
-  ok(legend.includes("crane = new this week") && legend.includes("hall = the topic's map") && legend.includes("grey = stale"), `the legend explains the crane, the hall and grey: ${legend}`);
+  ok(legend.includes("crane = new this week") && legend.includes("hall = the topic's map") && legend.includes("grey = not edited in"), `the legend explains the crane, the hall and grey: ${legend}`);
   await page.shot("city");
 
   // Show tallest picks the tallest building and opens nothing

@@ -12,6 +12,7 @@
 import { makeFrame } from "../frame.js";
 import { wantsMotion, REDUCE } from "../motion.js";
 import { makePace, FPS } from "../pace.js";
+import { makePlay } from "../play.js";
 import { toCanvas, sprite, residentSprite } from "./art/kit.js";
 import { PALETTE } from "./art/palette.js";
 import { picture, skyLayer, CORE_W, RATES, CLOUDS } from "./picture.js";
@@ -34,6 +35,7 @@ const isLit = w => w.state === "week" || w.state === "month";
 
 export const courtyard = {
   id: "courtyard", name: "Your vault as a courtyard", flat: true,
+  goal: "See which part of your vault needs care, and fix it there.",
   hint: "Each building is a part of your vault and each window a note in it: lit windows were edited this month, litter is a note with a problem",
   home: {}, actions: ["graph"],
   mount(el, o) {
@@ -42,7 +44,7 @@ export const courtyard = {
     cv.className = "vgv-courtyard";
     Object.assign(cv.style, { position: "absolute", left: "0", top: "0", imageRendering: "pixelated", touchAction: "none", display: "block" });
     el.appendChild(cv);
-    const frame = makeFrame(el, o.theme, { picture: true }), g = cv.getContext("2d");
+    const frame = makeFrame(el, o.theme, { picture: true }); frame.goal(courtyard.goal); const g = cv.getContext("2d");
     // the scene under the sky, drawn each frame at native size, then tinted by the time of day and lit
     const under = document.createElement("canvas"), u = under.getContext("2d");
     let model = o.inputs.model, selected = o.inputs.selected || null, yi = 0;
@@ -330,16 +332,17 @@ export const courtyard = {
       marked = [...best].sort((p, q) => q[1] - p[1]).slice(0, MARKS_MAX).map(([a]) => a); };
 
     // ---- the loop: pace.js says when a frame is due; the life steps on only in a frame that moves --------------------------
-    let last = 0, skyTimer = 0;
-    const live = () => moving && !still && !!view;
+    let skyTimer = 0;
+    const play = makePlay({ on: () => moving && !!view, onChange: () => { frame.again(); pace.wake(); invalidate(); } });
+    const live = () => play.running && !still;
     function draw() {
       if (!view || !pic) return;
+      const { dt } = play.step();
       if (live() && pace.fps()) {
-        const t = performance.now(), dt = Math.min(0.1, last ? (t - last) / 1000 : 0); last = t;
         if (life) life.step(dt);
         stepFall(dt);
         if (replay) { replay.t += dt; if (replay.t > REPLAY_S) { replay = null; say(); } }
-      } else last = 0;
+      }
       paint();
     }
     const pace = makePace(el, { frame: draw, moving: live }), invalidate = pace.invalidate;
@@ -437,23 +440,22 @@ export const courtyard = {
     }
     function say() {
       if (!model.yards.length) {
-        frame.stat(model.stat); frame.explain({ line: courtyard.hint + ".", legend: [] });
+        frame.stat(model.stat); frame.explain({ legend: [] });
         frame.controls({ at: "centre", lines: ["No notes in any building yet.", "A building appears for each part of the vault once it holds notes."], buttons: [{ label: "Open the graph", title: "Open the graph", run: () => o.onAction && o.onAction("graph") }] });
         return;
       }
       const n = next();
       frame.stat(model.stat);
       frame.explain({
-        line: courtyard.hint + ".",
         legend: [
-          { color: PALETTE.lamp, text: "lit: edited in 30 days", shape: "square" },
-          { color: PALETTE.slateDark, text: "dark: older", shape: "square" },
-          { color: PALETTE.ink, text: "number: notes behind a window", shape: "square" },
-          { color: PALETTE.chalk, text: "litter: a note with a problem" },
-          { color: PALETTE.sand, text: "path: links between buildings" },
+          { color: PALETTE.lamp, text: "lit window = edited in 30 days", shape: "square" },
+          { color: PALETTE.slateDark, text: "dark window = older", shape: "square" },
+          { color: PALETTE.ink, text: "number = how many notes a window holds", shape: "square" },
+          { color: PALETTE.chalk, text: "litter = a note with a problem" },
+          { color: PALETTE.sand, text: "path = links between buildings" },
         ],
-        plain: "A building for each part of your vault, a window for each note.",
-        about: "Care is the share of a building's notes that are linked both ways, filed in its folder, tagged, edited lately and listed on its map. Litter is each problem the graph's checks find on a note: press it to open the note. The sky follows this device's clock and the season the month. The weather is how the week is going: clouds or rain for tasks past their day (a due date gone by, or still open from a journal this week), a storm when something has waited on approval for over two weeks. A speech bubble is something in To review that names that person.",
+        plain: courtyard.hint + ".",
+        about: "Care is the share of a building's notes that are linked both ways, filed in its folder, tagged, not stale and listed on its map. Litter is each problem the graph's checks find on a note: press it to open the note. The sky follows this device's clock and the season the month. The weather is how the week is going: clouds or rain for tasks past their day (a due date gone by, or still open from a journal this week), a storm when something has waited on approval for over two weeks. A speech bubble is something in To review that names that person.",
         insights: model.buildings.slice().sort((a, b) => a.care - b.care).map(b => ({
           text: `${b.name}: care ${pct(b.care)}, ${plural(b.windows.length, "note")}, ${plural(model.litter.filter(l => l.building === b.id).length, "problem")}`,
           label: b.door ? "Open its map" : "List notes", title: b.door ? `Open the map of ${b.name}` : `List the notes of ${b.name}`,
@@ -475,19 +477,19 @@ export const courtyard = {
     }
     const forecast = w => (w === (model.weather && model.weather.state) ? model.weather.line : `${w[0].toUpperCase()}${w.slice(1)} (shown for a picture)`);
 
-    say(); layout(); say(); invalidate();
+    say(); layout(); frame.play(play); say(); invalidate();
     const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => { layout(); invalidate(); }) : null;
     if (ro) ro.observe(el);
     const shown = () => pic.placed.map(p => { const b = cv.getBoundingClientRect(), o = offOf(1), s = view.scale; return { id: p.id, name: p.name, x: b.left + (p.x + o.x + pic.core.x) * s, y: b.top + (p.y + o.y + pic.core.y) * s, w: p.w * s, h: p.h * s }; });
     const toPage = a => { const b = cv.getBoundingClientRect(), o = offOf(1); return { x: b.left + (a.x + o.x + pic.core.x) * view.scale, y: b.top + (a.y + o.y + pic.core.y) * view.scale }; };
     const handle = {
-      view: courtyard.id,
+      view: courtyard.id, play,
       resize() { layout(); invalidate(); },
       fits: () => true,
       hide() {},   // its house is what the vault needs today: it has no past to play
       keyAt, noteAt(x, y) { const k = keyAt(x, y); return k && ["window", "door", "feature", "litter", "request", "resident"].includes(k.kind) && !(k.ids && k.ids.length > 1) ? k.id : null; },
       pageAt(at) { return at ? toPage(at) : null; },
-      mark(notes, text) { marks = notes instanceof Map ? notes : new Map(Object.entries(notes || {})); if (pic) remark(); frame.mark(marks.size ? text || "needs attention" : null); invalidate(); },
+      mark(notes, text, detail) { marks = notes instanceof Map ? notes : new Map(Object.entries(notes || {})); if (pic) remark(); frame.mark(marks.size ? text || "needs attention" : null, detail); invalidate(); },
       update(inputs = {}) {
         if (inputs.model && inputs.model !== model) { model = inputs.model; yi = Math.min(yi, model.yards.length - 1); layout(); say(); }
         if ("selected" in inputs) { selected = inputs.selected || null; const b = selected && model.buildings.find(x => x.windows.some(w => w.id === selected)); if (b && b.yard !== yi) goYard(b.yard); else if (selected && view && !view.wide) cam = Math.max(camMin, Math.min(camMax, camFor(selected))); }

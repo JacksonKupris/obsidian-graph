@@ -1,0 +1,46 @@
+// Someone who has never seen a view can tell what it is for: one sentence on the picture says what they can find here, the help card
+// opens with the same sentence, and neither the key nor the line above the buttons uses a word only the view's author would know.
+//   node tests/test_goals.js
+import { checks, openDev, skip } from "./kit.js";
+const NAME = "goals", { ok, same, done } = checks(NAME);
+const page = await openDev();
+if (!page) { done(); skip(NAME); }
+const { ev } = page;
+// words from each view's own science or drawing that say nothing about a note
+const JARGON = /\b(nucleus|cones?|nodal|modes?|hot leg|cold leg|vessel|strut|spoke|base pair|guide|pier|sag|producers?|swings?|oat|flow|gravity well)\b/i;
+const seen = sel => ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); return e && e.offsetParent ? e.innerText.trim() : ""; })()`);
+try {
+  const views = await ev(`VaultGraphViews.VIEWS.map(v => ({ id: v.id, goal: v.goal || "" }))`);
+  ok(views.length >= 14, `the library's views are listed (${views.length})`);
+  same("no two views say the same thing", new Set(views.map(v => v.goal)).size, views.length);
+  for (const { id, goal } of views) {
+    ok(/^(See|Find|Look) .+\.$/.test(goal) && goal.length <= 95, `${id}: says what a person can do with it, in one short sentence (${goal})`);
+    if (await page.mount(id) !== null) { ok(false, `${id} mounts`); continue; }
+    await page.drawn();
+    same(`${id}: that sentence is on the picture`, await seen(".vgv-line"), goal);
+    const key = await ev(`[...document.querySelectorAll(".vgv-legend > span")].map(s => s.innerText)`), hint = await ev(`(() => { const c = document.querySelector(".vgv-controls"), d = c && [...c.children].find(e => e.tagName === "DIV" && !e.querySelector("button")); return d ? d.innerText : ""; })()`);
+    ok(key.length > 0, `${id}: it has a key`);
+    // an entry names the mark a person sees, then what it means: "one group" beside a dot said neither (Jackson, 2026-12-23). Neural's topic names are the only bare ones.
+    const topics = id === "neural" ? await ev(`(window.__FOLD, __DATA.clusters.map(c => c.name || c.label))`) : [];
+    const bare = key.filter(k => !/^.{2,45} = .{2,}$/.test(k) && !topics.some(t => t.startsWith(k.replace("…", "").trim())));
+    same(`${id}: each entry reads "what you see = what it means"`, bare, []);
+    for (const k of key) ok(!/stale|rests? on|relied on/i.test(k), `${id}: the key says what a word like stale means (${k})`);
+    // a long key starts short, and its last button shows the others and hides them again
+    const shown = () => ev(`[...document.querySelectorAll(".vgv-legend > span")].filter(e => e.offsetParent && !e.classList.contains("vgv-mark")).length`), more = `document.querySelector(".vgv-legend .vgv-more")`;
+    ok(await shown() <= 8, `${id}: at most 8 entries to begin with (${await shown()} of ${key.length})`);
+    same(`${id}: a key with hidden entries has a button for them`, await ev(`!!${more}`), key.length > 8);
+    if (key.length > 8) {
+      await ev(`${more}.click()`); same(`${id}: the button shows the whole key`, await shown(), key.length);
+      await ev(`${more}.click()`); ok(await shown() < key.length, `${id}: and shortens it again`);
+    }
+    for (const text of [goal, hint, ...key]) ok(!JARGON.test(text), `${id}: everyday words only (${text})`);
+    ok(await page.press("How the notes relate to this view and how to improve them"), `${id}: "What is this?" is there to press`);
+    ok((await seen(".vgv-insights")).startsWith(goal), `${id}: the card opens with what the view is for`);
+    // what to do next comes before the explanations: its first button is on screen as the card opens, also where letters are wider (Linux)
+    const first = await ev(`(() => { const c = document.querySelector(".vgv-insights"); c.style.letterSpacing = "0.06em"; const b = c.querySelector("button"); if (!b) return null;
+      const r = b.getBoundingClientRect(), box = c.getBoundingClientRect(); return { label: b.innerText, below: Math.max(0, Math.round(r.bottom - box.bottom)) }; })()`);
+    ok(first && first.below === 0, `${id}: the first suggestion shows without scrolling (${JSON.stringify(first)})`);
+  }
+  same("no errors in the page", await page.errors(), []);
+} catch (e) { ok(false, "the test itself failed: " + e.message); } finally { await page.close(); }
+done();

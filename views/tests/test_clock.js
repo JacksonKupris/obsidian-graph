@@ -3,7 +3,7 @@
 // and back, a drag slides the screen and opens nothing, and with no rhythm it says so.
 //   node tests/test_clock.js [--shots dir]
 import { checks, openDev, skip } from "./kit.js";
-import { clockLayout, peakOf, ageSlot, AGES, HOLD_DAYS, MAX_RINGS, RING0, STEP } from "../src/scenes/clock.js";
+import { clockLayout, cellShape, peakOf, ageSlot, AGES, HOLD_DAYS, MAX_RINGS, RING0, STEP } from "../src/scenes/clock.js";
 import { RETIRED } from "../src/index.js";
 
 const NAME = "clock", { ok, same, done } = checks(NAME);
@@ -26,6 +26,18 @@ same("now: Wednesday, November", [L.now.wd, L.now.mo], [2, 10]);
 ok(Math.abs(L.now.frac.wd - 2.5 / 7) < 1e-9, "the weekday hand is half way through Wednesday at noon");
 ok(clockLayout(data, wed, true).dials[1].centre[0] === 0 && L.dials[1].centre[1] === 0, "the dials sit side by side, or one above the other on a tall screen");
 same("no rhythm and no tasks: no rings", clockLayout({ ...data, rhythm: undefined }).rings, []);
+
+// a cell's shape, on a week cell (a seventh of the dial, the widest step a flat side could show on)
+{
+  const c = cell(0, 1, 0), mid = L.dials[0].centre, { at, top } = cellShape(c, mid), corners = [];
+  for (let i = 0; i < at.length; i += 3) corners.push([at[i] - mid[0], at[i + 1], at[i + 2] - mid[1]]);
+  const turn = p => { let a = Math.atan2(p[2], p[0]) - c.a0; while (a < -0.5) a += 2 * Math.PI; while (a > 6) a -= 2 * Math.PI; return a; };
+  const edge = [...new Set(corners.slice(0, top).filter(p => Math.abs(Math.hypot(p[0], p[2]) - c.r1) < 1e-6).map(p => turn(p).toFixed(6)))].map(Number).sort((a, b) => a - b);
+  const widest = Math.max(...edge.slice(1).map((a, i) => a - edge[i]));
+  ok(edge.length > 2 && widest <= (5.01 * Math.PI) / 180, `a cell's outer edge turns at most 5 degrees at a time, so it reads as a curve (got ${((widest * 180) / Math.PI).toFixed(1)})`);
+  ok(edge[0] > 0 && edge[edge.length - 1] < c.a1 - c.a0 && edge[edge.length - 1] - edge[0] > (c.a1 - c.a0) * 0.9, "a cell fills its slot, less a thin gap at each side");
+  ok(top > 0 && corners.slice(0, top).every(p => p[1] === c.h) && corners.slice(top).some(p => p[1] === 0), "the corners listed first are the whole top, and the walls reach the plate");
+}
 
 // the Waiting dial: how long each topic's open tasks have waited (a note counts once, at its oldest task)
 same("the age bands, and where each wait falls", [AGES.length, [0, 7, 8, 30, 31, 90, 91, 365, 366].map(ageSlot)], [5, [0, 0, 1, 1, 2, 2, 3, 3, 4]]);
@@ -50,7 +62,8 @@ if (!page) { done(); skip(NAME); }
 const { ev } = page, V = "window.__views", A = `${V}.api`;
 const text = sel => ev(`(document.querySelector(${JSON.stringify(sel)}) || {}).innerText || ""`);
 try {
-  same("Heat clock mounts with the sample graph", await page.mount("clock"), null);
+  // a fixed time: the hand marks right now, and on the real clock it can cross the very pixel a colour is read from
+  same("Heat clock mounts with the sample graph", await page.mount("clock", { now: "2026-11-11T09:00:00" }), null);
   await page.drawn();
   same("what it asks of the host", await ev(`VaultGraphViews.VIEWS.find(v => v.id === "clock").actions`), ["graph", "triage"]);
   same("Radar is not a view of its own", await ev(`VaultGraphViews.VIEWS.some(v => v.id === "radar")`), false);
@@ -67,17 +80,22 @@ try {
   ok(Math.max(filled.w, filled.h / 0.68) > 0.85, `the dials fill the pane (${filled.w.toFixed(2)} of its width, ${filled.h.toFixed(2)} of its height)`);
   ok(Math.min(filled.left, filled.right, filled.top, filled.bottom) >= 0, "and none of them is cut off");
 
-  // the light, the enamel and the glass never make one heat read as another: the colour on screen at a cell's middle, ring by ring
+  // the light, the enamel and the glass never make one heat read as another: the colour on screen inside a cell, ring by ring.
+  // A tall cell leans away from the middle of the picture, over the near half of the next one, so the far half is read (a quarter of the way out), never the edge between them
   const heat = await ev(`(async () => { const L = ${A}.layout(), img = new Image(); img.src = ${V}.snapshot(); await img.decode();
     const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0);
     const r = document.querySelector("#host canvas").getBoundingClientRect();
-    return L.cells.map(k => { const d = L.dials[k.dial], a = k.a0 + (k.a1 - k.a0) * 0.3, rr = (k.r0 + k.r1) / 2, p = ${V}.pageAt([d.centre[0] + Math.cos(a) * rr, k.h, d.centre[1] + Math.sin(a) * rr]);
-      const q = x.getImageData(Math.round((p.x - r.left) / r.width * img.width), Math.round((p.y - r.top) / r.height * img.height), 1, 1).data; return { at: k.dial + "." + k.ring, t: k.v ? k.t : 0, hold: !!k.holding, rgb: [q[0], q[1], q[2]] }; }); })()`);
+    return L.cells.map(k => { const d = L.dials[k.dial], a = k.a0 + (k.a1 - k.a0) * 0.3, off = q => Math.hypot(q.x - r.left - r.width / 2, q.y - r.top - r.height / 2),
+      p = [0.25, 0.75].map(f => k.r0 + (k.r1 - k.r0) * f).map(rr => ${V}.pageAt([d.centre[0] + Math.cos(a) * rr, k.h, d.centre[1] + Math.sin(a) * rr])).sort((m, n) => off(n) - off(m))[0];
+      const px = Math.round((p.x - r.left) / r.width * img.width), py = Math.round((p.y - r.top) / r.height * img.height), q = x.getImageData(px, py, 1, 1).data, near = x.getImageData(px - 2, py - 2, 5, 5).data;
+      return { at: k.dial + "." + k.ring, t: k.v ? k.t : 0, hold: !!k.holding, rgb: [q[0], q[1], q[2]], near: Math.max(...near.filter((v, i) => i % 4 < 3)) }; }); })()`);
   const pairs = heat.flatMap((a, i) => heat.slice(i + 1).filter(b => b.at === a.at && b.hold === a.hold && Math.abs(a.t - b.t) >= 0.25).map(b => ({ a, b, gap: Math.hypot(...a.rgb.map((v, n) => v - b.rgb[n])) })));
   const faint = pairs.filter(p => p.gap < 14);
   ok(pairs.length > 10 && !faint.length, `heat steps of a ring stay apart on screen (${faint.length} of ${pairs.length} too close: ${JSON.stringify(faint.slice(0, 3))})`);
   const empties = heat.filter(c => c.t === 0);
   ok(empties.length > 0 && empties.every(c => Math.max(...c.rgb) < 70), `an empty cell is dark: ${JSON.stringify(empties.filter(c => Math.max(...c.rgb) >= 70).slice(0, 4))} of ${empties.length}`);
+  // two pixels around each point as well: a reading beside an edge changes from one computer to the next
+  ok(empties.every(c => c.near < 70), `no empty cell is read beside an edge: ${JSON.stringify(empties.filter(c => c.near >= 70).slice(0, 4))}`);
   // the instrument: a rim, a plate, a hub, a dome and its glint on each dial, with marks engraved where they can be read
   same("each dial has its plate, rim, hub, dome and glint", await ev(`${A}.furniture()`), 15);
   const wide = await ev(`${A}.engraved()`);

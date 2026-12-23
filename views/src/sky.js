@@ -189,7 +189,7 @@ export function arrange(data, bodies) {
   return out;
 }
 
-// A held note's starting orbit around its captor: { gm, p, v }. A note edited lately plunges in like a comet, one long
+// A held note's starting orbit around its captor: { gm, p, v }. A note named in a recent daily note plunges in like a comet, one long
 // untouched drifts onto a long ellipse, a current one stays round; the notes of one body lie close to one plane.
 export function noteStart(data, note, hold, body) {
   const h = hash(note.id), limit = (data.quality && data.quality.stale_days) || 180;

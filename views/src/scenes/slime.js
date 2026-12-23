@@ -12,20 +12,22 @@ import { vaultSlime, DISH } from "../physarum.js";
 import { hash } from "../notes.js";
 import { simulate } from "../simulate.js";
 import { surface } from "../surfaces.js";
-import { veins, flake, dish } from "../models/mould.js";
+import { veins, flake, dish, fan } from "../models/mould.js";
 import { tag } from "../veil.js";
 
 export const FRAMES_PER_SECOND = 8, CARRY = 0.1;
-const LONGEST = 100;   // ms of growth one drawn frame can show: a slow computer sees it grow slowly, not jump to the end
-export const thick = share => 0.045 + 0.33 * Math.sqrt(Math.min(1, share));   // a vein's radius for its share of the widest one
+const REACH = 0.9;   // seconds an offered link takes to grow across
+// a vein's radius for the flow it carries, as a share of the most: flow goes with the cube of the radius (Murray's law), as measured in
+// this mould, 2.53 to 3.29 (Akita and others, 2017, doi 10.1088/1361-6463/50/2/024001). Never too thin to see
+export const thick = share => Math.max(0.045, 0.375 * Math.cbrt(Math.min(1, share)));
 const LIVE = "#f0b000", DRY = "#6d6344", OAT = "#e3cb97", AGAR = "#2a2822", NEW = "#5eead4";
 const YAW = 0.6;
 
 export const slime = {
-  id: "slime", name: "Slime mould", hint: "Which written links carry the vault, and which fade away",
+  id: "slime", name: "Slime mould", goal: "Find the links that matter most, and the ones nothing uses.", hint: "Which written links carry the vault, and which fade away",
   time: true, home: { yaw: YAW, pitch: 0.85, dist: 46, min: 10, max: 110 }, night: true, stage: { fog: [80, 220], ambient: 0.6, lit: true, sun: 2.4, toSun: [Math.sin(YAW - 1) * 0.8, 0.9, Math.cos(YAW - 1) * 0.8], around: 0.55, glow: { strength: 0.25, radius: 0.5, threshold: 0.92 } },
   actions: ["graph", "add-link", "decline-link"],
-  build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
+  build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate, play }) {
     const S = vaultSlime(data.nodes, data.links, { max: 80 }), n = S.ids.length, T = S.frames.length - 1;
     if (n < 3 || S.hubs.length < 2) {
       const stat = () => plural(n, "linked note");
@@ -34,7 +36,7 @@ export const slime = {
       return { targets: () => [], click() {}, update() {}, stat, today: () => null, api: { empty: true } };
     }
     const byId = new Map(data.nodes.map(x => [x.id, x])), name = i => byId.get(S.ids[i]).name, at = new Map(S.ids.map((id, i) => [id, i]));
-    const FOOD = S.fed === "hubs" ? "hubs" : "most linked notes";   // what the mould is fed at, in words
+    const FOOD = "main notes";   // what the mould is fed at, in words
     const hub = new Set(S.hubs), peak = Math.max(...S.D, 1e-12), add = o => { stage.scene.add(o); return o; };
     const place = i => S.pos[i], scenery = o => { o.userData.backdrop = true; return add(o); };
     // the veins with most flow lie over the others, so where two cross it is plain which one goes on
@@ -50,17 +52,19 @@ export const slime = {
     const skin = colour => { const k = stage.material("matte", colour); k.roughness = 0.38; return k; };   // wet: it catches the lamp
     const tubes = veins(S.bars.length, skin("#ffffff")), beads = add(new InstancedMesh(new SphereGeometry(1, 18, 12), skin("#ffffff"), n));
     const flakes = add(new InstancedMesh(flake(), surface(stage.material("matte", "#ffffff"), "plaster", { units: 1.4, strength: 0.6, own: true }), S.hubs.length));
+    // the mould spreads over its food: wider the more flow reaches it
+    const FAN = [1.6, 3], film = skin("#ffffff"); film.vertexColors = true;
+    const fans = add(new InstancedMesh(fan(), film, S.hubs.length));
     // feelers: the fine threads a mould puts out while it searches. They end in nothing, and are gone once it has settled, so none is taken for a link
     const FEEL = 3, feel = veins(n * FEEL, skin("#c79a1c"), { tip: true, rings: 6, sides: 5 });
     // the links Simulate offers, laid over the mould in a colour nothing else here has
     const OFFERS = 5, offers = veins(OFFERS, skin(NEW)); offers.mesh.count = 0;
     for (const v of [tubes, feel, offers]) add(v.mesh);
-    for (const o of [tubes.mesh, beads, flakes, offers.mesh]) o.castShadow = o.receiveShadow = true;
+    for (const o of [tubes.mesh, beads, flakes, fans, offers.mesh]) o.castShadow = o.receiveShadow = true;
     const barOf = e => S.bars[e].map(i => S.ids[i]);
-    tag(tubes.mesh, S.bars.map((_, e) => barOf(e))).frustumCulled = tag(beads, S.ids).frustumCulled = tag(flakes, S.hubs.map(i => S.ids[i])).frustumCulled = false;
+    tag(tubes.mesh, S.bars.map((_, e) => barOf(e))).frustumCulled = tag(beads, S.ids).frustumCulled = tag(flakes, S.hubs.map(i => S.ids[i])).frustumCulled = tag(fans, S.hubs.map(i => S.ids[i])).frustumCulled = false;
     tag(feel.mesh, Array.from({ length: n * FEEL }, (_, k) => S.ids[Math.floor(k / FEEL)]));
-    const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let t = reduced ? T : 0, playing = !reduced, last = null, selected = inputs.selected && at.has(inputs.selected) ? at.get(inputs.selected) : null, hovered = null, link = null;   // link: the picked vein
+    let t = play.on ? 0 : T, growing = play.on, selected = inputs.selected && at.has(inputs.selected) ? at.get(inputs.selected) : null, hovered = null, link = null;   // link: the picked vein
     const widths = () => { const a = S.frames[Math.floor(t)], b = S.frames[Math.min(T, Math.floor(t) + 1)], f = t - Math.floor(t); return Array.from(a, (x, e) => x + (b[e] - x) * f); };
     const carrying = w => w.filter(x => x / peak >= CARRY).length;
     const size = i => (hub.has(i) ? 1.05 : 0.42);
@@ -71,19 +75,18 @@ export const slime = {
     for (let k = 0; k <= T; k++) { current = S.frames[k]; heights(); high.forEach((y, i) => { tallest[i] = Math.max(tallest[i], y); lowest[i] = Math.min(lowest[i], y); }); }
     current = widths(); heights();
     stage.sky({ top: "#05070c", haze: "#10141b" });
-    const share = e => current[e] / peak, carries = e => (share(e) >= CARRY ? `carries ${Math.round(share(e) * 100)}% as much as the busiest link` : "fading: no short way between hubs runs along it");
+    const share = e => current[e] / peak, carries = e => (share(e) >= CARRY ? `carries ${Math.round(share(e) * 100)}% as much as the busiest link` : "fading: no short way between main notes runs along it");
     const stat = () => {
       const f = hovered != null ? hovered : selected;
       if (link != null && hovered == null) return `${name(S.bars[link][0])} to ${name(S.bars[link][1])} · ${carries(link)}`;
-      if (f != null) { const own = S.bars.map((b, e) => (b[0] === f || b[1] === f ? e : -1)).filter(e => e >= 0), keep = own.filter(e => current[e] / peak >= CARRY).length; return `${name(f)} · ${hub.has(f) ? "hub · " : ""}${keep} of ${plural(own.length, "link")} carry on`; }
-      return `${carrying(current)} of ${plural(S.bars.length, "link")} carry on · fed by ${S.hubs.length} ${FOOD} · step ${Math.round(t)} of ${T}`;
+      if (f != null) { const own = S.bars.map((b, e) => (b[0] === f || b[1] === f ? e : -1)).filter(e => e >= 0), keep = own.filter(e => current[e] / peak >= CARRY).length; return `${name(f)} · ${hub.has(f) ? "hub · " : ""}${keep} of ${plural(own.length, "link")} used`; }
+      return `${carrying(current)} of ${plural(S.bars.length, "link")} used · between ${S.hubs.length} ${FOOD} · step ${Math.round(t)} of ${T}`;
     };
     function controls() {
       const done = t >= T;
-      frame.controls({ lines: [done ? `The links that carry flow between the ${FOOD}` : "Veins thicken where flow is high and dry up where it is not"], buttons: [
-        { label: playing && !done ? "Hold" : done ? "Grow again" : "Play", title: playing && !done ? "Hold the growth" : done ? "Start again from tubes of equal width" : "Let the mould grow", run: () => { if (t >= T) t = 0; playing = !(playing && !done); last = null; refresh(); invalidate(); } },
-        { label: "Start", title: "Back to tubes of equal width", off: t === 0, run: () => { t = 0; playing = false; last = null; refresh(); invalidate(); } },
-        { label: "End", title: "Jump to the finished backbone", off: t >= T, run: () => { t = T; playing = false; refresh(); invalidate(); } },
+      frame.controls({ lines: [done ? `The links your ${FOOD} rely on` : "Lines thicken where they are used a lot and fade where they are not"], buttons: [
+        { label: "Start over", title: play.on ? "Grow it again from tubes of equal width" : "Back to tubes of equal width", off: t === 0, run: () => { t = 0; growing = play.on; refresh(); play.hold(false); } },
+        { label: "End", title: "Jump to the finished picture", off: t >= T, run: finish },
         { label: "Simulate", title: `Find links that would shorten the routes between your ${FOOD}, and test each against random links`, run: runSim },
       ] });
     }
@@ -98,7 +101,9 @@ export const slime = {
       if (f != null) pin(f, { text: clip(name(f), 34), strong: true, dy: -20, run: () => open(f), title: `Open ${name(f)}` });
       frame.labels(out);
     }
+    function finish() { t = T; growing = false; refresh(); invalidate(); }
     function refresh() { current = widths(); shape(); labels(); controls(); frame.stat(stat()); }
+    const spread = (i, w) => FAN[0] + (FAN[1] - FAN[0]) * Math.cbrt(Math.min(1, w));
     function shape() {
       heights();
       const f = hovered != null ? hovered : selected, girth = new Float64Array(n), busiest = new Float64Array(n);
@@ -118,6 +123,9 @@ export const slime = {
         const [x, y, z] = lift(i), r = size(i) * (i === f ? 1.3 : 1);
         m.makeRotationY(own[i].turn).scale(one3.set(r, r, r)).setPosition(x, y + Math.max(0.24, girth[i] * 1.2), z); flakes.setMatrixAt(k, m);
         flakes.setColorAt(k, i === f ? ink : oat);
+        const wide = spread(i, busiest[i]);
+        m.makeRotationY(own[i].turn).scale(one3.set(wide, 0.55, wide)).setPosition(x, 0.02, z); fans.setMatrixAt(k, m);
+        col.copy(dry).lerp(live, busiest[i] >= CARRY ? Math.min(1, 0.5 + Math.sqrt(busiest[i])) : 0.3); fans.setColorAt(k, col);
       });
       const search = Math.max(0, 1 - t / T) ** 1.5;
       for (let i = 0; i < n; i++) for (let k = 0; k < FEEL; k++) {
@@ -130,7 +138,7 @@ export const slime = {
         const A = lift(a), B = lift(b), up = 0.7, u = k === shown ? reach : 1;
         offers.set(k, [A[0], A[1] + up, A[2]], [0, 1, 2].map(x => A[x] + (B[x] - A[x]) * u + (x === 1 ? up : 0)), k === shown ? 0.26 : shown == null ? 0.12 : 0.05, { bend: 0.8, seed: k, flow: k === shown ? 1 : 0.3 });
       });
-      offers.done(); flakes.instanceMatrix.needsUpdate = true; if (flakes.instanceColor) flakes.instanceColor.needsUpdate = true;
+      offers.done(); fans.instanceMatrix.needsUpdate = fans.instanceColor.needsUpdate = true; flakes.instanceMatrix.needsUpdate = true; if (flakes.instanceColor) flakes.instanceColor.needsUpdate = true;
       for (const [i, a] of pins) a[1] = high[i];
       beads.instanceMatrix.needsUpdate = true; if (beads.instanceColor) beads.instanceColor.needsUpdate = true;
     }
@@ -160,17 +168,20 @@ export const slime = {
     };
     function addOffer(r) { gone.add(r.from + ">" + r.to); shown = null; explain(); redraw(); onAction("add-link", { from: r.from, to: r.to }); }
     const redraw = () => { refresh(); invalidate(); };
-    function look(k) { shown = rowsFor().findIndex(r => r.from + ">" + r.to === k); if (shown < 0) shown = null; selected = link = null; reach = reduced ? 1 : 0; last = null; frame.card(false); redraw(); }
+    function look(k) { shown = rowsFor().findIndex(r => r.from + ">" + r.to === k); if (shown < 0) shown = null; selected = link = null; reach = play.running ? 0 : 1; frame.card(false); redraw(); }
     function runSim() {
       const r = simulate(n, S.bars, S.hubs, { steps: 5, max: 200, shuffles: 50, seed: 1, skip: S.fed === "hubs" ? S.hubs : null });   // a hub is a generated map: a link is only offered between two notes
       let before = r.before; const rows = r.added.map(a => { const row = { from: S.ids[a.link[0]], to: S.ids[a.link[1]], p: a.p, pct: before > 0 ? a.gain / before : 0 }; before -= a.gain; return row; });
       sim = { rows }; shown = null; kept(); explain(); redraw(); frame.card(true);
     }
     function explain() {
-      const rows = rowsFor(), head = sim && !rows.length ? [{ text: sim.rows.length ? "No more links to test." : `No link does better than a random one would. Your ${FOOD} already reach each other about as well as links can.`, label: "Show it", run: () => { selected = null; t = T; playing = false; refresh(); invalidate(); } }] : [];
-      frame.explain({ plain: I.plain, about: I.about, legend: LEGEND, insights: [...rows.map(simRow), ...head, ...I.insights.map(it => ({ text: it.text, label: it.label, run: () => { if (it.note != null) open(it.note); else { selected = null; t = T; playing = false; refresh(); invalidate(); } } }))] });
+      const rows = rowsFor(), head = sim && !rows.length ? [{ text: sim.rows.length ? "No more links to test." : `No link does better than a random one would. Your ${FOOD} already reach each other about as well as links can.`, label: "Show it", run: () => { selected = null; finish(); } }] : [];
+      frame.explain({ plain: I.plain, about: I.about, legend: LEGEND, insights: [...rows.map(simRow), ...head, ...I.insights.map(it => ({ text: it.text, label: it.label, run: () => { if (it.note != null) open(it.note); else { selected = null; finish(); } } }))] });
     }
-    const LEGEND = [{ color: LIVE, text: "link that carries flow (thicker = more)" }, { color: DRY, text: "fading link" }, { color: OAT, text: "oat flake = hub" }, { color: NEW, text: "link Simulate offers" }];
+    const LEGEND = [{ color: LIVE, text: "yellow line = a link your notes rely on, thicker = more", means: "A yellow line is a link on a short way between your main notes. The thicker it is, the more those ways use it." },
+      { color: DRY, text: "faint line = a link little used", means: "A faint line is a link that is rarely the short way anywhere." },
+      { color: OAT, text: "pale spot = a main note, many link to it", means: "A pale flake is a main note: one many others link to." },
+      { color: NEW, text: "green line = a link worth adding", means: "A green line is a link you do not have yet. Simulate looks for ones that would shorten the way." }];
     explain();
     refresh();
     return {
@@ -179,20 +190,23 @@ export const slime = {
       click(key) { if (key.kind === "note") open(at.get(key.id)); else if (key.kind === "link") { link = link === +key.id ? null : +key.id; selected = shown = null; redraw(); } },
       hover(key) { const h = key && key.kind === "note" ? at.get(key.id) : null; if (h !== hovered) { hovered = h; refresh(); } },
       update(next) { if ("declined" in next) { inputs = { ...inputs, declined: next.declined }; if (sim) { kept(); explain(); refresh(); } } if ("selected" in next) { selected = next.selected && at.has(next.selected) ? at.get(next.selected) : null; if (selected != null) link = shown = null; refresh(); } },
-      frame() {
-        if (shown != null && reach < 1) { const now = performance.now(); if (last != null) reach = Math.min(1, reach + (now - last) / 900); last = now; shape(); invalidate(); if (!playing || t >= T) return; }
-        if (playing && t < T) { const now = performance.now(); if (last != null) t = Math.min(T, t + (Math.min(now - last, LONGEST) / 1000) * FRAMES_PER_SECOND); last = now; if (t >= T) { playing = false; refresh(); } else { current = widths(); shape(); frame.stat(stat()); } invalidate(); } else last = null;
+      tick(now, dt) {
+        for (const v of [tubes, feel, offers]) v.time.value = now;
+        if (!dt) return;
+        const reaching = shown != null && reach < 1;
+        if (reaching) reach = Math.min(1, reach + dt / REACH);
+        if (growing && t < T) { t = Math.min(T, t + dt * FRAMES_PER_SECOND); if (t >= T) { growing = false; refresh(); return; } current = widths(); frame.stat(stat()); } else if (!reaching) return;
+        shape();
       },
-      tick(now) { for (const v of [tubes, feel, offers]) v.time.value = now; },
       stat,
-      today: () => ({ text: `${carrying(S.frames[T])} of ${plural(S.bars.length, "link")} carry the vault between its ${S.hubs.length} ${FOOD}`, label: "Show it", run: () => { selected = null; t = T; playing = false; refresh(); } }),
+      today: () => ({ text: `${carrying(S.frames[T])} of ${plural(S.bars.length, "link")} are a short way between your ${S.hubs.length} ${FOOD}`, label: "Show it", run: () => { selected = null; finish(); } }),
       api: {
-        ids: () => S.ids, rim: () => rim, hubs: () => S.hubs.map(i => S.ids[i]), step: () => t, steps: () => T, playing: () => playing && t < T, widths: () => Array.from(current), final: () => Array.from(S.D),
-        setStep(v) { t = Math.max(0, Math.min(T, v)); playing = false; refresh(); invalidate(); }, hold() { playing = false; refresh(); }, selected: () => (selected == null ? null : S.ids[selected]),
+        ids: () => S.ids, rim: () => rim, hubs: () => S.hubs.map(i => S.ids[i]), step: () => t, steps: () => T, playing: () => play.running && growing && t < T, widths: () => Array.from(current), final: () => Array.from(S.D),
+        setStep(v) { t = Math.max(0, Math.min(T, v)); growing = false; refresh(); invalidate(); }, selected: () => (selected == null ? null : S.ids[selected]),
         carrying: () => carrying(current), links: () => S.bars.length, hubAt: () => S.hubs.map(lift), link: () => link, offers: () => offered().map(r => [r.from, r.to]), shown: () => shown,
-        girths: () => { const e = new Matrix4(), a = new Vector3(); return S.bars.map((_, k) => { tubes.mesh.getMatrixAt(k, e); return a.setFromMatrixColumn(e, 0).length(); }); }, feelers: () => (feel.mesh.visible ? feel.mesh.count : 0),
+        girths: () => { const e = new Matrix4(), a = new Vector3(); return S.bars.map((_, k) => { tubes.mesh.getMatrixAt(k, e); return a.setFromMatrixColumn(e, 0).length(); }); }, fans: () => { const e = new Matrix4(), a = new Vector3(); return S.hubs.map((_, k) => { fans.getMatrixAt(k, e); return a.setFromMatrixColumn(e, 0).length(); }); }, feelers: () => (feel.mesh.visible ? feel.mesh.count : 0),
       },
-      dispose() { for (const v of [tubes, feel, offers]) { stage.scene.remove(v.mesh); v.dispose(); } for (const o of [beads, flakes]) { o.material.dispose(); o.geometry.dispose(); o.dispose(); } },
+      dispose() { for (const v of [tubes, feel, offers]) { stage.scene.remove(v.mesh); v.dispose(); } for (const o of [beads, flakes, fans]) { o.material.dispose(); o.geometry.dispose(); o.dispose(); } },
     };
   },
 };

@@ -4,12 +4,13 @@
 //   stat(text)                          one line, top left
 //   controls({ at, lines, buttons })    the next step. at "bottom" (default) or "centre" (an empty state);
 //                                       lines [text...] first is the main one; buttons [{ label, title, run, off }]
-//   explain({ legend, plain, about, insights, line })  what the colours mean (legend [{color, text, shape}], always shown under the stat line) and a card behind
-//                                       an Insights button: about (how the notes relate to the formula), insights [{ text, label, run, extra: [{ label, title, run }] }];
-//                                       line: what the picture shows, in one sentence, between the stat line and the legend
+//   goal(text)                       what a person can do with this view, in one sentence: under the stat line, and first on the card
+//   explain({ legend, plain, about, insights })  what the colours mean (legend [{color, text, shape}], always shown under the stat line) and a card behind
+//                                       an Insights button: about (how the notes relate to the formula), insights [{ text, label, run, extra: [{ label, title, run }] }]
 //   list({ title, rows: [{ text, label, title, run }] })  a card listing several things (a press on a spot that holds many), each
 //                                       with its button and a Close; list(null) closes it
 //   card(open)                          open or close that card
+//   mark(text, detail)                  what a ring means; detail(id) -> { why, fixes } lists each marked note with its remedy
 //   chip(text, clear)                   a filter in force, with its way out; chip(null) takes it away
 //   labels([{ text, at, color, dy, run, title, strong, note, spots, to }], things)   names pinned to points of the scene, first wins a clash; note: the id of the
 //                                       note it names; things [{ id, at, r }]: what is drawn there. A name keeps clear of its own thing, and a label with
@@ -66,7 +67,7 @@ export function makeFrame(el, t, { picture = false } = {}) {
   // the rings have their own layer: labels() rebuilds labelsEl, and rings kept in it were thrown away with the old labels
   const ringsEl = make("div", { position: "absolute", inset: "0", pointerEvents: "none" });
   ringsEl.className = "vgv-rings";
-  const controlsEl = make("div", { position: "absolute", left: "0", right: "0", display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", padding: "0 12px" });
+  const controlsEl = make("div", { position: "absolute", left: "0", right: "0", bottom: "18px", display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", padding: "0 12px" });
   controlsEl.className = "vgv-controls";
   const tipEl = make("div", { position: "absolute", display: "none", maxWidth: "260px", padding: "4px 8px", borderRadius: "6px", background: t.bg, border: `1px solid ${t.muted}`, color: t.fg, fontSize: "12px" });
   tipEl.className = "vgv-tip";
@@ -84,19 +85,26 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     b.addEventListener("click", e => { e.stopPropagation(); run(); });
     return b;
   }
-  // on a phone the colour key folds behind a Key button: open, it would take the top quarter of the screen
+  // on a phone the colour key folds behind a Key button: open, it would take the top quarter of the screen. The button sits in the
+  // view's own button row and opens the key just above that row, so nothing floats alone at the top of the picture
   const NARROW = 460;
+  let player = null;
   let legendOpen = false, folded = null;
-  const keyBtn = button(headEl, { label: "Key", title: "What the colours and shapes mean", run: () => { legendOpen = !legendOpen; fold(true); } }, { alignSelf: "flex-start", display: "none" });
+  let keyRow = null;   // the view's button row, where the Key button goes when the pane is narrow; it is in the page only then
+  const keyBtn = button(controlsEl, { label: "Key", title: "What the colours and shapes mean", run: () => toggleKey() }); keyBtn.remove();
   keyBtn.className = "vgv-key"; keyBtn.setAttribute("aria-expanded", "false");
-  headEl.insertBefore(keyBtn, legendEl);
   function fold(force) {
     const narrow = root.clientWidth > 0 && root.clientWidth < NARROW, has = legendEl.childElementCount > 0, state = [narrow, has, legendOpen].join();
     if (!force && state === folded) return;
     folded = state;
     css(legendEl, { display: narrow && has && !legendOpen ? "none" : "flex" });
-    css(keyBtn, { display: narrow && has ? "inline-flex" : "none" });
+    const open = narrow && has && legendOpen;
+    if (keyRow) { if (narrow && has) keyRow.appendChild(keyBtn); else keyBtn.remove(); keyRow.style.display = keyRow.childElementCount ? "flex" : "none"; }
+    if (open && controlsEl.firstChild !== legendEl) controlsEl.prepend(legendEl);
+    if (!open && legendEl.parentElement !== headEl) headEl.insertBefore(legendEl, chipEl);
+    css(legendEl, open ? { background: t.bg, color: t.fg, padding: "8px 12px", borderRadius: "8px", alignSelf: "center" } : { background: "", padding: "", borderRadius: "", alignSelf: "", ...quiet });
     keyBtn.setAttribute("aria-expanded", String(legendOpen));
+    shortKey();
   }
   // where the canvas's top left is inside this overlay: a host can lay the overlay and the canvas out differently (a toolbar above one),
   // so a point projected onto the canvas is moved by this before it is drawn here
@@ -105,22 +113,46 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
   let pinned = [], drawn = [], info = null, cardOpen = false, lastControls = {}, markText = null, picked = null;
   // the host's marked notes: a ring on each and one legend item (see rings, mark)
   const ringEls = [], ringed = new Map();   // ringed: id -> { x, y, r }, where each ring is drawn now
+  let goal = "", gestures = "";   // how a press, a drag and the wheel move the picture; a view with no camera says nothing
+  let detail = null;   // the host's answer to what is wrong with a marked note: id -> { why, fixes: [{ label, title, run }] }
   let marked = [], listOpen = false;   // every marked note the view shows, the most wrong first
   const markLegend = () => {
     const old = legendEl.querySelector(".vgv-mark"); if (old) old.remove();
     if (!markText) return;
     const it = make("span", { display: "inline-flex", alignItems: "center", gap: "5px" }, legendEl); it.className = "vgv-mark";
-    make("i", { width: "9px", height: "9px", borderRadius: "50%", border: `2px solid ${t.warn}`, boxSizing: "border-box" }, it); it.append(markText);
+    make("i", { width: "9px", height: "9px", borderRadius: "50%", border: `2px solid ${t.warn}`, boxSizing: "border-box" }, it); it.append("ring = " + markText);
+    shortKey();
   };
+  // a key of more than SHORT_KEY entries starts with the first ones, and its last button shows the others; behind the phone's Key button it is always whole
+  const SHORT_KEY = 7;
+  let wholeKey = false;
+  const moreBtn = button(legendEl, { label: "", run: () => { wholeKey = !wholeKey; shortKey(); placeCard(); } }, { minHeight: "24px", padding: "0 8px", fontSize: "11px" }); moreBtn.remove(); moreBtn.className = "vgv-more";
+  function shortKey() {
+    const entries = [...legendEl.children].filter(e => e !== moreBtn && !e.classList.contains("vgv-mark")), long = entries.length > SHORT_KEY + 1, narrow = root.clientWidth > 0 && root.clientWidth < NARROW;
+    entries.forEach((e, i) => { e.style.display = long && !wholeKey && !narrow && i >= SHORT_KEY ? "none" : "inline-flex"; });
+    if (!long || narrow) { moreBtn.remove(); return; }
+    legendEl.append(moreBtn);
+    moreBtn.textContent = wholeKey ? "Shorter key" : `${entries.length - SHORT_KEY} more`;
+    moreBtn.title = wholeKey ? "Show only the first entries of the key" : "Show the whole key"; moreBtn.setAttribute("aria-label", moreBtn.title); moreBtn.setAttribute("aria-expanded", String(wholeKey));
+  }
   const cardRow = text => {
     const row = make("div", { display: "flex", gap: "8px", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap" }, cardEl);
     make("div", { color: t.muted, flex: "1 1 160px", lineHeight: "1.35" }, row).textContent = text;
     return row;
   };
   const cardButton = (row, b) => button(row, b, { minHeight: TAP + "px", padding: "4px 10px", fontWeight: "500" });
+  // the card ends just above the lines and buttons under it, however many rows those take
+  const placeCard = () => { cardEl.style.bottom = Math.max(112, lastControls.at === "centre" ? 0 : root.clientHeight - controlsEl.offsetTop + 8) + "px"; };
+  // one panel at a time over the buttons: the key shuts the card or list that is open, and those shut the key
+  function toggleKey() {
+    legendOpen = !legendOpen;
+    if (legendOpen && (cardOpen || listOpen || picked)) { cardOpen = listOpen = false; picked = null; drawCard(); frame.controls(lastControls); keyBtn.focus(); } else { fold(true); placeCard(); }
+  }
   const drawCard = () => {
     const insights = !!info && cardOpen;
     cardEl.style.display = picked || listOpen || insights ? "flex" : "none"; cardEl.replaceChildren();
+    if (picked || listOpen || insights) { legendOpen = false; fold(); }
+    placeCard();
     if (picked) {
       const head = make("div", { display: "flex", gap: "8px", alignItems: "center", justifyContent: "space-between" }, cardEl);
       make("div", { color: t.fg, fontWeight: "600", lineHeight: "1.35" }, head).textContent = picked.title || "";
@@ -129,24 +161,44 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
       return;
     }
     if (listOpen) {
-      for (const m of marked) cardButton(cardRow(m.n > 1 ? `${m.name} · ${m.n} things` : m.name), { label: "Open", title: "Open " + m.name, run: m.open });
+      for (const m of marked) {
+        const d = detail && detail(m.id), row = cardRow(d && d.why ? m.name + ": " + d.why : m.n > 1 ? `${m.name} · ${m.n} things` : m.name);
+        for (const f of (d && d.fixes) || []) cardButton(row, { label: f.label, title: f.title || f.label + " " + m.name, run: f.run });
+        cardButton(row, { label: "Open", title: "Open " + m.name, run: m.open });
+      }
       return;
     }
     if (!insights) return;
-    if (info.plain) { const p = make("div", { color: t.fg, lineHeight: "1.35", fontWeight: "600" }, cardEl); p.textContent = info.plain; }
-    if (info.about) make("div", { color: t.fg, lineHeight: "1.35" }, cardEl).textContent = info.about;
+    if (goal) make("div", { color: t.fg, lineHeight: "1.35", fontWeight: "600" }, cardEl).textContent = goal;
+    const head = text => { make("div", { color: t.muted, fontSize: "11px", fontWeight: "600", textTransform: "uppercase", letterSpacing: "0.05em", marginTop: "4px" }, cardEl).textContent = text; };
+    const say = text => { make("div", { color: t.fg, lineHeight: "1.35" }, cardEl).textContent = text; };
+    if (info.plain) say(info.plain);
+    // the suggestions come before the explanations, so the next step shows without scrolling
+    if ((info.insights || []).length) head("What to do next");
     for (const it of info.insights || []) {
       const row = cardRow(it.text);
       const own = [...(it.run ? [{ label: it.label || "Show", title: it.title || it.label || "Show", run: it.run }] : []), ...(it.extra || [])];
       for (const b of own) cardButton(row, b);
     }
+    if ((info.legend || []).length) {
+      head("What the marks mean");
+      for (const l of info.legend) say("• " + (l.means || l.text));
+      if (markText) say("• A ring means: " + markText + ".");
+    }
+    head("What you can do");
+    if (gestures) say(gestures);
+    // every button the view has on screen, with what it does: the same words as its hover text, which a phone never shows
+    for (const b of lastControls.buttons || []) if (b.title) say(b.label + ": " + b.title);
+    if (keyBtn.isConnected) say(keyBtn.textContent + ": " + keyBtn.title);
+    if (info.about) { head("How it is worked out"); say(info.about); }
   };
-  return {
+  const frame = {
+    gestures(text) { gestures = text || ""; },
+    goal(text) { goal = text || ""; lineEl.textContent = goal; lineEl.style.display = goal ? "" : "none"; },
     stat(text) { statEl.textContent = text || ""; },
     explain(next) {
       info = next || null; legendEl.replaceChildren();
-      for (const l of (info && info.legend) || []) { const it = make("span", { display: "inline-flex", alignItems: "center", gap: "5px" }, legendEl); make("i", { width: "9px", height: "9px", borderRadius: l.shape === "square" ? "1px" : "50%", background: l.color, boxShadow: picture ? `0 0 0 1px ${t.muted}` : "none", display: "inline-block", flex: "none" }, it); make("span", {}, it).textContent = l.text; }
-      lineEl.textContent = (info && info.line) || ""; lineEl.style.display = info && info.line ? "" : "none";
+      for (const l of (info && info.legend) || []) { const it = make("span", { display: "inline-flex", alignItems: "center", gap: "5px" }, legendEl); make("i", { width: "9px", height: "9px", borderRadius: l.shape === "square" ? "1px" : "50%", background: l.color || "transparent", border: l.color ? "" : `1px solid ${t.muted}`, boxSizing: "border-box", boxShadow: picture ? `0 0 0 1px ${t.muted}` : "none", display: "inline-block", flex: "none" }, it); make("span", {}, it).textContent = l.text; }
       if (!info) cardOpen = false;
       markLegend(); fold(true); drawCard(); this.controls(lastControls);
     },
@@ -155,7 +207,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     list(spec) { picked = spec || null; if (picked) { cardOpen = false; listOpen = false; } drawCard(); this.controls(lastControls); },
     listing: () => !!picked,
     // text: what a ring means (null takes the legend item away); the rings themselves are placed by rings()
-    mark(text) { markText = text || null; markLegend(); },
+    mark(text, how) { markText = text || null; detail = (markText && how) || null; markLegend(); },
     // items [{ id, name, at, r, seen, n, open }] (seen: the points that say whether the note is in view, when `at` alone doesn't: any one in the open will do): a ring round a point (two rings when n > 1), kept where the point is now. More than
     // MOST rings would bury the picture, so the most wrong that are on screen get one and a button counts the others.
     rings(items, stage) {
@@ -169,8 +221,8 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
       if (changed) {
         const had = marked.length;
         marked = all;
-        if (all.length <= MOST) listOpen = false;
-        if (had > MOST || all.length > MOST) { drawCard(); this.controls(lastControls); }
+        if (all.length <= (detail ? 0 : MOST)) listOpen = false;
+        if (detail || had > MOST || all.length > MOST) { drawCard(); this.controls(lastControls); }
       }
       while (ringEls.length < shown.length) { const e = make("div", { position: "absolute", left: "0", top: "0", borderRadius: "50%", boxSizing: "border-box", willChange: "transform" }, ringsEl); ringEls.push(e); }
       const off = origin(stage); ringed.clear();
@@ -181,16 +233,23 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
         css(e, { display: "", opacity: (it.seen || [it.at]).every(p => stage.behind(p, it.r)) ? FAINT : "1", width: d + "px", height: d + "px", border: `2px solid ${t.warn}`, boxShadow: it.n > 1 ? `inset 0 0 0 2px transparent, inset 0 0 0 3.5px ${t.warn}` : "none", transform: `translate(${Math.round(p.x + off.x - d / 2)}px, ${Math.round(p.y + off.y - d / 2)}px)` });
       });
     },
+    // a view that moves: its clock's buttons (play.js) stand in the row after the view's own
+    play(clock) { player = clock; this.again(); },
+    again() { if (lastControls) this.controls(lastControls); },
     controls(spec = {}) {
       lastControls = spec; const { at = "bottom", lines = [], buttons: own = [] } = spec;
       const flip = () => { drawCard(); this.controls(lastControls); };
+      const narrow = root.clientWidth > 0 && root.clientWidth < NARROW;
       const buttons = at !== "bottom" ? own : [...own,
-        ...(marked.length > MOST ? [{ label: listOpen ? "Close list" : `+${marked.length - MOST} marked`, title: listOpen ? "Close the list of marked notes" : `List all ${marked.length} marked notes`, run: () => { listOpen = !listOpen; cardOpen = false; flip(); } }] : []),
-        ...(info ? [{ label: cardOpen ? "Close" : "Insights", title: cardOpen ? "Close the insights" : "How the notes relate to this view and how to improve them", run: () => { cardOpen = !cardOpen; listOpen = false; flip(); } }] : [])];
+        ...(player ? player.buttons().map(b => (narrow && b.short ? { ...b, label: b.short } : b)) : []),
+        ...(marked.length > MOST || (detail && marked.length) ? [{ label: listOpen ? "Close list" : detail ? `${marked.length} to fix` : `+${marked.length - MOST} marked`, title: listOpen ? "Close the list of marked notes" : detail ? `List the ${marked.length} notes with something to fix` : `List all ${marked.length} marked notes`, run: () => { listOpen = !listOpen; cardOpen = false; flip(); } }] : []),
+        ...(info ? [{ label: cardOpen ? "Close" : "What is this?", title: cardOpen ? "Close the insights" : "How the notes relate to this view and how to improve them", run: () => { cardOpen = !cardOpen; listOpen = false; flip(); } }] : [])];
       controlsEl.replaceChildren();
       css(controlsEl, at === "centre" ? { top: "50%", bottom: "auto", transform: "translateY(-50%)" } : { top: "auto", bottom: "18px", transform: "none" });
       lines.forEach((text, i) => { make("div", { textAlign: "center", textShadow: halo, ...(i || at !== "centre" ? { ...quiet, alignSelf: "center" } : { color: t.fg }), fontWeight: i || at !== "centre" ? "400" : "600", fontSize: i || at !== "centre" ? "13px" : "14px" }, controlsEl).textContent = text; });
-      if (buttons.length) { const row = make("div", { display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", justifyContent: "center", maxWidth: "100%" }, controlsEl); buttons.forEach(b => button(row, b, b.wide ? { maxWidth: "70vw", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : null)); }
+      const row = make("div", { display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", justifyContent: "center", maxWidth: "100%" }, controlsEl); const slim = narrow ? { padding: "6px 10px" } : null;   // as tall for a finger, and one more of them to a line
+      buttons.forEach(b => button(row, b, b.wide ? { ...slim, maxWidth: "70vw", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : slim));
+      css(keyBtn, { padding: narrow ? "6px 10px" : "6px 14px" }); keyRow = row; fold(true); placeCard();
     },
     chip(text, clear) {
       chipEl.replaceChildren();
@@ -216,7 +275,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     },
     // the room the controls leave on the canvas: under the stat line and legend, over the first line or button at the bottom
     room(stage) {
-      const o = origin(stage), H = stage.canvas.clientHeight, first = controlsEl.firstElementChild;
+      const o = origin(stage), H = stage.canvas.clientHeight, first = [...controlsEl.children].find(e => e.offsetHeight);
       const low = first && lastControls.at !== "centre" ? controlsEl.offsetTop + first.offsetTop - o.y : H;
       return { top: Math.max(0, headEl.offsetTop + headEl.offsetHeight - o.y), bottom: Math.min(H, low) };
     },
@@ -294,4 +353,5 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     },
     dispose() { root.remove(); },
   };
+  return frame;
 }

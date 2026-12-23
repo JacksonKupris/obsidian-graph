@@ -29,7 +29,7 @@
   /* overlays pinned over the canvas: --vg-under-bar is just under the toolbar (its buttons grow in a narrow pane and on
      a phone, see below); --vg-under-today is under the today strip (--vg-today-h tall with its gap), for when the strip
      spans the pane. The camera frames each view below the same lines (fit() reads them). */
-  --vg-under-bar: 52px; --vg-today-h: 42px;
+  --vg-under-bar: 52px; --vg-today-h: 42px; --vg-under-status: max(46px, calc(var(--vg-status-h, 28px) + var(--ds-space-6)));   /* the last is from the pill's own top */
 
   position: relative; height: 100%; color: var(--vg-fg); font: var(--vg-fs)/1.45 var(--vg-font);
   container-type: inline-size; container-name: vg; overflow: hidden; outline: none;
@@ -241,6 +241,12 @@
 }
 /* ---------- narrow panes: sidebar becomes a drawer, inspector a bottom sheet ---------- */
 @container vg (max-width: 760px) {
+  /* Here the panels lie over the picture instead of beside it, so nothing may show through them. Glass makes them see-through and
+     leans on a blur a phone doesn't draw (Jackson's phone, 2026-12-23). */
+  .vg-app { --vg-panel: var(--ds-surface); --vg-raised: var(--ds-bg); }
+  .vg-root.vg-root .vg-toolbar > .vg-ibtn, .vg-seg, .vg-root.vg-root .vg-searchbtn, .vg-root .vg-toolbar .vg-sel, .vg-root .vg-toolbar .vg-nextbtn { background-color: var(--ds-surface); }
+  /* a note's panel covers the view's own buttons: they step aside (and keep their room, so the picture stays put) */
+  .has-inspector .vg-lib :is(.vgv-controls, .vgv-key, .vgv-legend, .vgv-line) { visibility: hidden; }
   .vg-app, .vg-side-hidden .vg-app { grid-template-columns: minmax(0, 1fr); --vg-under-bar: 56px; }
   .vg-side { position: absolute; z-index: 8; left: 0; top: 0; bottom: 0; width: min(var(--vg-side-w), 88%); visibility: visible;
     transform: translateX(-102%); transition: transform var(--ds-base) var(--ds-ease); box-shadow: var(--vg-shadow); }
@@ -248,8 +254,9 @@
   .vg-side-open .vg-side { transform: none; }
   .vg-inspector { position: absolute; z-index: 7; left: 0; right: 0; bottom: 0; width: auto; max-height: 55%; border-left: 0;
     border-top: 1px solid var(--vg-line); border-radius: var(--ds-r-lg) var(--ds-r-lg) 0 0; box-shadow: var(--vg-shadow); animation-name: vg-sheet-in; }
+  .vg-toasts { left: 12px; right: 12px; transform: none; }   /* pinned by its middle it could only be half the pane wide */
   .vg-searchbtn { min-width: 0; } .vg-searchbtn span, .vg-searchbtn kbd { display: none; }
-  .vg-legend { max-width: calc(100% - 20px); bottom: 42px; } .vg-status { max-width: calc(100% - 20px); }
+  .vg-legend { max-width: calc(100% - 20px); bottom: 42px; } .vg-status { max-width: calc(100% - 20px); white-space: normal; border-radius: var(--ds-r-md); }   /* read in full, on two lines when it needs them */
   .has-inspector .vg-legend, .has-inspector .vg-status, .vg-root.has-inspector .vg-today { display: none; }   /* a note fills half the screen: the rest is the graph */
 }
 /* the banner (up to 760px, centred) and the status pill (about 150 to 250px, at the right) share one edge: under 1600px wide they would touch,
@@ -375,6 +382,7 @@
 
 /* ---------- neural view: HUD over a dark field ---------- */
 .vg-hud, .vg-vision { display: none; }
+.vg-root.has-lib .vg-hud { display: none; }   /* the library's picture has its own heading */
 .is-neural .vg-canvas { background: var(--vg-hud-night); }
 .is-neural .vg-hud { display: block; position: absolute; inset: 0; z-index: 1; pointer-events: none; color: var(--vg-hud);
   font: 500 var(--ds-fs-xs)/1.6 var(--vg-mono); letter-spacing: .08em; }
@@ -422,7 +430,8 @@
 
 /* ---------- touch + phones ---------- */
 .is-mobile .vg-toolbar { top: max(8px, env(safe-area-inset-top)); left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); }
-.vg-root.is-mobile .vg-toolbar > .vg-ibtn, .vg-root.is-mobile .vg-searchbtn { height: 40px; min-width: 40px; }
+/* one height for everything in the bar */
+.vg-root.is-mobile .vg-toolbar > :is(.vg-ibtn, .vg-nextbtn, .vg-seg), .vg-root.is-mobile .vg-searchbtn, .vg-root.is-mobile .vg-toolbar .vg-sel { height: 44px; min-width: 40px; box-sizing: border-box; }
 .vg-root.is-mobile .vg-seg .vg-ibtn, .vg-root.is-mobile .vg-segbtn { height: 36px; min-width: 36px; }
 .vg-root.is-mobile .vg-item { padding: var(--ds-space-4) var(--ds-space-4); }
 .vg-root.is-mobile .vg-btn { padding: var(--ds-space-4) var(--ds-space-5); }
@@ -462,8 +471,8 @@
 .vg-root.is-mobile .vg-app { --vg-under-bar: 58px; }
 
 @container vg (max-width: 760px) {
-  .vg-sheet-handle { display: block; width: calc(100% + 28px); height: 24px; margin: calc(-1 * var(--ds-space-5)) calc(-1 * var(--ds-space-5)) 0; cursor: ns-resize; touch-action: none; position: relative; }
-  .vg-sheet-handle::after { content: ""; position: absolute; left: 50%; top: 10px; width: 38px; height: 4px; margin-left: calc(-1 * var(--ds-space-6)); border-radius: var(--ds-r-2xs); background: var(--vg-line); }
+  .vg-sheet-handle { display: block; height: 24px; margin: calc(-1 * var(--ds-space-5)) calc(-1 * var(--ds-space-5)) 0; cursor: ns-resize; touch-action: none; position: relative; }
+  .vg-sheet-handle::after { content: ""; position: absolute; left: 50%; top: 10px; width: 38px; height: 4px; transform: translateX(-50%); border-radius: var(--ds-r-2xs); background: var(--vg-line); }
   .vg-inspector { padding-bottom: max(var(--ds-space-7), env(safe-area-inset-bottom)); transition: height var(--ds-base) var(--ds-ease); }
   .vg-side { padding-bottom: env(safe-area-inset-bottom); }
   .vg-root .vg-segbtn { padding: 0 var(--ds-space-4); }
@@ -473,10 +482,6 @@
   .is-neural .vg-hud-tele.is-idle, .is-neural .vg-status { display: none; }
   .vg-focusbar, .vg-pathbar { left: 10px; right: 10px; transform: none; max-width: none; }
   .vg-fb-depth .vg-range { width: 56px; }
-}
-/* a phone's width: the Next pill keeps its dot and count and drops its word, so seven buttons fit one row without lying over each other */
-@container vg (max-width: 400px) {
-  .vg-nextbtn small { display: none; }
 }
 @container vg (max-width: 460px) {
   .vg-zoomin, .vg-zoomout { display: none !important; }
@@ -763,7 +768,7 @@
 .vg-root .vg-today-act { flex: none; }
 .vg-root .vg-today-x { flex: none; width: 24px; height: 24px; opacity: .6; }
 /* on a phone the sentence takes the width (beside the Hide button) and the action sits under it: beside it, the words ran to six lines and were cut */
-@container vg (max-width: 520px) { .vg-root .vg-today { flex-wrap: wrap; width: calc(100% - 24px); border-radius: var(--ds-r-lg, 14px); row-gap: var(--ds-space-1); } .vg-root .vg-today-text { flex: 1 1 calc(100% - 40px); } .vg-root .vg-today-act { order: 1; } }
+@container vg (max-width: 520px) { .vg-root .vg-today { flex-wrap: wrap; width: calc(100% - 24px); border-radius: var(--ds-r-lg, 14px); row-gap: var(--ds-space-1); } .vg-root .vg-today-text { flex: 1 1 calc(100% - var(--vg-tap) - 24px); } .vg-root .vg-today-act { order: 1; } }
 .vg-root.has-lens .vg-today { display: none; }
 /* task triage: the bar takes the today strip's place under the toolbar, clear of the picture's own buttons along the bottom */
 .vg-root .vg-triage { position: absolute; z-index: 4; top: calc(var(--vg-under-bar, 56px) + 6px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--ds-space-3);
@@ -910,8 +915,8 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
 /* the status pill sits at the frame's top right, at most 45% wide: the view's key stops before it. Where that would squeeze the key
    (a narrow pane), and for a view that says what it shows in a line (the courtyard), the key starts under the pill instead */
 .vg-lib .vgv-legend { max-width: calc(55% - 24px); }
-.vg-lib .vgv-head:has(> .vgv-line:not(:empty)) { top: 46px !important; }
-@container vg (max-width: 1179px) { .vg-lib .vgv-head { top: 46px !important; } .vg-lib .vgv-legend { max-width: none; } }
+.vg-lib .vgv-head:has(> .vgv-line:not(:empty)) { top: var(--vg-under-status) !important; }
+@container vg (max-width: 1179px) { .vg-lib .vgv-head { top: var(--vg-under-status) !important; } .vg-lib .vgv-legend { max-width: none; } }
 /* the triage bar sits over the top of the picture: the frame (its Key button and legend) starts below it */
 .vg-root.is-triaging .vg-lib .vgv-frame { top: calc(var(--vg-under-bar) + 50px) !important; }
 .vg-lib[hidden] { display: none; }
@@ -933,8 +938,21 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
    box names 2D and 3D itself, and the Tools menu holds Undo and Redo) */
 @container vgtb (max-width: 959px) { .vg-root .vg-searchbtn { min-width: 0; } .vg-searchbtn span, .vg-searchbtn kbd { display: none; } }
 @container vgtb (max-width: 819px) { .vg-toolbar > .vg-dimseg, .vg-toolbar > .vg-toolhist { display: none; } }
-.vg-sel:hover { background: var(--background-modifier-hover); }
-.vg-root.is-mobile .vg-sel { height: 44px; font-size: var(--ds-fs-lg); }
+.vg-sel:hover { background-color: var(--background-modifier-hover); }
+/* the arrow that says the view's name is a menu: drawn here, because a theme's own select rules take the browser's away */
+.vg-root.vg-root .vg-toolbar .vg-sel { appearance: none; -webkit-appearance: none; padding-left: var(--ds-space-3); padding-right: var(--ds-space-7); background-repeat: no-repeat; background-size: 5px 5px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 13px) 55%, calc(100% - 8px) 55%; }
+/* where Tools is only its dots there is no room for an arrow */
+.vg-root.is-mobile.is-mobile .vg-toolbar .vg-toolsel { background-image: none; padding: 0; }
+@container vg (max-width: 760px) { .vg-root.vg-root .vg-toolbar .vg-toolsel { background-image: none; padding: 0; min-width: 32px; } }
+/* the narrowest phones: the gaps close up so the longest view name still shows whole beside Next */
+@container vg (max-width: 400px) {
+  .vg-root.vg-root .vg-toolbar { gap: var(--ds-space-1); }
+  .vg-root.vg-root .vg-toolbar .vg-nextbtn { padding: 0 var(--ds-space-2); gap: var(--ds-space-1); }
+  .vg-root.vg-root .vg-toolbar .vg-nextdot { display: none; }
+  .vg-root.vg-root .vg-toolbar .vg-viewsel { padding-left: var(--ds-space-2); padding-right: var(--ds-space-6); background-position: calc(100% - 9px) 55%, calc(100% - 4px) 55%; }
+}
+.vg-root.is-mobile .vg-sel { font-size: var(--ds-fs-lg); }
 .vg-picker .vg-picker-q { display: none; }
 .vg-root.is-mobile .vg-sels { gap: var(--ds-space-2); }
 .vg-root.is-mobile .vg-sel { padding: 0 var(--ds-space-1); font-size: var(--ds-fs-md); }
@@ -959,4 +977,8 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
 .vg-root.is-neural:has(.vg-today:not([hidden])) .vg-status { top: auto; }
 @container vg (max-width: 1599px) { .vg-root.is-neural:has(.vg-today:not([hidden])) .vg-status { top: auto; } }
 /* neural: the status line sits where toasts do, so toasts stack above it */
-.is-neural .vg-toasts { bottom: calc(90px + var(--vg-bottom, 0px)); }
+.is-neural .vg-toasts { bottom: max(calc(90px + var(--vg-bottom, 0px)), var(--vg-toast-lift, 0px)); }
+/* Neural under the library's picture: its count is at the bottom, so the heading needs no room for it, and on a narrow pane the
+   look buttons go above the library's own row of buttons */
+.vg-root.is-neural .vg-lib { --vg-under-status: var(--ds-space-4); }
+@container vg (max-width: 959px) { .vg-root.is-neural.has-lib .vg-vision { bottom: calc(var(--vg-lib-row, 40px) + 26px + var(--vg-bottom, 0px)); } }

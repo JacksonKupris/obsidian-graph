@@ -24,12 +24,13 @@ function fingerprint(text) {
   return h.toString(16).padStart(8, "0");
 }
 const daysSince = iso => Math.max(0, Math.round((Date.parse(today() + "T12:00") - Date.parse(iso + "T12:00")) / VGShared.DAY_MS));
-// age = days since the content changed, or since it was last confirmed current ("Still current" stamps `reviewed:`)
-function contentAge(app, path, fallback) {
-  const e = CONTENT.log[path], f = fileIn(app.vault, path);
+// A note's last change: the day its content changed, or the day it was last confirmed current ("Still current" stamps `reviewed:`).
+// Its date (edited) and the days since (age) are always set together, so a panel can't show "8d" beside an older date.
+function setLastChange(app, n) {
+  const e = CONTENT.log[n.id], f = fileIn(app.vault, n.id);
   const rv = f && (fmIn(app.metadataCache, f) || {}).reviewed;
   const since = [e && e.since, rv && /^\d{4}-\d{2}-\d{2}/.test(String(rv)) ? String(rv).slice(0, 10) : null].filter(Boolean).sort().pop();
-  return since ? daysSince(since) : fallback;
+  if (since && (e || !n.edited || since > n.edited)) { n.edited = since; n.age = daysSince(since); }
 }
 
 // Live link sync. Clusters, influence, gaps and evidence come from the weekly analysis,
@@ -122,7 +123,7 @@ function liveMerge(app, data, since) {
   for (const n of byId.values()) {
     if (n.person || n.moc) continue;
     n.inlinks = inl.get(n.id) || 0; n.outlinks = outl.get(n.id) || 0; n.isolated = !deg.has(n.id);
-    n.age = contentAge(app, n.id, n.age);   // real edits since the analysis count ("stale" goes away when you edit); bulk touches don't
+    setLastChange(app, n);   // real edits since the analysis count ("stale" goes away when you edit); bulk touches don't
     const f = fileIn(vault, n.id);   // tasks checked off or added since the analysis (the run counts "- [ ]" lines the same way)
     if (f instanceof TFile && (!since || f.stat.mtime > since)) n.tasks = VGRules.isChecklist(n) ? 0 : ((cache.getFileCache(f) || {}).listItems || []).filter(li => li.task === " ").length;
   }
@@ -132,7 +133,7 @@ function liveMerge(app, data, since) {
     const best = Object.entries(votes).sort((a, b) => b[1] - a[1])[0];
     if (best) n.cluster = +best[0];
     const f = fileIn(vault, n.id);
-    n.age = contentAge(app, n.id, 0);
+    n.age = 0; setLastChange(app, n);
   }
   // Maps the analysis hasn't seen yet (Create map, or by hand) are maps at once -- the Today list, City's town halls
   // and "no map" all see them. Same rules as the analysis,

@@ -11,7 +11,7 @@ const { ev } = page, V = "window.__views";
 try {
   same("the page is phone sized", await ev("[innerWidth, innerHeight]"), [420, 900]);
   const views = await ev("VaultGraphViews.VIEWS.map(v => v.id)");
-  same("the views", views, ["cas9", "genome", "cones", "loadpaths", "modes", "slime", "clock", "foodweb", "subway", "weather", "city", "atom", "station", "reactor", "cosmos"]);
+  same("the views", views, ["neural", "cas9", "genome", "cones", "loadpaths", "modes", "slime", "clock", "foodweb", "subway", "weather", "city", "atom", "station", "reactor", "cosmos"]);
   const L = await ev("window.__DATA.nodes.filter(n => !n.ghost && !n.person && !n.moc).map(n => n.id).sort()");
   const scan = { guide: "kiosk", where: "in every note", notes: L.filter((_, i) => i % 9 === 4).map(path => ({ path, hits: 1 })) };
   // drawn as a phone draws it: this computer may only draw in software, which a phone doesn't
@@ -34,6 +34,8 @@ try {
       ok(folded.key >= 40 && !folded.legend, `${view}: on a phone the colour key is folded behind a Key button (${JSON.stringify(folded)})`);
       await ev(`document.querySelector(".vgv-key").click()`);
       ok((await key()).legend, `${view}: the Key button opens the colour key`);
+      const spot = await ev(`(() => { const r = e => e.getBoundingClientRect(), k = document.querySelector(".vgv-key"), l = r(document.querySelector(".vgv-legend")); return { row: !!k.closest(".vgv-controls"), above: l.bottom <= r(k).top, inside: l.top >= 0 && l.left >= 0 && l.right <= innerWidth }; })()`);
+      same(`${view}: Key sits with the view's buttons and opens just above them`, spot, { row: true, above: true, inside: true });
       await ev(`document.querySelector(".vgv-key").click()`);
       ok(!(await key()).legend, `${view}: a second tap folds it again`);
     }

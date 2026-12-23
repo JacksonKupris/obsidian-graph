@@ -2,7 +2,8 @@
   const todayHidden = new Set();
   const topBy = (xs, f) => xs.reduce((best, x) => best == null || f(x) > f(best) ? x : best, null);
   // each view says its own (20-maps.js); one showing its library scene in 3D says what that scene says
-  const todayFor = v => (deepOf(v) ? libToday() : VIEWS[v] && VIEWS[v].today ? VIEWS[v].today() : null);
+  // the library's own finding, else the view's
+  const todayFor = v => (deepOf(v) && libToday()) || (VIEWS[v] && VIEWS[v].today ? VIEWS[v].today() : null);
   function renderToday() {
     const bar = $(".vg-today"); if (!bar) return;
     const t = opts.compact || replay || todayHidden.has(st.view) ? null : todayFor(st.view);
@@ -21,6 +22,7 @@
   function todayRoom() { const bar = $(".vg-today"), app = $(".vg-app"); if (!bar || !app) return; if (bar.hidden) app.style.removeProperty("--vg-today-h"); else if (bar.offsetHeight) app.style.setProperty("--vg-today-h", bar.offsetHeight + TODAY_GAP + "px"); }
   // what sits above the Cosmos toolbar (time bar, toasts) clears it, whatever number of rows it takes
   watch("ResizeObserver", () => { const h = $(".vg-dock").offsetHeight; if (h) root.style.setProperty("--vg-dock-h", h + "px"); }, $(".vg-dock"));
+  watch("ResizeObserver", () => { const h = $(".vg-status").offsetHeight; if (h) root.style.setProperty("--vg-status-h", h + "px"); }, $(".vg-status"));
   watch("ResizeObserver", todayRoom, $(".vg-today"));
   // chart text is drawn in the chart's own units and scaled with the drawing, so each chart gets the unit size that comes out at 11 px on screen
   const CHART_PX = 11.5, CHART_ROOM = 0.9, CHART_PAD = 2, LINE_EM = 1.2;
@@ -275,7 +277,7 @@
   const PICK_TOOLS =[["vg-lassobtn", "lasso", "Lasso"], ["vg-savebtn", "star", "Save view"], ["vg-timebtn", "clock", "Time-lapse"],
     ["randomize", "sparkles", "Randomize layout"], ["resetlayout", "refresh", "Reset layout"]];
   // the tools, wherever they're offered (the Tools menu, the phone's picker sheet): which apply now, and one way to run one
-  const tools = () => PICK_TOOLS.filter(([c]) => (c !== "randomize" || !isGame()) && (c !== "resetlayout" || canReset())).sort((a, b) => byName({ name: a[2] }, { name: b[2] }));   // A–Z, like the views
+  const tools = () => PICK_TOOLS.filter(([c]) => (c !== "randomize" || canRandomize()) && (c !== "resetlayout" || canReset())).sort((a, b) => byName({ name: a[2] }, { name: b[2] }));   // A–Z, like the views
   const runTool = c => ({ randomize: randomizeLayout, resetlayout: resetLayout }[c] || (() => $("." + c).click()))();
   const toolOn = c => { const b = c.startsWith("vg-") && $("." + c); return !!b && b.getAttribute("aria-pressed") === "true"; };
   // The toolbar's select boxes: View, Display and Tools, built from the same lists the picker used (pickItems, PRESETS, tools).
@@ -414,14 +416,14 @@
       applyMapLayout(true);
       animateTo({ cx: 0, cy: 0, cz: 0, ...turn }, 600);
       fitted = false; afterMorph(() => { fitted = true; fit(mapFitPred(), 700); }, 1000);
-      introduce(view, SCENES[view].toast);
+      introduce(view, SCENES[view].lib ? "" : SCENES[view].toast || SCENES[view].hint);   // the library's views carry it on the picture
     } else if (view === "neural") {
       if (was === "2d") nodes.forEach(n => { n.z = n.z0 * 0.6; });
       brainLayout(true);
       animateTo({ k: Math.min(cam.k, 1), tx: 0, ty: 0, cx: 0, cy: 0, cz: 0, pitch: st.angles.neural === "flat" ? 0 : -0.25, yaw: 0 }, 1400);
       layNeural(); syncDim();   // the toggle was set before this, from whatever view came before
       fitted = false; afterMorph(() => { fitted = true; fit(n => !special(n), 900); }, 1500);
-      toast("Neural view — lobes are topics, the core holds your most connecting notes");
+      introduce(view, VIEWS.neural.hint);
     } else {
       st.three = view === "3d"; cv.style.cursor = st.three ? "grab" : "default";
       const L = layouts[mode()], known = Object.keys(L).length > nodes.length * 0.3;
@@ -453,7 +455,7 @@
   $$(".vg-visbtn").forEach(b => b.onclick = () => {
     st.vision = b.dataset.vision; root.dataset.vision = st.vision;
     $$(".vg-visbtn").forEach(x => x.setAttribute("aria-pressed", x === b));
-    renderLegend(); renderHud(); dirty = true; kick(); persistSoon();
+    renderLegend(); syncViewHelp(); renderHud(); dirty = true; kick(); persistSoon();
   });
   function setLayer(k, on, silent) {
     st.layers[k] = on; const cb = $(`.vg-l-${k}`); if (cb) cb.checked = on;
@@ -477,13 +479,16 @@
     hideStats();
   };
   // Randomize / Reset layout (sidebar and the Views menu's tools): one pair of actions for every view
-  const canReset = () => !!layoutSeeds[st.view] || ((st.view === "2d" || st.view === "3d") && !!layoutBackup[mode()]);
+  // Randomize is offered where the plugin places the notes. A game, a view the library draws whole (lib) and a lifted view whose
+  // scene sets its own places (deep.ownPlaces) have nothing for it to move.
+  const canRandomize = () => { const d = SCENES[st.view], deep = deepOf(); return !(d && (d.game || d.lib)) && !(deep && deep.ownPlaces); };
+  const canReset = () => (canRandomize() && !!layoutSeeds[st.view]) || ((st.view === "2d" || st.view === "3d") && !!layoutBackup[mode()]);
   function syncLayoutBtns() {
-    $$(".vg-randlayout").forEach(b => b.hidden = isGame());   // a game builds its own map
+    $$(".vg-randlayout").forEach(b => b.hidden = !canRandomize());
     $$(".vg-resetlayout").forEach(b => b.hidden = !canReset());
   }
   function randomizeLayout() {
-    if (isGame()) return;
+    if (!canRandomize()) return;
     const v = st.view;
     if (isCosmos()) {
       if (!cos.bodies.length) { toast("Nothing to randomize: add a star from the bar below"); return; }
@@ -705,7 +710,7 @@
     setView, openLens,
     hasView: v => canvasView(VaultGraphViews.RETIRED[v] ? VaultGraphViews.RETIRED[v].view : v),   // a scene from a note exists once its block is in the state
     async snapshot() { return (await picture()).arrayBuffer(); },   // what is on screen as PNG (State of the vault)
-    _debug: { toast: (m, k) => toast(m, k), chartsSettled, topicReadouts: () => DATA.clusters.map(c => topicReadout(c.id)).filter(Boolean), select: id => select(id), focusClusters: ids => focusClusters(ids), gl: {
+    _debug: { reheat() { alpha = 1; kick(); }, toast: (m, k) => toast(m, k), chartsSettled, topicReadouts: () => DATA.clusters.map(c => topicReadout(c.id)).filter(Boolean), select: id => select(id), rulesOf: () => DATA.nodes.map(n => ({ id: n.id, record: n.record, stale: OVERLAYS.stale.test(n), importance: importance(n) })), focusClusters: ids => focusClusters(ids), gl: {
         info: () => GL.info(),
         // two spheres at one spot, in both drawing orders: the depth buffer decides, so the near (red) one must show either way. Pixels are read in the same task, before the page composites.
         depthCheck() { if (!GL.ok()) return null; const put = (a, b) => { GL.begin([0, 0, 0], 1); glSn = 0; for (const [d, c] of [a, b]) putSprite(W / 2, H / 2, d, 60, c, 1, 0, 0); GL.sprites("lit", glS, glSn, { light: [0, 0, -1], dark: true }); glSn = 0; return GL.pixel(W / 2, H / 2); }, near = [0.3, [1, 0, 0]], far = [0.35, [0, 0, 1]], out = { nearLast: put(far, near), nearFirst: put(near, far) }; dirty = true; kick(); return out; },

@@ -14,7 +14,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BREAKS = [
   { what: "a view keeps drawing while another program is in front", file: "src/pace.js", from: "seen() && doc.hasFocus()", to: "seen()", test: "test_pace.js" },
   { what: "a view keeps drawing where nobody can see it", file: "src/pace.js", from: "onScreen = entries[entries.length - 1].isIntersecting;", to: "onScreen = true;", test: "test_pace.js" },
-  { what: "a change made while another program is in front stops halfway", file: "src/run.js", from: "orbit.step(pace.looking() ? dt : 1)", to: "orbit.step(dt)", test: "test_pace.js" },
+  { what: "a change made while another program is in front stops halfway", file: "src/run.js", from: "orbit.step(pace.looking() ? real : 1)", to: "orbit.step(real)", test: "test_pace.js" },
   { what: "a view draws as fast as the screen does", file: "src/pace.js", from: "t - last >= 1000 / fps() - 2", to: "t - last >= 0", test: "test_pace.js" },
   { what: "a dark view keeps the light theme's dark words", file: "src/run.js", from: "if (def.night) o =", to: "if (def.nightOff) o =", test: "test_night_ink.js" },
   { what: "pale label colours stay pale on a white page", file: "src/frame.js", from: "if (ratio() >= 4.5) return c;", to: "return c;", test: "test_night_ink.js" },
@@ -33,7 +33,7 @@ const BREAKS = [
   { what: "a phone looks at a ground layout from the same low angle", file: "src/run.js", from: "[0, 0.2, 0.4].map(", to: "[0].map(", test: "test_fit.js" },
   { what: "names are placed as if the picture were not re-centred", file: "src/pick.js", from: "v.applyMatrix4(cam.projectionMatrix);", to: "v.applyMatrix4(cam.projectionMatrix); v.x = 0;", test: "test_fit.js" },
   { what: "a name that comes up under the pointer takes the press", file: "src/run.js", from: "frame.under(k ? { x: x - b.left, y: y - b.top } : null);", to: "frame.under(null);", test: "test_fit.js" },
-  { what: "the Cosmos speed button does not change the pace", file: "src/scenes/cosmos.js", from: "step(L, dt * PACE * pace);", to: "step(L, dt * PACE);", test: "test_cosmos.js" },
+  { what: "the Speed button does not change the pace", file: "src/play.js", from: "real * speed : 0", to: "real : 0", test: "test_controls.js" },
   { what: "Cosmos Populate adds only the first proposed body", file: "src/scenes/cosmos.js", from: "const made = proposed().map(", to: "const made = proposed().slice(0, 1).map(", test: "test_cosmos.js" },
   { what: "Cosmos Arrange keeps the saved orbits", file: "src/scenes/cosmos.js", from: "was.map(({ orbit, ...rest }) => rest)", to: "was", test: "test_cosmos.js" },
   { what: "the Cosmos layer buttons hide nothing", file: "src/scenes/cosmos.js", from: "o.visible = !hidden.has(key); controls();", to: "controls();", test: "test_cosmos.js" },
@@ -48,7 +48,9 @@ const BREAKS = [
   { what: "the Cosmos key keeps the first sky's bodies", file: "src/scenes/cosmos.js", from: "      explain();\n", to: "", test: "test_cosmos.js" },
   { what: "a note falling into the black hole stays round", file: "src/scenes/cosmos.js", from: "const STRETCH = 3,", to: "const STRETCH = 0,", test: "test_cosmos.js" },
   { what: "a falling note points the wrong way", file: "src/scenes/cosmos.js", from: "turn.setFromUnitVectors(ALONG, way.normalize())", to: "turn.identity()", test: "test_cosmos.js" },
-  { what: "no light bends under the Cosmos black hole", file: "src/scenes/cosmos.js", from: "const BENT = 0.4;", to: "const BENT = 0;", test: "test_cosmos.js" },
+  { what: "both sides of the black hole's disc are as bright", file: "src/models/blackhole.js", from: "const SPEED = 0.3;", to: "const SPEED = 0;", test: "test_cosmos.js" },
+  { what: "a standing Weather front has its marks on one side", file: "src/scenes/weather.js", from: "&& !moon ? -1 : 1", to: "&& !moon ? 1 : 1", test: "test_weather.js" },
+  { what: "no light bends under the Cosmos black hole", file: "src/models/blackhole.js", from: "const BENT = 0.4;", to: "const BENT = 0;", test: "test_cosmos.js" },
   { what: "the Cosmos cloud stands still", file: "src/scenes/cosmos.js", from: "  L.t += frames;\n  drift(L);", to: "  L.t += frames;", test: "test_cosmos.js" },
   { what: "the Cosmos cloud is one flat layer", file: "src/scenes/cosmos.js", from: "puff.position.set(at(0) * r * 0.65, at(8) * r * 0.3, at(16) * r * 0.65);", to: "puff.position.set(0, 0, 0);", test: "test_cosmos.js" },
   { what: "unlinked notes drift outside the Cosmos cloud", file: "src/scenes/cosmos.js", from: "d = r * (0.15 + 0.65 * Math.sqrt((h % 997) / 997));", to: "d = r * 3;", test: "test_cosmos.js" },
@@ -99,7 +101,7 @@ const BREAKS = [
   { what: "sliding in 3D can take the camera under the ground", file: "src/orbit.js", from: `y = reach("y", want)`, to: "y = want", test: "test_orbit.js" },
   { what: "moves ignore the wish for no motion", file: "src/run.js", from: "calm: () => !moving,", to: "calm: () => false,", test: "test_focus.js" },
   { what: "a drag that starts on a name does nothing", file: "src/run.js", from: "frame.through(stage.canvas);", to: "", test: "test_focus.js" },
-  { what: "a note that moves is not followed", file: "src/run.js", from: "scene.tick(now / 1000, dt); follow();", to: "scene.tick(now / 1000, dt);", test: "test_focus.js" },
+  { what: "a note that moves is not followed", file: "src/run.js", from: "scene.tick(t, dt); follow();", to: "scene.tick(t, dt);", test: "test_focus.js" },
   { what: "a view turned by its host is not kept behind a picked note", file: "src/run.js", from: "before.opened ? null : before.at", to: "null", test: "test_focus.js" },
   { what: "a right click opens a note", file: "src/orbit.js", from: "&& !e.button && onClick", to: "&& onClick", test: "test_orbit.js" },
   { what: "a shaky tap is taken for a drag", file: "src/orbit.js", from: `e.pointerType === "touch" ? 10 : 3`, to: "3", test: "test_orbit.js" },
@@ -130,7 +132,7 @@ const BREAKS = [
   { what: "a ring strikes through its note's name", file: "src/frame.js", from: "for (const [id, c] of ringed) if (!discs", to: "for (const [id, c] of []) if (!discs", test: "test_marks.js" },
   { what: "a square of the grid picks other days than its own", file: "src/scenes/genome.js", from: "a = Math.min(i, j), b = Math.max(i, j); show(", to: "a = 0, b = Math.max(i, j); show(", test: "test_genome.js" },
   { what: "the genome fold's lights stop moving", file: "src/scenes/genome.js", from: "clock = t; for (const f of lights) f.tick(t);", to: "", test: "test_motion.js" },
-  { what: "the slime mould's light stops streaming", file: "src/scenes/slime.js", from: "tick(now) { for (const v of [tubes, feel, offers]) v.time.value = now; },", to: "tick() {},", test: "test_motion.js" },
+  { what: "the slime mould's light stops streaming", file: "src/scenes/slime.js", from: "for (const v of [tubes, feel, offers]) v.time.value = now;", to: "", test: "test_motion.js" },
   { what: "the fog doesn't stand back with the camera on a phone", file: "src/stage.js", from: "scene.fog.far = fog[1] * back + extra;", to: "scene.fog.far = fog[1] + extra;", test: "test_phone.js" },
   { what: "a fold of other journals is let through", file: "src/contract.js", from: "if (f.n !== s.days.length || f.X.length !== f.n)", to: "if (false)", test: "test_contract.js" },
   { what: "a match on a person's note counts as a site", file: "src/models/cas9.js", from: "!special(n)", to: "true", test: "test_models.js" },
@@ -145,7 +147,7 @@ const BREAKS = [
   { what: "the sheet's swing stays one height however long the layout is", file: "src/scenes/modes.js", from: "Math.max(RISE, SWING * Math.max(spanX, spanZ))", to: "RISE", test: "test_depth.js" },
   { what: "City has no sky", file: "src/scenes/city.js", from: "stage.sky({ top: mix(", to: "(() => {})({ top: mix(", test: "test_city.js" },
   { what: "the camera frames the open ground, not the city", file: "src/terrain.js", from: "mesh.userData.backdrop = true; mesh.frustumCulled = false; group.add(mesh)", to: "mesh.frustumCulled = false; group.add(mesh)", test: "test_surfaces.js" },
-  { what: "the sheet keeps ringing under a finger", file: "src/scenes/modes.js", from: "if (playing && !touching) {", to: "if (playing) {", test: "test_modesview.js" },
+  { what: "the sheet keeps ringing under a finger", file: "src/scenes/modes.js", from: "if (!dt || touching) return;", to: "if (!dt) return;", test: "test_modesview.js" },
   { what: "the Cosmos gravity forgets height", file: "src/gravity.js", from: "return p.map(v => (v ? v * k : 0));", to: "return p.map((v, i) => (v && i !== 1 ? v * k : 0));", test: "test_gravity.js" },
   { what: "every Cosmos orbit lies flat", file: "src/gravity.js", from: "return [((h % 2001) / 1000 - 1) * MAX_TILT, ((g % 6283) / 1000)];", to: "return [0, 0];", test: "test_gravity.js" },
   { what: "a Cosmos note goes to whichever body was placed last", file: "src/sky.js", from: "if (!was || (d - was.d", to: "if (true || (d - was.d", test: "test_sky.js" },
@@ -154,8 +156,10 @@ const BREAKS = [
   { what: "the mould ignores the vault's hub notes and is fed at its most linked notes", file: "src/physarum.js", from: 'fed = maps.length >= 2 ? "hubs" : "top"', to: 'fed = "top"', test: "test_physarum.js" },
   { what: "flow in a tube ignores how long it is", file: "src/physarum.js", from: "(D[e] / L[e]) * (p[i] - p[j])", to: "D[e] * (p[i] - p[j])", test: "test_physarum.js" },
   { what: "a click on a note of the slime mould doesn't reach the host", file: "src/scenes/slime.js", from: "refresh(); invalidate(); onOpen(S.ids[i]); }", to: "refresh(); invalidate(); }", test: "test_slimeview.js" },
-  { what: "the mould keeps growing after Hold", file: "src/scenes/slime.js", from: "if (playing && t < T) { const now", to: "if (t < T) { const now", test: "test_slimeview.js" },
-  { what: "the Insights button is not added to the controls", file: "src/frame.js", from: '...(info ? [{ label: cardOpen ? "Close" : "Insights"', to: '...(false ? [{ label: cardOpen ? "Close" : "Insights"', test: "test_explain.js" },
+  { what: "Pause does not stop a view", file: "src/play.js", from: "on() && !paused ? real * speed : 0", to: "on() ? real * speed : 0", test: "test_controls.js" },
+  { what: "a paused view cannot be tilted or moved", file: "src/run.js", from: "if (!play.running && (going || veil.growing)) invalidate();", to: "", test: "test_controls.js" },
+  { what: "a view does not say what it is for", file: "src/run.js", from: "  frame.goal(def.goal);\n", to: "", test: "test_goals.js" },
+  { what: "the help button is not added to the controls", file: "src/frame.js", from: '...(info ? [{ label: cardOpen ? "Close" : "What is this?"', to: '...(false ? [{ label: cardOpen ? "Close" : "What is this?"', test: "test_explain.js" },
   { what: "a marked note gets no ring", file: "src/run.js", from: 'k.key.kind === "note" && marks.has(k.key.id)', to: "false", test: "test_marks.js" },
   { what: "a link count in an insight is wrong", file: "src/insights.js", from: 'It is held by ${plural(deg[sagging], "link")}', to: 'It is held by ${plural(deg[sagging] + 1, "link")}', test: "test_insights.js" },
   { what: "a click on a ring of the Heat clock doesn't pick its topic", file: "src/scenes/clock.js", from: 'if (k.kind !== "ring") return;', to: "return;", test: "test_clock.js" },
@@ -163,6 +167,19 @@ const BREAKS = [
   { what: "a task waiting past 90 days isn't marked on the Heat clock", file: "src/scenes/clock.js", from: "holding: v > 0 && AGES[s].upTo > HOLD_DAYS", to: "holding: false", test: "test_clock.js" },
   { what: "the host's selected note isn't shown on its Waiting cell", file: "src/scenes/clock.js", from: "if (noteById.has(next.selected)) choose(next.selected); else if (selected) clear();", to: "", test: "test_clock.js" },
   { what: "a declined link comes back when the view is mounted again", file: "src/scenes/slime.js", from: "for (const d of inputs.declined || [])", to: "for (const d of [])", test: "test_slimeview.js" },
+  { what: "a click on a note of the brain doesn't reach the host", file: "src/scenes/neural.js", from: "paint(); invalidate(); onOpen(ids[i]); }", to: "paint(); invalidate(); }", test: "test_neuralview.js" },
+  { what: "the brain is framed by its notes alone and runs off the screen", file: "src/scenes/neural.js", from: "keep: () => skin.concat(pos, ", to: "keep: () => pos.concat(", test: "test_neuralview.js" },
+  { what: "a view keeps lighting what the pointer was on after the host changes the selection", file: "src/run.js", from: "if (over && scene.hover) scene.hover(null); over = null;", to: "over = null;", test: "test_neuralview.js" },
+  { what: "the brain's pulses stand still with motion on", file: "src/scenes/neural.js", from: "tick(t) { play((t * 1000) / SLOW); },", to: "tick() {},", test: "test_neuralview.js" },
+  { what: "picking a lobe narrows nothing", file: "src/scenes/neural.js", from: "return topic == null ? null : new Set", to: "return true ? null : new Set", test: "test_neuralview.js" },
+  { what: "a note cut away with the slice can still be picked", file: "src/scenes/neural.js", from: "(plane ? targets.filter(k => !beyond(k.at)) : targets)", to: "targets", test: "test_neuralview.js" },
+  { what: "the brain's skin is not cut with its notes", file: "src/scenes/neural.js", from: "      skull.cut(plane);\n", to: "", test: "test_neuralview.js" },
+  { what: "a slice cuts away the note that is picked", file: "src/scenes/neural.js", from: "at: Math.max(far, held)", to: "at: far", test: "test_neuralview.js" },
+  { what: "every link of the brain is drawn equally thick", file: "src/scenes/neural.js", from: "l.width = WIDE[0] + (WIDE[1] - WIDE[0]) *", to: "l.width = WIDE[0] + 0 *", test: "test_neuralview.js" },
+  { what: "the thick links stay when their notes are hidden", file: "src/scenes/neural.js", from: "own(cords, busy.map(l => [ids[l.a], ids[l.b]]), cords.userData.per);", to: "", test: "test_neuralview.js" },
+  { what: "an arm loses its twigs", file: "src/scenes/neural.js", from: "% DENDRITES.length].map(", to: "% DENDRITES.length].slice(0, 1).map(", test: "test_neuralview.js" },
+  { what: "the twigs of an arm come loose from it", file: "src/scenes/neural.js", from: "points: piece.points.map(p =>", to: "points: piece.points.map(p => p.map(v => v * (1 + piece.width[0]))).map(p =>", test: "test_neuralview.js" },
+  { what: "lobe names that meet are dropped", file: "src/scenes/neural.js", from: "({ stack: true, to: heart(l),", to: "({ to: heart(l),", test: "test_neuralview.js" },
   { what: "a note of any age carries the City's crane", file: "src/scenes/city.js", from: "bornAt(t) >= week)", to: "bornAt(t) >= 0)", test: "test_city.js" },
   { what: "the City has no cranes", file: "src/scenes/city.js", from: "const cranes = L.fresh.map(id => byId.get(id)),", to: "const cranes = [],", test: "test_city.js" },
   { what: "the City's Night button asks the host for nothing", file: "src/scenes/city.js", from: "run: () => onAction(\"look\", { night: !look.night, plan: plan.id })", to: "run: () => {}", test: "test_city.js" },
@@ -194,12 +211,16 @@ const BREAKS = [
   { what: "every Station strut goes to the same module", file: "src/scenes/station.js", from: "if (near) held.set(near, (held.get(near) || 0) + 1);", to: "", test: "test_station.js" },
   { what: "a press misses a module once the Station has turned", file: "src/scenes/station.js", from: "m.now = moved(m.mid, m.now);", to: "m.now = m.now || [...m.mid];", test: "test_station.js" },
   { what: "the shuttle ignores the picked note", file: "src/scenes/station.js", from: "if (L === was) send(picked);", to: "", test: "test_station.js" },
+  { what: "a Station wing is one square panel", file: "src/models/orbital.js", from: "sides.map(y => ({ x, y, w: long, h: blanket }))", to: "[{ x, y: 0, w: long, h: long }, { x, y: 0, w: long, h: long }]", test: "test_models.js" },
+  { what: "a Station radiator lies flat", file: "src/models/orbital.js", from: "i % 2 ? fold : -fold", to: "0", test: "test_models.js" },
+  { what: "the Station is built without its radiators", file: "src/scenes/station.js", from: "const fins = [1, -1]", to: "const fins = []", test: "test_station.js" },
   { what: "the Station docks a note the hub doesn't link with", file: "src/scenes/station.js", from: "(near.has(n.id) ? all.docked", to: "(inTopic.has(n.id) ? all.docked", test: "test_station.js" },
   { what: "the Reactor counts every stale note as gone stale this month", file: "src/scenes/reactor.js", from: "stale.filter(n => n.age <= days + WINDOW)", to: "stale.filter(n => n.age <= days * 9)", test: "test_reactor.js" },
   { what: "the shared link network counts a similar note as linked", file: "src/network.js", from: 'k => k === "link";', to: 'k => k === "link" || k === "similar";', test: "test_atom.js" },
   { what: "the Heat clock counts a ring's heat against all topics, not its own busiest slot", file: "src/scenes/clock.js", from: "const v = values[s], t = v / mx;", to: "const v = values[s], t = v / 99;", test: "test_clock.js" },
   { what: "the Heat clock's engraved marks smear in a small pane", file: "src/scenes/clock.js", from: "s.marks.visible = s.px >= LEGIBLE;", to: "s.marks.visible = true;", test: "test_clock.js" },
   { what: "the Heat clock's cells glow of their own, so heat misreads", file: "src/scenes/clock.js", from: "new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })", to: 'new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, emissive: "#888888" })', test: "test_clock.js" },
+  { what: "the Heat clock's cells are cut into flat pieces", file: "src/scenes/clock.js", from: "const CURVE = Math.PI / 36,", to: "const CURVE = Math.PI / 9,", test: "test_clock.js" },
   { what: "the Heat clock loses its rim and glass", file: "src/scenes/clock.js", from: "parent.add(o); furniture.push(o);", to: "", test: "test_clock.js" },
   { what: "a hub pair with no route is scored as if it were reachable", file: "src/simulate.js", from: "comp[hubs[a]] !== comp[hubs[b]] ? n :", to: "false ? n :", test: "test_simulate.js" },
   { what: "the link under test counts as its own rival in the null model", file: "src/simulate.js", from: "others.add(key(link[0], link[1]));", to: "", test: "test_simulate.js" },
@@ -230,6 +251,9 @@ const BREAKS = [
   { what: "a hub cut off by the note limit is left alone in the dish", file: "src/network.js", from: "if (!more.length) break;", to: "break;", test: "test_physarum.js" },
   { what: "the mould is left in a knot in the middle of the dish", file: "src/physarum.js", from: "spread(springLayout(ids, bars), { reach: DISH })", to: "springLayout(ids, bars)", test: "test_physarum.js" },
   { what: "a vein's thickness ignores its flow", file: "src/scenes/slime.js", from: "r = thick(w), [a, b]", to: "r = thick(0.3), [a, b]", test: "test_slimeview.js" },
+  { what: "a vein's width goes with its flow, not with the cube root as in the real mould", file: "src/scenes/slime.js", from: "0.375 * Math.cbrt(", to: "0.375 * (", test: "test_slimeview.js" },
+  { what: "the mould spreads the same round every main note", file: "src/scenes/slime.js", from: "Math.cbrt(Math.min(1, w));", to: "1;", test: "test_slimeview.js" },
+  { what: "a fan's veins don't thin where they fork", file: "src/models/mould.js", from: "width: width / Math.cbrt(2)", to: "width", test: "test_models.js" },
   { what: "the feelers stay after the growth, and read as links", file: "src/scenes/slime.js", from: "Math.max(0, 1 - t / T) ** 1.5", to: "1", test: "test_slimeview.js" },
   { what: "Show on a suggested link shows nothing in the dish", file: "src/scenes/slime.js", from: "if (shown < 0) shown = null;", to: "shown = null;", test: "test_slimeview.js" },
   { what: "a picked vein isn't kept as picked", file: "src/scenes/slime.js", from: "link = link === +key.id ? null : +key.id;", to: "link = null;", test: "test_slimeview.js" },
@@ -244,6 +268,7 @@ const BREAKS = [
   { what: "laid flat, Light cones keeps its height", file: "src/scenes/cones.js", from: "const wanted = () => (flat ? flatL.pos : L.pos);", to: "const wanted = () => L.pos;", test: "test_cones.js" },
   { what: "the links of a picked note's cones are not drawn", file: "src/scenes/cones.js", from: "if (!litPairs.length) return;", to: "return;", test: "test_cones.js" },
   { what: "lane names share one height on a phone and hide each other", file: "src/scenes/cones.js", from: "{ dy: -(i % 3) * 22 }", to: "{ dy: 0 }", test: "test_cones.js" },
+  { what: "the skin is painted over the sand", file: "src/scenes/modes.js", from: "sand.renderOrder = 1;", to: "", test: "test_modesview.js" },
   { what: "the sand stays where it was thrown, not on the still lines", file: "src/scenes/modes.js", from: "g.to[0] - g.from[0]) * e", to: "g.to[0] - g.from[0]) * 0", test: "test_modesview.js" },
   { what: "the skin moves at its rim", file: "src/scenes/modes.js", from: "pos.setY(g, y * grip[g]);", to: "pos.setY(g, y);", test: "test_modesview.js" },
   { what: "picking a note no longer strikes the skin", file: "src/scenes/modes.js", from: "selected != null) { struck = 0;", to: "selected != null) { struck = null;", test: "test_modesview.js" },
@@ -320,6 +345,15 @@ if (only === "--anchors") {
   console.log(`${BREAKS.length - lost.length} of ${BREAKS.length} planted faults find their code`);
   process.exit(lost.length ? 1 : 0);
 }
+// one run at a time in a folder: two would each keep and put back the other's planted fault (2026-12-23: one reached a commit)
+const LOCK = path.join(root, "..", ".out", "can_fail.pid");
+const alive = pid => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === "EPERM"; } };
+if (fs.existsSync(LOCK) && alive(Number(fs.readFileSync(LOCK, "utf8")))) {
+  console.log(`FAIL - can-fail: another run (process ${fs.readFileSync(LOCK, "utf8")}) is planting faults in this folder. Wait for it to end, and don't commit until it has.`);
+  process.exit(1);
+}
+fs.mkdirSync(path.dirname(LOCK), { recursive: true }); fs.writeFileSync(LOCK, String(process.pid));
+process.on("exit", () => fs.rmSync(LOCK, { force: true }));
 if (fs.existsSync(KEPT)) {
   const k = JSON.parse(fs.readFileSync(KEPT, "utf8")), file = path.join(root, k.file);
   if (fs.readFileSync(file, "utf8") === k.broken) { fs.writeFileSync(file, k.was); console.log(`Put ${k.file} back: an earlier run was stopped while "${k.what}" was planted in it.`); }
@@ -327,9 +361,10 @@ if (fs.existsSync(KEPT)) {
   fs.rmSync(KEPT);
 }
 if (only === "--restore") { await build(); process.exit(0); }
+const chosen = BREAKS.filter(b => (!only || b.test.includes(only)) && (!words || b.what.includes(words)));
+if (!chosen.length) { console.log(`FAIL - can-fail: no planted fault has a test named "${only}"${words ? ` and the words "${words}"` : ""}, so nothing was proven. The first word is the test file, the second is part of the fault's "what".`); process.exit(1); }
 let bad = 0;
-for (const b of BREAKS) {
-  if ((only && !b.test.includes(only)) || (words && !b.what.includes(words))) continue;
+for (const b of chosen) {
   const file = path.join(root, b.file), was = fs.readFileSync(file, "utf8");
   if (was.split(b.from).length !== 2) { bad++; console.log(`FAIL - can-fail: "${b.from}" should be in ${b.file} exactly once (found ${was.split(b.from).length - 1} times). The code changed: update this line of tests/can_fail.js.`); continue; }
   let r;
@@ -348,5 +383,5 @@ for (const b of BREAKS) {
 }
 // the tests build what they open, so dist/ is left made from the last broken source: build it again from the restored one
 await build();
-console.log(bad ? `\n${bad} of the breaks went unnoticed or couldn't be made.` : "\nEvery break was noticed. src/ is as it was.");
+console.log(bad ? `\n${bad} of the breaks went unnoticed or couldn't be made.` : `\n${chosen.length === 1 ? "The break was" : `All ${chosen.length} breaks were`} noticed. src/ is as it was.`);
 process.exit(bad ? 1 : 0);

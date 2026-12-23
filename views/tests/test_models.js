@@ -4,13 +4,35 @@
 import fs from "node:fs";
 import { C9, helixArm, cas9Parts, cas9Layout } from "../src/models/cas9.js";
 import { SIZE, genomeLayout } from "../src/scenes/genome.js";
+import { fan, fanVeins } from "../src/models/mould.js";
 import { special } from "../src/notes.js";
+import { DENDRITES, DENDRITE_CREDIT } from "../src/models/dendrite-model.js";
+import { solarWing, radiator } from "../src/models/orbital.js";
 import { checks } from "./kit.js";
 
 const { ok, same, done } = checks("models");
 const read = name => JSON.parse(fs.readFileSync(new URL("../fixtures/" + name, import.meta.url), "utf8"));
 const data = read("sample-graph.json"), fold = read("sample-fold.json");
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+// ---- the arms of Neural's notes: real dendrites, whole trees that fork
+const key = p => p.join(), last = p => p.points[p.points.length - 1];
+same("twelve dendrites, no two alike", [DENDRITES.length, new Set(DENDRITES.map(d => JSON.stringify(d))).size], [12, 12]);
+ok(DENDRITES.every(d => { const ends = new Set([key([0, 0, 0]), ...d.map(p => key(last(p)))]); return key(d[0].points[0]) === "0,0,0" && d.every(p => ends.has(key(p.points[0]))); }), "every piece starts at the note or where another piece ends");
+ok(DENDRITES.every(d => { const forks = new Set(d.slice(1).map(p => key(p.points[0]))).size; return forks >= 2 && forks <= 5; }), "each forks two to five times");
+ok(DENDRITES.every(d => { const from = new Set(d.map(p => key(p.points[0]))); return d.every(p => (p.width[1] === 0) === !from.has(key(last(p)))); }), "only a tip ends in a point");
+ok(DENDRITES.every(d => Math.abs(Math.max(...d.flatMap(p => p.points.map(q => Math.hypot(...q)))) - 1) < 0.01), "each reaches as far as the others");
+ok(["NeuroMorpho.Org", "RRID:SCR_002145", "10.1101/2020.03.31.018820", "CC BY 4.0", "simplified"].every(w => DENDRITE_CREDIT.includes(w)), "the credit names the source, the paper, the licence and the change");
+
+// ---- the Station's wings and radiators, laid out as on the real one
+const wing = solarWing(), [up, down] = wing.blankets;
+same("a solar wing is two blankets", wing.blankets.length, 2);
+ok(up.w > 4 * up.h && down.w === up.w, "each long and thin");
+ok(up.y - up.h / 2 > wing.mast.h / 2 && down.y + down.h / 2 < -wing.mast.h / 2, "the mast runs between them and touches neither");
+ok(wing.boxes.every(b => b.h >= up.y + up.h / 2 - (down.y - down.h / 2)), "the box at each end spans both");
+const fins = radiator(7);
+ok(fins.length === 7 && fins.every((f, i) => !i || key(f.from) === key(fins[i - 1].to)), "a radiator's panels are hinged end to end");
+ok(fins.every((f, i) => Math.abs(Math.hypot(f.to[0] - f.from[0], f.to[1] - f.from[1]) - 0.62) < 1e-9 && Math.sign(f.to[1] - f.from[1]) === (i % 2 ? -1 : 1)), "all one length, folding one way and then the other");
 
 // ---- the Cas9 model
 const A = cas9Parts(), M = A.M, sum = t => t.reduce((s, r) => s + r[1], 0);
@@ -96,5 +118,18 @@ same("a note's days are the days that name it, each once", wrongDays, 0);
 same("a note sits at the middle of its days in the stretch that names it most (within its own small nudge)", far, 0);
 ok(new Set([...G.notes.values()].map(p => p.map(v => v.toFixed(4)).join())).size === G.notes.size, "no two notes share a place");
 same("no journals: nothing to place", genomeLayout({ days: [], paths: [], ids: [], rows: [] }, { n: 0, X: [], stress: 0, grade: "", domains: [], loops: [] }), { beads: [], domainOf: [], daysOf: {}, notes: {}, knots: [], arcs: [] });
+
+// the Slime mould's fan: its veins fork as real ones do (Murray's law: the cubes of the widths add up through every fork)
+{
+  const flow = out => fanVeins(out).reduce((sum, v) => sum + v.width ** 3, 0), counts = [0.1, 0.5, 1].map(out => fanVeins(out).length);
+  ok(counts[1] === counts[0] * 2 && counts[2] === counts[0] * 4, `the fan's veins fork twice on the way out (${counts.join(", ")})`);
+  ok([0.5, 1].every(out => Math.abs(flow(out) - flow(0.1)) < 1e-9), "and what they carry together stays the same through every fork");
+  const at = fan().getAttribute("position"), far = [], tall = [];
+  for (let i = 0; i < at.count; i++) { far.push(Math.hypot(at.getX(i), at.getZ(i))); tall.push(at.getY(i)); }
+  const rim = far.slice(-168), edge = tall.slice(-168);
+  ok(at.count > 1000 && [...far, ...tall].every(Number.isFinite) && Math.max(...far) <= 1.05, `the fan is a sheet of radius about 1 (furthest ${Math.max(...far).toFixed(2)})`);
+  ok(edge.every(y => Math.abs(y) < 1e-6) && Math.max(...tall) > 0.4, "it runs out to nothing at its rim, and stands up in the middle");
+  ok(Math.max(...rim) - Math.min(...rim) > 0.1, "and its rim is lobed, not a circle");
+}
 
 done();

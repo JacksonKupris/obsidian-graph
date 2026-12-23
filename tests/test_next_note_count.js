@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// "Next note" is a queue with an end: broken links come first, the button says how many are left, and it counts down to
-// "No more notes" (Subway persona round, 2026-11-28; every view shares the control).
+// "Next to fix" is a queue with an end: broken links come first, the button says how many are left, and it counts down to
+// "No more to fix" (Subway persona round, 2026-11-28; every view shares the control).
 const { sleep, checks, finish, openPage } = require("./kit");
 const env = require("./env");
 const D = "window.vaultGraph._debug";
@@ -17,7 +17,7 @@ const D = "window.vaultGraph._debug";
     await tab.ev(`${D}.openView("2d")`); await sleep(2500);
     await tab.ev(`${D}.select(${JSON.stringify(start.id)})`); await sleep(300);
     const button = () => tab.ev(`(() => { const b = document.querySelector(".vg-inspector .vg-next"); return b ? [b.textContent.trim(), b.disabled].join("|") : "(none)"; })()`);
-    const left = s => Number((s.match(/^Next note · (\d+) left\|false$/) || [])[1]);
+    const left = s => Number((s.match(/^Next to fix · (\d+) left\|false$/) || [])[1]);
     const next = async () => { await tab.ev(`document.querySelector(".vg-inspector .vg-next").click()`); await sleep(250); return tab.ev(`document.querySelector(".vg-inspector .vg-ins-title").textContent`); };
     const first = left(await button());
     check(first > 2, `the button says how many are left: ${await button()}`);
@@ -27,7 +27,7 @@ const D = "window.vaultGraph._debug";
       check((await next()) === one.name, `then the other broken one: expected ${one.name}`);
       const seen = new Set([start.name, two.name, one.name]);
       for (let i = 0; i < first && !/true$/.test(await button()); i++) { const t = await next(); check(!seen.has(t), `no note comes round twice: ${t}`); seen.add(t); }
-      check((await button()) === "No more notes|true", `the queue ends: ${await button()}`);
+      check((await button()) === "No more to fix|true", `the queue ends: ${await button()}`);
       check(seen.size === first + 1, `it showed as many as it said: ${seen.size - 1} of ${first}`);
     }
   } catch (e) { fails.push(e.message); }

@@ -8,9 +8,10 @@
 import { Mesh, Group, BoxGeometry, CylinderGeometry, CircleGeometry, RingGeometry, SphereGeometry, TorusGeometry, LatheGeometry, IcosahedronGeometry, MeshBasicMaterial, Vector2, Vector3, Matrix4, Quaternion, DoubleSide } from "three";
 import { adjacency } from "../network.js";
 import { districtsOf, scatter } from "../districts.js";
-import { importanceOf, activityOf, staleOf, hash } from "../notes.js";
+import { importanceOf, activityOf, staleOf, staleWords, hash } from "../notes.js";
 import { sparks, copies, span, mix, scrap } from "../models/parts.js";
 import { planet, sunDisc } from "../models/planet.js";
+import { solarWing, radiator } from "../models/orbital.js";
 import { surface } from "../surfaces.js";
 import { plural, clip } from "../text.js";
 import { tooFew } from "./few.js";
@@ -24,7 +25,7 @@ const turned = (r, a, z) => [r * Math.cos(a), r * Math.sin(a), z], apart = (a, b
 // so on a full ring none is wider than its place.
 const stood = (m, n) => { const wide = Math.min(1.05 * m.size, 0.86 * 2 * RING * Math.sin(Math.PI / Math.max(n, 3))), long = 0.7 + 1.15 * m.size; return { ...m, wide, long, mid: turned(RING + long / 2, m.a, m.at[2]), end: turned(RING + long + 0.5, m.a, m.at[2]) }; };
 
-const glow = m => (m.state === "active" ? "#ffd98a" : m.state === "stale" ? "#0c0f15" : "#7fa0c8");   // warm light means edited lately, and nothing else on the station is lit warm
+const glow = m => (m.state === "active" ? "#ffd98a" : m.state === "stale" ? "#0c0f15" : "#7fa0c8");   // warm light means edited or named lately, and nothing else on the station is lit warm
 
 // The strut from a second-ring module to the docked one it links with, as points: it follows the inside of the rings and bows
 // inwards the further it goes, never as far as the hub.
@@ -69,7 +70,7 @@ export function stationLayout(data, cluster) {
 const accentOf = c => mix(c, "#ffffff", 0.15);
 
 export const station = {
-  id: "station", name: "Station", hint: "One topic as a ring station: notes its map links are docked, the rest ride the second ring or drift outside",
+  id: "station", name: "Station", goal: "See which notes a topic's map has missed.", hint: "One topic as a ring station: notes its map links are docked, the rest ride the second ring or drift outside",
   time: true, drift: 0.03, home: { yaw: 0.65, pitch: 0.28, dist: 50, fill: 0.9, min: 12, max: 170, minPitch: -1.4 }, night: true, stage: { fog: [80, 260], ambient: 0.5, lit: true, sun: 2.4, toSun: SUN, around: 0.42, glow: { strength: 0.25, radius: 0.4, threshold: 0.92 } },
   actions: ["graph"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate, motion }) {
@@ -121,13 +122,23 @@ export const station = {
       lay(model, new CylinderGeometry(0.03, 0.03, 0.9, 6), steel(hull), [0, 1.15, 9.6], [Math.PI / 2, 0, 0]);
       const cells = surface(stage.material("cell", "#5f8fe0"), "cells", { own: true }), tilt = [-0.7, 0, 0], wings = [];
       for (const [y, z] of [[0, -7], [0, -10.6]]) for (const side of [1, -1]) wings.push([side, y, z]);
+      const wing = solarWing(), tilted = ([side, y, z], p, m, deep, lift = 0) => m.makeRotationX(tilt[0]).setPosition(side * p.x, y, z).multiply(loc.compose(v.set(0, p.y, lift), qq.identity(), v2.set(p.w, p.h, deep)));
       for (const [side, y, z] of wings) {
         lay(model, new CylinderGeometry(0.1, 0.1, 8.2, 10), steel(hull), [side * 4.1, y, z], [0, 0, Math.PI / 2]);
         lay(model, new BoxGeometry(0.5, 0.5, 0.5), flat(dark), [side * 0.25, y, z]);
-        for (const x of [2.9, 6.1]) { lay(model, new BoxGeometry(2.9, 2.6, 0.05), cells, [side * x, y, z], tilt); }
+        for (const b of wing.blankets) lay(model, new BoxGeometry(b.w, b.h, 0.03).rotateX(tilt[0]).translate(0, b.y * Math.cos(tilt[0]), b.y * Math.sin(tilt[0])), cells, [side * b.x, y, z]).name = "blanket";
       }
-      const frames = wings.flatMap(([side, y, z]) => [2.9, 6.1].flatMap(x => [[0, 1.3, 2.98, 0.07], [0, -1.3, 2.98, 0.07], [1.45, 0, 0.07, 2.66], [-1.45, 0, 0.07, 2.66]].map(([dx, dy, w, h]) => ({ at: [side * x + dx, y, z], dy, w, h }))));
-      put(model, new BoxGeometry(1, 1, 1), stage.material("metal", "#ffffff"), frames, (b, i, m) => { m.makeRotationX(tilt[0]).setPosition(...b.at).multiply(loc.compose(v.set(0, b.dy, 0), qq.identity(), v2.set(b.w, b.h, 0.1))); return "#aab3c4"; });
+      const every = list => wings.flatMap(w => list.map(p => ({ w, p }))), unit = () => new BoxGeometry(1, 1, 1);
+      put(model, unit(), stage.material("metal", "#ffffff"), every(wing.boxes), (b, i, m) => { tilted(b.w, b.p, m, 0.16); return "#d3d8e2"; });
+      put(model, unit(), stage.material("matte", "#ffffff"), every(wing.seams), (b, i, m) => { tilted(b.w, b.p, m, 0.045); return "#c9b58a"; });
+      // a radiator to each pair of wings: one above the boom, one below, side-on to the wings
+      const fins = [1, -1].flatMap((way, k) => radiator().map(f => ({ ...f, way, z: wings[k * 2][2] })));
+      put(model, unit(), stage.material("matte", "#ffffff"), fins, (f, i, m) => {
+        const [y0, z0] = f.from, [y1, z1] = f.to;
+        m.makeTranslation(0, f.way * (0.45 + (y0 + y1) / 2), f.z + (z0 + z1) / 2).multiply(loc.makeRotationX(Math.atan2(z1 - z0, f.way * (y1 - y0)))).multiply(loc.makeScale(1.5, Math.hypot(y1 - y0, z1 - z0) * 0.97, 0.05));
+        return "#eef1f6";
+      });
+      model.children[model.children.length - 1].name = "radiator";
 
       // the rings: a pressurised tube with a handrail either side and round ports, and the trusses that tie the two together
       const rings = [...(L.docked.length ? [GAP] : []), ...(L.second.length ? [-GAP] : [])], faces = rings.flatMap(z => Array.from({ length: 72 }, (_, i) => ({ a: ((i + 0.5) / 72) * Math.PI * 2, z, side: i % 2 ? 1 : -1 })));
@@ -208,8 +219,8 @@ export const station = {
       if (L.adrift.length) out.push({ text: `${plural(L.counts.adrift, "note")} link with nothing in ${L.name}. ${name(L.adrift[0].id)} is the most relied-on of them.`, label: "Open note", run: () => onOpen(L.adrift[0].id) });
       frame.explain({
         plain: "Picture a topic as a space station. The hub in the middle is the topic's map. Every note the map links with is a module bolted to the front ring. Notes that only link with other notes ride the second ring. Notes that link with nothing here drift outside as rocks.",
-        about: `The hub is ${L.core.name}${L.core.map ? ", the topic's map" : ", the topic's most relied-on note (the topic has no map)"}. A spoke is a link between the hub and a note; a strut is a link between a second-ring note and a docked one. A module is bigger the more the vault leans on the note. Its windows are lit warm when the note was edited lately and dark when it is stale. The shuttle flies to the note you pick. A ring shows at most ${PER_RING} modules and ${ROCKS} rocks are drawn, the most relied-on first; each label says how many there are in all.`,
-        legend: [{ color: ACTIVE, text: "edited lately" }, { color: topic, text: "a note of the topic" }, { color: grey, text: "stale" }, { color: "#c9ced8", text: "spoke or strut = a link" }], insights: out,
+        about: `The hub is ${L.core.name}${L.core.map ? ", the topic's map" : ", the topic's most relied-on note (the topic has no map)"}. A spoke is a link between the hub and a note; a strut is a link between a second-ring note and a docked one, and only one is drawn for each note. A module is bigger the more the vault leans on the note. Its windows are lit warm when the note was edited or named in daily notes lately and dark when it is stale. The shuttle flies to the note you pick. A ring shows at most ${PER_RING} modules and ${ROCKS} rocks are drawn, the most relied-on first; each label says how many there are in all.`,
+        legend: [{ color: ACTIVE, text: "lit windows = edited or named in a daily note lately" }, { color: topic, text: "block = a note, bigger the more others link to it" }, { color: grey, text: `grey, dark windows = ${staleWords(data)}` }, { color: "#c9ced8", text: "beam = a link" }], insights: out,
       });
       const step = by => () => { go(L.topics[(L.index + by + L.topics.length) % L.topics.length].cluster); invalidate(); };
       frame.controls({ lines: [`Topic ${L.index + 1} of ${L.topics.length}`], buttons: [
@@ -221,7 +232,7 @@ export const station = {
     function go(cluster) { if (cluster === undefined || cluster === L.cluster) return; const next = stationLayout(data, cluster); if (next.cluster !== cluster) return; L = next; draw(); }
     stage.sky({ top: "#01030a", haze: "#050a1a", stars: 700, starColor: "#cfe0ff", allRound: true, far: [planet(stage.renderer, { toSun: SUN }), sunDisc({ toSun: SUN })] });
     draw();
-    const tips = { active: "edited lately", steady: "", stale: "stale" }, tip = (m, where) => [name(m.id), where, tips[m.state]].filter(Boolean).join(" · ");
+    const tips = { active: "edited or named lately", steady: "", stale: "stale" }, tip = (m, where) => [name(m.id), where, tips[m.state]].filter(Boolean).join(" · ");
     return {
       targets: () => [{ at: [0, 0, 0], r: 2.2, key: { kind: "note", id: L.core.id, notes: null, tip: `${L.core.name} · the hub of ${L.name}` } },
         ...L.docked.map(m => ({ at: m.now, r: m.long * 0.55, key: { kind: "note", id: m.id, tip: tip(m, "docked") } })),
@@ -234,7 +245,7 @@ export const station = {
       update(next) { if (!("selected" in next)) return; picked = next.selected; const was = L; if (picked) go(topicOf(picked)); if (L === was) send(picked); },
       stat,
       today: () => (L.adrift.length ? { text: `${name(L.adrift[0].id)} links with nothing in ${L.name}.`, label: "Open note", run: () => onOpen(L.adrift[0].id) } : null),
-      api: { layout: () => L, turn: () => turn, windows: () => ["active", "steady", "stale"].map(state => glow({ state })), shuttle: () => craft.object.position.toArray(), go: c => { go(c); invalidate(); } },
+      api: { layout: () => L, power: () => ({ blankets: model.children.filter(o => o.name === "blanket").length, panels: model.children.filter(o => o.name === "radiator").reduce((n, o) => n + o.count, 0) }), turn: () => turn, windows: () => ["active", "steady", "stale"].map(state => glow({ state })), shuttle: () => craft.object.position.toArray(), go: c => { go(c); invalidate(); } },
       tick(t, dt) {
         if (fx) fx.tick(t);
         if (!held) { turn += dt * SPIN; spin(); }

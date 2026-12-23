@@ -13,6 +13,72 @@ const VGScienceMake = () => {
     return { ids, at, adj, edges, n: ids.length };
   }
 
+  // ---- repulsion between every pair of points (Barnes & Hut 1986): a group far enough away pushes as one heavy point at its
+  // centre, so a step costs about n log n instead of n squared. pts: { x, y, z, vx, vy, vz }; rad: how big each is (two that
+  // overlap push apart firmly); push: strength over distance. Changes the velocities; returns how many pushes it worked out.
+  const FAR = 0.9, LEAF = 12, DEEP = 24;
+  function repel(pts, rad, push, three) {
+    const n = pts.length;
+    if (n < 2) return 0;
+    // flat arrays: this runs every frame while a layout settles
+    const X = new Float64Array(n), Y = new Float64Array(n), Z = new Float64Array(n), R = Float64Array.from(rad);
+    for (let i = 0; i < n; i++) { const p = pts[i]; X[i] = p.x; Y[i] = p.y; Z[i] = three ? p.z : 0; }
+    const order = new Int32Array(n), spare = new Int32Array(n), at = new Int32Array(9);
+    for (let i = 0; i < n; i++) order[i] = i;
+    // the cells, each a run of `order`: centre, weight, reach and where to go next (cells are stored parent first)
+    const cx = [], cy = [], cz = [], count = [], size2 = [], reach = [], from = [], skip = [], leaf = [];
+    function cell(lo, hi, depth) {
+      let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity, sx = 0, sy = 0, sz = 0, big = 0;
+      for (let k = lo; k < hi; k++) {
+        const i = order[k], x = X[i], y = Y[i], z = Z[i];
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z;
+        sx += x; sy += y; sz += z; if (R[i] > big) big = R[i];
+      }
+      const c = cx.length, m = hi - lo, size = Math.max(x1 - x0, y1 - y0, z1 - z0);
+      cx.push(sx / m); cy.push(sy / m); cz.push(sz / m); count.push(m); size2.push(size * size); reach.push(big + 2 + size * 1.75); from.push(lo); skip.push(0); leaf.push(true);
+      if (m > LEAF && depth < DEEP && size) {
+        leaf[c] = false;
+        const mx = (x0 + x1) / 2, my = (y0 + y1) / 2, mz = (z0 + z1) / 2, part = i => (X[i] > mx ? 1 : 0) | (Y[i] > my ? 2 : 0) | (Z[i] > mz ? 4 : 0);
+        at.fill(0);
+        for (let k = lo; k < hi; k++) at[part(order[k]) + 1]++;
+        for (let q = 1; q < 9; q++) at[q] += at[q - 1];
+        const ends = Array.from(at);
+        for (let k = lo; k < hi; k++) { const i = order[k]; spare[lo + at[part(i)]++] = i; }
+        order.set(spare.subarray(lo, hi), lo);
+        for (let q = 0; q < 8; q++) if (ends[q + 1] > ends[q]) cell(lo + ends[q], lo + ends[q + 1], depth + 1);
+      }
+      skip[c] = cx.length;
+      return c;
+    }
+    cell(0, n, 0);
+    const cells = cx.length, far2 = FAR * FAR;
+    let worked = 0;
+    for (let k = 0; k < n; k++) {
+      const i = order[k], x = X[i], y = Y[i], z = Z[i], r = R[i];
+      let vx = 0, vy = 0, vz = 0;
+      for (let c = 0; c < cells;) {
+        let dx = x - cx[c], dy = y - cy[c], dz = z - cz[c], l2 = dx * dx + dy * dy + dz * dz;
+        const near = r + reach[c];   // nothing in a group farther than this can overlap this point
+        if (size2[c] < far2 * l2 && l2 > near * near) { const w = count[c] * push / l2; worked++; vx += dx * w; vy += dy * w; vz += dz * w; c = skip[c]; continue; }
+        if (leaf[c]) {
+          for (let q = from[c], end = q + count[c]; q < end; q++) {
+            const j = order[q];
+            if (j === i) continue;
+            dx = x - X[j]; dy = y - Y[j]; dz = z - Z[j]; l2 = dx * dx + dy * dy + dz * dz; worked++;
+            if (l2 < 1) { const a = i < j ? i : j, b = i < j ? j : i; dx = (((a * 31 + b) % 7) - 3 || 1) * (i === a ? 1 : -1); l2 = dx * dx; }
+            let w = push / l2;
+            const min = r + R[j] + 2;
+            if (l2 < min * min) { const d = Math.sqrt(l2); w += (min - d) / d * 0.35; }
+            vx += dx * w; vy += dy * w; vz += dz * w;
+          }
+        }
+        c++;
+      }
+      const p = pts[i]; p.vx += vx; p.vy += vy; if (three) p.vz += vz;
+    }
+    return worked;
+  }
+
   // ---- survival. rows: { t: days followed, event: true when it happened, false when still open (censored) }.
   function kaplanMeier(rows) {
     const list = rows.filter(r => r.t >= 0).slice().sort((a, b) => a.t - b.t), steps = [{ t: 0, s: 1, lo: 1, hi: 1, atRisk: list.length, events: 0, censored: 0 }]; let s = 1, v = 0, i = 0, atRisk = list.length;
@@ -80,7 +146,8 @@ const VGScienceMake = () => {
   const BRAIN = { x: 0.84, y: 0.62, z: 1 };
   const smooth = (a, b, v) => { const u = Math.max(0, Math.min(1, (v - a) / (b - a))); return u * u * (3 - 2 * u); };
   // cortex: lobes by landmarks. The central sulcus separates frontal from parietal; the Sylvian fissure lifts off the temporal lobe;
-  // the parieto-occipital line marks the occipital. Shares of cortex are roughly frontal 41%, temporal 22%, parietal 19%, occipital 18%.
+  // the parieto-occipital line marks the occipital. The shares below are approximate and have no single source:
+  // Tramo et al. 1995 (20 adults, cingulate and insula left out) measured about 28, 20, 26 and 26% in the same order.
   const LOBE_SHARE = { frontal: 0.41, temporal: 0.22, parietal: 0.19, occipital: 0.18 };
   function lobeOf(x, y, z) {
     if (z < -0.62 - y * 0.15) return "occipital";
@@ -111,7 +178,7 @@ const VGScienceMake = () => {
   // the cerebellum and brainstem as their own solids, behind and under: fine folia run across it
   const CEREBELLUM = { cx: 0, cy: 0.5, cz: -0.62, rx: 0.5, ry: 0.27, rz: 0.3 };
   const STEM = { cx: 0, cy: 0.66, cz: -0.24, r: 0.085 };
-  // spread the topics over the lobes in the lobes' real shares of cortex, biggest first into whichever lobe is most under its share.
+  // spread the topics over the lobes in the lobes' approximate shares of cortex, biggest first into whichever lobe is most under its share.
   // Where a topic lands says nothing about what it's about: real anatomy has no place for "Odoo". Sizes are what's true here.
   function assignLobes(sizes) {
     const names = Object.keys(LOBE_SHARE), have = Object.fromEntries(names.map(k => [k, 0])), total = sizes.reduce((s, x) => s + x.size, 0) || 1, out = {};
@@ -124,6 +191,72 @@ const VGScienceMake = () => {
     if (!all.length) return Array.from({ length: count }, () => [0.5, 0, 0]);
     const out = [all[0]]; while (out.length < count) { let best = all[0], far = -1; for (const p of all) { let m = Infinity; for (const q of out) m = Math.min(m, (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2); if (m > far) { far = m; best = p; } } out.push(best); }
     return out;
+  }
+  // Where every note of the vault sits in the brain: the Neural view, and the library's sample of it. Topics go to lobes in the
+  // lobes' approximate shares of cortex, on both hemispheres; the most connecting notes sit in the thalamus, so links between lobes arc
+  // through it; maps hover outside their lobe; notes with no topic are the cerebellum.
+  //   o: { nodes, active, ranked, topics [{ id }], size (the long half-axis), special(n), hash(id), byInfluence, shuffle(lobe spot) | null }
+  //   returns { at: Map id -> [x, y, z], lobes: { topic: 0 frontal, 1 parietal, 2 temporal, 3 occipital }, centre: { topic: unit
+  //   direction }, halo(n): for people and notes to write, who keep a place they already have }
+  function brainPlaces(o) {
+    const { nodes, active, ranked, topics, size, special, hash, byInfluence, shuffle } = o, at = new Map(), lobes = {}, centre = {}, LOBE_NUM = { frontal: 0, parietal: 1, temporal: 2, occipital: 3 };
+    const shell = (d, scale = 1) => { const L = Math.hypot(d[0], d[1], d[2]) || 1, r = cortexAt(d[0], d[1], d[2]).r * size * scale; return [d[0] / L * r, d[1] / L * r, d[2] / L * r]; };
+    const bridgeNotes = nodes.filter(n => n.bridge && !special(n)).map(n => n.id);
+    const core = new Set([...bridgeNotes, ...ranked].slice(0, Math.max(18, bridgeNotes.length)));
+    const cl = topics;
+    // topics go to lobes in the lobes' approximate shares of cortex, spread apart within each, on both hemispheres
+    const noteCount = {}; active.forEach(n => { if (!special(n) && n.cluster >= 0) noteCount[n.cluster] = (noteCount[n.cluster] || 0) + 1; });
+    const inLobe = assignLobes(cl.map(c => ({ id: c.id, size: noteCount[c.id] || 1 }))), perLobe = {};
+    cl.forEach(c => { const lobe = inLobe[c.id]; (perLobe[lobe] = perLobe[lobe] || []).push(c.id); lobes[c.id] = LOBE_NUM[lobe]; });
+    Object.entries(perLobe).forEach(([lobe, ids]) => { const spots = lobeSpots(lobe, ids.length); ids.forEach((id, i) => { centre[id] = spots[i]; }); });
+    // lobes go by size, so a new order alone changes nothing: randomized, the topics swap the places themselves
+    if (shuffle) { const ids = Object.keys(centre), slots = ids.map(id => [centre[id], lobes[id]]).sort((x, y) => shuffle(x[0]) - shuffle(y[0])); ids.forEach((id, i) => { centre[id] = slots[i][0]; lobes[id] = slots[i][1]; }); }
+    const members = {};
+    active.forEach(n => { if (!core.has(n.id) && !special(n) && n.cluster >= 0 && centre[n.cluster]) (members[n.cluster] = members[n.cluster] || []).push(n); });
+    Object.entries(members).forEach(([c, ms]) => {
+      ms.sort(byInfluence);
+      const cdir = centre[c], up = Math.abs(cdir[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+      const u = [cdir[1] * up[2] - cdir[2] * up[1], cdir[2] * up[0] - cdir[0] * up[2], cdir[0] * up[1] - cdir[1] * up[0]];
+      const ul = Math.hypot(...u); u.forEach((v, i) => u[i] = v / ul);
+      const v = [cdir[1] * u[2] - cdir[2] * u[1], cdir[2] * u[0] - cdir[0] * u[2], cdir[0] * u[1] - cdir[1] * u[0]];
+      const spread = 0.04 + 0.26 * Math.sqrt(ms.length / 110);
+      ms.forEach((n, j) => {   // golden-angle spiral on the tangent plane around the lobe centre
+        const rad = spread * Math.sqrt((j + 0.5) / ms.length), ang = j * 2.399963;
+        const d = [0, 1, 2].map(k => cdir[k] + u[k] * Math.cos(ang) * rad + v[k] * Math.sin(ang) * rad);
+        // a cell in the cortical sheet, on the near side of the fissure: the two hemispheres don't share grey matter
+        if (Math.sign(d[0]) !== Math.sign(cdir[0]) || Math.abs(d[0]) < 0.1) d[0] = Math.sign(cdir[0] || 1) * Math.max(0.1, Math.abs(d[0]));
+        const depth = 0.965 + 0.05 * ((hash(n.id) % 100) / 100);
+        at.set(n.id, shell(d, depth));
+      });
+    });
+    let ci = 0;
+    active.forEach(n => {
+      if (core.has(n.id)) {   // inner core: a small sphere of bridge notes
+        // the notes everything passes through: the thalamus, the brain's relay, a pair of ovals either side of the midline
+        const k = ci++, y = 1 - (k + 0.5) / core.size * 2, rr = Math.sqrt(1 - y * y), th = k * 2.399963, side = k % 2 ? 1 : -1;
+        at.set(n.id, [side * size * 0.1 + Math.cos(th) * rr * size * 0.085, size * 0.04 + y * size * 0.08, -size * 0.06 + Math.sin(th) * rr * size * 0.14]);
+      } else if (n.moc && centre[n.cluster]) {   // a map hovers just outside the lobe it maps
+        at.set(n.id, shell(centre[n.cluster], 1.24));
+      } else if (!special(n) && (n.cluster < 0 || !centre[n.cluster])) {   // notes with no topic: the cerebellum, under and behind
+        const h = hash(n.id), C = CEREBELLUM, a = (h % 6283) / 1000, b = ((h >>> 12) % 3141) / 1000 - 1.57;
+        at.set(n.id, [(C.cx + Math.cos(a) * Math.cos(b) * C.rx) * size, (C.cy + Math.sin(b) * C.ry) * size, (C.cz + Math.sin(a) * Math.cos(b) * C.rz) * size]);
+      }
+    });
+    // people and notes to write: a halo outside the skull, since neither is a cell of this brain
+    const halo = n => { const h = hash(n.id), a = (h % 6283) / 1000, b = ((h >>> 12) % 3141) / 1000 - 1.57; return shell([Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)], n.person ? 1.42 : n.ghost ? 1.3 : 1.22); };
+    return { at, lobes, centre, halo };
+  }
+  // The brain's surface: the folded cerebrum, the cerebellum and the stem, each a grid of points with how deep the fold is (f) and
+  // which part it belongs to (l: 0-3 the lobes, 4 cerebellum, 5 stem). LAT: rows on the cerebrum; size: its long half-axis.
+  //   returns [{ p: xyz..., f, l, lat, lon }], each grid (lat + 1) x (lon + 1) with the last column meeting the first
+  function brainSurface(LAT, size) {
+    const solids = [], LON = LAT * 2;
+    const solid = (lat, lon, at) => { const p = new Float32Array((lat + 1) * (lon + 1) * 3), f = new Float32Array((lat + 1) * (lon + 1)), l = new Float32Array((lat + 1) * (lon + 1)); for (let a = 0; a <= lat; a++) for (let b = 0; b <= lon; b++) { const th = Math.PI * a / lat, ph = 2 * Math.PI * b / lon, q = at(Math.sin(th) * Math.cos(ph), Math.cos(th) * -1, Math.sin(th) * Math.sin(ph)), i = a * (lon + 1) + b; p[i * 3] = q[0]; p[i * 3 + 1] = q[1]; p[i * 3 + 2] = q[2]; f[i] = q[3]; l[i] = q[4]; } solids.push({ p, f, l, lat, lon }); };
+    const LOBES = { frontal: 0, parietal: 1, temporal: 2, occipital: 3 };
+    solid(LAT, LON, (x, y, z) => { const c = cortexAt(x, y, z); return [x * c.r * size, y * c.r * size, z * c.r * size, c.fold, LOBES[c.lobe]]; });
+    const C = CEREBELLUM; solid(LAT >> 1, LON >> 1, (x, y, z) => { const folia = Math.abs(Math.sin((y * C.ry + z * C.rz * 0.6) * 62)), bump = 1 + 0.018 * folia, m = 1 - 0.1 * Math.exp(-(x * x) / 0.006); return [(C.cx + x * C.rx * bump) * size, (C.cy + y * C.ry * bump * m) * size, (C.cz + z * C.rz * bump * m) * size, 0.15 + 0.85 * folia, 4]; });
+    const B = STEM; solid(24, 32, (x, y, z) => [(B.cx + x * B.r * 0.85) * size, (B.cy + y * B.r * 2.1) * size, (B.cz + z * B.r * 0.9) * size, 0.7, 5]);
+    return solids;
   }
   // ---- ecology: trophic levels, by MacKay, Johnson & Sansom (2020). Levine's classic sum assumes food chains run mostly one way: on a
   // network full of loops, as notes are, it can't settle on anything sensible (a real vault came out at level 302). This asks instead:
@@ -390,10 +523,10 @@ const VGScienceMake = () => {
     const e = topEigen(D.map((r, i) => Float64Array.from(r, (d, j) => -0.5 * (d * d - row[i] - row[j] + all))), dims);
     return { X: D.map((_, i) => e.values.map((l, a) => e.vectors[a][i] * Math.sqrt(Math.max(0, l)))), values: e.values };
   }
-  // Kruskal's stress: how far the shape's distances are from the ones asked for (0 = exact, above 0.2 = poor)
+  // Kruskal's stress, formula 1 (1964): how far the shape's distances are from the ones asked for, against the shape's own (0 = exact)
   function stress(X, D) {
     let num = 0, den = 0;
-    for (let i = 0; i < X.length; i++) for (let j = i + 1; j < X.length; j++) { let d = 0; for (let a = 0; a < X[i].length; a++) d += (X[i][a] - X[j][a]) ** 2; d = Math.sqrt(d); num += (d - D[i][j]) ** 2; den += D[i][j] ** 2; }
+    for (let i = 0; i < X.length; i++) for (let j = i + 1; j < X.length; j++) { let d = 0; for (let a = 0; a < X[i].length; a++) d += (X[i][a] - X[j][a]) ** 2; d = Math.sqrt(d); num += (d - D[i][j]) ** 2; den += d * d; }
     return den ? Math.sqrt(num / den) : 0;
   }
   // Kruskal's own words for a stress (1964): up to 0.025 excellent, 0.05 good, 0.1 fair, above that poor
@@ -487,9 +620,34 @@ const VGScienceMake = () => {
   // The fold as the graphs library takes it (its FOLD_SHAPE): rounded points, the grade in words, the loops with only what they name.
   const r4 = v => Math.round(v * 1e4) / 1e4;
   const foldForViews = f => ({ n: f.n, X: f.X.map(p => [0, 1, 2].map(i => r4(p[i] || 0))), stress: r4(f.stress), grade: stressGrade(f.stress), domains: f.domains, loops: f.loops.map(l => ({ a: l.a, b: l.b, count: l.count })) });
+  // the brain as the graphs library takes it (inputs.brain, checked by views/src/contract.js), in units of its front-to-back half length.
+  //   notes [{ id }], at(n): its place, special(n), links [[from, to]], lobes and centre from brainPlaces, topics [{ id }], rate(n): how
+  //   strongly the rest of the brain drives it. spikes: up to three seconds of the neuron network after half a second to settle, as a
+  //   loop (down to one in a large vault, which has more pulses in each second and would keep the page waiting while they are worked out);
+  //   a shot is [from, to, left at, arrives at, inhibitory], places in ids, times in simulated ms.
+  const BRAIN_MM = 84;   // the half length of a brain, in millimetres
+  const tractDelay = mm => mm / Math.min(12, 3 + mm * 0.18) + 0.5;   // ms along a tract that long: longer ones have thicker, faster axons
+  const NEURO_BASE = 0.26, neuroRate = activity => NEURO_BASE + 0.2 * activity;   // background input: under what makes a cell fire alone, so the network sits at a few hertz, as cortex does
+  function brainForViews(o) {
+    const { notes, special, links, lobes, centre, topics, rate } = o, r3 = x => Math.round(x * 1000) / 1000;
+    const at = notes.map(n => o.at(n).map(r3)), where = new Map(notes.map((n, i) => [n.id, i]));
+    const captions = topics.filter(c => centre[c.id]).map(c => {
+      const d = centre[c.id], len = Math.hypot(...d), r = cortexAt(...d).r * 1.16;
+      return { cluster: c.id, lobe: lobes[c.id], at: d.map(x => r3((x / len) * r)) };
+    });
+    const surface = brainSurface(80, 1).map(s => ({ lat: s.lat, lon: s.lon, p: Array.from(s.p, r3), f: Array.from(s.f, r3), l: Array.from(s.l) }));
+    const cells = notes.filter(n => !special(n)), g = graphOf(cells.map(n => n.id), links), rates = cells.map(rate), spot = g.ids.map(id => where.get(id));
+    const delay = (i, j) => { const a = at[spot[i]], b = at[spot[j]]; return tractDelay(Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) * BRAIN_MM); };
+    const net = lifNetwork(g, { delay, seed: 17 }), STEP = 0.25, SETTLE = 500, LOOP = Math.round(Math.max(1000, Math.min(3000, 3e6 / Math.max(1, cells.length)))), shots = [];
+    while (net.time() < SETTLE + LOOP) for (const f of net.step(STEP, i => rates[i] * STEP)) {
+      const t0 = f.t - SETTLE;
+      if (t0 >= 0 && t0 < LOOP) for (const to of f.to) shots.push([spot[f.i], spot[to.j], r3(t0), r3(to.arrive - SETTLE), f.inhib ? 1 : 0]);
+    }
+    return { ids: notes.map(n => n.id), at, captions, surface, spikes: { ms: LOOP, shots } };
+  }
   // the Food web as the graphs library takes it (inputs.web): each note's trophic level, which way each written link points
   // (edges are [from, to] indexes into ids: from links to to), and the web's overall figures. dg: directedGraph(ids, pairs).
   const webForViews = dg => { const t = trophic(dg.adj); return { ids: dg.ids, level: Array.from(t.level, r4), edges: dg.edges.map(([a, b]) => [a, b]), stats: { mean: r4(t.meanLevel), maxLevel: r4(t.maxLevel), incoherence: r4(t.incoherence), connectance: r4(t.connectance), links: t.links } }; };
-  return { contactMap, balance, contactDistances, symEigen, topEigen, classicalMDS, stress, stressGrade, foldForViews, webForViews, insulation, contactLoops, genomeFold, GUIDE_WHERE, GUIDE_DEFAULT, guideOfPreset, guideMismatches, guideLines, guideScan, guideExcerpt, guideSurvey, guideCuts, guideApply, guideReport, areaBalance, serviceLevel, hill, chao1, locationQuotient, twoWayPairs, incoherenceWithout, debtRanks, graphKey, flow, reliance, trophic, surfaceWind, WIND_INFLOW, topicWeather, contourSegs, ISOBAR, pressureMap, weatherFronts, weatherForViews, directedGraph, rng, graphOf, kaplanMeier, survivalAt, conditional, taskLives, concentration, LIF, lifNetwork, BRAIN, lobeOf, gyri, cortexAt, CEREBELLUM, STEM, LOBE_SHARE, assignLobes, lobeSpots };
+  return { repel, brainSurface, brainPlaces, contactMap, balance, contactDistances, symEigen, topEigen, classicalMDS, stress, stressGrade, foldForViews, webForViews, brainForViews, BRAIN_MM, tractDelay, neuroRate, insulation, contactLoops, genomeFold, GUIDE_WHERE, GUIDE_DEFAULT, guideOfPreset, guideMismatches, guideLines, guideScan, guideExcerpt, guideSurvey, guideCuts, guideApply, guideReport, areaBalance, serviceLevel, hill, chao1, locationQuotient, twoWayPairs, incoherenceWithout, debtRanks, graphKey, flow, reliance, trophic, surfaceWind, WIND_INFLOW, topicWeather, contourSegs, ISOBAR, pressureMap, weatherFronts, weatherForViews, directedGraph, rng, graphOf, kaplanMeier, survivalAt, conditional, taskLives, concentration, LIF, lifNetwork, BRAIN, lobeOf, gyri, cortexAt, CEREBELLUM, STEM, LOBE_SHARE, assignLobes, lobeSpots };
 };
 const VGScience = VGScienceMake();

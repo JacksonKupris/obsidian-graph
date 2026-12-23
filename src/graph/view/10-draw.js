@@ -2,7 +2,7 @@
   const shadeCache = new Map();
   function shade(col, f) {   // f > 0 lightens toward white, f < 0 darkens toward black
     const key = col + f; if (shadeCache.has(key)) return shadeCache.get(key);
-    const rgb = col.startsWith("#") ? [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16)) : (col.match(/[\d.]+/g) || [128, 128, 128]).slice(0, 3).map(Number);
+    const rgb = VGShared.rgbOf(col) || [128, 128, 128];
     const target = f > 0 ? 255 : 0, u = Math.abs(f);
     const out = `rgb(${rgb.map(v => Math.round(v + (target - v) * u)).join(",")})`;
     shadeCache.set(key, out); return out;
@@ -106,10 +106,10 @@
   function drawView(now) {
     GL.show(glOn());
     if (!libShown()) libHide();   // a library view's canvas lies over this one: put it away when another view is drawn
+    const deep = deepOf();
+    if (deep) { P.clear(); return libDraw(st.view, deep.view, deep.inputs, false, deep.live, deep.made); }
     if (neural()) return drawNeural(now);
     if (isCosmos()) return drawCosmos(now);
-    const deep = deepOf();
-    if (deep) { P.clear(); return libDraw(st.view, deep.view, deep.inputs, false, deep.live); }
     if (SCENES[st.view]) return SCENES[st.view].draw(now);
     const dpr = screenDpr();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

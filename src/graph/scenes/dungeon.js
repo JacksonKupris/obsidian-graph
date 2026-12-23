@@ -150,7 +150,7 @@
   }
 
   // ---------------------------------------------------------------- textures and sprites
-  const rgbOf = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const { rgbOf } = VGShared;
   const abgr = (r, g, b) => (0xff000000 | (clamp(b, 0, 255) << 16) | (clamp(g, 0, 255) << 8) | clamp(r, 0, 255)) >>> 0;
   // a pixel at a light level (256 = as painted)
   const lit = (c, s) => { const r = (c & 255) * s >> 8, g = (c >> 8 & 255) * s >> 8, b = (c >> 16 & 255) * s >> 8; return 0xff000000 | (r > 255 ? 255 : r) | (g > 255 ? 255 : g) << 8 | (b > 255 ? 255 : b) << 16; };
@@ -698,5 +698,5 @@
       if (G.state === "play" && gap > 40) { G.spikes.push({ gap: Math.round(gap), work: +(performance.now() - t0).toFixed(1), after: G.lastEvent }); if (G.spikes.length > 60) G.spikes.shift(); }
       G.lastEvent = "";
     },
-    legend: item => item("<b style='color:#ef4444'>✛</b>", "every note is an enemy") + item("▮", "every topic is a level"),
+    legend: item => item("<b style='color:#ef4444'>✛</b>", "enemy = a note") + item("▮", "level = a topic"),
   });

@@ -1,5 +1,5 @@
   // ---------------------------------------------------------------- frame loop
-  let settledShown = false, lastNeural = 0, onScreen = true, lastMapAnim = 0, lastCosmos = 0, drawMs = 0;
+  let settledShown = false, lastNeural = 0, onScreen = true, lastMapAnim = 0, lastCosmos = 0, lastSettle = 0, drawMs = 0, statusAt = 0, statusWas = "";
   const liveEdits = [];   // notes edited while the graph is open (from live sync): {id, t}
   const tickOf = (o, now) => { const dt = Math.min(100, now - (o.last || now)); o.last = now; return reducedMotion() ? 0 : dt; };
   const PHONE_REST_MS = 20000, PHONE_FPS = 20;
@@ -9,7 +9,6 @@
     onScreen = es[es.length - 1].isIntersecting; if (onScreen) { dirty = true; kick(); }
   }) : null;
   function frame(now) {
-    cssCache.clear();   // theme can change between frames; within one frame it can't
     raf = 0;
     if (destroyed || !onScreen) return;
     let more = false;
@@ -27,9 +26,12 @@
     if (replay && replay.playing) { stepTime(now); more = true; dirty = true; }
     if (isCosmos() && !morph) alpha = Math.max(alpha, 0.1);   // orbits keep moving
     if (alpha > 0.005 && !neural() && !mapView() && !(isCosmos() && (st.paused || away))) {
-      tick(); more = true; if (!(MOBILE && isCosmos())) dirty = true;   // Cosmos on a phone keeps its own rate, below
+      tick(); more = true;
+      // behind another program the layout still settles at full speed, but is drawn 3 times a second
+      const unseen = !morph && !tween && !drag && !document.hasFocus() && alpha > 0.005;
+      if (!(MOBILE && isCosmos()) && (!unseen || now - lastSettle >= 1000 / 3)) { lastSettle = now; dirty = true; }   // Cosmos on a phone keeps its own rate, below
       if (alpha <= 0.005) { persistSoon(); renderStatus(); }   // settled: remember layout
-      else if (settledShown) renderStatus();
+      else if (settledShown && now - statusAt >= 250) { statusAt = now; renderStatus(); }
     }
     if (cam.spin && st.three) {   // orbit momentum after a flick
       turnBy(cam.spin.y, cam.spin.p);
@@ -57,7 +59,7 @@
       const shown = lensFps(fps); if (!shown || now - lastMapAnim >= 1000 / shown - 2) { lastMapAnim = now; dirty = true; }
       more = true;
     }
-    if (neural()) {   // living view: pulses + slow drift while idle
+    if (neural() && !libShown()) {   // living view: pulses + slow drift while idle (the library's brain runs its own)
       // Frame budget: full rate while you're moving it, otherwise 30 fps (15 in small panes), and 3 fps while Obsidian isn't the focused window.
       const busy = morph || tween || drag || cam.spin;
       const fps = busy ? 0 : lensFps(!document.hasFocus() ? 3 : opts.compact ? 15 : 30);
@@ -626,17 +628,17 @@
       inkLegend();
       return;
     }
-    const sizeWord = { bc: "size = most connecting", recent: "daily mentions" }[st.sizeBy];
+    const sizeWord = { bc: "biggest = most connecting, joins other notes", recent: "biggest = named most in daily notes" }[st.sizeBy];
     const colour = neural() && st.vision === "thermal" ? `<span class="vg-lg-item"><span class="vg-lg-grad is-thermal"></span>activity · ${DATA.recent_days}d</span>`
-      : st.colorBy === "cluster" ? `<span class="vg-lg-item"><span class="vg-lg-dots">${(neural() ? NEON : PALETTE).slice(0, 5).map(c => `<i style="background:${c}"></i>`).join("")}</span>topic</span>`
-      : `<span class="vg-lg-item"><span class="vg-lg-grad"></span>mentions · 30d</span>`;
+      : st.colorBy === "cluster" ? `<span class="vg-lg-item"><span class="vg-lg-dots">${(neural() ? NEON : PALETTE).slice(0, 5).map(c => `<i style="background:${c}"></i>`).join("")}</span>colour = topic</span>`
+      : `<span class="vg-lg-item"><span class="vg-lg-grad"></span>brighter = named more in daily notes, last 30 days</span>`;
     $(".vg-legend").innerHTML = `<span class="vg-lg-item"><span class="vg-lg-size"><i></i><i></i></span>${sizeWord}</span>${colour}` +
-      `<span class="vg-lg-item"><i class="vg-lg-line"></i>link</span>` +
+      `<span class="vg-lg-item"><i class="vg-lg-line"></i>line = link</span>` +
       (neural() ? `<span class="vg-lg-item" title="Pulses fire along links of notes edited or mentioned lately; lobes glow by the same activity">✦ pulse · activity in the last ${DATA.recent_days} days</span>` : "") +
-      (st.gaps ? `<span class="vg-lg-item"><i class="vg-lg-line is-gap"></i>mentioned together</span><span class="vg-lg-item"><i class="vg-lg-line is-sim"></i>similar wording</span>` : "") +
-      (st.layers.mocs && mocs.length ? `<span class="vg-lg-item"><i class="vg-lg-hex"></i>map</span>` : "") +
-      (st.layers.people ? `<span class="vg-lg-item"><i class="vg-lg-diamond"></i>person</span>` : "") +
-      (st.layers.wanted ? `<span class="vg-lg-item"><i class="vg-lg-ghost"></i>not written</span>` : "") + attentionLegend();
+      (st.gaps ? `<span class="vg-lg-item"><i class="vg-lg-line is-gap"></i>dashed = named together, not linked</span><span class="vg-lg-item"><i class="vg-lg-line is-sim"></i>dashed = similar wording, not linked</span>` : "") +
+      (st.layers.mocs && mocs.length ? `<span class="vg-lg-item"><i class="vg-lg-hex"></i>hexagon = map</span>` : "") +
+      (st.layers.people ? `<span class="vg-lg-item"><i class="vg-lg-diamond"></i>diamond = person</span>` : "") +
+      (st.layers.wanted ? `<span class="vg-lg-item"><i class="vg-lg-ghost"></i>hollow = linked to, not written yet</span>` : "") + attentionLegend();
   }
   // the ring drawAttention puts on notes with a problem to fix, explained the same way in every view
   // one entry, so the legend stays on one line: a dot per reason present, the labels in its tooltip
@@ -644,7 +646,7 @@
     if (!st.layers.attention || !attentionOf().size) return "";
     const tally = new Map(); for (const ks of attnWhy.values()) ks.forEach(k => tally.set(k, (tally.get(k) || 0) + 1));
     const looks = [...tally].sort((a, b) => b[1] - a[1]).map(([key, n]) => ({ key, n, ...VGActions.reasonLook(key) }));
-    return `<span class="vg-lg-item vg-lg-attn-set"><span class="vg-lg-attn-head" role="button" tabindex="0" aria-expanded="${root.classList.contains("legend-open")}" title="A number groups the flagged notes that sit close together on screen; zoom in or widen the pane to split it. A ring says why a note needs attention: ${looks.map(l => l.label).join(", ")}"><span class="vg-lg-dots">${looks.map(l => `<i class="vg-lg-attn" style="--ring:${l.color}"></i>`).join("")}</span>needs attention · reasons</span><span class="vg-lg-attn-names">${looks.map(l => `<button type="button" class="vg-lg-attn-name" data-why="${esc(l.key)}" style="--ring:${l.color}" title="${esc(`Show the ${plural(l.n, "note")}`)}">${esc(l.label)} · ${l.n}</button>`).join("")}<span class="vg-lg-attn-note">A number groups the flagged notes that sit close together; zoom in or widen the pane to split it.</span></span></span>`;
+    return `<span class="vg-lg-item vg-lg-attn-set"><span class="vg-lg-attn-head" role="button" tabindex="0" aria-expanded="${root.classList.contains("legend-open")}" title="A number groups the flagged notes that sit close together on screen; zoom in or widen the pane to split it. A ring says why a note needs attention: ${looks.map(l => l.label).join(", ")}"><span class="vg-lg-dots">${looks.map(l => `<i class="vg-lg-attn" style="--ring:${l.color}"></i>`).join("")}</span>ring = needs attention · reasons</span><span class="vg-lg-attn-names">${looks.map(l => `<button type="button" class="vg-lg-attn-name" data-why="${esc(l.key)}" style="--ring:${l.color}" title="${esc(`Show the ${plural(l.n, "note")}`)}">${esc(l.label)} · ${l.n}</button>`).join("")}<span class="vg-lg-attn-note">A number groups the flagged notes that sit close together; zoom in or widen the pane to split it.</span></span></span>`;
   };
   // A scene's own counts (alchemy's reactions, the food web's levels) go in the status pill like every other view's,
   // instead of text painted on the canvas where the banner or legend can cover it
@@ -670,7 +672,9 @@
     if (st.hiddenClusters.size) parts.push(`${plural(st.hiddenClusters.size, "topic")} hidden`);
     if (st.hidden.size) parts.push(`top ${st.hidden.size} hidden`);
     $(".vg-cv-name").textContent = `Graph of ${notesDrawn()} in ${plural(DATA.clusters.length, "topic")}.`;
-    $(".vg-status").innerHTML = `${settling ? '<span class="vg-spin" aria-hidden="true"></span>Laying out · ' : ""}${parts.map(esc).join(" · ")}${st.highlight ? ' <button class="vg-btn vg-status-clear" data-clear aria-label="Clear the highlighted notes">Clear</button>' : ""}`;
+    const html = `${settling ? '<span class="vg-spin" aria-hidden="true"></span>Laying out · ' : ""}${parts.map(esc).join(" · ")}${st.highlight ? ' <button class="vg-btn vg-status-clear" data-clear aria-label="Clear the highlighted notes">Clear</button>' : ""}`;
+    if (html === statusWas) return;   // a screen reader announces this line, so it is written only when its words change
+    $(".vg-status").innerHTML = statusWas = html;
     const clr = $(".vg-status [data-clear]"); if (clr) clr.onclick = () => dismissHighlight();
   }
   function renderHud() {
@@ -688,6 +692,14 @@
     $(".vg-hud-tele").classList.toggle("is-idle", !n);
   }
   // undo (optional): an Undo button on the toast, which then stays up longer
+  // a message never covers a button: it sits above the lowest button row showing (a scene's controls, the Cosmos dock). A view just
+  // opened draws its buttons after its message, so the place is worked out again while a message shows.
+  let lifting = 0;
+  function liftToasts() {
+    const stack = $(".vg-toasts"); if (!stack || !stack.children.length) { clearInterval(lifting); lifting = 0; return; }
+    const host = root.getBoundingClientRect(), rows = [...root.querySelectorAll(".vgv-controls, .vg-dock, .vg-legend")].map(r => r.getBoundingClientRect()).filter(r => r.height && r.top > host.top + host.height / 2);   // the key too, where it stands at the bottom
+    stack.style.setProperty("--vg-toast-lift", (rows.length ? Math.max(...rows.map(r => host.bottom - r.top)) + 8 : 0) + "px");
+  }
   function toast(msg, kind, undo) {
     if ((opts.compact || tour) && !kind) return;   // explanatory toasts are noise in a card or embed, and sit on the tour card; results and warnings still show
     const el = document.createElement("div");
@@ -700,10 +712,7 @@
     const stack = $(".vg-toasts"); [...stack.children].filter(t => t.textContent === el.textContent).forEach(t => t.remove());   // the same message twice is one
     while (stack.children.length >= 2) stack.firstChild.remove();   // at most two at once: a pile of them covers the graph
     stack.appendChild(el);
-    // a message never covers a button: it sits above the lowest button row showing (a scene's controls, the Cosmos dock)
-    const host = root.getBoundingClientRect(), rows = [...root.querySelectorAll(".vgv-controls, .vg-dock")].map(r => r.getBoundingClientRect()).filter(r => r.height && r.bottom > host.top);
-    const lift = rows.length ? Math.max(...rows.map(r => host.bottom - r.top)) + 8 : 0;
-    stack.style.setProperty("--vg-toast-lift", lift + "px");
+    liftToasts(); if (!lifting) lifting = setInterval(liftToasts, 200);
     // text is the background colour, which a see-through host (Hearth cards) makes invisible: pick black or white instead
     const tbg = getComputedStyle(el).color.match(/[\d.]+/g) || [], tfg = (getComputedStyle(el).backgroundColor.match(/[\d.]+/g) || [0, 0, 0]).map(Number);
     if (tbg.length === 4 && +tbg[3] < 0.5) el.style.color = 0.299 * tfg[0] + 0.587 * tfg[1] + 0.114 * tfg[2] > 140 ? "#111" : "#fff";

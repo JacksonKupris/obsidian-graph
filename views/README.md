@@ -35,6 +35,7 @@ const views = VaultGraphViews.mountViews(el, { view, data, inputs, onOpen, onAct
 views.update({ selected, scan });   // the host's selection or a new scan, without mounting again
 views.resize();                     // after the host's pane changes size
 views.stat();                       // the view's one line of numbers, as text
+VaultGraphViews.VIEWS;              // each view's id, name, `goal` (what a person can do with it, in one sentence) and `hint`; FLAT_VIEWS lists the flat ones
 views.today();                      // { text, label, run } for the host's Today strip, or null
 views.keyAt(x, y);                  // what is under a point of the page: { kind, id, tip } or null
 views.snapshot();                   // the picture as a PNG data URL
@@ -70,11 +71,11 @@ The plugin owns the data shape. `fixtures/sample-graph.json` is a copy of the pl
 | `src/orbit.js`, `src/pick.js` | Turning and zooming by mouse or finger; what is under a point. |
 | `src/frame.js`, `src/insights.js`, `src/text.js`, `src/notes.js` (with `activityOf` and `staleOf`) | The stat line, legend, Insights card, controls, labels and tooltip over the canvas; what each maths view says about the notes; wording helpers; which notes are the vault's own writing. |
 | `src/scenes/` | One file a view: `cas9.js`, `genome.js`, `cones.js`, `loadpaths.js` (its maths is `src/truss.js`), `slime.js` (its maths is `src/physarum.js`), `clock.js` (a flat view), `foodweb.js` (levels come from the host: `inputs.web`), `city.js` (one city in two looks, day and night; its districts and grid helpers are `src/districts.js`), `modes.js` (its maths is `src/modes.js`; `src/network.js` is the link network both share), `cosmos.js`, `subway.js`, `atom.js`, `station.js` and `reactor.js` (built models; their shared parts are `src/models/parts.js`, their empty state `few.js`). |
-| `src/models/` | `cas9.js` (the Cas9 model's numbers and where each note sits) and `cas9-model.js` (the packed atoms, written by `scripts/cas9_model.cjs`); `parts.js` (pieces the built models share); `plant.js` (the Reactor's parts: a shell with a wedge cut out, a flanged pipe, a person). |
+| `src/models/` | `cas9.js` (the Cas9 model's numbers and where each note sits) and `cas9-model.js` (the packed atoms, written by `scripts/cas9_model.cjs`); `parts.js` (pieces the built models share); `dendrite-model.js` (the arms of Neural's notes: real nerve cell branches, written by `scripts/dendrite_model.cjs`); `plant.js` (the Reactor's parts: a shell with a wedge cut out, a flanged pipe, a person). |
 | `src/bench.js`, `bench/bench.js` | The phone benchmark and its page. |
 | `dev/dev.js` | The dev page's host code. |
 | `build.js` | The build. |
-| `scripts/` | `mutate.cjs` (mutation testing, also run by the plugin: [docs/mutation-testing.md](../docs/mutation-testing.md)), `cas9_model.cjs` (rebuild the Cas9 model from the crystal structures), `sample_fold.cjs` and `sample_weather.cjs` (rebuild the sample fold and weather with the plugin's own maths, through `plugin_science.cjs`). |
+| `scripts/` | `mutate.cjs` (mutation testing, also run by the plugin: [docs/mutation-testing.md](../docs/mutation-testing.md)), `cas9_model.cjs` (rebuild the Cas9 model from the crystal structures), `dendrite_model.cjs` (rebuild Neural's arms from NeuroMorpho.Org's traced human cells; the downloads are kept in `.out/swc`, so a second run works offline), `sample_fold.cjs` and `sample_weather.cjs` (rebuild the sample fold and weather with the plugin's own maths, through `plugin_science.cjs`). |
 | `tests/` | `run.js` runs every `test_*.js`, several side by side (`--jobs=1` for one at a time; a test that writes `dist/` goes in its `ALONE` list). `kit.js` is what they share (the checks, the dev page in headless Chrome). `can_fail.js` proves the tests can fail. `cdp.cjs` drives Chrome; it is a copy of the plugin repository's `tests/cdp.js`. |
 
 ## Runbook
@@ -169,4 +170,5 @@ Build, dev page, tests and the benchmark all work offline after `npm install`. `
 ## Rules for changes
 - One branch a change, from an up-to-date `main`, pushed at once. Into `main` through a pull request; its tests run on GitHub.
 - A scene draws on the shared stage and uses the shared parts. When the same lines appear twice, they become one part.
+- Every scene has a `goal`: one sentence on what a person can do there, in everyday words. The view shows it and the host's menu reads it, so it is written once.
 - A change comes with a test that fails without it, and a line in `tests/can_fail.js` for what matters most. Look at the dev page after a change, at desktop and phone size; the plugin and a real phone once the plugin loads the view.

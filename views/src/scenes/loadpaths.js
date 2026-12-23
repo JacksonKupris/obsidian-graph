@@ -20,7 +20,7 @@ export const TENSION = "#60a5fa", COMPRESSION = "#f87171", GROUND = "#f59e0b";
 const YAW = 0.6, SETTLE = 2.6, BOW = 0.09, BENT = 14;   // seconds the frame takes to come to rest; how far the weakest bar bows, as a share of its length, and in how many pieces
 
 export const loadpaths = {
-  id: "loadpaths", name: "Load paths", hint: "Which links carry the vault, and which note sags first",
+  id: "loadpaths", name: "Load paths", goal: "Find the links that hold your notes together, and the note under most strain.", hint: "Which links carry the vault, and which note sags first",
   time: true, home: { yaw: YAW, pitch: 0.36, dist: 46, min: 8, max: 110 }, night: true, stage: { fog: [60, 190], ambient: 0.75, lit: true, sun: 2.6, toSun: [Math.sin(YAW - 0.7) * 0.7, 0.8, Math.cos(YAW - 0.7) * 0.7], around: 0.6, glow: { strength: 0.35, radius: 0.5, threshold: 0.9 } },
   actions: ["graph"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
@@ -137,7 +137,7 @@ export const loadpaths = {
       ...hung.map(w => { const e = eye(w); return { at: [e[0], e[1] - 1.3 * w.r, e[2]], r: w.r, key: { kind: "weight", id: T.ids[w.i], tip: `${plural(w.tasks, "open task")} on ${name(w.i)}` } }; })];
     const explain = () => {
       const I = loadInsights({ n, bars: T.bars, ground: T.ground, sag: R.sag, sagging: R.sagging, weakest: R.weakest, busiest: R.busiest, carry: R.carry }, name);
-      frame.explain({ plain: I.plain, about: I.about, legend: [{ color: TENSION, text: "pulled" }, { color: COMPRESSION, text: "pushed" }, { color: GROUND, text: "ground, on a pier" }, { color: theme.muted, text: "thicker, brighter = more load" }, ...(hung.length ? [{ color: "#64748b", text: "weight = open tasks" }] : []), { color: theme.muted, text: "sag not to scale" }],
+      frame.explain({ plain: I.plain, about: I.about, legend: [{ color: TENSION, text: "blue link = pulled tight by the notes it holds up" }, { color: COMPRESSION, text: "red link = pressed down by the notes on top of it" }, { color: GROUND, text: "amber note = one of the most linked, holds the rest up" }, { color: theme.muted, text: "thick, bright link = carries more notes" }, ...(hung.length ? [{ color: "#64748b", text: "hanging weight = open tasks" }] : []), { color: theme.muted, text: "droop = a note held by few links (not to scale)" }],
         insights: I.insights.map(it => ({ text: it.text, label: it.label, run: () => { if (it.bar != null) { bar = it.bar; selected = null; paint(); invalidate(); } else open(it.note); } })) });
     };
     explain(); paint();

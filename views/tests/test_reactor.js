@@ -62,7 +62,7 @@ try {
   await page.mount("reactor", undefined, { ...data, nodes: many }); await page.drawn();
   ok(!/\bk (is|=)|get k\b|no k\b/.test(await text(".vgv-frame")), "no ratio called k is on screen");
   await page.mount("reactor", undefined, aged); await page.drawn();
-  ok((await text(".vgv-legend")).includes("control rod = a stale note others link to"), "the legend explains the control rods");
+  ok((await text(".vgv-legend")).includes("grey rod = a note others link to"), "the legend explains the control rods");
   await page.shot("reactor");
   const lay = await ev(`(() => { const l = ${A}.layout(); return { fuel: l.fuel.map(f => f.id), control: l.control.map(c => c.id), loops: l.loops.map(x => x.cluster) }; })()`);
   same("the aged note is the control rod", lay.control[0], pickStale.id);

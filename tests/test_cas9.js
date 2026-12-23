@@ -22,7 +22,7 @@ const env = require("./env");
     await tab.ev(`document.querySelectorAll(".vg-tour, .vg-tour-card").forEach(x => x.remove()); ${D}.setView("cas9")`);
     if (!await tab.waitFor(`${V} ? 1 : 0`, 15000)) throw new Error("the library's Cas9 didn't mount");
     await drawn();
-    ok(/no guide/.test(await stat()), `before a scan it says there is no guide: ${await stat()}`);
+    ok(/no words yet/.test(await stat()), `before a scan it says there are no words yet: ${await stat()}`);
     ok((await tab.ev(`${A}.scanForViews(null)`)) === null, "before a scan there is nothing to hand over");
     // every ninth note says the word, two say nearly it
     const ids = await tab.ev(`(() => { const ids = ${V}.api.layout().all.map(n => n.id || n); window.__guideNotes = ids.map((id, i) => [id, i % 9 === 4 ? "the fleet word" : i === 7 || i === 30 ? "a fleat" : "nothing"]); return ids; })()`);

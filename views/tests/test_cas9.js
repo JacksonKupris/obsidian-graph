@@ -37,11 +37,11 @@ try {
   const plain = await ev("window.__DATA.nodes.filter(n => !n.ghost && !n.person && !n.moc).length");
   ok(L.all.length > 20 && L.all.length === plain, `every note of the vault's own writing is on the strand (${L.all.length} of ${plain})`);
   same("each has a base pair", [L.placed, L.flank.length + L.near.length + L.far.length], [L.all.length, L.all.length]);
-  same("the stat line", await ev(`${V}.stat()`), `${L.all.length} notes · no guide`);
-  same("the stat line is on the page", await text(".vgv-stat"), `${L.all.length} notes · no guide`);
-  ok((await text(".vgv-controls")).includes("No guide yet."), "the controls say there is no guide");
+  same("the stat line", await ev(`${V}.stat()`), `${L.all.length} notes · no words yet`);
+  same("the stat line is on the page", await text(".vgv-stat"), `${L.all.length} notes · no words yet`);
+  ok((await text(".vgv-controls")).includes("Search for words in Find and replace"), "the controls say there is no guide");
   const key = await text(".vgv-legend");
-  ok(["Cas9 protein", "RNA = the guide", "DNA = your notes"].every(t => key.includes(t)) && !key.includes("gold"), `the key names the three colours on screen: ${key}`);
+  ok(["protein, the big shape = moves", "short strand inside it = the words", "long strand = your notes"].every(t => key.includes(t)) && !key.includes("gold"), `the key names the three colours on screen: ${key}`);
   same("nothing to offer on the today strip", await ev(`${V}.today()`), null);
   const drew = await ev(`${A}.drew()`);
   ok(drew.atoms > 11000 && drew.pairs === L.near.length + L.far.length && drew.rungs === drew.pairs, `the model and the arms are drawn (${drew.atoms} atoms, a rung for each of ${drew.pairs} pairs)`);
@@ -67,9 +67,9 @@ try {
   L = await layout();
   same("the sites are the notes the guide matched", L.sites, want);
   same("Cas9 is on the first", L.site, want[0]);
-  { const key = await text(".vgv-legend"); ok(["gold = the guide matches", "violet = a look-alike"].every(t => key.includes(t)), `the key adds gold and violet: ${key}`); }
+  { const key = await text(".vgv-legend"); ok(["gold = has your words", "violet = nearly your words"].every(t => key.includes(t)), `the key adds gold and violet: ${key}`); }
   same("the stat line gives the guide, the matches and the look-alikes", await text(".vgv-stat"), `“kiosk” in every note: exact in ${want.length} notes of ${L.all.length} · look-alikes in 2`);
-  ok((await text(".vgv-controls")).includes(`Site 1 of ${want.length}`), "the controls say which site this is");
+  ok((await text(".vgv-controls")).includes(`Match 1 of ${want.length}`), "the controls say which site this is");
   pic = await page.pixels();
   ok(pic.gold > 30, `the matches are gold (${pic.gold} pixels)`);
   await page.shot("cas9-site");
@@ -82,7 +82,7 @@ try {
     await page.click(target);
     same("the click opened that note", await ev("window.__opened"), target.id);
     same("and moved Cas9 to it", (await layout()).site, target.id);
-    ok((await text(".vgv-controls")).includes(`Site ${want.indexOf(target.id) + 1} of ${want.length}`), "the controls follow");
+    ok((await text(".vgv-controls")).includes(`Match ${want.indexOf(target.id) + 1} of ${want.length}`), "the controls follow");
     await page.shot("cas9-clicked");
   }
   // a click on a note the guide didn't match opens it and leaves the enzyme where it is
@@ -110,14 +110,14 @@ try {
 
   // ---- stepping
   const at0 = (await layout()).site, i0 = want.indexOf(at0);
-  ok(await page.press("Next site"), "› is there to press");
+  ok(await page.press("Next match"), "› is there to press");
   same("› goes to the next match", (await layout()).site, want[(i0 + 1) % want.length]);
-  ok(await page.press("Previous site"), "‹ is there to press");
+  ok(await page.press("Previous match"), "‹ is there to press");
   same("‹ comes back", (await layout()).site, at0);
   for (let i = 0; i < want.length; i++) await ev(`${A}.step(1)`);
   same("stepping all the way round ends where it began", (await layout()).site, at0);
   const today = await ev(`(() => { const t = ${V}.today(); return t && { text: t.text, label: t.label }; })()`);
-  same("the today strip", today, { text: `Cas9 is on ${await nameOf(at0)}: site ${i0 + 1} of ${want.length} for “kiosk”`, label: "Next site" });
+  same("the today strip", today, { text: `Cas9 is on ${await nameOf(at0)}: match ${i0 + 1} of ${want.length} for “kiosk”`, label: "Next match" });
   await ev(`${V}.today().run()`);
   same("its button steps", (await layout()).site, want[(i0 + 1) % want.length]);
   await ev(`${A}.go(${JSON.stringify(at0)})`); await page.drawn();

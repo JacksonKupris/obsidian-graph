@@ -25,7 +25,7 @@ const env = require("./env");
     assert.deepStrictEqual(many.budget, [20, 10, 28], "the budget follows the pane's size, within limits");
     let seen = 0, badged = 0;
     for (const view of ["2d", "3d", "neural", "subway", "weather"]) {
-      await tab.ev(`window.vaultGraph._debug.openView(${JSON.stringify(view)})`); await sleep(1500);
+      await tab.ev(`window.vaultGraph._debug.openView(${JSON.stringify(view)}); if (${view === "neural"}) document.querySelector('.vg-visbtn[data-vision="nv"]').click()`); await sleep(1500);   // Neural's plain look is the library's, which draws its own rings
       const r = await tab.ev(`window.vaultGraph._debug.attention().filter(x => x.at)`);
       assert.ok(r.length > 0, view + ": some notes must be flagged and placed (saw " + r.length + ")");
       seen += r.length;

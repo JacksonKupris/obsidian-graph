@@ -20,9 +20,6 @@ export const activityOf = nodes => {
   return n => (special(n) ? 0 : Math.min(1, Math.exp(-(n.age || 0) / 7) + (0.6 * (n.recent || 0)) / maxRecent));
 };
 
-// Untouched for longer than the vault's own limit (data.quality.stale_days, 180 when the data doesn't say). A note named for a day
-// (a log, a standup) is a record of that day, so it never goes stale. The plugin's rule (VGRules.isStale) is wider: it also reads the
-// vault's record tags and folders, which the data doesn't carry.
 // each topic's map of content (the first of its maps)
 export const topicMaps = data => {
   const maps = new Map();
@@ -30,7 +27,13 @@ export const topicMaps = data => {
   return maps;
 };
 
+// Untouched for longer than the vault's own limit (data.quality.stale_days, 180 when the data doesn't say). A record (finished work,
+// a meeting, a log) is meant to stay as written, so it never goes stale. The host says which notes are records (node.record, the
+// plugin's VGRules.isRecord); with no word from it, a note named for a day is one.
+const isRecord = n => (typeof n.record === "boolean" ? n.record : /\d{4}-\d{2}-\d{2}/.test(n.name || ""));
+// what stale means, in the words a key uses
+export const staleWords = data => `not edited in ${(data && data.quality && data.quality.stale_days) || 180}+ days`;
 export const staleOf = data => {
   const days = (data.quality && data.quality.stale_days) || 180;
-  return n => !special(n) && !/\d{4}-\d{2}-\d{2}/.test(n.name || "") && (n.age || 0) > days;
+  return n => !special(n) && !isRecord(n) && (n.age || 0) > days;
 };

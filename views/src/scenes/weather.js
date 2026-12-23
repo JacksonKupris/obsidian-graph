@@ -89,15 +89,19 @@ function puddles(L) {
   const mesh = new Mesh(geometry(at, col, index, 4), new MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.3, metalness: 0.4, depthWrite: false }));
   mesh.userData.backdrop = true; return mesh;
 }
-// fronts, laid on the land: half-moons for warm, triangles for cold, both by turns for one that stands still
+// the marks along a front, as on a weather map: half-moons for warm, triangles for cold, and for one that stands still both by
+// turns, on opposite sides. Cold air pushes in under warm, so a cold front's triangles point at its busier topic.
+export const marksOf = f => [0, 1, 2, 3].map(i => { const moon = f.kind === "warm" || (f.kind === "still" && i % 2 === 0);
+  return { u: -f.half + ((i + 0.5) * f.half) / 2, moon, side: f.kind === "cold" ? (f.ta.a > f.tb.a ? -1 : 1) : f.kind === "still" && !moon ? -1 : 1 }; });
+// fronts, laid on the land
 function frontLines(L, lit) {
   const at = [], col = [], c = new Color(), put = (x, z) => { at.push(x, L.ground(x, z) + 0.09, z); col.push(c.r, c.g, c.b); };
   L.fronts.forEach((f, k) => {
     const dim = lit(k), [ax, az] = f.along, [bx, bz] = f.to, p = (u, v) => put(f.x + ax * u + bx * v, f.z + az * u + bz * v), ink = h => c.set(dim ? h : mix(h, "#1a212c", 0.72)), n = 24, step = (2 * f.half) / n, big = Math.min(0.26, f.half * 0.2);
     ink(FRONTS[f.kind].colour);
     for (let i = 0; i < n; i++) { const u = -f.half + i * step, v = u + step; p(u, -0.05); p(v, -0.05); p(u, 0.05); p(u, 0.05); p(v, -0.05); p(v, 0.05); }
-    for (let i = 0; i < 4; i++) { const u = -f.half + ((i + 0.5) * f.half) / 2, moon = f.kind === "warm" || (f.kind === "still" && i % 2 === 0); ink(moon ? RED : BLUE);
-      if (!moon) { p(u - big, 0); p(u + big, 0); p(u, big * 1.6); } else for (let a = 0; a < 8; a++) { const q = (a / 8) * Math.PI, r = ((a + 1) / 8) * Math.PI; p(u, 0); p(u + Math.cos(q) * big, Math.sin(q) * big); p(u + Math.cos(r) * big, Math.sin(r) * big); } }
+    for (const { u, moon, side } of marksOf(f)) { ink(moon ? RED : BLUE);
+      if (!moon) { p(u - big, 0); p(u + big, 0); p(u, side * big * 1.6); } else for (let a = 0; a < 8; a++) { const q = (a / 8) * Math.PI, r = ((a + 1) / 8) * Math.PI; p(u, 0); p(u + Math.cos(q) * big, side * Math.sin(q) * big); p(u + Math.cos(r) * big, side * Math.sin(r) * big); } }
   });
   return new Mesh(geometry(at, col), new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }));
 }
@@ -121,7 +125,7 @@ function windStreaks(L, n) {
 }
 
 export const weather = {
-  picture: true, id: "weather", name: "Weather", hint: "Valleys are topics busier than usual, hills are quieter. Pick a topic's name to light its notes.",
+  picture: true, id: "weather", name: "Weather", goal: "See which topics are busier or quieter than usual.", hint: "Valleys are topics busier than usual, hills are quieter. Pick a topic's name to light its notes.",
   time: true,
   home: { yaw: 0.3, pitch: 0.6, dist: 40, min: 6, max: 140 },
   night: true, stage: { fog: [90, 260], ambient: 0.42, whole: true, lit: true, sun: 2.5, toSun: [-0.75, 1, 0.35], around: 0.45, glow: { strength: 0.35, radius: 0.5, threshold: 0.95 } },
@@ -208,8 +212,8 @@ export const weather = {
       if (L.fronts[0]) insights.push({ text: `${L.fronts[0].ta.name} and ${L.fronts[0].tb.name} come up in the same daily notes (${L.fronts[0].m}).`, label: "Show it", run: () => pair(0) });
       frame.explain({
         plain: "Picture a relief map of your topics. Ground sinks where your daily notes name a topic more than usual, and rises where they name it less. Clouds gather over busy ground, and it rains where mentions jumped this week.",
-        about: "A topic's usual is its average mentions a week. The last three weeks are compared with it. The lines on the ground are isobars: each joins places of equal height, so close lines mean a sharp difference. A front marks two topics named in the same daily notes.",
-        legend: [{ color: WARM, text: "valley = busier than usual" }, { color: COOL, text: "hill = quieter" }, { color: "#cbd5e1", text: "cloud = busy, rain = jumped this week" }, { color: VIOLET, text: "front = named together" }], insights,
+        about: "A topic's usual is its average mentions a week before the last three, which are compared with it. The lines on the ground are isobars: each joins places of equal height, so close lines mean a sharp difference. A front marks two topics named in the same daily notes.",
+        legend: [{ color: WARM, text: "valley = named more than usual in daily notes" }, { color: COOL, text: "hill = named less than usual" }, { color: "#cbd5e1", text: "cloud = a busy topic, rain = it jumped this week" }, { color: VIOLET, text: "front = two topics named in the same daily notes" }], insights,
       });
     }
     function redraw() {
@@ -224,7 +228,7 @@ export const weather = {
     return {
       keep: () => L.clouds.flatMap(c => [[c.at[0], c.at[1] + c.tall * 1.05, c.at[2]]]),   // the camera leaves room for every cloud, also one that has stepped aside
       fits: a => narrow(a) === shape,
-      tick(t, dt) { clock = t; drops.fall(t); strike(t); wind.move(Math.min(0.1, dt || 0)); },
+      tick(t, dt) { clock = t; drops.fall(t); strike(t); wind.move(dt); },
       targets: () => [
         ...L.notes.filter(n => lights(n.c) || n.id === selected).map(n => ({ at: [n.x, n.y + L.r * 0.7, n.z], r: Math.max(L.r * 1.4, 0.16), key: { kind: "note", id: n.id, tip: n.n.name } })),
         ...L.fronts.map((f, k) => ({ at: [f.x, L.ground(f.x, f.z) + 0.1, f.z], r: 0.5, key: { kind: "front", id: String(k), tip: `${f.ta.name} + ${f.tb.name}: ${plural(f.m, "shared daily note")}` } })),

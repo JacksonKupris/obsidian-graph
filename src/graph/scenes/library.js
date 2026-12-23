@@ -12,8 +12,6 @@
   ICON.cas9 = '<path d="M2 14c3-5 5 3 8-1M14 11c3-4 5 4 8-1"/><path d="M8 7c3-3 8-2 9 2s-1 9-5 9-7-3-6-7"/>';
   scene("cas9", {
     name: "Cas9", icon: "cas9", menu: "see", space: true, lib: true,
-    hint: "Find and replace drawn as the gene-editing molecule it is named after: every base pair on the DNA strand is a note, and the matches are cut sites",
-    toast: "Cas9 — the white protein holds the orange guide RNA against the blue DNA. Every base pair is a note; gold ones are where the guide matches. Drag to turn it",
     layout: () => ({ pos: new Map(), bounds: [] }),
     draw: () => {
       libDraw("cas9", "cas9", () => { LIBV.scanned = guideNow.result; return { scan: scanForViews(guideNow.result) }; });
@@ -27,8 +25,7 @@
   // library draws it: folded up in 3D, a grid of days laid flat.
   ICON.genome = '<path d="M7 3c0 6 10 6 10 9s-10 3-10 9M17 3c0 6-10 6-10 9s10 3 10 9M9.5 7.5h5M9.5 16.5h5"/>';
   scene("genome", {
-    name: "Genome fold", icon: "genome", menu: "see", space: true, lib: true, hint: "A year of journals as one strand, folded so days that name the same notes touch",
-    toast: "Genome fold — each bead is a day of your journal, in order along the strand. A knot of one colour is a stretch of days; a gold loop joins two days far apart that name the same notes. Press a day to open its journal.",
+    name: "Genome fold", icon: "genome", menu: "see", space: true, lib: true,
     layout: () => ({ pos: new Map(), bounds: [], fold: VGScience.foldForViews(VGScience.genomeFold((DATA.strand || { rows: [] }).rows)) }),
     draw: () => libDraw("genome", "genome", () => ({ fold: mapCache.genome.fold })),
     fit: n => { const s = DATA.strand; return !!s && s.rows.some(row => row.some(j => s.ids[j] === n.id)); },
@@ -38,8 +35,7 @@
   // Heat clock: when each topic comes up in the dailies, and how long its open tasks have waited (Radar, merged in: its saved
   // links and settings open this, VaultGraphViews.RETIRED). It opens flat; 3D lifts the cells.
   scene("clock", {
-    name: "Heat clock", icon: "clock", menu: "see", space: true, flatFirst: true, lib: true, hint: "When you work on what, and how long open tasks have waited",
-    toast: "Heat clock — each ring is a topic. Week and Year show when it comes up in your daily notes; Waiting counts the notes whose oldest open task has waited that long, red past 90 days. Triage goes through them one by one.",
+    name: "Heat clock", icon: "clock", menu: "see", space: true, flatFirst: true, lib: true,
     layout: () => ({ pos: new Map(), bounds: [] }),
     draw: () => libDraw("clock", "clock", () => ({})),
     fit: n => !special(n) && n.tasks > 0,
@@ -49,8 +45,7 @@
   // City: the library's town, by day or as a neon city at night (st.cityNight and st.cityPlan, kept with the view; its own buttons ask for the
   // other look or the next town plan). The old Cyberpunk view is this one at night (VaultGraphViews.RETIRED).
   scene("city", {
-    name: "City", icon: "city", menu: "see", space: true, lib: true, hint: "Notes as buildings, by day or night: tall = relied on, lit = recent",
-    toast: "City — topics are districts and notes are buildings. Tall is relied on, lit windows are recent, a grey or dark building is stale, a crane is a note written this week and the hall with a flag is the topic's map.",
+    name: "City", icon: "city", menu: "see", space: true, lib: true,
     layout: () => ({ pos: new Map(), bounds: [] }),
     draw: () => libDraw("city", "city", () => ({ night: st.cityNight, plan: st.cityPlan })),
     today: libToday, api: libApi(),
@@ -62,8 +57,7 @@
   ICON.courtyard = '<path d="M3 21V9l5-3v15M8 21V4h8v17M16 21V9l5 3v9M2 21h20M10.5 8h3M10.5 11h3M10.5 14h3M5 12h1M18 14h1"/>';
   const courtyardView = VaultGraphViews.FLAT_VIEWS.find(v => v.id === "courtyard");
   scene("courtyard", {
-    name: courtyardView.name, short: "Courtyard", icon: "courtyard", menu: "see", lib: true, flat: true, hint: courtyardView.hint,
-    toast: "Your vault as a courtyard — a building for each system, a window for each note. Lit windows were edited this month; a number on a window counts the notes behind it. Litter is a note with a problem: press it, or a window, to open the note.",
+    name: courtyardView.name, short: "Courtyard", icon: "courtyard", menu: "see", lib: true, flat: true,
     layout: () => ({ pos: new Map(), bounds: [], model: VaultGraphViews.courtyardModel({ data: DATA, rules: VGRules.RULES, host: VaultGraphViews.vaultGraphHost({ VGRules, VGActions, data: DATA, review }) }) }),
     draw: () => libDraw("courtyard", "courtyard", () => ({ model: mapCache.courtyard.model, selected: st.selected || null })),
     today: libToday, api: libApi(),
@@ -71,22 +65,19 @@
 
   // Atom, Station and Reactor: the library's models to turn in the hand. None has a copy in the plugin, so each is a view in the menu.
   scene("atom", {
-    name: "Atom", icon: "atom", menu: "see", space: true, lib: true, hint: "One note as an atom: its links the nucleus, the notes one, two and three links away its shells",
-    toast: "Atom — the picked note is the nucleus: a red ball for each note that links to it, a blue ball for each note it links to. Each shell holds the notes that many links away. Pick an electron to make it the nucleus.",
+    name: "Atom", icon: "atom", menu: "see", space: true, lib: true,
     layout: () => ({ pos: new Map(), bounds: [] }),
     draw: () => libDraw("atom", "atom", () => ({})),
     today: libToday, api: libApi(),
   });
   scene("station", {
-    name: "Station", icon: "ring", menu: "see", space: true, lib: true, hint: "One topic as a ring station: notes its map links are docked, the rest ride the second ring or drift outside",
-    toast: "Station — one topic as a space station. The hub is the topic's map; notes it links are docked on the front ring, notes that link only with the topic ride the second ring, and notes that link with nothing here drift outside.",
+    name: "Station", icon: "ring", menu: "see", space: true, lib: true,
     layout: () => ({ pos: new Map(), bounds: [] }),
     draw: () => libDraw("station", "station", () => ({})),
     today: libToday, api: libApi(),
   });
   scene("reactor", {
-    name: "Reactor", icon: "pulse", menu: "see", space: true, lib: true, hint: "The last 30 days as a reactor: edited notes are fuel, stale notes others link to are control rods",
-    toast: "Reactor — the last 30 days. Each fuel rod is a note edited lately, coloured by topic; each control rod is a stale note that others link to. Pick a loop to filter by topic.",
+    name: "Reactor", icon: "pulse", menu: "see", space: true, lib: true,
     layout: () => ({ pos: new Map(), bounds: [] }),
     draw: () => libDraw("reactor", "reactor", () => ({})),
     today: libToday, api: libApi(),
@@ -94,8 +85,7 @@
 
   // Light cones: a view that lives only in the library, so it is in the menu under its own name.
   scene("cones", {
-    name: "Before and after a note", short: "Before & after", icon: "ripple", menu: "see", space: true, lib: true, field: "Physics", hint: "Notes stacked by the date they were written: below a note, the older notes it links to; above it, the later notes that could have used it",
-    toast: "Before and after a note — time runs upward and every note sits at the day it was written. Pick a note: blue below it is what it rested on, amber above it is what it could have touched.",
+    name: "Before and after a note", short: "Before & after", icon: "ripple", menu: "see", space: true, lib: true, field: "Physics",
     layout: () => ({ pos: new Map(), bounds: [] }),
     draw: () => libDraw("cones", "cones", () => ({})),
     today: libToday, api: libApi(),
@@ -103,8 +93,7 @@
 
   // Load paths: the vault as a truss; also only in the library.
   scene("loadpaths", {
-    name: "Load paths", icon: "truss", menu: "see", space: true, lib: true, hint: "Which links carry the vault, and which note sags first",
-    toast: "Load paths — notes are joints, links are bars, open tasks are weight and the most important notes are the ground. Thick bars carry the most: blue is pulled, red is pushed. Pick a bar or a note.",
+    name: "Load paths", icon: "truss", menu: "see", space: true, lib: true,
     layout: () => ({ pos: new Map(), bounds: [] }),
     draw: () => libDraw("loadpaths", "loadpaths", () => ({})),
     today: libToday, api: libApi(),
@@ -112,8 +101,7 @@
 
   // Slime mould: the written links as tubes a mould thickens or thins; also only in the library.
   scene("slime", {
-    name: "Slime mould", icon: "mould", menu: "see", space: true, lib: true, hint: "Which written links carry the vault, and which fade away",
-    toast: "Slime mould — tubes between notes grow thick where flow between the hubs is high and thin where it is not. Press Play to watch it grow from tubes of equal width; what stays thick is the backbone of the written links.",
+    name: "Slime mould", icon: "mould", menu: "see", space: true, lib: true,
     layout: () => ({ pos: new Map(), bounds: [] }),
     draw: () => libDraw("slime", "slime", () => ({ declined: declinedList() })),
     today: libToday, api: { ...libApi(), declined: () => [...declinedLinks] },
@@ -121,8 +109,7 @@
 
   // Normal modes: the vault as a drum skin that rings; also only in the library.
   scene("modes", {
-    name: "Natural splits", icon: "waves", menu: "see", space: true, lib: true, field: "Physics", hint: "Where the vault divides most cleanly into halves, found by treating links as springs and shaking the notes the way a drum skin moves",
-    toast: "Natural splits — notes are masses on a sheet and links are springs, so the sheet rings in the shapes the links allow. Amber swings up, blue swings down, the dark line between is still. Mode 1 is the cleanest cut of the vault into two halves; step to faster modes with the arrows.",
+    name: "Natural splits", icon: "waves", menu: "see", space: true, lib: true, field: "Physics",
     layout: () => ({ pos: new Map(), bounds: [] }),
     draw: () => libDraw("modes", "modes", () => ({})),
     today: libToday, api: libApi(),
@@ -165,8 +152,7 @@
     },
   });
   scene("cosmos3d", {
-    name: "Cosmos 3D", icon: "galaxy", menu: "see", space: true, lib: "cosmos", hint: "Your Cosmos sky in full 3D: the same bodies, to compare with Cosmos",
-    toast: "Cosmos 3D — the bodies of your Cosmos sky. A star is a map and the notes it leads to circle it; a black hole takes the notes its filter finds. Drag a body to move it; add and remove change both views.",
+    name: "Cosmos 3D", icon: "galaxy", menu: "see", space: true, lib: "cosmos",
     layout: () => ({ pos: new Map(), bounds: [] }),
     draw: () => {
       if (LIBV.key !== "cosmos3d" && !cos.bodies.length) { seedCosmos(); persistSoon(); }   // the same first sky as Cosmos

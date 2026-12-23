@@ -72,7 +72,7 @@ export function subwayLayout(data, map, tall = TALL) {
 
 export const subway = {
   picture: true,   // the pit and the street stand behind the words
-  id: "subway", name: "Subway", hint: "Each topic as a line of its notes, one line to a level; shafts join the notes two lines share",
+  id: "subway", name: "Subway", goal: "See which notes connect your topics.", hint: "Each topic as a line of its notes, one line to a level; shafts join the notes two lines share",
   time: true, home: { yaw: 0.5, pitch: 0.45, dist: 46, min: 8, max: 160 }, night: true, stage: { fog: [80, 240], ambient: 0.5, whole: true, lit: true, sun: 2.3, toSun: [0.35, 1, 0.5], around: 0.5, glow: { strength: 0.35, radius: 0.5, threshold: 0.92 } },
   actions: ["graph"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
@@ -196,8 +196,8 @@ export const subway = {
     if (hub.lines.length > 1) insights.push({ text: `${hub.n.name} is on ${hub.lines.length} lines. If it goes out of date, each of those topics leans on something stale.`, label: "Open note", run: () => visit(hub.id) });
     frame.explain({
       plain: "Picture an underground railway with a floor for each line. A line is a topic and a station is a note. A shaft between floors is a note that two topics share.",
-      about: "A line carries its topic's most relied-on notes, in the order they stand on the flat map, plus the notes of other topics it links to most. Neighbouring stations are not necessarily linked. A note linked from two topics puts both on it.",
-      legend: [{ color: theme.palette[0], text: "line = topic, one to a level" }, { color: WHITE, text: "station that connects topics" }, { color: "#ffe7a8", text: "train, or a wider station = named in recent daily notes" }], insights,
+      about: "A line carries up to nine of its topic's most relied-on notes, in the order they stand on the flat map, plus up to two notes of other topics that share the most links with it (at least two). Neighbouring stations are not necessarily linked. A note linked from two topics puts both on it.",
+      legend: [{ color: theme.palette[0], text: "line = a topic, one to a level" }, { color: WHITE, text: "white station = a note that connects topics" }, { color: "#ffe7a8", text: "train, or a wider station = named in recent daily notes" }], insights,
     });
     frame.controls({ lines: ["Pick a station to open its note, or a line's name to see it alone"] });
     stage.sky({ top: "#05070c", haze: EARTH });

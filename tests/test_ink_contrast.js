@@ -16,3 +16,10 @@ assert.strictEqual(S.inkOn("#3AA99F", "rgb(255, 255, 255)").length, 7, "rgb() ba
 let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
 for (let i = 0; i < 500; i++) { const hex = "#" + [0, 0, 0].map(() => Math.floor(rnd() * 256).toString(16).padStart(2, "0")).join(""); for (const bg of [light, dark]) assert(S.contrast(S.inkOn(hex, bg), bg) >= 4.5, `random ${hex} on ${bg}`); }
 console.log("ok - topic ink reads on light and dark");
+
+// one colour reader: every form a computed style can give, and no second copy in the plugin
+assert.deepStrictEqual(S.rgbOf("rgba(12.5, 200, 30, 0.4)"), [12.5, 200, 30], "decimal rgb() channels are read");
+assert.deepStrictEqual(S.rgbOf("color(srgb 1 0 0)"), [255, 0, 0], "color(srgb) is read");
+const copies = ["graph/view/10-draw.js", "graph/scenes/dungeon.js"].filter(f => /parseInt\([^)]*slice\(i, i \+ 2\)/.test(fs.readFileSync(path.join(build.ROOT, "src", f), "utf8")));
+assert.deepStrictEqual(copies, [], "these files read a hex colour themselves; use VGShared.rgbOf");
+console.log("ok - one colour reader");

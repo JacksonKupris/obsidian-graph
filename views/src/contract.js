@@ -12,7 +12,7 @@ export const DATA_SHAPE = {
   // the journals as one strand (Genome fold): a day each, the notes each day names as indexes into ids
   strand: { days: "array", paths: "array", ids: "array", rows: "array" },
 };
-// Optional on a node: taskAge, the days its oldest open task has waited (the Heat clock's Waiting dial; the note's age when absent).
+// Optional on a node: record, true when it is meant to stay as written and so never goes stale (a note named for a day, when absent); taskAge, the days its oldest open task has waited (the Heat clock's Waiting dial; the note's age when absent).
 // Optional on data: rhythm, { [clusterId]: { wd: 7 counts (Monday first), mo: 12 counts (January first) } }, the Heat clock's week and year dials.
 // inputs.fold (Genome fold): the plugin's VGScience.genomeFold(data.strand.rows), with its grade. X is a point a day.
 export const FOLD_SHAPE = { n: "number", X: "array", stress: "number", grade: "string", domains: "array", loops: "array" };
@@ -27,6 +27,11 @@ export const SUBWAY_SHAPE = { lines: "array", stations: "array" };
 // inputs.weather (Weather): how busy each topic is against its usual, as air pressure over the host's flat map. field.at holds the pressure
 // row by row (w a row, h rows, cell apart, from x0 y0), iso its contour lines, wind a coarser grid of [u, v] pairs. All in the map's units.
 export const WEATHER_SHAPE = { topics: "array", fronts: "array", field: "object", iso: "array", wind: "object", notes: "array" };
+// inputs.brain (Neural): the host's anatomy of the vault, in units of the brain's front-to-back half length, y downward. ids and
+// at (one [x, y, z] each) place the notes, captions name a lobe's topic, surface is the folded surface as grids of points.
+// spikes, if the host has them, is a loop of pulses: { ms, shots: [[from, to, left at, arrives at, inhibitory]] } in order of
+// leaving, from and to being places in ids.
+export const BRAIN_SHAPE = { ids: "array", at: "array", captions: "array", surface: "array" };
 export const THEME_TOKENS = ["bg", "fg", "muted", "accent", "warn", "palette"];
 
 const typeOf = v => (Array.isArray(v) ? "array" : v === null ? "null" : typeof v);
@@ -78,6 +83,18 @@ export function checkInputs(view, data, inputs) {
     if (f.n !== s.days.length || f.X.length !== f.n) out.push(`inputs.fold is for ${f.n} days (${f.X.length} points) and data.strand has ${s.days.length}: the fold is from other data`);
     const bad = f.loops.filter(l => !(l.a >= 0 && l.a < f.n && l.b >= 0 && l.b < f.n && typeof l.count === "number")).length;
     if (bad) out.push(`${bad} of inputs.fold.loops don't name two days of the strand and a count`);
+  }
+  if (view === "neural") {
+    if (typeOf(inp.brain) !== "object") return out.concat(`inputs.brain should be object, is ${typeOf(inp.brain)}`);
+    part(out, "inputs.brain", inp.brain, BRAIN_SHAPE);
+    if (out.length) return out;
+    const b = inp.brain;
+    if (b.at.length !== b.ids.length) out.push(`inputs.brain has ${b.ids.length} ids and ${b.at.length} places: they should be the same`);
+    const bad = b.surface.filter(g => !(g && g.p && g.f && g.l && g.p.length === (g.lat + 1) * (g.lon + 1) * 3)).length;
+    if (bad) out.push(`${bad} of inputs.brain.surface aren't grids of points`);
+    if (b.spikes != null && !(b.spikes.ms > 0 && Array.isArray(b.spikes.shots))) out.push("inputs.brain.spikes should be { ms, shots }");
+    if (noneOf(data, b.ids)) out.push("inputs.brain names no note that is in data.nodes: it is from other data");
+    if (out.length) return out;
   }
   if (view === "foodweb") {
     if (typeOf(inp.web) !== "object") return out.concat(`inputs.web should be object, is ${typeOf(inp.web)}`);
