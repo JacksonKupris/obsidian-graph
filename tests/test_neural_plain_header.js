@@ -10,7 +10,7 @@ const D = "window.vaultGraph._debug";
   try {
     if (!await tab.waitFor(`window.vaultGraph && ${D} ? 1 : 0`, 30000)) throw new Error("the graph didn't mount");
     await sleep(1500);
-    await tab.ev(`${D}.openView("neural")`); await sleep(1500);
+    await tab.ev(`${D}.openView("neural"); document.querySelector('.vg-visbtn[data-vision="nv"]').click()`); await sleep(1500);   // the plugin's own drawing: its night look
     const hdr = await tab.ev(`(document.querySelector(".vg-hud-title") || {}).textContent || ""`);
     check(/NOTES [0-9]/.test(hdr), "the Neural header shows (the test can't fail without it): " + hdr.slice(0, 60));
     check(/TOPICS \d/.test(hdr) && !/LOBES/.test(hdr), "the header counts topics, the word the toast and help use: " + hdr.slice(0, 160));

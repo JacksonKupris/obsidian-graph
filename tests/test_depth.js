@@ -47,7 +47,7 @@ const fs = require("fs"), path = require("path"), sleep = ms => new Promise(r =>
       const frame = await tab.ev(`(() => { ${D}.drawNow(); const P = ${D}.P, W = document.querySelector(".vg-cv").clientWidth, H = document.querySelector(".vg-cv").clientHeight; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const n of ${D}.active()) { const p = P.get(n.id); if (!p) continue; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); } return { x0, x1, y0, y1, W, H }; })()`);
       check(frame.x0 > -60 && frame.x1 < frame.W + 60 && frame.y0 > -60 && frame.y1 < frame.H + 60, `the 3D graph should end up framed: ${JSON.stringify(frame)}`);
       // the brain
-      await tab.ev(`${D}.setView("neural")`); await sleep(2200); await tab.ev(`${D}.drawNow()`);
+      await tab.ev(`${D}.setView("neural"); document.querySelector('.vg-visbtn[data-vision="nv"]').click()`); await sleep(2200); await tab.ev(`${D}.drawNow()`);
       const brain = await tab.ev(`${D}.gl.info()`); check(brain.mesh >= 2, `the brain's surface should draw behind and in front: ${brain.mesh}`);
       const shape = await tab.ev(`(() => { const a = ${D}.active().filter(n => !n.person && !n.ghost && !n.moc && n.cluster >= 0 && Math.abs(n.bx) > 0); const span = k => Math.max(...a.map(n => n[k])) - Math.min(...a.map(n => n[k])); return { x: span("bx"), y: span("by"), z: span("bz"), n: a.length, gap: a.filter(n => Math.hypot(n.bx, n.by, n.bz) > 150 && Math.abs(n.bx) < 8).length }; })()`);
       if (shape.n > 40) {   // the sample vault has too few notes to fill the shape
@@ -64,7 +64,7 @@ const fs = require("fs"), path = require("path"), sleep = ms => new Promise(r =>
     const pressed = () => tab.ev(`document.querySelector("[data-dim='3d']").getAttribute("aria-pressed")`);
     await tab.ev(`${D}.setView("2d")`); await sleep(400); check(await tab.ev(`document.querySelector(".vg-viewhelp").hidden`), "the flat graph has nothing to explain");
     if (hasGl) { await tab.ev(`${D}.setView("neural")`); await sleep(300); check(await pressed() === "true", "going from the 2D graph to the 3D brain, the toggle should say 3D"); }
-    for (const [v, word] of [["neural", "Hz"], ["foodweb", "trophic"], ["weather", "isobars"], ["cosmos", "Kepler"], ["subway", "one topic"], ["3d", "orbit"]]) { await tab.ev(`${D}.setView("${v}")`); await sleep(350);
+    for (const [v, word] of [["neural", "Hz"], ["foodweb", "trophic"], ["weather", "isobars"], ["cosmos", "Kepler"], ["subway", "one topic"], ["3d", "orbit"]]) { await tab.ev(`${D}.setView("${v}"); if ("${v}" === "neural") document.querySelector('.vg-visbtn[data-vision="nv"]').click()`); await sleep(350);
       check(await tab.ev(`!document.querySelector(".vg-viewhelp").hidden`), `${v}: no How to read this`); await tab.ev(`document.querySelector(".vg-viewhelp").click()`); const text = await tab.ev(`document.querySelector(".vg-viewcard").hidden ? "" : document.querySelector(".vg-viewcard").textContent.toLowerCase()`); check(text.includes(word.toLowerCase()), `${v}: the card should mention ${word}: ${text.slice(0, 60)}`); await tab.ev(`document.querySelector(".vg-viewhelp").click()`); }
     // Food web: real levels when direction is known, and a note that links to something sits above it
     await tab.ev(`${D}.setView("foodweb")`); await sleep(1800); await tab.ev(`${D}.drawNow()`);

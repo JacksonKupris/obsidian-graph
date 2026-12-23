@@ -28,7 +28,14 @@
     return g ? { text: `Gap: ${clusterName(g.a)} ↔ ${clusterName(g.b)} · ${VGShared.gapWhy(g)}`, label: "Show both topics", run: () => focusClusters([g.a, g.b]), title: VGShared.GAP_RANK } : null; };
   view("2d", { kind: "graph", name: "Graph", short: "2D", icon: "hub", menu: "see", hint: "Notes and links: topics, most connecting notes and gaps", today: gapToday });
   view("3d", { kind: "graph", name: "Graph in 3D", short: "3D", icon: "layers", menu: "see", hint: "The same graph in depth; drag to turn it", today: gapToday });
-  view("neural", { kind: "graph", name: "Neural", icon: "brain", menu: "see", hint: "See which topics talk to each other, and which notes join them.", today: gapToday });
+  // What a view is for, in one sentence, is written once, in the library: the menu says it (hint), the picture says it under its
+  // count, and a flat map, which has no such line, says it when first opened.
+  const goalOf = key => { const v = [...VaultGraphViews.VIEWS, ...VaultGraphViews.FLAT_VIEWS].find(x => x.id === key); return v ? v.goal : ""; };
+  // Neural's standard 3D is the library's brain. The other looks, colour by activity, notes singled out (a traced path, a focus, a filter)
+  // and a time-lapse are the plugin's own drawing, and so are 2D and a page without WebGL.
+  view("neural", { kind: "graph", name: "Neural", icon: "brain", menu: "see", hint: goalOf("neural"), today: gapToday,
+    deep: { view: "neural", inputs: () => ({ brain: brainShown() }), made: brainKey,
+      when: () => st.angles.neural !== "flat" && st.vision === "std" && st.colorBy === "cluster" && !opts.compact && !replay && !st.path && !st.highlight && !st.multi && !st.overlays.size && !st.focus } });
   view("cosmos", { kind: "graph", name: "Cosmos", icon: "orbit", menu: "see", hint: "Maps become stars; place planets and fly between them",
     space: true, flatFirst: true, home: { yaw: 0.5, pitch: -0.75 }, fit: n => !n.ghost && !n.isolated });
   // ---------------------------------------------------------------- scene registry
@@ -41,9 +48,6 @@
   // today() -> { text, label, run } | null }. Everything else reads it (names, picker tiles, layouts, drawing, animation,
   // legend, today strip, toast), so a new scene touches no other code. The five maps below are scenes like any other.
   const SCENES = {};
-  // What a view is for, in one sentence, is written once, in the library: the menu says it (hint), the picture says it under its
-  // count, and a flat map, which has no such line, says it when first opened.
-  const goalOf = key => { const v = [...VaultGraphViews.VIEWS, ...VaultGraphViews.FLAT_VIEWS].find(x => x.id === key); return v ? v.goal : ""; };
   function scene(key, def) { SCENES[key] = view(key, { kind: "map", hint: goalOf(def.lib && def.lib !== true ? def.lib : key), ...def }); }
   scene("subway", { name: "Subway", icon: "subway", menu: "see",
     // 3D is the library's Subway: this same map with each line on a level of its own. The map is worked out here, once, for both.

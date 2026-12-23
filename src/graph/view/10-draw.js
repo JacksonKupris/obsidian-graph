@@ -106,10 +106,10 @@
   function drawView(now) {
     GL.show(glOn());
     if (!libShown()) libHide();   // a library view's canvas lies over this one: put it away when another view is drawn
+    const deep = deepOf();
+    if (deep) { P.clear(); return libDraw(st.view, deep.view, deep.inputs, false, deep.live, deep.made); }
     if (neural()) return drawNeural(now);
     if (isCosmos()) return drawCosmos(now);
-    const deep = deepOf();
-    if (deep) { P.clear(); return libDraw(st.view, deep.view, deep.inputs, false, deep.live); }
     if (SCENES[st.view]) return SCENES[st.view].draw(now);
     const dpr = screenDpr();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
