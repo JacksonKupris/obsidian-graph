@@ -24,6 +24,8 @@ try {
   await ev(`${A}.hold()`); await page.drawn();
   const pic = await page.pixels();
   ok(pic.lit > 1500 && pic.colours > 4, `the tubes are drawn (${pic.lit} pixels, ${pic.colours} colour groups)`);
+  { const [low, hint] = await ev(`(() => { const c = document.querySelector("canvas").getBoundingClientRect(), line = [...document.querySelectorAll("div")].find(d => !d.children.length && /^Veins thicken/.test(d.textContent)); return [Math.max(...${A}.rim().map(p => window.__views.pageAt(p).y)) - c.top, line.getBoundingClientRect().top - c.top]; })()`);
+    ok(low <= hint, `the whole dish stands above the hint (dish ends at ${Math.round(low)}, hint starts at ${Math.round(hint)})`); }
   await ev(`${A}.setStep(0)`); await page.drawn();
   const start = await ev(`${A}.widths()`);
   ok(start.every(w => Math.abs(w - 1) < 1e-6), "at the start every tube has the same width");
