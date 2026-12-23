@@ -9,11 +9,12 @@
 //   keep()         optional: keep(view) points the opening view always holds (view: the angle it is fitted for), such as the room its names need
 //   fits(aspect)   optional: false when the pane's shape now calls for another arrangement than the one built
 //   stat()         its one-line summary; today() { text, label, run } or null; api: what its test reads
-// It draws only when something changed (a turn, a click, an update), not every frame.
+// It draws when something changed (a turn, a click, an update) or while it moves; pace.js says when and how often.
 import { night } from "./contract.js";
 import { makeStage } from "./stage.js";
 import { wantsMotion } from "./motion.js";
 import { makeOrbit } from "./orbit.js";
+import { makePace } from "./pace.js";
 import { makeFrame } from "./frame.js";
 import { nearest, project } from "./pick.js";
 import { makeVeil } from "./veil.js";
@@ -43,9 +44,9 @@ export function runScene(el, def, o) {
   const noteOf = key => (key.notes !== undefined ? key.notes : key.kind === "note" || key.kind === "moon" ? key.id : null);
   const things = () => { const all = scene.targets(); return veil.any ? all.filter(k => !veil.hides(noteOf(k.key))) : all; };
   const frame = makeFrame(el, o.theme, { picture: !!def.picture });
-  let raf = 0, dead = false, over = null, marks = new Map(), hovering = false, last = 0;
+  let over = null, marks = new Map(), hovering = false, last = 0;
   // Motion is on when the host asks for it (o.motion) and the person hasn't asked for less: a scene's tick(t) moves its lights, and a
-  // scene that says drift turns slowly while the pointer is away from it. The drawing then repeats every frame; otherwise only on change.
+  // scene that says drift turns slowly while the pointer is away from it. The drawing then repeats; otherwise only on change.
   const moving = wantsMotion(o);
   stage.canvas.addEventListener("pointerenter", () => { hovering = true; }); stage.canvas.addEventListener("pointerleave", () => { hovering = false; });
   // a ring on each marked note the scene shows (every scene lists its notes in targets(), kind "note")
@@ -63,12 +64,10 @@ export function runScene(el, def, o) {
   const tiltTo = on => { forget(); leaving = stage.framing(); orbit.tilt(on); if (scene.relabel) scene.relabel(); refit(); };
   const settle = () => { if (stage.changed() || crowded()) refit(); stage.framed(leaving, leaving ? orbit.along : 1); if (orbit.along === 1) leaving = null; orbit.apply(); if (scene.frame) scene.frame(); ring(); frame.place(stage, veil.hides); };
   const draw = () => {
-    raf = 0; if (dead) return;
     if (moving) { const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now; if (scene.tick) scene.tick(now / 1000, dt); follow(); if (!orbit.step(dt) && def.drift && !hovering && orbit.tilted) orbit.set({ yaw: orbit.yaw + dt * def.drift }); }
     settle(); stage.render();
-    if (moving) invalidate();
   };
-  const invalidate = () => { if (!raf && !dead) raf = requestAnimationFrame(draw); };
+  const pace = makePace(el, { frame: draw, moving: () => moving }), invalidate = pace.invalidate;
   const keyAt = (x, y) => { const b = stage.canvas.getBoundingClientRect(); orbit.apply(); return nearest(stage, things(), x - b.left, y - b.top); };
   // the picture changed under the pointer: what was said about the thing it rested on goes
   const unrest = () => { frame.tip(null); frame.under(null); over = null; };
@@ -163,6 +162,7 @@ export function runScene(el, def, o) {
     zoom(by) { orbit.zoom(by); },
     nudge(dx, dy) { orbit.nudge(dx, dy); },
     api: scene.api || {},
-    dispose() { dead = true; cancelAnimationFrame(raf); orbit.dispose(); if (scene.dispose) scene.dispose(); frame.dispose(); stage.dispose(); },
+    pace,
+    dispose() { pace.dispose(); orbit.dispose(); if (scene.dispose) scene.dispose(); frame.dispose(); stage.dispose(); },
   };
 }
