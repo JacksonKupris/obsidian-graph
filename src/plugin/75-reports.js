@@ -65,7 +65,7 @@
     const stem = VGShared.nameOf(path); for (const f of this.app.vault.getMarkdownFiles()) { if (f.path === path || !f.path.startsWith(`${VGRules.folders.reports}/MOC Alignment `)) continue; const t = await this.app.vault.read(f); if (t.includes("Superseded by [[")) continue;
       await this.ioModify(f, VGEngine.underFrontmatter(t, `> [!warning] Superseded by [[${stem}]] (${date})\n> Topics were re-clustered since this report. Ticked rows here were applied or skipped already; tick in the new report instead.\n\n`)); }
     new Notice(`Wrote ${path}`); return path; }
-  async writeStateNote() { const d = await this.graphData(), date = VGRules.today(), md = VGEngine.stateNote(d, { levels: VGRules.trophicLevels, isRecord: VGRules.isRecord }), folder = VGRules.folders.reports, base = `${folder}/State of the Vault ${date}.md`, V = this.app.vault; if (!this.pathTaken(folder)) await this.ioFolder(folder);
+  async writeStateNote() { const d = await this.graphData(), date = VGRules.today(), md = VGEngine.stateNote(d, { levels: VGRules.trophicLevels, isRecord: VGRules.isRecord, topicWeather: VGScience.topicWeather }), folder = VGRules.folders.reports, base = `${folder}/State of the Vault ${date}.md`, V = this.app.vault; if (!this.pathTaken(folder)) await this.ioFolder(folder);
     let path = base; if (this.pathTaken(base)) { const n = new Date(); path = `${folder}/State of the Vault ${date} ${VGShared.pad2(n.getHours())}${VGShared.pad2(n.getMinutes())}.md`; } if (this.fileAt(path)) await this.ioModify(this.fileAt(path), md); else await this.ioCreate(path, md); new Notice(`Wrote ${path}`); return path; }
   applyMocReport() {
     return this.mocReportFile().then(file => {

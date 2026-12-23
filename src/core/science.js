@@ -522,10 +522,10 @@ const VGScienceMake = () => {
     const e = topEigen(D.map((r, i) => Float64Array.from(r, (d, j) => -0.5 * (d * d - row[i] - row[j] + all))), dims);
     return { X: D.map((_, i) => e.values.map((l, a) => e.vectors[a][i] * Math.sqrt(Math.max(0, l)))), values: e.values };
   }
-  // Kruskal's stress: how far the shape's distances are from the ones asked for (0 = exact, above 0.2 = poor)
+  // Kruskal's stress, formula 1 (1964): how far the shape's distances are from the ones asked for, against the shape's own (0 = exact)
   function stress(X, D) {
     let num = 0, den = 0;
-    for (let i = 0; i < X.length; i++) for (let j = i + 1; j < X.length; j++) { let d = 0; for (let a = 0; a < X[i].length; a++) d += (X[i][a] - X[j][a]) ** 2; d = Math.sqrt(d); num += (d - D[i][j]) ** 2; den += D[i][j] ** 2; }
+    for (let i = 0; i < X.length; i++) for (let j = i + 1; j < X.length; j++) { let d = 0; for (let a = 0; a < X[i].length; a++) d += (X[i][a] - X[j][a]) ** 2; d = Math.sqrt(d); num += (d - D[i][j]) ** 2; den += d * d; }
     return den ? Math.sqrt(num / den) : 0;
   }
   // Kruskal's own words for a stress (1964): up to 0.025 excellent, 0.05 good, 0.1 fair, above that poor
