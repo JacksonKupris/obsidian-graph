@@ -1,5 +1,5 @@
   // ---------------------------------------------------------------- frame loop
-  let settledShown = false, lastNeural = 0, onScreen = true, lastMapAnim = 0, lastCosmos = 0, drawMs = 0;
+  let settledShown = false, lastNeural = 0, onScreen = true, lastMapAnim = 0, lastCosmos = 0, lastSettle = 0, drawMs = 0;
   const liveEdits = [];   // notes edited while the graph is open (from live sync): {id, t}
   const tickOf = (o, now) => { const dt = Math.min(100, now - (o.last || now)); o.last = now; return reducedMotion() ? 0 : dt; };
   const PHONE_REST_MS = 20000, PHONE_FPS = 20;
@@ -27,7 +27,10 @@
     if (replay && replay.playing) { stepTime(now); more = true; dirty = true; }
     if (isCosmos() && !morph) alpha = Math.max(alpha, 0.1);   // orbits keep moving
     if (alpha > 0.005 && !neural() && !mapView() && !(isCosmos() && (st.paused || away))) {
-      tick(); more = true; if (!(MOBILE && isCosmos())) dirty = true;   // Cosmos on a phone keeps its own rate, below
+      tick(); more = true;
+      // behind another program the layout still settles at full speed, but is drawn 3 times a second
+      const unseen = !morph && !tween && !drag && !document.hasFocus() && alpha > 0.005;
+      if (!(MOBILE && isCosmos()) && (!unseen || now - lastSettle >= 1000 / 3)) { lastSettle = now; dirty = true; }   // Cosmos on a phone keeps its own rate, below
       if (alpha <= 0.005) { persistSoon(); renderStatus(); }   // settled: remember layout
       else if (settledShown) renderStatus();
     }

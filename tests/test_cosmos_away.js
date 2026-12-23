@@ -1,5 +1,5 @@
-// Cosmos never stops orbiting. With another program in front it is drawn a few times a second instead of at every frame, and
-// goes back to full rate when Obsidian is in front again.
+// Cosmos never stops orbiting, and the flat map keeps moving while its layout settles. With another program in front both are
+// drawn a few times a second instead of at every frame, and go back to full rate when Obsidian is in front again.
 //   node tests/test_cosmos_away.js [--vault <dir>]        exit 0 = pass
 const { openPage, sleep, checks, finish } = require("./kit"), env = require("./env");
 const { fails, that } = checks();
@@ -9,7 +9,7 @@ const { fails, that } = checks();
     if (!await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 60000)) throw new Error("the page did not mount");
     // frames of the picture in which the canvas was cleared, over two seconds
     await tab.ev(`(() => { window.__front = true; document.hasFocus = () => window.__front; window.__drawn = 0; const cv = document.querySelector(".vg-cv").getContext("2d"), P = CanvasRenderingContext2D.prototype;
-      for (const name of ["clearRect", "fillRect"]) { const was = P[name]; let seen = false; P[name] = function (x, y, w, h) { if (this === cv && !seen && w >= this.canvas.clientWidth) { seen = true; window.__drawn++; requestAnimationFrame(() => { seen = false; }); } return was.apply(this, arguments); }; }
+      let seen = false; for (const name of ["clearRect", "fillRect"]) { const was = P[name]; P[name] = function (x, y, w, h) { if (this === cv && !seen && w >= this.canvas.clientWidth) { seen = true; window.__drawn++; requestAnimationFrame(() => { seen = false; }); } return was.apply(this, arguments); }; }
       document.querySelectorAll(".vg-tour").forEach(x => x.remove()); window.vaultGraph._debug.setView("cosmos"); })()`);
     const rate = async () => { await sleep(800); const a = await tab.ev("window.__drawn"); await sleep(2000); return (await tab.ev("window.__drawn") - a) / 2; };
     const front = await rate();
@@ -19,6 +19,17 @@ const { fails, that } = checks();
     that("behind another program, at most 4 pictures a second", behind <= 4, behind + " a second");
     await tab.ev("window.__front = true");
     that("in front again, it moves as before", await rate() > 6);
+    // the flat map, settling: pictures drawn over the first second and a half, then whether it comes to rest
+    await tab.ev('window.vaultGraph._debug.setView("2d")'); await sleep(8000);
+    const settling = async front => { await tab.ev(`window.__front = ${front}; window.__drawn = 0; window.vaultGraph._debug.reheat()`); await sleep(1500); return tab.ev("window.__drawn"); };
+    const seen = await settling(true);
+    that("in front, a settling map is drawn as it moves", seen > 9, seen + " pictures");
+    await sleep(8000);
+    const unseen = await settling(false);
+    that("behind another program, a settling map is drawn at most 3 times a second", unseen >= 1 && unseen <= 6, unseen + " pictures");
+    await sleep(8000);
+    const rest = await tab.ev("window.__drawn"); await sleep(1500);
+    that("and it comes to rest", await tab.ev("window.__drawn") === rest);
   } finally { await tab.close(); }
-  finish(fails, "Cosmos slows down behind another program", "Cosmos keeps working behind another program");
+  finish(fails, "Cosmos and a settling map slow down behind another program", "drawing goes on behind another program");
 })();
