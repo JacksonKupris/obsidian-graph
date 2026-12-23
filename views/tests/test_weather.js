@@ -3,7 +3,7 @@
 // still picture has everything in it, and a topic, a front and a note each answer a press.
 //   node tests/test_weather.js [--shots dir]
 import { checks, openDev, skip } from "./kit.js";
-import { weatherLayout, state, times, RADIUS, RELIEF, BUSY } from "../src/scenes/weather.js";
+import { weatherLayout, marksOf, state, times, RADIUS, RELIEF, BUSY } from "../src/scenes/weather.js";
 import { puffs, bolt } from "../src/models/clouds.js";
 
 const NAME = "weather", { ok, same, done } = checks(NAME);
@@ -27,7 +27,11 @@ same("the strongest weather comes first", L.topics.map(t => t.c), [0, 1, 3, 2]);
 ok(Math.abs(Math.max(...L.half) - RADIUS) < 1e-9 && L.notes.every(n => Math.abs(n.x) < L.half[0] && Math.abs(n.z) < L.half[1]), "the land fits the view and every note stands on it");
 ok(L.half[1] / L.half[0] > 0.3 && L.s > (2 * RADIUS) / 400 + 1e-6, "bare land round the edge is cropped");
 ok(L.clouds.every(c => { for (let a = 0; a < 6.28; a += 0.3) if (L.ground(c.at[0] + Math.cos(a) * c.r, c.at[2] + Math.sin(a) * c.r) > c.at[1] - 1) return false; return true; }), "no cloud touches a hill");
-{ const f = L.fronts[0]; ok(f.along[0] * f.to[0] + f.along[1] * f.to[1] === 0 && f.to[0] > 0.99, "a front stands across the way between its two topics"); }
+{ const f = L.fronts[0]; ok(f.along[0] * f.to[0] + f.along[1] * f.to[1] === 0 && f.to[0] > 0.99, "a front stands across the way between its two topics");
+  const marks = (kind, a, b) => marksOf({ kind, half: 1, ta: { a }, tb: { a: b } }).map(m => [m.moon, m.side]);
+  same("a front that stands still has its half-moons on one side and its triangles on the other", marks("still", 0, 0), [[true, 1], [false, -1], [true, 1], [false, -1]]);
+  ok(marks("cold", 1, -1).every(m => !m[0] && m[1] === -1) && marks("cold", -1, 1).every(m => !m[0] && m[1] === 1), "a cold front's triangles point at the busier topic");
+  ok(marks("warm", 1, 1).every(m => m[0] && m[1] === 1), "a warm front has half-moons, all on one side"); }
 { const quiet = weatherLayout({ ...data, nodes: [N("a")] }, { ...map, field: { ...field, at: field.at.map(() => 0) }, iso: [], topics: [topic(2, 200, 0)], fronts: [] });
   ok(quiet.clouds.length === 0 && quiet.notes.every(n => n.y === 0), "calm: flat land and no cloud"); }
 { const big = puffs({ r: 2, tall: 4, storm: true, seed: 4 }), small = puffs({ r: 1, tall: 0.7, seed: 4 }), wide = (l, lo, hi) => Math.max(...l.filter(p => p.y >= lo && p.y < hi).map(p => Math.hypot(p.x, p.z) + p.rx));
