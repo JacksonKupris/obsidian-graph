@@ -422,7 +422,6 @@
     return {
       name: spec.name, icon: "sparkles", iso: spec.angle, fps: 30,
       hint: spec.blurb || `A scene from ${VGShared.nameOf(path || "a note")}`,
-      toast: `${spec.name} — ${spec.entity.map(r => `${r.as} = ${ruleName(r)}`).join(", ")}`,
       layout(geo) {
         const pos = new Map(geo), cs = topicsWithNotes(true), { at, span } = placeGroups(cs.length, spec.place, CELL), groups = [];
         cs.forEach((c, i) => { const ms = topicNotes(c.id, true).sort(byImportance), [cx, cy] = at[i], m = mocOf[c.id];

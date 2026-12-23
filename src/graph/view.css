@@ -939,8 +939,8 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
 @container vgtb (max-width: 819px) { .vg-toolbar > .vg-dimseg, .vg-toolbar > .vg-toolhist { display: none; } }
 .vg-sel:hover { background-color: var(--background-modifier-hover); }
 /* the arrow that says the view's name is a menu: drawn here, because a theme's own select rules take the browser's away */
-.vg-root.vg-root .vg-toolbar .vg-sel { appearance: none; -webkit-appearance: none; padding-left: var(--ds-space-3); padding-right: var(--ds-space-6); background-repeat: no-repeat; background-size: 5px 5px;
-  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 10px) 55%, calc(100% - 5px) 55%; }
+.vg-root.vg-root .vg-toolbar .vg-sel { appearance: none; -webkit-appearance: none; padding-left: var(--ds-space-3); padding-right: var(--ds-space-7); background-repeat: no-repeat; background-size: 5px 5px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position: calc(100% - 13px) 55%, calc(100% - 8px) 55%; }
 /* where Tools is only its dots there is no room for an arrow */
 .vg-root.is-mobile.is-mobile .vg-toolbar .vg-toolsel { background-image: none; padding: 0; }
 @container vg (max-width: 760px) { .vg-root.vg-root .vg-toolbar .vg-toolsel { background-image: none; padding: 0; min-width: 32px; } }
