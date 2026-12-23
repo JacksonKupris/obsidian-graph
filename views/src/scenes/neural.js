@@ -35,7 +35,9 @@ export const neural = {
     const links = data.links.filter(l => l.kind === "link" && index.has(l.source) && index.has(l.target)).map(l => [index.get(l.source), index.get(l.target)]);
     const degree = ids.map(() => 0), near = ids.map(() => new Set());
     for (const [a, b] of links) { degree[a]++; degree[b]++; near[a].add(b); near[b].add(a); }
-    const size = i => 0.3 + 0.55 * Math.sqrt(Math.max(0, importance(byId.get(ids[i]))));
+    // people, maps and notes to write aren't cells of this brain: the anatomy keeps them outside the skull, small and faint
+    const outer = i => { const n = byId.get(ids[i]); return !!(n.person || n.ghost || n.moc); };
+    const size = i => (0.3 + 0.55 * Math.sqrt(Math.max(0, importance(byId.get(ids[i]))))) * (outer(i) ? 0.5 : 1);
     const cells = add(own(copies(new SphereGeometry(1, 16, 12), stage.material("hull", "#ffffff"), ids, () => "#ffffff"), ids));
 
     // tracts: within a hemisphere they dip under the cortex; between hemispheres they cross above the thalamus, as the corpus callosum does
@@ -102,7 +104,8 @@ export const neural = {
       ids.forEach((id, i) => {
         col.set(i === f ? theme.fg : pal[(byId.get(id).cluster || 0) % pal.length]); if (some && !some.has(i)) col.multiplyScalar(0.22);
         if (glow.has(i)) col.lerp(white, 0.75);
-        cells.setColorAt(i, col); auraHues.setXYZ(i, col.r, col.g, col.b);
+        if (outer(i) && i !== f) col.multiplyScalar(0.55);
+        cells.setColorAt(i, col); auraHues.setXYZ(i, ...(outer(i) ? [0, 0, 0] : [col.r, col.g, col.b]));
       });
       cells.instanceColor.needsUpdate = auraHues.needsUpdate = true;
     }
@@ -131,7 +134,7 @@ export const neural = {
     frame.explain({
       plain: "Each topic is a lobe of the brain. Notes that join many others sit deep in the middle, links run between notes as wiring, and pulses travel along it.",
       about: "Pulses come from a model of nerve cells (leaky integrate-and-fire) run on your links, shown 25 times slower than life. Lobes are sized by their real share of the cortex; notes with no topic are in the cerebellum, and people and unwritten notes float outside the skull.",
-      legend: [...lobes.slice(0, 6).map(l => ({ color: pal[l.cluster % pal.length], text: clip(l.name, 18) })), { color: theme.fg, text: "picked" }],
+      legend: [...lobes.slice(0, 6).map(l => ({ color: pal[l.cluster % pal.length], text: clip(l.name, 18) })), { color: theme.fg, text: "picked" }, ...(ids.some((id, i) => outer(i)) ? [{ color: theme.muted || "#7d8590", text: "small, outside: people, maps, notes to write" }] : [])],
       insights: ids.length ? [{ text: `${name(hub)} has the most links (${degree[hub]})`, label: "Show it", run: () => open(hub) }] : [],
     });
     paint();
