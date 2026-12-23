@@ -487,7 +487,7 @@ export const courtyard = {
       hide() {},   // its house is what the vault needs today: it has no past to play
       keyAt, noteAt(x, y) { const k = keyAt(x, y); return k && ["window", "door", "feature", "litter", "request", "resident"].includes(k.kind) && !(k.ids && k.ids.length > 1) ? k.id : null; },
       pageAt(at) { return at ? toPage(at) : null; },
-      mark(notes, text) { marks = notes instanceof Map ? notes : new Map(Object.entries(notes || {})); if (pic) remark(); frame.mark(marks.size ? text || "needs attention" : null); invalidate(); },
+      mark(notes, text, detail) { marks = notes instanceof Map ? notes : new Map(Object.entries(notes || {})); if (pic) remark(); frame.mark(marks.size ? text || "needs attention" : null, detail); invalidate(); },
       update(inputs = {}) {
         if (inputs.model && inputs.model !== model) { model = inputs.model; yi = Math.min(yi, model.yards.length - 1); layout(); say(); }
         if ("selected" in inputs) { selected = inputs.selected || null; const b = selected && model.buildings.find(x => x.windows.some(w => w.id === selected)); if (b && b.yard !== yi) goYard(b.yard); else if (selected && view && !view.wide) cam = Math.max(camMin, Math.min(camMax, camFor(selected))); }

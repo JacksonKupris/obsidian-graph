@@ -31,6 +31,8 @@ const VGActions = (() => {
 
   // In display order. `when` decides if the note gets it; `ask` (optional) is the confirmation; `run` does it and
   // returns the message for c.done. group: "main" first, then "fix" (what the note needs), then "end" (closing it out).
+  // the first broken link of a note that names a note which can be written: not a file of another kind, and a name a file can have
+  const missingOf = n => (n.broken > 0 && (n.broken_to || []).find(t => !/\.(?!md$)[a-z0-9]{1,5}$/i.test(t) && VGRules.safeName(t) === t)) || "";
   const ACTIONS = [
     { key: "open", group: "main", icon: "open", primary: true, label: () => "Open", title: () => "Open the note (Ctrl-click: new tab)",
       when: (n, c) => !!c.api.openNote && !n.ghost,
@@ -47,6 +49,12 @@ const VGActions = (() => {
         await c.api.linkNotes(n.id, to, "linked by hand");
         return `Linked ${n.name} ↔ ${nameOf(to)}`;
       } },
+    { key: "missing", group: "fix", icon: "plus", label: () => "Create the missing note", title: n => `Write ${missingOf(n)}, which ${n.name} links to`,
+      when: (n, c) => !!c.api.writeNote && !!missingOf(n),
+      ask: n => ["Create note", `Create “${missingOf(n)}” in ${VGRules.folders.inbox}? ${n.name} already links to it.`, "Create"],
+      run: async (n, c) => { const name = missingOf(n), path = `${VGRules.folders.inbox}/${name}.md`;
+        await c.api.writeNote(path, `---\ncreated: ${VGRules.today()}\n---\n# ${name}\n\n${VGRules.createdFromLine([n.name])}\n\n`, { mode: "create", open: true });
+        return `Added ${name} to ${VGRules.folders.inbox}`; } },
     { key: "map", group: "fix", icon: "plus", label: () => "Add to map", title: (n, c) => `List it in ${mapOf(c, n).title}, its topic's map`,
       when: (n, c) => { const m = mapOf(c, n); return !!c.api.addToMap && !!m && !n.moc && !n.person && !n.ghost && !VGRules.onMap(m, n.id); },
       run: async (n, c) => { const m = mapOf(c, n); await c.api.addToMap(m.id, [n.id]); return `Added ${n.name} to ${m.title}`; } },
@@ -109,7 +117,7 @@ const VGActions = (() => {
     { key: "orphan", ring: "#e879f9", label: "nothing links here", fix: "link", test: n => n.inlinks === 0, text: () => "Nothing links here" },
     { key: "deadend", ring: "#fb923c", label: "links nowhere", fix: "link", test: n => n.outlinks === 0, text: () => "Links to no other note" },
     { key: "refs", ring: "#94a3b8", label: "no references", minor: true, fix: "reference", test: n => n.refs === false, text: () => "No references" },
-    { key: "broken", ring: "#ef4444", label: "broken link", fix: "open", test: n => n.broken > 0, text: brokenText },
+    { key: "broken", ring: "#ef4444", label: "broken link", fix: "missing", test: n => n.broken > 0, text: brokenText },
     { key: "stub", ring: "#94a3b8", label: "short note", minor: true, fix: "open", test: (n, c) => n.words != null && n.words < (((c.data || {}).quality || {}).stub_words || 0), text: n => `${plural(n.words, "word")} so far` },
   ];
   // Each problem has one look in every view: its ring colour and its legend label. A note with two problems gets a ring split in two colours.
