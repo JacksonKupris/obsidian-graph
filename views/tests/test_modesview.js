@@ -87,7 +87,7 @@ try {
   same("from the opening distance a spring is a line", await ev(`${A}.coiled()`), false);
   const mid = (await page.grid(20)).find(p => !p.key);
   for (let i = 0; i < 9; i++) await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: mid.x, y: mid.y, deltaX: 0, deltaY: -120 });
-  await wait(600); await page.drawn();
+  await page.waitFor(`${A}.coiled()`, 4000); await page.drawn();
   same("close up it is a coil", await ev(`${A}.coiled()`), true);
   await page.shot("modes-close");
   for (let i = 0; i < 9; i++) await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: mid.x, y: mid.y, deltaX: 0, deltaY: 120 });
