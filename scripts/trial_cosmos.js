@@ -2,6 +2,13 @@
 // uses the graphics card. Not part of the plugin.
 //   node scripts/trial_cosmos.js --vault <dir> [--times 3] [--slow 4]     --times: the vault copied that many times over; --slow: processor slowed that much
 process.env.VG_HEADED = "1"; process.env.VG_GPU = "1";
+const { execFile } = require("child_process");
+// how hard the graphics card's 3D engine works, all programs together, averaged over four one-second samples (Windows only)
+const cardBusy = () => new Promise(done => {
+  if (process.platform !== "win32") return done(null);
+  const ps = "(Get-Counter '\\GPU Engine(*engtype_3D)\\Utilization Percentage' -SampleInterval 1 -MaxSamples 4).CounterSamples | Measure-Object CookedValue -Sum | ForEach-Object { [math]::Round($_.Sum / 4) }";
+  execFile("powershell", ["-NoProfile", "-Command", ps], (e, out) => done(e ? null : Number(out.trim())));
+});
 const esbuild = require("esbuild"), path = require("path"), fs = require("fs");
 const env = require("../tests/env"), { openPage, noTour } = require("../tests/kit");
 const i = process.argv.indexOf("--times"), times = i > 0 ? Number(process.argv[i + 1]) : 1;
@@ -33,7 +40,10 @@ async function measure(html, ready) {
     await tab.send("Performance.enable");
     if (slow > 1) await tab.send("Emulation.setCPUThrottlingRate", { rate: slow });
     const busy = async () => (await tab.send("Performance.getMetrics")).result.metrics.find(m => m.name === "TaskDuration").value;
-    const before = await busy(), settling = await tab.ev(MEASURE);
+    // today's map is set moving again, so both are laying out while measured
+    if (ready.includes("vaultGraph")) await tab.ev("window.vaultGraph._debug.reheat()");
+    const before = await busy(), [settling, card] = await Promise.all([tab.ev(MEASURE), cardBusy()]);
+    settling.cardPct = card;
     settling.busyPct = Math.round((await busy() - before) / 5 * 100);
     const shot = await tab.send("Page.captureScreenshot", { format: "png" }); fs.mkdirSync(env.out(), { recursive: true }); fs.writeFileSync(env.out(`trial-${ready.includes("ready") ? "cosmos" : "today"}-${times}.png`), Buffer.from(shot.result.data, "base64"));
     return settling;
