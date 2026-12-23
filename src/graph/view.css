@@ -981,4 +981,4 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
 /* Neural under the library's picture: its count is at the bottom, so the heading needs no room for it, and on a narrow pane the
    look buttons go above the library's own row of buttons */
 .vg-root.is-neural .vg-lib { --vg-under-status: var(--ds-space-4); }
-@container vg (max-width: 959px) { .vg-root.is-neural.has-lib .vg-vision { bottom: calc(66px + var(--vg-bottom, 0px)); } }
+@container vg (max-width: 959px) { .vg-root.is-neural.has-lib .vg-vision { bottom: calc(var(--vg-lib-row, 40px) + 26px + var(--vg-bottom, 0px)); } }

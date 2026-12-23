@@ -65,19 +65,24 @@
     "add-link": d => { if (d && d.from && d.to) VGActions.runToday({ kind: "link", from: d.from, to: d.to, names: [VGShared.nameOf(d.from), VGShared.nameOf(d.to)], title: "Link " + VGShared.nameOf(d.from) + " to " + VGShared.nameOf(d.to), why: "suggested by the slime mould simulation" }, actionCtx(), null); },
     "decline-link": async d => { if (d && d.from && d.to) { await declineLink(d.from, d.to); if (LIBV.handle) LIBV.handle.update({ declined: declinedList() }); } },
   };
+  // how tall the library's own hint and buttons are, which wrap on a narrow pane: what the plugin stands above them reads it as --vg-lib-row
+  function libRow() {
+    return watch("ResizeObserver", () => { const el = LIBV.host.querySelector(".vgv-controls"); if (el && el.offsetHeight) root.style.setProperty("--vg-lib-row", el.offsetHeight + "px"); }, LIBV.host);
+  }
   // Mount the library's view for `key` (once, and again when the data it was built from changed), show it, keep it level
   // with the pane and with the selection, and put its stat line in the status. inputs() is what the view takes beyond the data.
   // made(): what the picture was built from, as a key; when it is another one, the view is mounted again, turned as it was.
   function libDraw(key, libView, inputs, remounted, live, made) {
     if (made && LIBV.handle && LIBV.handle.view === libView && LIBV.made !== made()) libAgain();
     if (made) LIBV.made = made();
-    if (!LIBV.host) { LIBV.host = document.createElement("div"); LIBV.host.className = "vg-lib"; wrap.insertBefore(LIBV.host, wrap.firstChild); LIBV.host.addEventListener("webglcontextlost", libLost, true); }
+    if (!LIBV.host) { LIBV.host = document.createElement("div"); LIBV.host.className = "vg-lib"; wrap.insertBefore(LIBV.host, wrap.firstChild); LIBV.host.addEventListener("webglcontextlost", libLost, true); LIBV.row = libRow(); }
     const arrived = LIBV.key !== key;
     if (arrived) {
       if (LIBV.handle && LIBV.handle.view !== libView) libDrop();
       if (!LIBV.handle) {
         LIBV.host.innerHTML = "";
         LIBV.handle = VaultGraphViews.mountViews(LIBV.host, { view: libView, data: DATA, inputs: ofNow(inputs), onOpen: libOpen, onAction: (a, d) => (LIB_ACTIONS[a] || (() => {}))(d), onTilt: on => setDim(on ? "3d" : "2d"), theme: libTheme(), motion: true });
+        if (LIBV.row) { LIBV.row.disconnect(); LIBV.row.observe(LIBV.host.querySelector(".vgv-controls")); }   // this picture's row, not the last one's
         if (LIBV.handle.play && LIBV.clocks[libView]) LIBV.handle.play.set(LIBV.clocks[libView]);
         LIBV.selected = undefined; LIBV.size = ""; LIBV.marked = undefined; LIBV.past = null; LIBV.live = replay || !live ? undefined : live();   // part way through a time-lapse it is mounted as of today (ofNow)
       }
