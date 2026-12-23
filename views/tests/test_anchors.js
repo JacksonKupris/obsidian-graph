@@ -8,4 +8,6 @@ import { checks } from "./kit.js";
 const { ok, done } = checks("anchors"), dir = path.dirname(fileURLToPath(import.meta.url));
 const r = spawnSync(process.execPath, [path.join(dir, "can_fail.js"), "--anchors"], { encoding: "utf8" });
 ok(r.status === 0, (r.stdout || r.stderr).trim());
+{ const none = spawnSync(process.execPath, [path.join(dir, "can_fail.js"), "no such test"], { encoding: "utf8" });
+  ok(none.status === 1 && /nothing was proven/.test(none.stdout), `a name that matches no planted fault is a failure, not a pass: ${none.stdout.trim().slice(0, 120)}`); }
 done();

@@ -248,6 +248,9 @@ const BREAKS = [
   { what: "a hub cut off by the note limit is left alone in the dish", file: "src/network.js", from: "if (!more.length) break;", to: "break;", test: "test_physarum.js" },
   { what: "the mould is left in a knot in the middle of the dish", file: "src/physarum.js", from: "spread(springLayout(ids, bars), { reach: DISH })", to: "springLayout(ids, bars)", test: "test_physarum.js" },
   { what: "a vein's thickness ignores its flow", file: "src/scenes/slime.js", from: "r = thick(w), [a, b]", to: "r = thick(0.3), [a, b]", test: "test_slimeview.js" },
+  { what: "a vein's width goes with its flow, not with the cube root as in the real mould", file: "src/scenes/slime.js", from: "0.375 * Math.cbrt(", to: "0.375 * (", test: "test_slimeview.js" },
+  { what: "the mould spreads the same round every main note", file: "src/scenes/slime.js", from: "Math.cbrt(Math.min(1, w));", to: "1;", test: "test_slimeview.js" },
+  { what: "a fan's veins don't thin where they fork", file: "src/models/mould.js", from: "width: width / Math.cbrt(2)", to: "width", test: "test_models.js" },
   { what: "the feelers stay after the growth, and read as links", file: "src/scenes/slime.js", from: "Math.max(0, 1 - t / T) ** 1.5", to: "1", test: "test_slimeview.js" },
   { what: "Show on a suggested link shows nothing in the dish", file: "src/scenes/slime.js", from: "if (shown < 0) shown = null;", to: "shown = null;", test: "test_slimeview.js" },
   { what: "a picked vein isn't kept as picked", file: "src/scenes/slime.js", from: "link = link === +key.id ? null : +key.id;", to: "link = null;", test: "test_slimeview.js" },
@@ -354,9 +357,10 @@ if (fs.existsSync(KEPT)) {
   fs.rmSync(KEPT);
 }
 if (only === "--restore") { await build(); process.exit(0); }
+const chosen = BREAKS.filter(b => (!only || b.test.includes(only)) && (!words || b.what.includes(words)));
+if (!chosen.length) { console.log(`FAIL - can-fail: no planted fault has a test named "${only}"${words ? ` and the words "${words}"` : ""}, so nothing was proven. The first word is the test file, the second is part of the fault's "what".`); process.exit(1); }
 let bad = 0;
-for (const b of BREAKS) {
-  if ((only && !b.test.includes(only)) || (words && !b.what.includes(words))) continue;
+for (const b of chosen) {
   const file = path.join(root, b.file), was = fs.readFileSync(file, "utf8");
   if (was.split(b.from).length !== 2) { bad++; console.log(`FAIL - can-fail: "${b.from}" should be in ${b.file} exactly once (found ${was.split(b.from).length - 1} times). The code changed: update this line of tests/can_fail.js.`); continue; }
   let r;
@@ -375,5 +379,5 @@ for (const b of BREAKS) {
 }
 // the tests build what they open, so dist/ is left made from the last broken source: build it again from the restored one
 await build();
-console.log(bad ? `\n${bad} of the breaks went unnoticed or couldn't be made.` : "\nEvery break was noticed. src/ is as it was.");
+console.log(bad ? `\n${bad} of the breaks went unnoticed or couldn't be made.` : `\n${chosen.length === 1 ? "The break was" : `All ${chosen.length} breaks were`} noticed. src/ is as it was.`);
 process.exit(bad ? 1 : 0);

@@ -4,6 +4,7 @@
 import fs from "node:fs";
 import { C9, helixArm, cas9Parts, cas9Layout } from "../src/models/cas9.js";
 import { SIZE, genomeLayout } from "../src/scenes/genome.js";
+import { fan, fanVeins } from "../src/models/mould.js";
 import { special } from "../src/notes.js";
 import { DENDRITES, DENDRITE_CREDIT } from "../src/models/dendrite-model.js";
 import { solarWing, radiator } from "../src/models/orbital.js";
@@ -117,5 +118,18 @@ same("a note's days are the days that name it, each once", wrongDays, 0);
 same("a note sits at the middle of its days in the stretch that names it most (within its own small nudge)", far, 0);
 ok(new Set([...G.notes.values()].map(p => p.map(v => v.toFixed(4)).join())).size === G.notes.size, "no two notes share a place");
 same("no journals: nothing to place", genomeLayout({ days: [], paths: [], ids: [], rows: [] }, { n: 0, X: [], stress: 0, grade: "", domains: [], loops: [] }), { beads: [], domainOf: [], daysOf: {}, notes: {}, knots: [], arcs: [] });
+
+// the Slime mould's fan: its veins fork as real ones do (Murray's law: the cubes of the widths add up through every fork)
+{
+  const flow = out => fanVeins(out).reduce((sum, v) => sum + v.width ** 3, 0), counts = [0.1, 0.5, 1].map(out => fanVeins(out).length);
+  ok(counts[1] === counts[0] * 2 && counts[2] === counts[0] * 4, `the fan's veins fork twice on the way out (${counts.join(", ")})`);
+  ok([0.5, 1].every(out => Math.abs(flow(out) - flow(0.1)) < 1e-9), "and what they carry together stays the same through every fork");
+  const at = fan().getAttribute("position"), far = [], tall = [];
+  for (let i = 0; i < at.count; i++) { far.push(Math.hypot(at.getX(i), at.getZ(i))); tall.push(at.getY(i)); }
+  const rim = far.slice(-168), edge = tall.slice(-168);
+  ok(at.count > 1000 && [...far, ...tall].every(Number.isFinite) && Math.max(...far) <= 1.05, `the fan is a sheet of radius about 1 (furthest ${Math.max(...far).toFixed(2)})`);
+  ok(edge.every(y => Math.abs(y) < 1e-6) && Math.max(...tall) > 0.4, "it runs out to nothing at its rim, and stands up in the middle");
+  ok(Math.max(...rim) - Math.min(...rim) > 0.1, "and its rim is lobed, not a circle");
+}
 
 done();
