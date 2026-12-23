@@ -60,12 +60,65 @@ try {
     // the loop starts wherever the clock is, so wait (up to 5 s) for pulses to show and then move, not for a fixed time
     const seen = new Set();
     for (let i = 0; i < 50 && seen.size < 3; i++) { const now = await ev("window.__m.api.live()"); if (now.length) seen.add(JSON.stringify(now)); await new Promise(r => setTimeout(r, 100)); }
-    ok(seen.size >= 3, `with motion on the pulses run by themselves (${seen.size} different pictures of them)`); }
+    ok(seen.size >= 3, `with motion on the pulses run by themselves (${seen.size} different pictures of them)`);
+    await ev("window.__m.dispose(); document.body.lastElementChild.remove()"); }   // it covered the whole page
   // the cortex is a measured one: its credit is on screen, and the licence it is shared under is inside the bundle
   { const built = readFileSync(new URL("../dist/vault-graph-views.js", import.meta.url), "utf8");
     ok(built.includes("FreeSurfer Software License") && built.includes("have been obtained under license from The General Hospital Corporation"), "the brain's licence ships with the bundle");
     ok(built.includes("fsaverage5, the average of 40 real brains"), "and the view says which brain it draws");
     ok(cortex({ p: new Float32Array([-1, -1, -1, 1, 1, 1]), l: new Float32Array(2) }).mesh.index.length === 40960 * 3, "the whole surface is there"); }
+  // a slice: the side facing the viewer comes off, with its notes, its links and its pulses; a picked note is never cut away
+  { await page.mount("neural"); await page.drawn();
+    const all = ids.length, whole = await page.pixels();
+    ok(await page.press("Cut away the side facing you"), "a Slice button is on screen");
+    const cut = await ev(`${A}.cut()`), shown = await ev(`${A}.shown()`);
+    ok(cut && shown.length < all && shown.length > 0, `some notes are cut away and some stay (${shown.length} of ${all})`);
+    ok(shown.length === ids.length - (await ev(`${A}.ids().filter(id => { const p = ${A}.at(id), c = ${A}.cut(); return p[0] * c.side[0] + p[1] * c.side[1] + p[2] * c.side[2] > c.at; }).length`)), "just those beyond the cut");
+    ok(/ of \d+ notes showing/.test(await text(".vgv-stat")), `the stat line says so: ${await text(".vgv-stat")}`);
+    const gone = ids.filter(id => !shown.includes(id));
+    ok(gone.length && (await page.grid()).every(p => !p.key || !gone.includes(p.key.id)), "a note cut away can't be picked through the cut");
+    ok((await ev(`${A}.play(1500)`)).every(q => q[0] * cut.side[0] + q[1] * cut.side[1] + q[2] * cut.side[2] <= cut.at + 0.02), "no pulse runs where the brain is cut away");
+    await page.drawn(); { const lit = (await page.pixels()).lit; ok(lit < whole.lit * 0.95, `the brain itself is cut, not only its notes (${lit} of ${whole.lit} lit)`); } await page.shot("neural-slice");
+    ok(await page.press("Cut further in"), "it goes deeper"); ok((await ev(`${A}.cut()`)).at < cut.at, "and the cut has moved in");
+    await page.shot("neural-slice-deep");
+    await ev(`${V}.update({ selected: ${JSON.stringify(gone[0])} })`); await page.drawn();
+    ok((await ev(`${A}.shown()`)).includes(gone[0]), "a note the host picks is shown, not left cut away");
+    if (await ev(`!${A}.cut()`)) await page.press("Cut away the side facing you");
+    ok((await ev(`${A}.shown()`)).includes(gone[0]), "and a slice made round a picked note stops at it");
+    await page.press("Put the cut part back");
+    same("Whole puts everything back", [await ev(`${A}.cut()`), (await ev(`${A}.shown()`)).length], [null, ids.length]); }
+  // tracts: the more pulses one carries, the thicker it is drawn
+  { const wide = await ev(`${A}.tracts()`);
+    ok(wide.length > 10 && wide.every((t, i) => !i || (t.pulses <= wide[i - 1].pulses && t.width <= wide[i - 1].width)) && wide[0].width > wide[wide.length - 1].width, `busier links are thicker (${JSON.stringify([wide[0], wide[wide.length - 1]])})`);
+    ok(/pulses/.test(await ev(`[...document.querySelectorAll(".vgv-frame *")].map(e => e.childElementCount ? "" : e.textContent).join(" ")`)), "the key says what thickness means"); }
+  // the skin opens in front of what is picked, and closes again
+  { await page.mount("neural"); await page.drawn();
+    same("nothing picked, the skin is whole", await ev(`${A}.opening()`), null);
+    const first = (await ev(`${A}.lobes()`))[0]; await ev(`${A}.pick(${JSON.stringify(first.cluster)})`); await page.drawn();
+    ok((await ev(`${A}.opening()`)).r > 0, "a picked topic opens it"); await page.shot("neural-open");
+    await ev(`${A}.pick(${JSON.stringify(first.cluster)})`); same("and it closes", await ev(`${A}.opening()`), null); }
+  // close up, a note has an arm for each of its links; from far away none are built
+  { same("no arms from the opening distance", await ev(`${A}.arms()`), {});
+    const busiest = await ev(`(() => { const d = {}; for (const l of window.__DATA.links) if (l.kind === "link") for (const id of [l.source, l.target]) d[id] = (d[id] || 0) + 1; return ${A}.ids().sort((a, b) => (d[b] || 0) - (d[a] || 0))[3]; })()`);
+    await ev(`${V}.update({ selected: ${JSON.stringify(busiest)} })`); await ev(`${V}.focus(${JSON.stringify(busiest)})`); await ev(`${V}.turn({ dist: 16 })`); await page.drawn();
+    const arms = await ev(`${A}.arms()`), links = await ev(`${A}.lit().length - 1`);
+    same("close up, one arm for each linked note (10 at most)", arms[busiest], Math.min(10, links));
+    ok(Object.keys(arms).length <= 24, "and only the nearest notes have them"); await page.shot("neural-close"); }
+  // the arms and the thick links are a few drawings, whatever their number, and a frame of the firing network is quick to work out
+  { await page.mount("neural"); await page.drawn(); const calls = (await ev(`${V}.cost()`)).calls;
+    ok(calls > 0 && calls <= 20, `one drawing for each kind of thing (${calls})`);
+    const ms = await ev(`(() => { const t = []; for (let i = 0; i < 200; i++) { const s = performance.now(); ${A}.play(i * 15); t.push(performance.now() - s); } return t.sort((a, b) => a - b)[100]; })()`);
+    ok(ms < 4, `placing the pulses takes under 4 ms (${ms})`); }
+  // every lobe is named from any side
+  { await page.mount("neural"); await page.drawn(); const names = (await ev(`${A}.lobes()`)).length;
+    for (const yaw of [0, 1.15, 2.4, 3.6, 4.9]) { await ev(`${V}.turn({ yaw: ${yaw} })`); await page.drawn();
+      same(`all lobes named, turned to ${yaw}`, await ev(`[...document.querySelectorAll(".vgv-frame button")].filter(b => /^Show only /.test(b.title) && b.offsetWidth).length`), names); } await page.shot("neural-names"); }
+  // notes a time-lapse hasn't come to take their links and their glow with them
+  { await page.mount("neural"); await page.drawn(); await ev(`${A}.play(0)`); await ev(`${V}.hide(${A}.ids())`); await ev(`${V}.turn({ dist: 60 })`); await page.drawn(); const bare = await ev(`${V}.snapshot()`);
+    const B = await ev("window.__BRAIN"), D = await ev("window.__DATA"), one = B.spikes.shots[0], ends = [B.ids[one[0]], B.ids[one[1]]];
+    // one link and one pulse are kept, so the key has the same lines and the picture the same frame
+    await page.mount("neural", { brain: { ...B, spikes: { ms: 1000, shots: [one] } } }, { ...D, links: D.links.filter(l => ends.includes(l.source) && ends.includes(l.target)) }); await ev(`${A}.play(0)`); await ev(`${V}.hide(${A}.ids())`); await ev(`${V}.turn({ dist: 60 })`); await page.drawn();
+    ok(bare.length > 10000 && await ev(`${V}.snapshot()`) === bare, "with every note hidden, no link is left behind"); }
   same("anatomy of other data is refused", /other data/.test(await page.mount("neural", { brain: { ids: ["no/such.md"], at: [[0, 0, 0]], captions: [], surface: [] } }) || ""), true);
   // no note showing (every topic filtered off): the empty screen, with a way on
   same("Neural mounts with no notes showing", await page.mount("neural", { brain: { ids: [], at: [], captions: [], surface: [], spikes: { ms: 1000, shots: [] } } }), null);

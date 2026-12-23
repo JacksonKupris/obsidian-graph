@@ -4,9 +4,10 @@
 //   inputs.brain  the host's anatomy, in units of the brain's front-to-back half length, y downward: { ids, at: [[x, y, z]],
 //                 captions: [{ cluster, lobe 0..3, at }], surface: grids for models/shell.js, spikes: a loop of pulses (contract.js) }
 //   inputs.selected the host's selected note · onOpen(id) a note
-import { SphereGeometry, BufferGeometry, BufferAttribute, LineSegments, LineBasicMaterial, Matrix4, Color, AdditiveBlending } from "three";
-import { copies, sparks } from "../models/parts.js";
+import { SphereGeometry, BufferGeometry, BufferAttribute, LineSegments, LineBasicMaterial, Matrix4, Vector3, Color, AdditiveBlending } from "three";
+import { copies, scrap, sparks } from "../models/parts.js";
 import { shell } from "../models/shell.js";
+import { ribbons } from "../models/ribbon.js";
 import { cortex } from "../models/brain.js";
 import { tooFew } from "./few.js";
 import { importanceOf, special } from "../notes.js";
@@ -18,6 +19,10 @@ const PARTS = ["#7aa2ff", "#8be0c0", "#f0b37e", "#d59cf0", "#9aa7bd", "#8a93a6"]
 export const LOBES = ["frontal", "parietal", "temporal", "occipital"];
 const STEPS = 6;   // pieces in a tract's curve
 const SLOW = 25, MOST = 600, FLASH = 17;   // pulses run 25 times slower than in a brain, this many at once; a cell glows 17 ms (0.4 s as shown) after firing
+const THICK = 400, WIDE = [0.08, 0.6];   // the busiest links are drawn as thick as the pulses they carry (world units)
+const ARMS = 10, ARMED = 24, CLOSE = 28;   // close up (this many pixels a unit) the nearest notes show an arm for each link
+const DEPTHS = [0.35, 0.5, 0.65, 0.8];   // how far in a slice goes, as a share of the brain from the side facing the viewer
+const SIDES = [["side", "side"], ["bottom", "top"], ["back", "front"]];   // the names of the two ends of x, y and z
 const INHIBITORY = "#6bb8ff";   // a pulse that quietens; one that excites has its sender's topic colour
 
 export const neural = {
@@ -32,7 +37,8 @@ export const neural = {
     const index = new Map(ids.map((id, i) => [id, i])), pos = ids.map(id => at.get(id)), name = i => byId.get(ids[i]).name;
     const pal = theme.palette, m = new Matrix4(), col = new Color(), white = new Color("#ffffff"), add = o => { stage.scene.add(o); return o; };
     stage.sky({ top: "#030611", haze: "#0a1222" });
-    for (const mesh of shell(solids, { scale: S, colour: part => PARTS[part] })) { mesh.userData.licence = real && real.licence; add(mesh); }
+    const skull = shell(solids, { scale: S, colour: part => PARTS[part] });
+    for (const mesh of skull) { mesh.userData.licence = real && real.licence; add(mesh); }
 
     // points all over the skin: the opening view holds the whole brain, not only the notes in it
     const skin = solids.flatMap(g => { const out = []; for (let i = 0; i < g.p.length; i += 3 * 7) out.push([g.p[i] * S, -g.p[i + 1] * S, g.p[i + 2] * S]); return out; });
@@ -54,7 +60,7 @@ export const neural = {
     });
     const wires = new BufferGeometry();
     wires.setAttribute("position", new BufferAttribute(lines, 3)); wires.setAttribute("color", new BufferAttribute(tints, 3));
-    const tracts = new LineSegments(wires, new LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: AdditiveBlending }));
+    const tracts = own(new LineSegments(wires, new LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: AdditiveBlending })), links.map(([a, b]) => [ids[a], ids[b]]), STEPS * 2);
     tracts.userData.backdrop = true; add(tracts);
 
     // a pulse rides the same curve as its tract
@@ -62,6 +68,12 @@ export const neural = {
     const loop = (B.spikes && B.spikes.ms) || 0;
     const shots = (loop ? B.spikes.shots : []).map(([a, b, t0, t1, inhib]) => ({ a: index.get(B.ids[a]), b: index.get(B.ids[b]), t0, t1, inhib })).filter(s => s.a != null && s.b != null);
     const longest = shots.reduce((t, s) => Math.max(t, s.t1 - s.t0), 0);
+    // how many pulses each link carries in one loop, both ways, and the busiest of them as strips that thick
+    const between = (a, b) => (a < b ? a + ":" + b : b + ":" + a), carried = new Map();
+    for (const s of shots) carried.set(between(s.a, s.b), (carried.get(between(s.a, s.b)) || 0) + 1);
+    const paired = new Set(), busy = links.map(([a, b]) => ({ a, b, pulses: carried.get(between(a, b)) || 0 })).filter(l => l.pulses && !paired.has(between(l.a, l.b)) && paired.add(between(l.a, l.b))).sort((x, y) => y.pulses - x.pulses).slice(0, THICK);
+    for (const l of busy) { l.width = WIDE[0] + (WIDE[1] - WIDE[0]) * Math.sqrt(l.pulses / busy[0].pulses) ** 3; l.strip = { points: Array.from({ length: STEPS + 1 }, (_, i) => spot(l.a, l.b, i / STEPS)), width: [l.width, l.width] }; }
+    const cords = add(ribbons(busy.map(l => l.strip), { glow: true, strength: 0.55 })); own(cords, busy.map(l => [ids[l.a], ids[l.b]]), cords.userData.per);
     let live = [], now = 0, glow = new Set();
     // each pulse is a glow in its colour with a white centre
     const at1 = i => (live[i] ? live[i].at : [0, 0, 0]);
@@ -75,7 +87,7 @@ export const neural = {
     add(halo.object); add(core.object);
     // a soft light round every note, in its lobe's colour, so it reads inside the skull from the opening view
     const auras = sparks(ids.length, i => pos[i], { size: 26, opacity: 0.4 }), auraHues = new BufferAttribute(new Float32Array(Math.max(1, ids.length) * 3), 3);
-    auras.object.geometry.setAttribute("color", auraHues); auras.object.material.vertexColors = true; add(auras.object);
+    auras.object.geometry.setAttribute("color", auraHues); auras.object.material.vertexColors = true; add(own(auras.object, ids));
     // where every pulse is at this moment of the loop (simulated ms), and which cells have just fired
     function play(ms) {
       if (!loop) return [];
@@ -85,7 +97,7 @@ export const neural = {
       while (lo < hi) { const mid = (lo + hi) >> 1; if (shots[mid].t0 < now - longest - FLASH) lo = mid + 1; else hi = mid; }
       for (let i = lo; i < shots.length && shots[i].t0 <= now; i++) {
         const s = shots[i];
-        if (some && !(some.has(s.a) && some.has(s.b))) continue;
+        if (off(s.a) || off(s.b) || (some && !(some.has(s.a) && some.has(s.b)))) continue;
         if (now - s.t0 < FLASH) fired.add(s.a);
         if (s.t1 > now && found.length < MOST) found.push({ color: s.inhib ? INHIBITORY : pal[(byId.get(ids[s.a]).cluster || 0) % pal.length], at: spot(s.a, s.b, (now - s.t0) / Math.max(0.001, s.t1 - s.t0)) });
       }
@@ -96,6 +108,64 @@ export const neural = {
     }
 
     const lobes = B.captions.map(c => ({ ...c, at: place(c.at), name: (data.clusters.find(k => k.id === c.cluster) || {}).name, members: ids.map((id, i) => (byId.get(ids[i]).cluster === c.cluster ? i : -1)).filter(i => i >= 0) })).filter(c => c.name && c.members.length);
+    // the note a lobe's name points at: of those not cut away, the one nearest its own place (a topic's joining notes sit deep in the middle)
+    const heart = l => pos[l.members.filter(i => !off(i)).reduce((a, b) => (Math.hypot(...pos[b].map((x, k) => x - l.at[k])) < Math.hypot(...pos[a].map((x, k) => x - l.at[k])) ? b : a))];
+    // the slice: { axis, sign, step }, and the plane it makes. It stops short of the picked note, so that is never cut away
+    let slice = null, plane = null;
+    const ends = [0, 1, 2].map(k => (skin.length ? skin : pos).reduce(([lo, hi], p) => [Math.min(lo, p[k]), Math.max(hi, p[k])], [Infinity, -Infinity]));
+    const beyond = p => !!plane && p[0] * plane.side[0] + p[1] * plane.side[1] + p[2] * plane.side[2] > plane.at, off = i => beyond(pos[i]);
+    function carve() {
+      plane = null;
+      if (slice) {
+        const { axis, sign, step } = slice, [lo, hi] = ends[axis], side = [0, 0, 0]; side[axis] = sign;
+        const far = (sign > 0 ? hi : -lo) - (hi - lo) * DEPTHS[step], held = selected == null ? -Infinity : pos[selected][axis] * sign + size(selected) * 1.6;
+        plane = { side, at: Math.max(far, held), stopped: held >= far };
+      }
+      skull.cut(plane);
+    }
+    // the side of the brain that faces the viewer most squarely, so a slice always opens toward whoever looks
+    const facing = () => { const v = stage.camera.getWorldDirection(new Vector3()).toArray(), axis = [0, 1, 2].reduce((best, k) => (Math.abs(v[k]) > Math.abs(v[best]) ? k : best), 0); return { axis, sign: v[axis] > 0 ? -1 : 1, step: 0 }; };
+    const cutTo = next => { slice = next; carve(); controls(); paint(); invalidate(); };
+    function controls() {
+      frame.controls({ lines: ["Pick a note or a topic"], buttons: slice
+        ? [...(slice.step < DEPTHS.length - 1 && !plane.stopped ? [{ label: "Deeper", title: "Cut further in", run: () => cutTo({ ...slice, step: slice.step + 1 }) }] : []), { label: "Whole", title: "Put the cut part back", run: () => cutTo(null) }]
+        : [{ label: "Slice", title: "Cut away the side facing you", run: () => cutTo(facing()) }] });
+    }
+    // a pick moves where the slice may go; one made of a note that is cut away puts the brain back together
+    function chose() { if (!slice) return; if (selected != null && off(selected)) slice = null; carve(); controls(); }
+    // the skin opens in front of what is picked: round a note, or round the middle of a topic's notes (its far-off few left aside)
+    const middle = (list, share = 0.5) => list.slice().sort((a, b) => a - b)[Math.floor((list.length - 1) * share)];
+    function opening() {
+      if (selected != null) return { at: pos[selected], r: 4.5 };
+      if (topic == null) return null;
+      const set = lobes.find(l => l.cluster === topic).members.map(i => pos[i]), c = [0, 1, 2].map(k => middle(set.map(p => p[k])));
+      return { at: c, r: Math.max(4, Math.min(11, 2 + middle(set.map(p => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2])), 0.75))) };
+    }
+    // arms (dendrites): one for each note it links with, leaving the way that link goes, forking once. Built for the nearest notes only
+    let arms = null, armed = [], armedFor = null, seenFrom = "";
+    const chance = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
+    const unit = v => { const d = Math.hypot(...v) || 1; return v.map(x => x / d); };
+    function branches(i) {
+      const r = size(i) * (i === selected ? 1.5 : 1), P = pos[i];
+      return [...near[i]].slice(0, ARMS).flatMap((j, k) => {
+        const C = bend(P, pos[j]), seed = i * 31 + k * 7, stray = (v, by, n) => unit(v.map((x, q) => x + by * chance(seed + n + q))), go = (p, d, by) => p.map((x, q) => x + d[q] * by);
+        const d = stray(unit([0, 1, 2].map(q => C[q] - P[q])), 0.75, 0), root = go(P, d, r * 0.85), knee = go(root, stray(d, 0.25, 3), r * 0.8), fork = go(knee, stray(d, 0.35, 6), r * 0.7);
+        const twig = n => { const t = stray(d, 0.8, n), a = go(fork, t, r * 0.5); return { note: i, points: [fork, a, go(a, stray(t, 0.4, n + 3), r * 0.5)], width: [r * 0.13, r * 0.03] }; };
+        return [{ note: i, points: [root, knee, fork], width: [r * 0.3, r * 0.13] }, twig(9), twig(15)];
+      });
+    }
+    const armColour = () => { if (!arms) return; const some = lit(); arms.paint(({ note }) => (off(note) ? null : note === selected ? theme.fg : col.set(pal[(byId.get(ids[note]).cluster || 0) % pal.length])), ({ note }) => (some && !some.has(note) ? 0.25 : 1)); };
+    function reach() {
+      const cam = stage.camera, from = cam.matrixWorldInverse.elements.join() + stage.canvas.clientHeight + (plane ? plane.side + ":" + plane.at : "") + ":" + selected;
+      if (from === seenFrom) return; seenFrom = from;
+      const far = stage.canvas.clientHeight / (2 * Math.tan((cam.fov * Math.PI) / 360)) / CLOSE, v = new Vector3();
+      const next = ids.map((id, i) => ({ i, d: -v.set(...pos[i]).applyMatrix4(cam.matrixWorldInverse).z })).filter(x => x.d > 0 && x.d < far && near[x.i].size && !off(x.i)).sort((a, b) => a.d - b.d).slice(0, ARMED).map(x => x.i).sort((a, b) => a - b);
+      if (next.join() + selected === armed.join() + armedFor) return;
+      if (arms) scrap(stage.scene, arms);
+      armed = next; armedFor = selected; const strips = next.flatMap(branches);
+      arms = strips.length ? add(ribbons(strips, { near: far })) : null;
+      if (arms) { own(arms, strips.map(s => ids[s.note]), arms.userData.per); armColour(); }
+    }
     let selected = index.has(inputs.selected) ? index.get(inputs.selected) : null, hovered = null, topic = null;
     const lit = () => { const f = hovered != null ? hovered : selected; if (f != null) return new Set([f, ...near[f]]); return topic == null ? null : new Set(lobes.find(l => l.cluster === topic).members); };
     const all = data.nodes.filter(n => !special(n)).length, drawn = ids.filter((id, i) => !outer(i)).length;   // a note, as the plugin counts them: not a person, a map or a note to write
@@ -103,6 +173,7 @@ export const neural = {
       const f = hovered != null ? hovered : selected;
       if (f != null) return `${name(f)} · ${plural(degree[f], "link")}`;
       const l = lobes.find(x => x.cluster === topic);
+      if (slice) return `Cut from the ${SIDES[slice.axis][slice.sign > 0 ? 1 : 0]} · ${ids.filter((id, i) => !outer(i) && !off(i)).length} of ${plural(drawn, "note")} showing`;
       return l ? `${l.name} · ${LOBES[l.lobe]} lobe · ${plural(l.members.length, "note")}` : `${drawn < all ? `${drawn} of ` : ""}${plural(all, "note")} · ${plural(links.length, "link")} · ${plural(lobes.length, "lobe topic")}`;
     };
     function colour() {
@@ -111,49 +182,54 @@ export const neural = {
         col.set(i === f ? theme.fg : pal[(byId.get(id).cluster || 0) % pal.length]); if (some && !some.has(i)) col.multiplyScalar(0.22);
         if (glow.has(i)) col.lerp(white, 0.75);
         if (outer(i) && i !== f) col.multiplyScalar(0.55);
-        cells.setColorAt(i, col); auraHues.setXYZ(i, ...(outer(i) ? [0, 0, 0] : [col.r, col.g, col.b]));
+        cells.setColorAt(i, col); auraHues.setXYZ(i, ...(outer(i) || off(i) ? [0, 0, 0] : [col.r, col.g, col.b]));
       });
       cells.instanceColor.needsUpdate = auraHues.needsUpdate = true;
     }
     function paint() {
       const f = hovered != null ? hovered : selected, some = lit();
       ids.forEach((id, i) => {
-        const r = size(i) * (i === f ? 1.5 : 1);
+        const r = off(i) ? 0 : size(i) * (i === f ? 1.5 : 1);
         cells.setMatrixAt(i, m.makeScale(r, r, r).setPosition(...pos[i]));
       });
       colour();
       links.forEach(([a, b], e) => {
         const on = !some || (f != null ? a === f || b === f : some.has(a) && some.has(b));
-        col.set(pal[(byId.get(ids[a]).cluster || 0) % pal.length]).multiplyScalar(on ? (some ? 1 : 0.5) : 0.04);
+        col.set(pal[(byId.get(ids[a]).cluster || 0) % pal.length]).multiplyScalar(off(a) || off(b) ? 0 : on ? (some ? 1 : 0.5) : 0.04);
         for (let k = 0; k < STEPS * 2; k++) tints.set([col.r, col.g, col.b], (e * STEPS * 2 + k) * 3);
       });
+      cords.paint((strip, i) => { const { a, b } = busy[i], on = !some || (f != null ? a === f || b === f : some.has(a) && some.has(b)); return off(a) || off(b) ? null : col.set(pal[(byId.get(ids[a]).cluster || 0) % pal.length]).multiplyScalar(on ? 0.8 : 0.05); });
+      armColour(); skull.open(opening());
       cells.instanceMatrix.needsUpdate = true; wires.attributes.color.needsUpdate = true;
       const labels = f != null ? [{ note: ids[f], text: clip(name(f), 34), at: pos[f], strong: true, dy: -18, run: () => open(f), title: `Open ${name(f)}` }]
-        : lobes.map(l => ({ text: `${clip(l.name, 24)} · ${l.members.length}`, at: l.at, strong: l.cluster === topic, color: pal[l.cluster % pal.length], run: () => pick(l.cluster), title: `Show only ${l.name}` }));
+        : lobes.filter(l => !l.members.every(off)).map(l => ({ stack: true, to: heart(l), text: `${clip(l.name, 24)} · ${l.members.length}`, at: l.at, strong: l.cluster === topic, color: pal[l.cluster % pal.length], run: () => pick(l.cluster), title: `Show only ${l.name}` }));
       frame.labels(labels); frame.stat(stat());
       play(now);
     }
-    function open(i) { selected = i; topic = null; paint(); invalidate(); onOpen(ids[i]); }
-    function pick(cluster) { topic = topic === cluster ? null : cluster; selected = null; paint(); invalidate(); }
+    function open(i) { selected = i; topic = null; chose(); paint(); invalidate(); onOpen(ids[i]); }
+    function pick(cluster) { topic = topic === cluster ? null : cluster; selected = null; chose(); paint(); invalidate(); }
     const targets = ids.map((id, i) => ({ at: pos[i], r: size(i), key: { kind: "note", id, tip: `${name(i)} · ${plural(degree[i], "link")}` } }));
     const hub = ids.reduce((best, _, i) => (degree[i] > degree[best] ? i : best), 0);
     frame.explain({
-      plain: "Each topic is a lobe of the brain. Notes that join many others sit deep in the middle, links run between notes as wiring, and pulses travel along it.",
+      plain: "Each topic is a lobe of the brain. Notes that join many others sit deep in the middle, links run between notes as wiring, and pulses travel along it. Up close, a note has one arm for each note it links with.",
       about: "Pulses come from a model of nerve cells (leaky integrate-and-fire) run on your links, shown 25 times slower than life. The cortex is fsaverage5, the average of 40 real brains (FreeSurfer; Fischl and others, 1999). The frontal lobe holds the most notes and the occipital the fewest; studies draw the borders between lobes differently, so the shares are approximate; notes with no topic are in the cerebellum, and people and unwritten notes float outside the skull.",
-      legend: [...lobes.slice(0, 6).map(l => ({ color: pal[l.cluster % pal.length], text: clip(l.name, 18) })), { color: theme.fg, text: "brightest dot = the note you picked" }, ...(ids.some((id, i) => outer(i)) ? [{ color: theme.muted || "#7d8590", text: "small dots outside = people, maps, notes to write" }] : [])],
+      legend: [...lobes.slice(0, 6).map(l => ({ color: pal[l.cluster % pal.length], text: clip(l.name, 18) })), { color: theme.fg, text: "brightest dot = the note you picked" }, ...(busy.length ? [{ color: theme.muted || "#7d8590", text: "thicker line = carries more pulses" }] : []), ...(ids.some((id, i) => outer(i)) ? [{ color: theme.muted || "#7d8590", text: "small dots outside = people, maps, notes to write" }] : [])],
       insights: ids.length ? [{ text: `${name(hub)} has the most links (${degree[hub]})`, label: "Show it", run: () => open(hub) }] : [],
     });
-    paint();
+    controls(); paint();
     return {
-      targets: () => targets,
+      targets: () => (plane ? targets.filter(k => !beyond(k.at)) : targets),
+      frame: reach,
       tick(t) { play((t * 1000) / SLOW); },
       keep: () => skin.concat(pos, lobes.map(l => l.at)),
       click(k) { if (k.kind === "note") open(index.get(k.id)); },
       hover(k) { const h = k && k.kind === "note" ? index.get(k.id) : null; if (h !== hovered) { hovered = h; paint(); } },
-      update(next) { if ("selected" in next) { selected = index.has(next.selected) ? index.get(next.selected) : null; topic = null; paint(); } },
+      update(next) { if ("selected" in next) { selected = index.has(next.selected) ? index.get(next.selected) : null; topic = null; chose(); paint(); } },
       stat,
       today: () => null,
-      api: { play: ms => { const found = play(ms); invalidate(); return found; }, loop: () => loop, live: () => live.map(s => s.at), skin: () => skin, ids: () => ids.slice(), links: () => links.length, lobes: () => lobes.map(l => ({ cluster: l.cluster, name: l.name, notes: l.members.length })), pick, topic: () => topic, selected: () => (selected == null ? null : ids[selected]), lit: () => { const s = lit(); return s ? [...s].map(i => ids[i]) : null; }, at: id => pos[index.get(id)] },
+      api: { play: ms => { const found = play(ms); invalidate(); return found; }, loop: () => loop, live: () => live.map(s => s.at), skin: () => skin, ids: () => ids.slice(), links: () => links.length, lobes: () => lobes.map(l => ({ cluster: l.cluster, name: l.name, notes: l.members.length })), pick, topic: () => topic, selected: () => (selected == null ? null : ids[selected]), lit: () => { const s = lit(); return s ? [...s].map(i => ids[i]) : null; }, at: id => pos[index.get(id)],
+        cut: () => plane && { side: plane.side, at: plane.at }, shown: () => ids.filter((id, i) => !off(i)), opening, tracts: () => busy.map(l => ({ pulses: l.pulses, width: l.width })),
+        arms: () => Object.fromEntries(armed.map(i => [ids[i], Math.min(ARMS, near[i].size)])) },
       dispose() {},
     };
   },
