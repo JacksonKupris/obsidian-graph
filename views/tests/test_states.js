@@ -34,6 +34,16 @@ try {
   await page.drawn();
   same("the view recentred on it", await ev(`${A}.centre()`), at.id);
   same("and the old tooltip is gone", await tip(), "");
+  // the same from the shared frame: the Atom clears its own tooltip, Load paths leaves that to the frame
+  same("Load paths mounts", await page.mount("loadpaths"), null);
+  await page.drawn();
+  let joint = null;
+  for (const id of await ev(`${A}.truss().ids`)) { joint = await page.find("note", id); if (joint) break; }
+  ok(!!joint, "a note is on screen to press");
+  await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: joint.x, y: joint.y });
+  ok((await tip()).length > 0, "resting on it shows a tooltip");
+  await page.click(joint);
+  same("and pressing it takes the tooltip away", await tip(), "");
   // the Slime mould: never washed out, and every hub on screen on any shape of pane
   same("the Slime mould mounts", await page.mount("slime"), null);
   let most = 0;
