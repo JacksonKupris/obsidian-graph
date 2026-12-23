@@ -70,7 +70,7 @@ const accentOf = c => mix(c, "#ffffff", 0.15);
 
 export const station = {
   id: "station", name: "Station", hint: "One topic as a ring station: notes its map links are docked, the rest ride the second ring or drift outside",
-  time: true, drift: 0.03, home: { yaw: 0.65, pitch: 0.28, dist: 50, fill: 0.9, min: 12, max: 170, minPitch: -1.4 }, stage: { fog: [80, 260], ambient: 0.5, lit: true, sun: 2.4, toSun: SUN, around: 0.42, glow: { strength: 0.25, radius: 0.4, threshold: 0.92 } },
+  time: true, drift: 0.03, home: { yaw: 0.65, pitch: 0.28, dist: 50, fill: 0.9, min: 12, max: 170, minPitch: -1.4 }, night: true, stage: { fog: [80, 260], ambient: 0.5, lit: true, sun: 2.4, toSun: SUN, around: 0.42, glow: { strength: 0.25, radius: 0.4, threshold: 0.92 } },
   actions: ["graph"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate, motion }) {
     const byId = new Map(data.nodes.map(n => [n.id, n])), topicOf = id => (byId.has(id) ? byId.get(id).cluster : undefined);

@@ -124,7 +124,7 @@ export const weather = {
   picture: true, id: "weather", name: "Weather", hint: "Valleys are topics busier than usual, hills are quieter. Pick a topic's name to light its notes.",
   time: true,
   home: { yaw: 0.3, pitch: 0.6, dist: 40, min: 6, max: 140 },
-  stage: { fog: [90, 260], ambient: 0.42, whole: true, lit: true, sun: 2.5, toSun: [-0.75, 1, 0.35], around: 0.45, glow: { strength: 0.35, radius: 0.5, threshold: 0.95 } },
+  night: true, stage: { fog: [90, 260], ambient: 0.42, whole: true, lit: true, sun: 2.5, toSun: [-0.75, 1, 0.35], around: 0.45, glow: { strength: 0.35, radius: 0.5, threshold: 0.95 } },
   actions: ["graph"],
   build({ stage, frame, data, inputs, onOpen, onAction, invalidate }) {
     const narrow = a => a < NARROW, shape = narrow(stage.camera.aspect);

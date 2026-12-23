@@ -88,7 +88,7 @@ export function contacts(rows) {
 
 export const genome = {
   id: "genome", name: "Genome fold", hint: "The journals as one folded strand",
-  time: true, home: { yaw: 0.3, pitch: 0.3, dist: 60, min: 12, max: 160 }, stage: { fog: [48, 112], ambient: 0.55, whole: true, glow: { strength: 0.5, radius: 0.4, threshold: 0.85 } },
+  time: true, home: { yaw: 0.3, pitch: 0.3, dist: 60, min: 12, max: 160 }, night: true, stage: { fog: [48, 112], ambient: 0.55, whole: true, glow: { strength: 0.5, radius: 0.4, threshold: 0.85 } },
   actions: ["graph"],
   build({ stage, frame, orbit, lift, data, inputs, onOpen, onAction, theme, invalidate }) {
     const strand = data.strand, fold = inputs.fold, n = fold.n;

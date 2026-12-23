@@ -107,7 +107,7 @@ const AWAY = ["one link away", "two links away", "three links away"];
 
 export const atom = {
   id: "atom", name: "Atom", hint: "One note as an atom: its links are the nucleus, the notes one, two and three links away its shells",
-  time: true, drift: 0.08, home: { yaw: 0.25, pitch: 0.2, dist: 33, min: 10, max: 160, minPitch: -1.4 }, stage: { fog: [70, 240], ambient: 0.5, lit: true, sun: 2.4, toSun: [-0.45, 0.85, 0.6], around: 0.6, glow: { strength: 0.35, radius: 0.5, threshold: 0.9 } },
+  time: true, drift: 0.08, home: { yaw: 0.25, pitch: 0.2, dist: 33, min: 10, max: 160, minPitch: -1.4 }, night: true, stage: { fog: [70, 240], ambient: 0.5, lit: true, sun: 2.4, toSun: [-0.45, 0.85, 0.6], around: 0.6, glow: { strength: 0.35, radius: 0.5, threshold: 0.9 } },
   actions: ["graph"],
   build({ stage, orbit, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
     let flat = !orbit.tilted, L = atomLayout(data, inputs.selected, flat), model = null, fx = null, cloud = null, core = null, rings = [], glide = null;

@@ -10,6 +10,7 @@
 //   fits(aspect)   optional: false when the pane's shape now calls for another arrangement than the one built
 //   stat()         its one-line summary; today() { text, label, run } or null; api: what its test reads
 // It draws only when something changed (a turn, a click, an update), not every frame.
+import { night } from "./contract.js";
 import { makeStage } from "./stage.js";
 import { wantsMotion } from "./motion.js";
 import { makeOrbit } from "./orbit.js";
@@ -35,6 +36,7 @@ export function runScene(el, def, o) {
   const asked = typeof def.stage === "function" ? def.stage(o.inputs) : def.stage;
   try { stage = makeStage(el, o.theme, { ...asked, quality: o.inputs?.quality || null }); }   // a host (or a test) may fix the quality
   catch (e) { console.warn("vault-graph-views: no 3D graphics:", e.message); return noGraphics(el, def, o); }
+  if (def.night) o = { ...o, theme: night(o.theme) };   // its words sit on its own dark room, not on the host's page
   // notes the host leaves out for now: shrunk away round every drawing (the snapshot's and the cost's too), and not there to be pressed or named
   const veil = makeVeil(stage.scene, { rise: def.rise }), paint = stage.render;
   stage.render = function () { const lift = veil.on(); try { paint.call(stage); } finally { lift(); } };

@@ -51,7 +51,7 @@ export function reactorLayout(data) {
 
 export const reactor = {
   id: "reactor", name: "Reactor", hint: "The last 30 days as a reactor: edited notes are fuel, stale notes others link to are control rods",
-  time: true, home: { yaw: YAW, pitch: 0.4, dist: 62, min: 10, max: 200, fill: 0.94 }, stage: { fog: [90, 300], ambient: 0.35, lit: true, sun: 2.1, toSun: SUN, around: 0.38, glow: { strength: 0.4, radius: 0.5, threshold: 0.9 } },
+  time: true, home: { yaw: YAW, pitch: 0.4, dist: 62, min: 10, max: 200, fill: 0.94 }, night: true, stage: { fog: [90, 300], ambient: 0.35, lit: true, sun: 2.1, toSun: SUN, around: 0.38, glow: { strength: 0.4, radius: 0.5, threshold: 0.9 } },
   actions: ["graph"],
   build({ stage, frame, data, onOpen, onAction, theme, invalidate }) {
     const L = reactorLayout(data), byId = new Map(data.nodes.map(n => [n.id, n])), name = id => byId.get(id).name;

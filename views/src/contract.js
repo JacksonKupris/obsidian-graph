@@ -151,6 +151,8 @@ function plain(c) {
   pen.clearRect(0, 0, 1, 1); pen.fillStyle = "#000"; pen.fillStyle = c; pen.fillRect(0, 0, 1, 1);
   return "#" + [...pen.getImageData(0, 0, 1, 1).data.slice(0, 3)].map(v => v.toString(16).padStart(2, "0")).join("");
 }
+// The words of a view that paints its own dark room, whatever the host's theme: light ink on the dark, and the host's colours kept.
+export const night = t => ({ ...t, bg: "#05070d", fg: "#e6e9ef", muted: "#9aa3b2" });
 export function theme(t) {
   const out = Object.assign({ bg: "#14161a", fg: "#dddddd", muted: "#8a8f98", accent: "#6aa9ff", warn: "#f59e0b", palette: PALETTE }, t || {});
   for (const [k, v] of Object.entries(out)) out[k] = Array.isArray(v) ? v.map(plain) : plain(v);
