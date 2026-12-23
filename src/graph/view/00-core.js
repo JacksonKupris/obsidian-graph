@@ -404,8 +404,19 @@ function mountVaultGraph(root, DATA, opts) {
   // destroy() emptied the page threw on what it expected to find
   const watchers = [];
   const watch = (kind, fn, target, options) => { if (typeof window[kind] !== "function" || !target) return null; const o = new window[kind](fn); watchers.push(o); o.observe(target, options); return o; };
+  // Theme colours are read once and kept until something that can change them does: a class or style on the page or the
+  // view, or a stylesheet in the head. takeRecords() catches a change made earlier in the same frame.
+  let cssWatch = null;
+  const cssStale = () => { cssCache.clear(); };
   const cssCache = new Map();
-  const css = v => { let s = cssCache.get(v); if (s === undefined) { s = getComputedStyle(root).getPropertyValue(v).trim(); cssCache.set(v, s); } return s; };
+  const css = v => { if (!cssWatch || cssWatch.takeRecords().length) { cssCache.clear(); watchCss(); } let s = cssCache.get(v); if (s === undefined) { s = getComputedStyle(root).getPropertyValue(v).trim(); cssCache.set(v, s); } return s; };
+  function watchCss() {
+    if (cssWatch) return;
+    cssWatch = watch("MutationObserver", cssStale, root, { attributes: true });
+    if (!cssWatch) return;
+    for (const el of [document.documentElement, document.body]) if (el) cssWatch.observe(el, { attributes: true });
+    if (document.head) cssWatch.observe(document.head, { childList: true, subtree: true, characterData: true, attributes: true });
+  }
   const wrap = $(".vg-canvas"), cv = $(".vg-cv"), tip = $(".vg-tip");
   let ctx = cv.getContext("2d");   // let: a still layer can be drawn to an off-screen canvas with the same helpers
 

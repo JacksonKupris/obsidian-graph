@@ -1,5 +1,5 @@
   // ---------------------------------------------------------------- frame loop
-  let settledShown = false, lastNeural = 0, onScreen = true, lastMapAnim = 0, lastCosmos = 0, lastSettle = 0, drawMs = 0;
+  let settledShown = false, lastNeural = 0, onScreen = true, lastMapAnim = 0, lastCosmos = 0, lastSettle = 0, drawMs = 0, statusAt = 0, statusWas = "";
   const liveEdits = [];   // notes edited while the graph is open (from live sync): {id, t}
   const tickOf = (o, now) => { const dt = Math.min(100, now - (o.last || now)); o.last = now; return reducedMotion() ? 0 : dt; };
   const PHONE_REST_MS = 20000, PHONE_FPS = 20;
@@ -9,7 +9,6 @@
     onScreen = es[es.length - 1].isIntersecting; if (onScreen) { dirty = true; kick(); }
   }) : null;
   function frame(now) {
-    cssCache.clear();   // theme can change between frames; within one frame it can't
     raf = 0;
     if (destroyed || !onScreen) return;
     let more = false;
@@ -32,7 +31,7 @@
       const unseen = !morph && !tween && !drag && !document.hasFocus() && alpha > 0.005;
       if (!(MOBILE && isCosmos()) && (!unseen || now - lastSettle >= 1000 / 3)) { lastSettle = now; dirty = true; }   // Cosmos on a phone keeps its own rate, below
       if (alpha <= 0.005) { persistSoon(); renderStatus(); }   // settled: remember layout
-      else if (settledShown) renderStatus();
+      else if (settledShown && now - statusAt >= 250) { statusAt = now; renderStatus(); }
     }
     if (cam.spin && st.three) {   // orbit momentum after a flick
       turnBy(cam.spin.y, cam.spin.p);
@@ -673,7 +672,9 @@
     if (st.hiddenClusters.size) parts.push(`${plural(st.hiddenClusters.size, "topic")} hidden`);
     if (st.hidden.size) parts.push(`top ${st.hidden.size} hidden`);
     $(".vg-cv-name").textContent = `Graph of ${notesDrawn()} in ${plural(DATA.clusters.length, "topic")}.`;
-    $(".vg-status").innerHTML = `${settling ? '<span class="vg-spin" aria-hidden="true"></span>Laying out · ' : ""}${parts.map(esc).join(" · ")}${st.highlight ? ' <button class="vg-btn vg-status-clear" data-clear aria-label="Clear the highlighted notes">Clear</button>' : ""}`;
+    const html = `${settling ? '<span class="vg-spin" aria-hidden="true"></span>Laying out · ' : ""}${parts.map(esc).join(" · ")}${st.highlight ? ' <button class="vg-btn vg-status-clear" data-clear aria-label="Clear the highlighted notes">Clear</button>' : ""}`;
+    if (html === statusWas) return;   // a screen reader announces this line, so it is written only when its words change
+    $(".vg-status").innerHTML = statusWas = html;
     const clr = $(".vg-status [data-clear]"); if (clr) clr.onclick = () => dismissHighlight();
   }
   function renderHud() {
