@@ -36,7 +36,7 @@ export const modes = {
   id: "modes", name: "Natural splits", hint: "Where the vault divides most cleanly into halves, with links as springs shaken like a drum skin",
   home: { yaw: 0.7, pitch: 0.8, dist: 50, min: 14, max: 110 }, stage: { light: "camera", fog: [70, 170], ambient: 0.6, glow: { strength: 0.55, radius: 0.5, threshold: 0.8 } },
   actions: ["graph"],
-  build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
+  build({ orbit, stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
     const V = vaultModes(data.nodes, data.links, { max: 80 }), n = V.ids.length;
     if (!V.modes.length) {
       const stat = () => plural(n, "linked note");
@@ -93,7 +93,7 @@ export const modes = {
     // the sand's way to the still lines of this mode, how far along it is, and a strike's age (null: none ringing)
     let grains = [], gather = reduced ? 1 : 0, struck = null, coiled = false;
     const at2 = (x, z, v) => { let s = 0, t = 0; for (let i = 0; i < n; i++) { const [px, pz] = place(i), w = 1 / ((x - px) ** 2 + (z - pz) ** 2 + 4); s += w * v[i]; t += w; } return s / t; };
-    const near = () => stage.camera.position.length() < frameDist * CLOSE;
+    const near = () => orbit.dist < frameDist * CLOSE;   // the zoom itself: zooming toward a corner leaves the camera far from the sheet's centre
     let frameDist = Infinity;
     const mode = () => V.modes[k], sway = () => Math.sin(phase * 2 * Math.PI), height = new Float64Array(n);
     const split = () => halves(mode().vector);
@@ -182,7 +182,7 @@ export const modes = {
       hover(key) { const h = key && key.kind === "note" ? at.get(key.id) : null; if (h !== hovered) { hovered = h; refresh(); shape(); } },
       update(next) { if ("selected" in next) { const was = selected; selected = next.selected && at.has(next.selected) ? at.get(next.selected) : null; if (selected !== was) strike(); refresh(); shape(); } },
       frame() {
-        if (frameDist === Infinity && stage.camera.position.length()) frameDist = stage.camera.position.length();
+        if (frameDist === Infinity && orbit.dist) frameDist = orbit.dist;
         if (playing && !touching) {
           const now = performance.now();
           if (last != null) {

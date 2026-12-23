@@ -85,7 +85,7 @@ try {
 
   // springs are drawn as coils only from close up
   same("from the opening distance a spring is a line", await ev(`${A}.coiled()`), false);
-  const mid = (await page.grid(20)).find(p => !p.key);
+  const mid = (await page.grid(20)).find(p => !p.key);   // the first free spot is near a corner: zooming there must count as close too
   for (let i = 0; i < 9; i++) await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: mid.x, y: mid.y, deltaX: 0, deltaY: -120 });
   await page.waitFor(`${A}.coiled()`, 4000); await page.drawn();
   same("close up it is a coil", await ev(`${A}.coiled()`), true);
