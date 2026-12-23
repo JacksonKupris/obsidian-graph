@@ -66,6 +66,7 @@ Setting up a computer, branches and pull requests, `npm run sync`: [CONTRIBUTING
 npm run page -- --data <graph.json> [--rules <file>]   # the standalone graph page, in .out/
 npm run sample -- --analyse   # regenerate fixtures/ with the plugin's own analysis
 node views/scripts/cas9_model.cjs    # rebuild the Cas9 view's model (views/src/models) from PDB 5F9R and 1BNA; --print: the numbers only
+node views/scripts/dendrite_model.cjs    # rebuild the arms of Neural's notes from NeuroMorpho.Org's traced human cells; --print: the numbers only
 ```
 
 Slower checks, by hand: `node tests/click_all.js [--mobile]` (every control, about 5 minutes), `node tests/layout_random.js`, `node tests/shots.js [--mobile]`, `node tests/polish_loop.js [--full]`. Each takes `--vault` too. They need Chrome.

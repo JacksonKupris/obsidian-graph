@@ -5,12 +5,22 @@ import fs from "node:fs";
 import { C9, helixArm, cas9Parts, cas9Layout } from "../src/models/cas9.js";
 import { SIZE, genomeLayout } from "../src/scenes/genome.js";
 import { special } from "../src/notes.js";
+import { DENDRITES, DENDRITE_CREDIT } from "../src/models/dendrite-model.js";
 import { checks } from "./kit.js";
 
 const { ok, same, done } = checks("models");
 const read = name => JSON.parse(fs.readFileSync(new URL("../fixtures/" + name, import.meta.url), "utf8"));
 const data = read("sample-graph.json"), fold = read("sample-fold.json");
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+// ---- the arms of Neural's notes: real dendrites, whole trees that fork
+const key = p => p.join(), last = p => p.points[p.points.length - 1];
+same("twelve dendrites, no two alike", [DENDRITES.length, new Set(DENDRITES.map(d => JSON.stringify(d))).size], [12, 12]);
+ok(DENDRITES.every(d => { const ends = new Set([key([0, 0, 0]), ...d.map(p => key(last(p)))]); return key(d[0].points[0]) === "0,0,0" && d.every(p => ends.has(key(p.points[0]))); }), "every piece starts at the note or where another piece ends");
+ok(DENDRITES.every(d => { const forks = new Set(d.slice(1).map(p => key(p.points[0]))).size; return forks >= 2 && forks <= 5; }), "each forks two to five times");
+ok(DENDRITES.every(d => { const from = new Set(d.map(p => key(p.points[0]))); return d.every(p => (p.width[1] === 0) === !from.has(key(last(p)))); }), "only a tip ends in a point");
+ok(DENDRITES.every(d => Math.abs(Math.max(...d.flatMap(p => p.points.map(q => Math.hypot(...q)))) - 1) < 0.01), "each reaches as far as the others");
+ok(["NeuroMorpho.Org", "RRID:SCR_002145", "10.1101/2020.03.31.018820", "CC BY 4.0", "simplified"].every(w => DENDRITE_CREDIT.includes(w)), "the credit names the source, the paper, the licence and the change");
 
 // ---- the Cas9 model
 const A = cas9Parts(), M = A.M, sum = t => t.reduce((s, r) => s + r[1], 0);

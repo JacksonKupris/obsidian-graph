@@ -9,6 +9,7 @@ import { copies, scrap, sparks } from "../models/parts.js";
 import { shell } from "../models/shell.js";
 import { ribbons } from "../models/ribbon.js";
 import { cortex } from "../models/brain.js";
+import { DENDRITES, DENDRITE_CREDIT } from "../models/dendrite-model.js";
 import { tooFew } from "./few.js";
 import { importanceOf, special } from "../notes.js";
 import { plural, clip } from "../text.js";
@@ -141,17 +142,19 @@ export const neural = {
       const set = lobes.find(l => l.cluster === topic).members.map(i => pos[i]), c = [0, 1, 2].map(k => middle(set.map(p => p[k])));
       return { at: c, r: Math.max(4, Math.min(11, 2 + middle(set.map(p => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2])), 0.75))) };
     }
-    // arms (dendrites): one for each note it links with, leaving the way that link goes, forking once. Built for the nearest notes only
+    // arms (dendrites): one for each note it links with, leaving the way that link goes, in the shape of a real one (scripts/dendrite_model.cjs). Built for the nearest notes only
     let arms = null, armed = [], armedFor = null, seenFrom = "";
     const chance = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
     const unit = v => { const d = Math.hypot(...v) || 1; return v.map(x => x / d); };
+    const cross = (a, b) => new Vector3(...a).cross(new Vector3(...b)).toArray();
     function branches(i) {
       const r = size(i) * (i === selected ? 1.5 : 1), P = pos[i];
       return [...near[i]].slice(0, ARMS).flatMap((j, k) => {
-        const C = bend(P, pos[j]), seed = i * 31 + k * 7, stray = (v, by, n) => unit(v.map((x, q) => x + by * chance(seed + n + q))), go = (p, d, by) => p.map((x, q) => x + d[q] * by);
-        const d = stray(unit([0, 1, 2].map(q => C[q] - P[q])), 0.75, 0), root = go(P, d, r * 0.85), knee = go(root, stray(d, 0.25, 3), r * 0.8), fork = go(knee, stray(d, 0.35, 6), r * 0.7);
-        const twig = n => { const t = stray(d, 0.8, n), a = go(fork, t, r * 0.5); return { note: i, points: [fork, a, go(a, stray(t, 0.4, n + 3), r * 0.5)], width: [r * 0.13, r * 0.03] }; };
-        return [{ note: i, points: [root, knee, fork], width: [r * 0.3, r * 0.13] }, twig(9), twig(15)];
+        const C = bend(P, pos[j]), seed = i * 31 + k * 7, way = unit([0, 1, 2].map(q => C[q] - P[q])), z = unit(way.map((x, q) => x + 0.6 * chance(seed + q)));
+        // turned about its own length by chance too, so two notes with the same shape don't look alike
+        const x = unit(cross(z, unit([0, 1, 2].map(q => chance(seed + 3 + q) + 1e-3)))), y = cross(z, x), root = P.map((v, q) => v + z[q] * r * 0.85);
+        return DENDRITES[(i * 5 + k) % DENDRITES.length].map(piece => ({ note: i, width: piece.width.map(w => r * 0.2 * w),
+          points: piece.points.map(p => root.map((v, q) => v + (x[q] * p[0] + y[q] * p[1] + z[q] * p[2]) * r * 3)) }));
       });
     }
     const armColour = () => { if (!arms) return; const some = lit(); arms.paint(({ note }) => (off(note) ? null : note === selected ? theme.fg : col.set(pal[(byId.get(ids[note]).cluster || 0) % pal.length])), ({ note }) => (some && !some.has(note) ? 0.25 : 1)); };
@@ -212,7 +215,7 @@ export const neural = {
     const hub = ids.reduce((best, _, i) => (degree[i] > degree[best] ? i : best), 0);
     frame.explain({
       plain: "Each topic is a lobe of the brain. Notes that join many others sit deep in the middle, links run between notes as wiring, and pulses travel along it. Up close, a note has one arm for each note it links with.",
-      about: "Pulses come from a model of nerve cells (leaky integrate-and-fire) run on your links, shown 25 times slower than life. The cortex is fsaverage5, the average of 40 real brains (FreeSurfer; Fischl and others, 1999). The frontal lobe holds the most notes and the occipital the fewest; studies draw the borders between lobes differently, so the shares are approximate; notes with no topic are in the cerebellum, and people and unwritten notes float outside the skull.",
+      about: "Pulses come from a model of nerve cells (leaky integrate-and-fire) run on your links, shown 25 times slower than life. The cortex is fsaverage5, the average of 40 real brains (FreeSurfer; Fischl and others, 1999). The frontal lobe holds the most notes and the occipital the fewest; studies draw the borders between lobes differently, so the shares are approximate; notes with no topic are in the cerebellum, and people and unwritten notes float outside the skull. Close up, the shapes of a note's arms are those of " + DENDRITE_CREDIT + ".",
       legend: [...lobes.slice(0, 6).map(l => ({ color: pal[l.cluster % pal.length], text: clip(l.name, 18) })), { color: theme.fg, text: "brightest dot = the note you picked" }, ...(busy.length ? [{ color: theme.muted || "#7d8590", text: "thicker line = carries more pulses" }] : []), ...(ids.some((id, i) => outer(i)) ? [{ color: theme.muted || "#7d8590", text: "small dots outside = people, maps, notes to write" }] : [])],
       insights: ids.length ? [{ text: `${name(hub)} has the most links (${degree[hub]})`, label: "Show it", run: () => open(hub) }] : [],
     });
@@ -229,6 +232,7 @@ export const neural = {
       today: () => null,
       api: { play: ms => { const found = play(ms); invalidate(); return found; }, loop: () => loop, live: () => live.map(s => s.at), skin: () => skin, ids: () => ids.slice(), links: () => links.length, lobes: () => lobes.map(l => ({ cluster: l.cluster, name: l.name, notes: l.members.length })), pick, topic: () => topic, selected: () => (selected == null ? null : ids[selected]), lit: () => { const s = lit(); return s ? [...s].map(i => ids[i]) : null; }, at: id => pos[index.get(id)],
         cut: () => plane && { side: plane.side, at: plane.at }, shown: () => ids.filter((id, i) => !off(i)), opening, tracts: () => busy.map(l => ({ pulses: l.pulses, width: l.width })),
+        armParts: id => branches(ids.indexOf(id)).map(({ points, width }) => ({ points, width })), armsDrawn: () => (arms ? arms.geometry.attributes.position.count / arms.userData.per : 0),
         arms: () => Object.fromEntries(armed.map(i => [ids[i], Math.min(ARMS, near[i].size)])) },
       dispose() {},
     };
