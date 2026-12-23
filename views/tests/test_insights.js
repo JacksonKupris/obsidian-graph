@@ -9,7 +9,7 @@ same("a weakest link, a busiest link and a single-link note each carry an action
 ok(/1 note hang from a single link|1 note hangs/.test(L.insights.map(i => i.text).join(" ")) || /hang from a single link/.test(L.insights.map(i => i.text).join(" ")), "notes hanging from one link are counted");
 const M = modeInsights({ bars: [[0, 1], [1, 2], [2, 3], [3, 4]], vector: [0.8, 0.6, 0, -0.6, -0.8], freq: 0.3, k: 0, count: 5 }, name);
 ok(/2 notes against 2; 0 links cross/.test(M.insights[0].text) || /2 notes against 2; 0 link/.test(M.insights[0].text), `the cut is counted: ${M.insights[0].text}`);
-ok(M.insights.some(i => i.note === 0) && M.insights.some(i => /nodal line/.test(i.text)), "the furthest note and the nodal line are named");
+ok(M.insights.some(i => i.note === 0) && M.insights.some(i => /on the line between/.test(i.text)), "the furthest note and the nodal line are named");
 const S = slimeInsights({ n: 4, bars: [[0, 1], [1, 2], [2, 3]], kept: [true, true, false], hubs: [0, 1], order: [0, 1, 2, 3] }, name);
 ok(/2 of 3 links are a short way between your 2 main notes/.test(S.insights[0].text), S.insights[0].text);
 ok(S.insights.some(i => i.note === 3 && /sit outside those links/.test(i.text)), "a note off the backbone is named with an action");

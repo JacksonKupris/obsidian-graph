@@ -123,8 +123,8 @@ export function periodsOf(from, to) {
 const isoOf = day => new Date(day * DAY).toISOString().slice(0, 10);
 
 export const cones = {
-  id: "cones", name: "Before and after a note", hint: "Notes stacked by date: below a note, the older notes it links to; above it, the later notes that could have used it",
-  time: true, home: { yaw: 0.7, pitch: 0.32, dist: 52, fill: 0.88, min: 14, max: 120 }, night: true, stage: { light: "camera", fog: [70, 170], ambient: 0.6, glow: { strength: 0.5, radius: 0.4, threshold: 0.85 } },
+  id: "cones", name: "Before and after a note", goal: "See what a note was built on, and what came after it.", hint: "Notes stacked by date: below a note, the older notes it links to; above it, the later notes that could have used it",
+  time: true, home: { yaw: 0.7, pitch: 0.32, dist: 52, min: 14, max: 120 }, night: true, stage: { light: "camera", fog: [70, 170], ambient: 0.6, glow: { strength: 0.5, radius: 0.4, threshold: 0.85 } },
   actions: ["graph"],
   build({ stage, frame, orbit, lift, data, inputs, motion, onOpen, onAction, theme, invalidate }) {
     const G = causalGraph(data.nodes, data.links), ids = [...G.day.keys()];
@@ -320,7 +320,7 @@ export const cones = {
       const f = selected, nearest = (list, sign) => [...list].sort((a, b) => sign * (G.day.get(a) - G.day.get(b)))[0];
       const before = f && nearest(G.older.get(f), -1), after = f && nearest(G.newer.get(f), 1), most = furthest();
       frame.controls({
-        lines: f ? [`${clip(name(f), 40)} · ${dayLabel(isoOf(G.day.get(f)))}`] : ["Pick a note to open its cones"],
+        lines: f ? [`${clip(name(f), 40)} · ${dayLabel(isoOf(G.day.get(f)))}`] : ["Pick a note to see what came before and after it"],
         buttons: [
           ...(before ? [{ label: "Earlier", title: `Step back to ${name(before)}`, run: () => open(before) }] : []),
           ...(after ? [{ label: "Later", title: `Step on to ${name(after)}`, run: () => open(after) }] : []),
@@ -353,7 +353,7 @@ export const cones = {
     frame.explain({
       plain: "Time runs upward: each note sits at the day it was written, with more room where more was written. Pick one and it moves to the middle. Below it, inside the blue cone, are the notes it could have rested on; above, in the amber cone, those it could have touched.",
       about: "A link counts only between notes of different days, followed in one direction through time. A note with a small past was written with little to build on; link it to the earlier notes it used.",
-      legend: [{ color: PAST, text: "what it rested on" }, { color: FUTURE, text: "what it could have touched" }, { color: theme.muted, text: "a dot: a note, bigger the more the vault leans on it" }],
+      legend: [{ color: PAST, text: "older notes it links to" }, { color: FUTURE, text: "later notes that could have used it" }, { color: theme.muted, text: "dot = a note, bigger the more others rely on it" }],
       insights: reachMost ? [{ text: `${clip(name(reachMost), 40)} reaches the most: ${plural(conesOf(reachMost).future.size, "note")} in its future.`, label: "Show it", run: () => open(reachMost) }] : [],
     });
     drop(shell); drawScale(); drawCones(); drawNow(); placeDates(); paint();

@@ -23,11 +23,11 @@ export function modeInsights({ bars, vector, freq, k, count }, name) {
   const side = i => sideOf(vector[i]);
   const up = vector.filter((_, i) => side(i) > 0).length, down = vector.filter((_, i) => side(i) < 0).length;
   const cross = bars.filter(([i, j]) => side(i) * side(j) < 0).length, hi = vector.indexOf(Math.max(...vector)), lo = vector.indexOf(Math.min(...vector));
-  const out = [{ text: `Mode ${k + 1} splits the vault ${up} notes against ${down}; ${plural(cross, "link")} cross the cut${cross <= Math.max(2, bars.length * 0.05) ? ", so the two halves are barely connected" : ""}.`, label: "Show it", show: true }];
+  const out = [{ text: `Split ${k + 1} divides the vault ${up} notes against ${down}; ${plural(cross, "link")} cross the cut${cross <= Math.max(2, bars.length * 0.05) ? ", so the two halves are barely connected" : ""}.`, label: "Show it", show: true }];
   if (hi !== lo) out.push({ text: `${name(hi)} and ${name(lo)} swing furthest apart. A link between them, or through a shared note, ties the halves together.`, label: "Open " + name(hi).slice(0, 18), note: hi });
   const rest = vector.filter((_, i) => side(i) === 0).length;
-  if (rest) out.push({ text: `${plural(rest, "note")} sit on the nodal line, belonging to neither half. They are the bridges; keep their links.`, label: "Show it", show: true });
-  return { plain: "Picture your notes as a drum skin. Tap it and it wobbles in a pattern. The two halves that move against each other are the two clumps of your notes that hardly talk to each other.", about: "Notes are masses on a stretched sheet and links are springs. The sheet rings in the shapes the links allow; amber swings up while blue swings down, and the dark line between them does not move. A lower frequency means a cleaner cut.", insights: out, freq, count };
+  if (rest) out.push({ text: `${plural(rest, "note")} sit on the line between, belonging to neither half. They join the two; keep their links.`, label: "Show it", show: true });
+  return { plain: "Picture your notes as a drum skin. Tap it and it wobbles in a pattern. The two halves that move against each other are the two clumps of your notes that hardly talk to each other.", about: "Notes are masses on a stretched sheet and links are springs. The sheet rings in the shapes the links allow; amber moves up while blue moves down, and the line between them stays still. The slower a shape moves, the cleaner the split.", insights: out, freq, count };
 }
 
 // Slime mould: tubes are links; the ones that carry flow between the hubs thicken, the rest fade. Notes off the backbone are only reached by detour.

@@ -121,7 +121,7 @@ function windStreaks(L, n) {
 }
 
 export const weather = {
-  picture: true, id: "weather", name: "Weather", hint: "Valleys are topics busier than usual, hills are quieter. Pick a topic's name to light its notes.",
+  picture: true, id: "weather", name: "Weather", goal: "See which topics are busier or quieter than usual.", hint: "Valleys are topics busier than usual, hills are quieter. Pick a topic's name to light its notes.",
   time: true,
   home: { yaw: 0.3, pitch: 0.6, dist: 40, min: 6, max: 140 },
   night: true, stage: { fog: [90, 260], ambient: 0.42, whole: true, lit: true, sun: 2.5, toSun: [-0.75, 1, 0.35], around: 0.45, glow: { strength: 0.35, radius: 0.5, threshold: 0.95 } },

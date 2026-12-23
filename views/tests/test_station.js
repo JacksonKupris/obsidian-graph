@@ -58,7 +58,7 @@ try {
   const pic = await page.pixels();
   ok(pic.lit > 2000 && pic.colours > 3, `the station is drawn (${pic.lit} pixels, ${pic.colours} colour groups)`);
   ok(/ · \d+ docked · \d+ on the second ring · \d+ adrift$/.test(await text(".vgv-stat")), `the stat line: ${await text(".vgv-stat")}`);
-  ok((await text(".vgv-legend")).includes("spoke or strut = a link"), "the legend explains the spokes");
+  ok((await text(".vgv-legend")).includes("beam = a link"), "the legend explains the spokes");
   await page.shot("station");
   const [lit, plain, dark] = await ev(`${A}.windows()`), warm = c => parseInt(c.slice(1, 3), 16) > parseInt(c.slice(5, 7), 16);
   same("only a note edited lately has warm windows", [warm(lit), warm(plain), warm(dark)], [true, false, false]);

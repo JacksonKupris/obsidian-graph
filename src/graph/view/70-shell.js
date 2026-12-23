@@ -21,6 +21,7 @@
   function todayRoom() { const bar = $(".vg-today"), app = $(".vg-app"); if (!bar || !app) return; if (bar.hidden) app.style.removeProperty("--vg-today-h"); else if (bar.offsetHeight) app.style.setProperty("--vg-today-h", bar.offsetHeight + TODAY_GAP + "px"); }
   // what sits above the Cosmos toolbar (time bar, toasts) clears it, whatever number of rows it takes
   watch("ResizeObserver", () => { const h = $(".vg-dock").offsetHeight; if (h) root.style.setProperty("--vg-dock-h", h + "px"); }, $(".vg-dock"));
+  watch("ResizeObserver", () => { const h = $(".vg-status").offsetHeight; if (h) root.style.setProperty("--vg-status-h", h + "px"); }, $(".vg-status"));
   watch("ResizeObserver", todayRoom, $(".vg-today"));
   // chart text is drawn in the chart's own units and scaled with the drawing, so each chart gets the unit size that comes out at 11 px on screen
   const CHART_PX = 11.5, CHART_ROOM = 0.9, CHART_PAD = 2, LINE_EM = 1.2;
@@ -414,14 +415,14 @@
       applyMapLayout(true);
       animateTo({ cx: 0, cy: 0, cz: 0, ...turn }, 600);
       fitted = false; afterMorph(() => { fitted = true; fit(mapFitPred(), 700); }, 1000);
-      introduce(view, SCENES[view].toast);
+      introduce(view, SCENES[view].lib ? "" : SCENES[view].toast || SCENES[view].hint);   // the library's views carry it on the picture
     } else if (view === "neural") {
       if (was === "2d") nodes.forEach(n => { n.z = n.z0 * 0.6; });
       brainLayout(true);
       animateTo({ k: Math.min(cam.k, 1), tx: 0, ty: 0, cx: 0, cy: 0, cz: 0, pitch: st.angles.neural === "flat" ? 0 : -0.25, yaw: 0 }, 1400);
       layNeural(); syncDim();   // the toggle was set before this, from whatever view came before
       fitted = false; afterMorph(() => { fitted = true; fit(n => !special(n), 900); }, 1500);
-      toast("Neural view — lobes are topics, the core holds your most connecting notes");
+      introduce(view, VIEWS.neural.hint);
     } else {
       st.three = view === "3d"; cv.style.cursor = st.three ? "grab" : "default";
       const L = layouts[mode()], known = Object.keys(L).length > nodes.length * 0.3;

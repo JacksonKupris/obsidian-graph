@@ -109,6 +109,8 @@ const VGActions = (() => {
     return `${n.broken === 1 ? "Broken link" : plural(n.broken, "broken link")}: ${list}`;
   }
   const PROBLEMS = [
+    // first: a broken link is a fault in the note, the rest are gaps to fill
+    { key: "broken", ring: "#ef4444", label: "broken link", fix: "missing", test: n => n.broken > 0, text: brokenText },
     { key: "unmapped", ring: "#38bdf8", label: "not on its map", fix: "map", test: (n, c) => { const m = mapOf(c, n); return !!m && !VGRules.onMap(m, n.id); },
       text: (n, c) => `Not listed in ${mapOf(c, n).title}, its topic's map` },
     { key: "stale", ring: "#eab308", label: "stale", fix: "current", test: (n, c) => VGRules.isStale(n, ((c.data || {}).quality || {}).stale_days), text: n => `Unchanged for ${n.age} days` },
@@ -117,7 +119,6 @@ const VGActions = (() => {
     { key: "orphan", ring: "#e879f9", label: "nothing links here", fix: "link", test: n => n.inlinks === 0, text: () => "Nothing links here" },
     { key: "deadend", ring: "#fb923c", label: "links nowhere", fix: "link", test: n => n.outlinks === 0, text: () => "Links to no other note" },
     { key: "refs", ring: "#94a3b8", label: "no references", minor: true, fix: "reference", test: n => n.refs === false, text: () => "No references" },
-    { key: "broken", ring: "#ef4444", label: "broken link", fix: "missing", test: n => n.broken > 0, text: brokenText },
     { key: "stub", ring: "#94a3b8", label: "short note", minor: true, fix: "open", test: (n, c) => n.words != null && n.words < (((c.data || {}).quality || {}).stub_words || 0), text: n => `${plural(n.words, "word")} so far` },
   ];
   // Each problem has one look in every view: its ring colour and its legend label. A note with two problems gets a ring split in two colours.

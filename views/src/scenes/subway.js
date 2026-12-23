@@ -72,7 +72,7 @@ export function subwayLayout(data, map, tall = TALL) {
 
 export const subway = {
   picture: true,   // the pit and the street stand behind the words
-  id: "subway", name: "Subway", hint: "Each topic as a line of its notes, one line to a level; shafts join the notes two lines share",
+  id: "subway", name: "Subway", goal: "See which notes connect your topics.", hint: "Each topic as a line of its notes, one line to a level; shafts join the notes two lines share",
   time: true, home: { yaw: 0.5, pitch: 0.45, dist: 46, min: 8, max: 160 }, night: true, stage: { fog: [80, 240], ambient: 0.5, whole: true, lit: true, sun: 2.3, toSun: [0.35, 1, 0.5], around: 0.5, glow: { strength: 0.35, radius: 0.5, threshold: 0.92 } },
   actions: ["graph"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {

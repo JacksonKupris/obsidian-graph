@@ -290,7 +290,7 @@ const stage3 = p => [p[0] * SCALE, p[1] * SCALE, p[2] * SCALE];
 const staleHole = b => b.target == null || b.target === "stale";
 
 export const cosmos = {
-  id: "cosmos", name: "Cosmos", hint: "The vault as a sky: stars on maps, planets on searches, a black hole holding the stale notes",
+  id: "cosmos", name: "Cosmos", goal: "Look around your vault by map, and clear out what has gone stale.", hint: "The vault as a sky: stars on maps, planets on searches, a black hole holding the stale notes",
   time: true, home: { yaw: 0.5, pitch: 0.9, fill: 0.99, dist: 80, min: 8, max: 300 }, night: true, stage: { light: "camera", fog: false, ambient: 0.45, sun: 0.5, glow: { strength: 0.75, radius: 0.55, threshold: 0.8 } },
   actions: ["graph", "add-link", "decline-link", "move-body", "add-body", "remove-body"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate, motion }) {
