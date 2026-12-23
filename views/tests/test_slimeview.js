@@ -36,13 +36,15 @@ try {
   // a vein is as thick as the solver says at every step, not only at the end
   for (const step of [0, 3, 9, await ev(`${A}.steps()`)]) {
     await ev(`${A}.setStep(${step})`); await page.drawn();
-    const w = await ev(`${A}.widths()`), g = await ev(`${A}.girths()`), top = Math.max(...await ev(`${A}.final()`)), off = w.map((x, i) => Math.abs(g[i] - (0.045 + 0.33 * Math.sqrt(Math.min(1, x / top)))));
+    const w = await ev(`${A}.widths()`), g = await ev(`${A}.girths()`), top = Math.max(...await ev(`${A}.final()`)), off = w.map((x, i) => Math.abs(g[i] - Math.max(0.045, 0.375 * Math.cbrt(Math.min(1, x / top)))));
     ok(Math.max(...off) < 1e-3, `step ${step}: every vein is as thick as its flow says (furthest off ${Math.max(...off).toFixed(4)})`);
   }
 
   await ev(`${A}.setStep(${A}.steps())`); await page.drawn();
   const end = await ev(`${A}.widths()`), fin = await ev(`${A}.final()`);
   same("at the end the widths are the finished ones", end.map(x => +x.toFixed(5)), fin.map(x => +x.toFixed(5)));
+  { const wide = await ev(`${A}.fans()`);
+    ok(wide.length === hubs.length && wide.every(r => r >= 1.6 && r <= 3.001) && Math.max(...wide) > 2.9 && Math.min(...wide) < 2.9, `the mould spreads round every main note, wider where more flows (${wide.map(r => r.toFixed(2)).join(", ")})`); }
   const peak = Math.max(...end), carried = end.filter(w => w / peak >= 0.1).length;
   ok(carried >= 1 && carried < end.length, `some links carry on and some fade (${carried} of ${end.length})`);
   same("and the stat line counts them", await ev(`${A}.carrying()`), carried);
