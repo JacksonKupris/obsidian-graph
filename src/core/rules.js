@@ -1426,9 +1426,10 @@ const VGRules = (() => {
   // A note joins the first group whose first note lies within gap pixels; the badge sits at the group's centre. Zooming in spreads the notes, which splits the badge.
   // With a budget (max), the gap widens until the marks fit it: a whole vault on screen reads as a few counted badges, not a ring on every third note.
   function ringClusters(items, gap, max) {
-    const group = gap => { const out = [];
+    const group = gap => { const out = [], near = gap * gap, last = !max || gap >= 2000;   // a pass that already has too many groups stops: a wider gap follows
       for (const it of items) {
-        const g = out.find(c => Math.hypot(c.x0 - it.x, c.y0 - it.y) < gap);
+        if (!last && out.length > max) return out;
+        const g = out.find(c => (c.x0 - it.x) ** 2 + (c.y0 - it.y) ** 2 < near);
         if (g) { g.ids.push(it.id); g.sx += it.x; g.sy += it.y; } else out.push({ ids: [it.id], x0: it.x, y0: it.y, sx: it.x, sy: it.y });
       }
       return out; };
