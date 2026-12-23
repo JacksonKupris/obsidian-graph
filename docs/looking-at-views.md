@@ -37,3 +37,18 @@ An Obsidian window driven from the command line counts as hidden, so the browser
 ## Phone size
 
 The script checks the desktop window. The phone is checked by the headless tests at 360 px wide; check it on the device after a release of anything that changes the layout.
+
+## How hard a view works
+
+```
+npm run perf                      every view (about 2 minutes each)
+npm run perf -- cosmos triage     only these (view keys)
+npm run perf -- --out perf.md     also write the table to a file
+npm run perf -- --gate            fail when a view is over its budget
+npm run perf -- --away            stop before the next view once someone uses the computer
+```
+
+It needs the same three things as `npm run look`. It brings Obsidian to the front and keeps it there, because Windows slows a covered window and every number would be wrong. Each figure is the share of one processor core the view used: while it arrives, at rest (budget 35%), with Obsidian in the background (5%) and after leaving the view (5%).
+
+- **Wait a minute after Obsidian starts or a plugin reloads.** Both do their own work then, and it lands in the numbers.
+- **A view that is over once** is measured again alone (`npm run perf -- <view>`) before anything is changed: another plugin can hold up the window at the same moment.

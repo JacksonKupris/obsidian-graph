@@ -11,27 +11,16 @@
 // An Obsidian window that is minimised or behind another is not painted, so the page never gets an animation frame and a
 // view stays half drawn (labels in the corner, an empty canvas). This script runs the frames on a timer instead, so what it
 // photographs is what the window would show. The screenshot and the check use the same drawn page.
-const fs = require("fs"), path = require("path"), { spawnSync } = require("child_process");
+const fs = require("fs"), path = require("path");
+const { obsidian, TAB, sleep } = require("./lib/obsidian.js");
 
 const args = process.argv.slice(2), want3d = args.includes("--3d");
 if (want3d) args.splice(args.indexOf("--3d"), 1);
 const outAt = args.indexOf("--out");
 const out = path.resolve(outAt >= 0 ? args.splice(outAt, 2)[1] : "look-shots");
 const views = args.length ? args : ["Before and after a note", "Load paths", "Slime mould", "Natural splits", "Genome fold", "Cas9"];
-const WIN_DEFAULT = "D:\\Obsidian\\Obsidian.com";
-const bin = process.env.OBSIDIAN_CLI || (process.platform === "win32" && fs.existsSync(WIN_DEFAULT) ? WIN_DEFAULT : "obsidian");
+const { cli, ev, openGraph } = obsidian("look");
 
-function cli(...a) {
-  const r = spawnSync(bin, a, { encoding: "utf8", timeout: 60e3 });
-  if (r.error) fail(`Could not run the Obsidian command line (${bin}): ${r.error.message}\nTurn it on in Obsidian (Settings > General > Advanced), or set OBSIDIAN_CLI to its file.`);
-  return (r.stdout || "").trim() + (r.status ? "\n" + (r.stderr || "") : "");
-}
-const fail = m => { console.error("look: " + m); process.exit(2); };
-const ev = code => { const o = cli("eval", `code=${code}`); if (/^Error/m.test(o) && !o.startsWith("=>")) throw new Error(o.split("\n")[0]); return o.replace(/^=> ?/, ""); };
-const sleep = ms => spawnSync(process.execPath, ["-e", `setTimeout(()=>{},${ms})`]);
-
-// the graph tab, wherever it is: an open tab can sit behind another one, and the plugin keeps a page of its own off screen
-const TAB = `const leaf=app.workspace.getLeavesOfType('vault-graph')[0],el=leaf&&leaf.view.containerEl,d=leaf&&leaf.view.handle&&leaf.view.handle._debug;`;
 // what the page says about the open view: its name in the View box, whether a report has finished, and a picture's labels
 const STATE = `(()=>{${TAB}const p=el&&el.querySelector('.vg-viewsel');if(!p||!d||!el.offsetWidth)return JSON.stringify({view:null});const L=[...el.querySelectorAll('.vgv-labels > *')].filter(l=>l.style.display!=='none'),o=p.selectedOptions[0],report=p.value.startsWith('lens:'),body=el.querySelector('.vg-lens-body');return JSON.stringify({view:o?o.textContent:'',report,settled:!report||!!(body&&!body.hasAttribute('aria-busy')&&body.textContent.trim()&&d.chartsSettled()),over:report&&body?body.scrollWidth-body.clientWidth:0,labels:L.length,unplaced:L.filter(l=>!l.style.transform).length,vis:document.visibilityState,w:(el.querySelector('.vg-lib canvas')||el.querySelector('canvas')||{}).width||0})})()`;
 const state = () => JSON.parse(ev(STATE));
@@ -41,14 +30,14 @@ const byKey = name => name.startsWith("key:");
 const pick = name => byKey(name)
   ? ev(`(()=>{${TAB}const k=${JSON.stringify(name.slice(4))};if(!d||!d.scenes()[k])return 'no view with that key';d.setView(k);return 'ok'})()`)
   : ev(`(()=>{${TAB}const s=el.querySelector('.vg-viewsel'),o=[...s.options].find(x=>x.textContent===${JSON.stringify(name)});if(!o)return 'no view called that';s.value=o.value;s.dispatchEvent(new Event('change'));return 'ok'})()`);
-const front = () => ev(`(async()=>{${TAB}if(!leaf)return 0;await app.workspace.revealLeaf(leaf);return 1})()`);
 
-if (!/^=>|^\{|\w/.test(cli("version"))) fail("Obsidian did not answer. Open the vault in Obsidian first.");
-if (front() !== "1") { cli("command", "id=jk-vault-graph:open"); sleep(3000); front(); }
-for (let i = 0; i < 20 && state().view === null; i++) sleep(500);
-if (state().view === null) fail("The Vault Graph view is not open. Open it from Obsidian (command: Vault Graph: open) and run this again.");
-// frames on a timer, once per page load (a reload of the plugin starts a fresh page state)
-ev(`(()=>{if(!window.__lookRaf){window.__lookRaf=1;window.requestAnimationFrame=cb=>setTimeout(()=>cb(performance.now()),16)}return 1})()`);
+openGraph();
+// Frames on a timer while this runs. The window's own are put back at the end, however it ends: left in place, Obsidian
+// would go on drawing while hidden.
+ev(`(()=>{if(!window.__lookRaf){window.__lookRaf=window.requestAnimationFrame;window.requestAnimationFrame=cb=>setTimeout(()=>cb(performance.now()),16)}return 1})()`);
+const putBack = () => ev(`(()=>{if(window.__lookRaf){window.requestAnimationFrame=window.__lookRaf;delete window.__lookRaf}return window.requestAnimationFrame.toString().includes('[native code]')?'own frames':'still on a timer'})()`);
+process.on("exit", () => { const got = putBack(); if (got !== "own frames") { console.log(`FAIL Obsidian's own frames were not put back (${got}). Reload it: Ctrl+P, "Reload app without saving".`); process.exitCode = 1; } });
+for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => process.exit(1));
 fs.mkdirSync(out, { recursive: true });
 
 // a report has finished and fits its panel; a picture has a canvas and every label has a place
