@@ -169,7 +169,7 @@ const words = (look, plan) => ({
   legend: [{ color: look.windows, text: "height = relied on, windows = edited or named lately" }, { color: look.stale.color, text: `${look.stale.word} = stale` }, { color: CRANE, text: "crane = new this week" }, { color: look.beacon.color, text: "beacon = open task" }, { color: HALL, text: "hall = the topic's map" }],
 });
 export const city = {
-  id: "city", name: "City", hint: "Notes as buildings: tall = relied on, lit = recent, grey or dark = stale; town halls are maps",
+  id: "city", name: "City", goal: "See which notes others rely on, and which of those have gone quiet.", hint: "Notes as buildings: tall = relied on, lit = recent, grey or dark = stale; town halls are maps",
   time: true, rise: true, home: { yaw: 0.45, pitch: 0.56, dist: 58, min: 12, max: 140 }, stage: inputs => ({ ...lookOf(inputs).stage, whole: true }),   // every building is a note: none is a stray the camera may leave out
   actions: ["graph", "look"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {

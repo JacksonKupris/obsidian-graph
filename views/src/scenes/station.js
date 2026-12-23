@@ -69,7 +69,7 @@ export function stationLayout(data, cluster) {
 const accentOf = c => mix(c, "#ffffff", 0.15);
 
 export const station = {
-  id: "station", name: "Station", hint: "One topic as a ring station: notes its map links are docked, the rest ride the second ring or drift outside",
+  id: "station", name: "Station", goal: "See which notes a topic's map has missed.", hint: "One topic as a ring station: notes its map links are docked, the rest ride the second ring or drift outside",
   time: true, drift: 0.03, home: { yaw: 0.65, pitch: 0.28, dist: 50, fill: 0.9, min: 12, max: 170, minPitch: -1.4 }, night: true, stage: { fog: [80, 260], ambient: 0.5, lit: true, sun: 2.4, toSun: SUN, around: 0.42, glow: { strength: 0.25, radius: 0.4, threshold: 0.92 } },
   actions: ["graph"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate, motion }) {
@@ -209,7 +209,7 @@ export const station = {
       frame.explain({
         plain: "Picture a topic as a space station. The hub in the middle is the topic's map. Every note the map links with is a module bolted to the front ring. Notes that only link with other notes ride the second ring. Notes that link with nothing here drift outside as rocks.",
         about: `The hub is ${L.core.name}${L.core.map ? ", the topic's map" : ", the topic's most relied-on note (the topic has no map)"}. A spoke is a link between the hub and a note; a strut is a link between a second-ring note and a docked one. A module is bigger the more the vault leans on the note. Its windows are lit warm when the note was edited or named in daily notes lately and dark when it is stale. The shuttle flies to the note you pick. A ring shows at most ${PER_RING} modules and ${ROCKS} rocks are drawn, the most relied-on first; each label says how many there are in all.`,
-        legend: [{ color: ACTIVE, text: "edited or named lately" }, { color: topic, text: "a note of the topic" }, { color: grey, text: "stale" }, { color: "#c9ced8", text: "spoke or strut = a link" }], insights: out,
+        legend: [{ color: ACTIVE, text: "edited or named lately" }, { color: topic, text: "a note of the topic" }, { color: grey, text: "stale" }, { color: "#c9ced8", text: "beam = a link" }], insights: out,
       });
       const step = by => () => { go(L.topics[(L.index + by + L.topics.length) % L.topics.length].cluster); invalidate(); };
       frame.controls({ lines: [`Topic ${L.index + 1} of ${L.topics.length}`], buttons: [

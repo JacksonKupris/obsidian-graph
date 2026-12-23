@@ -414,14 +414,14 @@
       applyMapLayout(true);
       animateTo({ cx: 0, cy: 0, cz: 0, ...turn }, 600);
       fitted = false; afterMorph(() => { fitted = true; fit(mapFitPred(), 700); }, 1000);
-      introduce(view, SCENES[view].toast);
+      introduce(view, SCENES[view].lib ? "" : SCENES[view].toast || SCENES[view].hint);   // the library's views carry it on the picture
     } else if (view === "neural") {
       if (was === "2d") nodes.forEach(n => { n.z = n.z0 * 0.6; });
       brainLayout(true);
       animateTo({ k: Math.min(cam.k, 1), tx: 0, ty: 0, cx: 0, cy: 0, cz: 0, pitch: st.angles.neural === "flat" ? 0 : -0.25, yaw: 0 }, 1400);
       layNeural(); syncDim();   // the toggle was set before this, from whatever view came before
       fitted = false; afterMorph(() => { fitted = true; fit(n => !special(n), 900); }, 1500);
-      toast("Neural view — lobes are topics, the core holds your most connecting notes");
+      introduce(view, VIEWS.neural.hint);
     } else {
       st.three = view === "3d"; cv.style.cursor = st.three ? "grab" : "default";
       const L = layouts[mode()], known = Object.keys(L).length > nodes.length * 0.3;

@@ -4,9 +4,9 @@
 //   stat(text)                          one line, top left
 //   controls({ at, lines, buttons })    the next step. at "bottom" (default) or "centre" (an empty state);
 //                                       lines [text...] first is the main one; buttons [{ label, title, run, off }]
-//   explain({ legend, plain, about, insights, line })  what the colours mean (legend [{color, text, shape}], always shown under the stat line) and a card behind
-//                                       an Insights button: about (how the notes relate to the formula), insights [{ text, label, run, extra: [{ label, title, run }] }];
-//                                       line: what the picture shows, in one sentence, between the stat line and the legend
+//   goal(text)                       what a person can do with this view, in one sentence: under the stat line, and first on the card
+//   explain({ legend, plain, about, insights })  what the colours mean (legend [{color, text, shape}], always shown under the stat line) and a card behind
+//                                       an Insights button: about (how the notes relate to the formula), insights [{ text, label, run, extra: [{ label, title, run }] }]
 //   list({ title, rows: [{ text, label, title, run }] })  a card listing several things (a press on a spot that holds many), each
 //                                       with its button and a Close; list(null) closes it
 //   card(open)                          open or close that card
@@ -111,7 +111,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
   let pinned = [], drawn = [], info = null, cardOpen = false, lastControls = {}, markText = null, picked = null;
   // the host's marked notes: a ring on each and one legend item (see rings, mark)
   const ringEls = [], ringed = new Map();   // ringed: id -> { x, y, r }, where each ring is drawn now
-  let gestures = "";   // how a press, a drag and the wheel move the picture; a view with no camera says nothing
+  let goal = "", gestures = "";   // how a press, a drag and the wheel move the picture; a view with no camera says nothing
   let detail = null;   // the host's answer to what is wrong with a marked note: id -> { why, fixes: [{ label, title, run }] }
   let marked = [], listOpen = false;   // every marked note the view shows, the most wrong first
   const markLegend = () => {
@@ -145,9 +145,10 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
       return;
     }
     if (!insights) return;
-    if (info.plain) { const p = make("div", { color: t.fg, lineHeight: "1.35", fontWeight: "600" }, cardEl); p.textContent = info.plain; }
+    if (goal) make("div", { color: t.fg, lineHeight: "1.35", fontWeight: "600" }, cardEl).textContent = goal;
     const head = text => { make("div", { color: t.muted, fontSize: "11px", fontWeight: "600", textTransform: "uppercase", letterSpacing: "0.05em", marginTop: "4px" }, cardEl).textContent = text; };
     const say = text => { make("div", { color: t.fg, lineHeight: "1.35" }, cardEl).textContent = text; };
+    if (info.plain) say(info.plain);
     if ((info.legend || []).length) {
       head("What the marks mean");
       for (const l of info.legend) say("• " + (l.means || l.text));
@@ -167,11 +168,11 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
   };
   return {
     gestures(text) { gestures = text || ""; },
+    goal(text) { goal = text || ""; lineEl.textContent = goal; lineEl.style.display = goal ? "" : "none"; },
     stat(text) { statEl.textContent = text || ""; },
     explain(next) {
       info = next || null; legendEl.replaceChildren();
       for (const l of (info && info.legend) || []) { const it = make("span", { display: "inline-flex", alignItems: "center", gap: "5px" }, legendEl); make("i", { width: "9px", height: "9px", borderRadius: l.shape === "square" ? "1px" : "50%", background: l.color, boxShadow: picture ? `0 0 0 1px ${t.muted}` : "none", display: "inline-block", flex: "none" }, it); make("span", {}, it).textContent = l.text; }
-      lineEl.textContent = (info && info.line) || ""; lineEl.style.display = info && info.line ? "" : "none";
       if (!info) cardOpen = false;
       markLegend(); fold(true); drawCard(); this.controls(lastControls);
     },

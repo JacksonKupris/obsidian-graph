@@ -44,6 +44,7 @@ export function runScene(el, def, o) {
   const noteOf = key => (key.notes !== undefined ? key.notes : key.kind === "note" || key.kind === "moon" ? key.id : null);
   const things = () => { const all = scene.targets(); return veil.any ? all.filter(k => !veil.hides(noteOf(k.key))) : all; };
   const frame = makeFrame(el, o.theme, { picture: !!def.picture });
+  frame.goal(def.goal);
   frame.gestures("Click or tap a thing to see it. Drag to move the picture. Scroll or pinch to zoom.");
   let over = null, marks = new Map(), hovering = false, last = 0;
   // Motion is on when the host asks for it (o.motion) and the person hasn't asked for less: a scene's tick(t) moves its lights, and a

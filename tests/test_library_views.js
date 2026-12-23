@@ -122,7 +122,7 @@ const env = require("./env");
       for (const type of ["mouseMoved", "mousePressed", "mouseReleased"]) { await tab.send("Input.dispatchMouseEvent", { type, x: mnote.x, y: mnote.y, button: type === "mouseMoved" ? "none" : "left", clickCount: 1 }); await sleep(60); }
       await sleep(300); await calm();
       ok((await tab.ev(`window.vaultGraph.viewport().selected`)) === mnote.id, "a click on a note selects it in the plugin");
-      ok((await tab.ev(`${drum}.handle().api.selected()`)) === mnote.id && /in mode 1$/.test(await tab.ev(`${drum}.handle().stat()`)), "and Normal modes gives its swing");
+      ok((await tab.ev(`${drum}.handle().api.selected()`)) === mnote.id && /in split 1$/.test(await tab.ev(`${drum}.handle().stat()`)), "and Normal modes gives its swing");
     }
 
     // Slime mould: the written links as tubes that grow; a real click on a note selects it in the plugin

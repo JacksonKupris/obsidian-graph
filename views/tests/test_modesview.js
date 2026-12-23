@@ -16,7 +16,7 @@ try {
   const ids = await ev(`${A}.ids()`), nModes = await ev(`${A}.modes().length`);
   ok(ids.length >= 10 && nModes === ids.length - 1, `the notes are masses and there is a mode for each way they can move (${ids.length} notes, ${nModes} modes)`);
   same("it starts on mode 1", await ev(`${A}.mode()`), 0);
-  ok(/^Mode 1 of \d+ · \d+ up, \d+ down · frequency [\d.]+$/.test(await text(".vgv-stat")), `the stat line: ${await text(".vgv-stat")}`);
+  ok(/^Split 1 of \d+ · \d+ notes against \d+$/.test(await text(".vgv-stat")), `the stat line: ${await text(".vgv-stat")}`);
   // only the notes the count calls up or down are coloured: the still ones are all one grey
   let still = null;
   for (let k = 0; k < await ev(`${A}.modes().length`) && !still; k++) {
@@ -92,12 +92,12 @@ try {
   await page.shot("modes-close");
   for (let i = 0; i < 9; i++) await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: mid.x, y: mid.y, deltaX: 0, deltaY: 120 });
   await wait(600); await page.drawn();
-  ok(await page.press("Next mode (faster)"), "the next-mode button is there to press");
+  ok(await page.press("Next split (less clean)"), "the next-mode button is there to press");
   same("it steps to mode 2", await ev(`${A}.mode()`), 1);
-  ok(/^Mode 2 of/.test(await text(".vgv-stat")), `and the stat line follows: ${await text(".vgv-stat")}`);
+  ok(/^Split 2 of/.test(await text(".vgv-stat")), `and the stat line follows: ${await text(".vgv-stat")}`);
   const flat = await ev(`(() => { const m = ${A}.modes(); return [m[0].freq < m[1].freq, Math.abs(m[1].vector.reduce((s, x) => s + x, 0)) < 1e-6 * m[1].vector.length]; })()`);
   same("mode 2 is faster than mode 1, and moves as much up as down", flat, [true, true]);
-  ok(await page.press("Previous mode (slower)"), "the previous-mode button is there");
+  ok(await page.press("Previous split (cleaner)"), "the previous-mode button is there");
   same("it steps back to mode 1", await ev(`${A}.mode()`), 0);
 
   await ev(`${A}.hold(0.25)`); await page.drawn();
@@ -108,7 +108,7 @@ try {
     await page.click(note);
     same("a click opens the note", await ev("window.__opened"), note.id);
     same("and selects it", await ev(`${A}.selected()`), note.id);
-    ok(/ · (swings up|swings down|on a nodal line) [\d.]+ in mode 1$/.test(await text(".vgv-stat")), `the stat line gives its swing: ${await text(".vgv-stat")}`);
+    ok(/ · (in one group|in the other group|on the line between the groups) \([\d.]+\) in split 1$/.test(await text(".vgv-stat")), `the stat line gives its swing: ${await text(".vgv-stat")}`);
     await page.shot("modes-selected");
   }
   await ev(`${V}.update({ selected: null })`);

@@ -33,7 +33,7 @@ function grain() {   // a skin's grain: pale speckle, the same every time
 }
 
 export const modes = {
-  id: "modes", name: "Natural splits", hint: "Where the vault divides most cleanly into halves, with links as springs shaken like a drum skin",
+  id: "modes", name: "Natural splits", goal: "See where your notes fall into two groups, and which notes join them.", hint: "Where the vault divides most cleanly into halves, with links as springs shaken like a drum skin",
   home: { yaw: 0.7, pitch: 0.8, dist: 50, min: 14, max: 110 }, night: true, stage: { light: "camera", fog: [70, 170], ambient: 0.6, glow: { strength: 0.55, radius: 0.5, threshold: 0.8 } },
   actions: ["graph"],
   build({ orbit, stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
@@ -100,17 +100,17 @@ export const modes = {
     const swing = i => mode().vector[i];
     const stat = () => {
       const f = hovered != null ? hovered : selected;
-      if (f != null) return `${name(f)} · ${["swings down", "on a nodal line", "swings up"][sideOf(swing(f)) + 1]} ${Math.abs(swing(f)).toFixed(2)} in mode ${k + 1}`;
+      if (f != null) return `${name(f)} · ${["in the other group", "on the line between the groups", "in one group"][sideOf(swing(f)) + 1]} (${Math.abs(swing(f)).toFixed(2)}) in split ${k + 1}`;
       const h = split();
-      return `Mode ${k + 1} of ${V.modes.length} · ${h.up.length} up, ${h.down.length} down · frequency ${mode().freq.toFixed(2)}`;
+      return `Split ${k + 1} of ${V.modes.length} · ${h.up.length} notes against ${h.down.length}`;
     };
     function controls() {
-      const h = split(), lines = [k === 0 ? "The cleanest cut of the vault into two halves" : `${plural(h.up.length, "note")} swinging up, ${plural(h.down.length, "note")} down, ${plural(h.rest.length, "note")} on a nodal line`];
+      const h = split(), lines = [k === 0 ? "The cleanest split of the vault in two" : `${plural(h.up.length, "note")} against ${h.down.length}, ${h.rest.length} on the line between`];
       if (struck != null) lines.push("Struck: the ripple is an opening effect, not part of the mode");
       frame.controls({ lines, buttons: [
-        { label: "◀", title: "Previous mode (slower)", off: k === 0, run: () => setMode(k - 1) },
-        { label: `Mode ${k + 1}`, title: "Back to mode 1, the slowest", run: () => setMode(0) },
-        { label: "▶", title: "Next mode (faster)", off: k === V.modes.length - 1, run: () => setMode(k + 1) },
+        { label: "◀", title: "Previous split (cleaner)", off: k === 0, run: () => setMode(k - 1) },
+        { label: `Split ${k + 1}`, title: "Back to split 1, the cleanest", run: () => setMode(0) },
+        { label: "▶", title: "Next split (less clean)", off: k === V.modes.length - 1, run: () => setMode(k + 1) },
         { label: playing ? "Hold" : "Ring", title: playing ? "Hold the sheet still" : "Let the sheet ring", run: () => { playing = !playing; last = null; controls(); invalidate(); } },
       ] });
     }
@@ -131,7 +131,7 @@ export const modes = {
     }
     function explain() {
       const I = modeInsights({ bars: V.bars, vector: mode().vector, freq: mode().freq, k, count: V.modes.length }, name);
-      frame.explain({ plain: I.plain, about: I.about, legend: [{ color: UP, text: "swings up" }, { color: DOWN, text: "swings down" }, { color: theme.muted, text: "nodal line, still" }, { color: SAND, text: "sand: rests where nothing moves" }],
+      frame.explain({ plain: I.plain, about: I.about, legend: [{ color: UP, text: "one group" }, { color: DOWN, text: "the other group" }, { color: theme.muted, text: "the line between them" }, { color: SAND, text: "sand = gathers on the line between" }],
         insights: I.insights.map(it => ({ text: it.text, label: it.label, run: () => { if (it.note != null) open(it.note); else { selected = null; setMode(k); } } })) });
     }
     function refresh() { labels(); frame.stat(stat()); }

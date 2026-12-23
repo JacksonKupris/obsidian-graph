@@ -22,7 +22,7 @@ const LIVE = "#f0b000", DRY = "#6d6344", OAT = "#e3cb97", AGAR = "#2a2822", NEW 
 const YAW = 0.6;
 
 export const slime = {
-  id: "slime", name: "Slime mould", hint: "Which written links carry the vault, and which fade away",
+  id: "slime", name: "Slime mould", goal: "Find the links that matter most, and the ones nothing uses.", hint: "Which written links carry the vault, and which fade away",
   time: true, home: { yaw: YAW, pitch: 0.85, dist: 46, min: 10, max: 110 }, night: true, stage: { fog: [80, 220], ambient: 0.6, lit: true, sun: 2.4, toSun: [Math.sin(YAW - 1) * 0.8, 0.9, Math.cos(YAW - 1) * 0.8], around: 0.55, glow: { strength: 0.25, radius: 0.5, threshold: 0.92 } },
   actions: ["graph", "add-link", "decline-link"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
