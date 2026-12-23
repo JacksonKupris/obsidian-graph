@@ -72,6 +72,23 @@ export function clockLayout(data, now = new Date(), vertical = false) {
 // the busiest weekday and month of one ring (the first when two tie)
 export const peakOf = (r, key) => r[key].indexOf(Math.max(...r[key]));
 
+// one cell as a prism, its curved sides in steps of about CURVE so they read as curves. `at` holds the corners of its triangles, three
+// numbers each: the whole top first (`top` corners, drawn brightest), then the walls.
+const CURVE = Math.PI / 36, PAD = 0.012;
+export function cellShape(c, centre) {
+  const a0 = c.a0 + PAD, a1 = c.a1 - PAD, n = Math.max(1, Math.ceil((a1 - a0) / CURVE)), top = [], walls = [];
+  const P = (a, r, y) => [centre[0] + Math.cos(a) * r, y, centre[1] + Math.sin(a) * r], face = (to, p, q, r, s) => to.push(...p, ...q, ...r, ...p, ...r, ...s);
+  for (let k = 0; k < n; k++) {
+    const a = a0 + ((a1 - a0) * k) / n, b = a0 + ((a1 - a0) * (k + 1)) / n;
+    face(top, P(a, c.r0, c.h), P(b, c.r0, c.h), P(b, c.r1, c.h), P(a, c.r1, c.h));
+    face(walls, P(a, c.r1, 0), P(b, c.r1, 0), P(b, c.r1, c.h), P(a, c.r1, c.h));
+    face(walls, P(b, c.r0, 0), P(a, c.r0, 0), P(a, c.r0, c.h), P(b, c.r0, c.h));
+  }
+  face(walls, P(a0, c.r0, 0), P(a0, c.r1, 0), P(a0, c.r1, c.h), P(a0, c.r0, c.h));
+  face(walls, P(a1, c.r1, 0), P(a1, c.r0, 0), P(a1, c.r0, c.h), P(a1, c.r1, c.h));
+  return { at: [...top, ...walls], top: top.length / 3 };
+}
+
 export const clock = {
   id: "clock", name: "Heat clock", goal: "See when you work on each topic, and where tasks have waited longest.", hint: "When topics come up, and how long their open tasks have waited",
   home: { yaw: 0, pitch: 1.5, dist: 60, fill: 0.87, min: 20, max: 140, minPitch: 0.55, maxPitch: 1.5, pan: true }, night: true, stage: { fog: false, ambient: 1, lit: true, sun: 1.3, toSun: [-14, 30, -10], around: 0.35, glow: { strength: 0.3, radius: 0.4, threshold: 0.85 } },
@@ -91,22 +108,8 @@ export const clock = {
     stage.sky({ top: "#02040a", haze: "#070b14" });   // a dark room, so the lit cells and the hand are the brightest things in it
 
     // one geometry for every cell: a prism per cell (top, outer and inner wall, two sides), coloured per vertex so a focus can dim the rest
-    const pos = [], ranges = [], segs = d => (d.n < 9 ? 3 : 2);
-    const tri = (...p) => { for (const q of p) pos.push(q[0], q[1], q[2]); };
-    for (const c of L.cells) {
-      const d = L.dials[c.dial], start = pos.length / 3, n = segs(d), step = (c.a1 - c.a0) / n, pad = 0.012;
-      const P = (a, r, y) => { const [x, z] = at(d, a, r); return [x, y, z]; };
-      for (let k = 0; k < n; k++) {
-        const a = c.a0 + k * step + (k === 0 ? pad : 0), b = c.a0 + (k + 1) * step - (k === n - 1 ? pad : 0);
-        tri(P(a, c.r0, c.h), P(b, c.r0, c.h), P(b, c.r1, c.h), P(a, c.r0, c.h), P(b, c.r1, c.h), P(a, c.r1, c.h));
-        tri(P(a, c.r1, 0), P(b, c.r1, 0), P(b, c.r1, c.h), P(a, c.r1, 0), P(b, c.r1, c.h), P(a, c.r1, c.h));
-        tri(P(a, c.r0, 0), P(b, c.r0, c.h), P(b, c.r0, 0), P(a, c.r0, 0), P(a, c.r0, c.h), P(b, c.r0, c.h));
-      }
-      const a = c.a0 + pad, b = c.a1 - pad;
-      tri(P(a, c.r0, 0), P(a, c.r1, 0), P(a, c.r1, c.h), P(a, c.r0, 0), P(a, c.r1, c.h), P(a, c.r0, c.h));
-      tri(P(b, c.r0, 0), P(b, c.r1, c.h), P(b, c.r1, 0), P(b, c.r0, 0), P(b, c.r0, c.h), P(b, c.r1, c.h));
-      ranges.push([start, pos.length / 3 - start, n * 6]);   // first vertex, count, the vertices of the top (drawn brightest)
-    }
+    const pos = [], ranges = [];
+    for (const c of L.cells) { const made = cellShape(c, L.dials[c.dial].centre); ranges.push([pos.length / 3, made.at.length / 3, made.top]); for (const v of made.at) pos.push(v); }
     const geo = new BufferGeometry().setAttribute("position", new Float32BufferAttribute(pos, 3)), colours = new Float32BufferAttribute(new Float32Array(pos.length), 3);
     geo.setAttribute("color", colours);
     geo.computeVertexNormals();

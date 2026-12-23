@@ -81,6 +81,7 @@ export const modes = {
     sandGeo.setAttribute("position", new BufferAttribute(new Float32Array(GRAINS * 3), 3));
     const sand = add(new Points(sandGeo, new PointsMaterial({ color: SAND, size: 3, sizeAttenuation: false, transparent: true, opacity: 0.9, depthWrite: false })));
     sand.userData.backdrop = true; sand.frustumCulled = false;
+    sand.renderOrder = 1;   // after the skin: both are see-through, and the skin painted last would cover the sand lying on it
     const beads = add(new InstancedMesh(new SphereGeometry(1, 16, 12), new MeshStandardMaterial({ roughness: 0.4 }), n));
     const springs = new BufferGeometry(); springs.setAttribute("position", new BufferAttribute(new Float32Array(V.bars.length * COIL * 6), 3));
     const wire = add(new LineSegments(springs, new LineBasicMaterial({ color: theme.fg, transparent: true, opacity: 0.55 })));

@@ -19,6 +19,7 @@ import { firstSky, arrange, holds, noteStart, gmOf, RING0, BIN_SEP, BODY_R, GM_C
 import { advance, onOrbit, tiltOf, circleAt } from "../gravity.js";
 import { special, activityOf, staleWords, hash } from "../notes.js";
 import { copies, mix, scrap, softDot } from "../models/parts.js";
+import { blackHole } from "../models/blackhole.js";
 import { plural, clip } from "../text.js";
 import { tooFew } from "./few.js";
 import { project, nearest } from "../pick.js";
@@ -51,7 +52,6 @@ const WAKE = "#fde68a";
 const TRAIL = { frames: 900, turn: 0.5, points: 32, step: 6 };
 const KIND = { star: "Star", planet: "Planet", binary: "Pair", blackhole: "Black hole", repulsor: "Repulsor" };
 const CAPTURE = 360;   // a planet let go this near a star circles it
-const BENT = 0.4;                  // how bright the light bent under a black hole is, against 0.9 over it
 const STRETCH = 3, CLOSE = [1.8, 4];   // a falling note is up to 1 + STRETCH times longer: fully at the first distance (in hole radii), not at all past the second
 const PACE = 60, LABELS = 8, HOT = "#fff3d0", FIRE = "#f97316", NET = "#4f6fb8";
 // the grid: how far a pull dips it, how broad a dip is, the deepest it goes, the gap under the lowest orbit, and its fineness
@@ -393,33 +393,6 @@ export const cosmos = {
       g.rotation.z = 0.35;
       return g;
     }
-    function hole(r) {
-      const g = new Group();
-      g.add(new Mesh(new SphereGeometry(r, 40, 24), new MeshBasicMaterial({ color: "#000000" })));
-      const geo = new RingGeometry(r * 1.45, r * 3.4, 128, 10), p = geo.getAttribute("position"), col = [], c = new Color();
-      for (let i = 0; i < p.count; i++) {
-        const d = (Math.hypot(p.getX(i), p.getY(i)) / r - 1.45) / 1.95, a = Math.atan2(p.getY(i), p.getX(i));
-        c.set(d < 0.3 ? mix(HOT, FIRE, d / 0.3) : mix(FIRE, "#000000", (d - 0.3) / 0.7)).multiplyScalar(0.5 + 0.2 * Math.sin(3 * a + 14 * d));
-        col.push(c.r, c.g, c.b);
-      }
-      geo.setAttribute("color", new Float32BufferAttribute(col, 3));
-      const disc = new Mesh(geo, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, transparent: true, blending: AdditiveBlending, depthWrite: false }));
-      disc.rotation.x = -Math.PI / 2 + 0.3; g.add(disc);
-      // the ring of light bent round it, always facing the viewer
-      const bent = new Mesh(new TorusGeometry(r * 1.18, r * 0.025, 8, 96), new MeshBasicMaterial({ color: mix(HOT, FIRE, 0.45) }));
-      // the far side of the disc, its light bent over the top of the hole and, fainter, under it
-      const over = new RingGeometry(r * 1.2, r * 2.15, 96, 6), q = over.getAttribute("position"), glow = [];
-      for (let i = 0; i < q.count; i++) {
-        const d = (Math.hypot(q.getX(i), q.getY(i)) / r - 1.2) / 0.95, up = Math.sin(Math.atan2(q.getY(i), q.getX(i)));
-        c.set(mix(HOT, FIRE, d)).multiplyScalar((1 - d) * up * up * (up > 0 ? 0.9 : BENT));
-        glow.push(c.r, c.g, c.b);
-      }
-      over.setAttribute("color", new Float32BufferAttribute(glow, 3));
-      const arc = new Mesh(over, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, transparent: true, blending: AdditiveBlending, depthWrite: false }));
-      const lens = new Group(); lens.add(bent, arc);
-      g.add(lens); g.userData.facing = lens; g.userData.disc = disc; g.userData.arc = arc;
-      return g;
-    }
     const line = (points, c, opacity) => new Line(new BufferGeometry().setAttribute("position", new Float32BufferAttribute(points.flatMap(stage3), 3)), new LineBasicMaterial({ color: c, transparent: true, opacity, depthWrite: false }));
 
     // a flat net of lines under the sky, each point let down by the pull above it
@@ -593,7 +566,7 @@ export const cosmos = {
         if (b.type === "star") parts.push({ g: star(r, c, seed), at: () => bodyAt(L, b.id) });
         else if (b.type === "binary") b.target.forEach((id, i) => parts.push({ g: star(r, faded(colourOf(id), mine), seed + i, faded(colourOf(b.target[1 - i]), mine)), at: () => add(bodyAt(L, b.id), pairAt(L, b, i)), toward: () => add(bodyAt(L, b.id), pairAt(L, b, 1 - i)) }));
         else if (b.type === "planet") parts.push({ g: planet(r, c, seed), at: () => bodyAt(L, b.id), light: () => { const s = lightOf(b); return { id: s && s.id, at: s ? bodyAt(L, s.id) : [0, 0, 0] }; } });
-        else if (b.type === "blackhole") parts.push({ g: hole(r), at: () => bodyAt(L, b.id) });
+        else if (b.type === "blackhole") parts.push({ g: blackHole(r, { hot: HOT, fire: FIRE }), at: () => bodyAt(L, b.id) });
         else { const g = new Group(); g.add(new Mesh(new TorusGeometry(r, r * 0.12, 8, 48), new MeshBasicMaterial({ color: faded(theme.warn, mine) }))); g.userData.facing = g.children[0]; parts.push({ g, at: () => bodyAt(L, b.id) }); }
         const hp = b.type === "blackhole" || b.type === "repulsor" ? null : healthOf(data, L.notes.filter(n => n.body === b.id).map(n => n.id));
         if (hp != null) {
@@ -727,13 +700,14 @@ export const cosmos = {
         return { star: light.id, day, night: col.getW(far), noon: col.getW(near) };
       });
     }
+    const spotOf = (g, r) => { const q = project(stage, g.getWorldPosition(new Vector3()).toArray()); return q && { x: q.x, y: q.y, r: r * g.getWorldScale(new Vector3()).x * q.px, width: stage.canvas.clientWidth }; };
     // what each black hole shows now: how squarely its bent light faces the viewer, and how bright it is over and under
     function holes() {
       const face = new Vector3(), ahead = new Vector3(), q = new Quaternion();
       return moving.filter(p => p.g.userData.arc).map(p => {
         const { arc, facing } = p.g.userData, at = arc.geometry.getAttribute("position"), col = arc.geometry.getAttribute("color");
         const most = side => Math.max(...Array.from({ length: at.count }, (_, i) => (at.getY(i) * side > 0 ? Math.max(col.getX(i), col.getY(i), col.getZ(i)) : 0)));
-        return { facing: face.set(0, 0, 1).applyQuaternion(facing.getWorldQuaternion(q)).dot(ahead.set(0, 0, 1).applyQuaternion(stage.camera.quaternion)), top: most(1), bottom: most(-1) };
+        return { facing: face.set(0, 0, 1).applyQuaternion(facing.getWorldQuaternion(q)).dot(ahead.set(0, 0, 1).applyQuaternion(stage.camera.quaternion)), top: most(1), bottom: most(-1), screen: spotOf(p.g, arc.geometry.parameters.innerRadius / 1.2) };
       });
     }
     // each held note as drawn: how much longer than wide, how squarely its length points at its body, how far it is from it
