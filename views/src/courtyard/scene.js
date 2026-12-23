@@ -453,7 +453,7 @@ export const courtyard = {
           { color: PALETTE.sand, text: "path: links between buildings" },
         ],
         plain: "A building for each part of your vault, a window for each note.",
-        about: "Care is the share of a building's notes that are linked both ways, filed in its folder, tagged, edited lately and listed on its map. Litter is each problem the graph's checks find on a note: press it to open the note. The sky follows this device's clock and the season the month. The weather is how the week is going: clouds or rain for tasks past their day (a due date gone by, or still open from a journal this week), a storm when something has waited on approval for over two weeks. A speech bubble is something in To review that names that person.",
+        about: "Care is the share of a building's notes that are linked both ways, filed in its folder, tagged, not stale and listed on its map. Litter is each problem the graph's checks find on a note: press it to open the note. The sky follows this device's clock and the season the month. The weather is how the week is going: clouds or rain for tasks past their day (a due date gone by, or still open from a journal this week), a storm when something has waited on approval for over two weeks. A speech bubble is something in To review that names that person.",
         insights: model.buildings.slice().sort((a, b) => a.care - b.care).map(b => ({
           text: `${b.name}: care ${pct(b.care)}, ${plural(b.windows.length, "note")}, ${plural(model.litter.filter(l => l.building === b.id).length, "problem")}`,
           label: b.door ? "Open its map" : "List notes", title: b.door ? `Open the map of ${b.name}` : `List the notes of ${b.name}`,

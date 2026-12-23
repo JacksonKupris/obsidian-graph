@@ -42,7 +42,8 @@ const start = (id, body, extra, hold) => { const n = { ...nodes.find(x => x.id =
 const star = { id: "star:m1", type: "star", target: "m1" };
 const calm = start("m1n0", star), comet = start("m1n0", star, { recent: 3 }), stale = start("m1n0", star, { age: 900 });
 ok(near(len(calm.p), 85), "a ring 1 note starts 85 from its star: " + len(calm.p));
-ok(len(comet.p) < 85 * 0.6, "a note edited lately plunges in on a long ellipse: " + len(comet.p).toFixed(0));
+ok(len(comet.p) < 85 * 0.6, "a note named in a recent daily note plunges in on a long ellipse: " + len(comet.p).toFixed(0));
+ok(near(len(start("m1n0", star, { age: 0 }).p), 85), "an edit today alone does not: the words on screen say named, not edited");
 ok(len(stale.p) > len(comet.p) && len(stale.p) < 85 * 0.65, "so does one long untouched, less so: " + len(stale.p).toFixed(0));
 ok(near(len(comet.p), 1.8 * BODY_R.star), "but never into its star: " + len(comet.p).toFixed(0));
 ok(near(len(start("m1n0", star, { recent: 3 }, { body: star.id, ring: 3 }).p), 195 * 0.4), "and a far ring's orbit is as long as ever");

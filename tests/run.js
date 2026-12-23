@@ -230,6 +230,7 @@ const steps = [
   ["test_tour_start.js", [path.join(__dirname, "test_tour_start.js")]],
   ["test_lens_contrast.js", [path.join(__dirname, "test_lens_contrast.js")]],
   ["test_view_box_fit.js", [path.join(__dirname, "test_view_box_fit.js")]],
+  ["test_view_frame_cost.js", [path.join(__dirname, "test_view_frame_cost.js")]],
   ["test_drawer_back.js", [path.join(__dirname, "test_drawer_back.js")]],
   ["test_guide_scan.js", [path.join(__dirname, "test_guide_scan.js"), ...env.args]],
   ["test_cas9.js", [path.join(__dirname, "test_cas9.js"), ...env.args]],

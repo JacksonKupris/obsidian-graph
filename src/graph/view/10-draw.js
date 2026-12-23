@@ -2,7 +2,7 @@
   const shadeCache = new Map();
   function shade(col, f) {   // f > 0 lightens toward white, f < 0 darkens toward black
     const key = col + f; if (shadeCache.has(key)) return shadeCache.get(key);
-    const rgb = col.startsWith("#") ? [1, 3, 5].map(i => parseInt(col.slice(i, i + 2), 16)) : (col.match(/[\d.]+/g) || [128, 128, 128]).slice(0, 3).map(Number);
+    const rgb = VGShared.rgbOf(col) || [128, 128, 128];
     const target = f > 0 ? 255 : 0, u = Math.abs(f);
     const out = `rgb(${rgb.map(v => Math.round(v + (target - v) * u)).join(",")})`;
     shadeCache.set(key, out); return out;
