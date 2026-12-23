@@ -283,7 +283,7 @@
     });
     cos.arranged = 2; trails.clear(); noteTrails.clear();
     cosmosCapture(); persistSoon(); kick();
-    if (announce) toast("Bodies arranged");
+    if (announce) toast("Stars and planets spaced out");
   }
   function stepBodies(dt) {
     const held = drag && drag.body;
@@ -739,7 +739,7 @@
     const added = items.map((it, i) => ({ id: "b" + Date.now().toString(36) + i, type: it.type, x: 0, y: 0, target: it.target, name: "" }));
     cos.bodies.push(...added);
     if (cos.auto.motion) arrangeOrbits(false); else { cosmosCapture(); persistSoon(); kick(); }
-    toast(`Added ${added.length} ${added.length === 1 ? "body" : "bodies"}`, "ok", () => {
+    toast(`Added ${added.length} to the sky`, "ok", () => {
       const gone = new Set(added.map(b => b.id)); cos.bodies = cos.bodies.filter(b => !gone.has(b.id));
       cos.bodies.forEach(b => before[b.id] && ORBIT_KEYS.forEach(k => { b[k] = before[b.id][k]; })); cos.bodies.forEach(placeFromOrbit); trails.clear(); noteTrails.clear(); cosmosCapture(); persistSoon(); kick(); });
   }
