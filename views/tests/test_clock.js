@@ -3,7 +3,7 @@
 // and back, a drag slides the screen and opens nothing, and with no rhythm it says so.
 //   node tests/test_clock.js [--shots dir]
 import { checks, openDev, skip } from "./kit.js";
-import { clockLayout, peakOf, ageSlot, AGES, HOLD_DAYS, MAX_RINGS, RING0, STEP } from "../src/scenes/clock.js";
+import { clockLayout, cellShape, peakOf, ageSlot, AGES, HOLD_DAYS, MAX_RINGS, RING0, STEP } from "../src/scenes/clock.js";
 import { RETIRED } from "../src/index.js";
 
 const NAME = "clock", { ok, same, done } = checks(NAME);
@@ -26,6 +26,18 @@ same("now: Wednesday, November", [L.now.wd, L.now.mo], [2, 10]);
 ok(Math.abs(L.now.frac.wd - 2.5 / 7) < 1e-9, "the weekday hand is half way through Wednesday at noon");
 ok(clockLayout(data, wed, true).dials[1].centre[0] === 0 && L.dials[1].centre[1] === 0, "the dials sit side by side, or one above the other on a tall screen");
 same("no rhythm and no tasks: no rings", clockLayout({ ...data, rhythm: undefined }).rings, []);
+
+// a cell's shape, on a week cell (a seventh of the dial, the widest step a flat side could show on)
+{
+  const c = cell(0, 1, 0), mid = L.dials[0].centre, { at, top } = cellShape(c, mid), corners = [];
+  for (let i = 0; i < at.length; i += 3) corners.push([at[i] - mid[0], at[i + 1], at[i + 2] - mid[1]]);
+  const turn = p => { let a = Math.atan2(p[2], p[0]) - c.a0; while (a < -0.5) a += 2 * Math.PI; while (a > 6) a -= 2 * Math.PI; return a; };
+  const edge = [...new Set(corners.slice(0, top).filter(p => Math.abs(Math.hypot(p[0], p[2]) - c.r1) < 1e-6).map(p => turn(p).toFixed(6)))].map(Number).sort((a, b) => a - b);
+  const widest = Math.max(...edge.slice(1).map((a, i) => a - edge[i]));
+  ok(edge.length > 2 && widest <= (5.01 * Math.PI) / 180, `a cell's outer edge turns at most 5 degrees at a time, so it reads as a curve (got ${((widest * 180) / Math.PI).toFixed(1)})`);
+  ok(edge[0] > 0 && edge[edge.length - 1] < c.a1 - c.a0 && edge[edge.length - 1] - edge[0] > (c.a1 - c.a0) * 0.9, "a cell fills its slot, less a thin gap at each side");
+  ok(top > 0 && corners.slice(0, top).every(p => p[1] === c.h) && corners.slice(top).some(p => p[1] === 0), "the corners listed first are the whole top, and the walls reach the plate");
+}
 
 // the Waiting dial: how long each topic's open tasks have waited (a note counts once, at its oldest task)
 same("the age bands, and where each wait falls", [AGES.length, [0, 7, 8, 30, 31, 90, 91, 365, 366].map(ageSlot)], [5, [0, 0, 1, 1, 2, 2, 3, 3, 4]]);

@@ -1,6 +1,6 @@
 // A black hole: a black ball, a disc of glowing gas turning round it, and the light of the disc's far side bent over its top and,
 // fainter, under it. The gas turns fast enough that the side coming towards the viewer looks brighter and the side going away
-// darker; looking straight down on the disc, neither side is. Reference: NASA's black hole pictures (svs.gsfc.nasa.gov/13326).
+// darker; looking straight down on the disc, neither side is. Reference: NASA's black hole pictures (science.nasa.gov/universe/black-holes/anatomy).
 import { Group, Mesh, SphereGeometry, RingGeometry, TorusGeometry, Float32BufferAttribute, MeshBasicMaterial, Color, Vector3, AdditiveBlending, DoubleSide } from "three";
 import { mix } from "./parts.js";
 
