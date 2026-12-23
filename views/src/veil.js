@@ -3,6 +3,7 @@
 //   tag(mesh, ids)          one entry for each copy of an InstancedMesh, or each point of a Points
 //   tag(mesh, ids, per)     a merged mesh or a set of lines: one entry for every `per` vertices
 //   whole(object, entry)    the object stands or falls as one
+// A tagged mesh whose size is not in its positions names the attribute to shrink instead: userData.shrink (a strip's width, models/ribbon.js)
 // An entry is a note's id, a list of ids (a line between two notes: gone when either is) or null (always there).
 // The hidden entries are shrunk to nothing just before the drawing and put back just after it, so what the scene, the framing and
 // the picking read is always the whole model.
@@ -25,7 +26,8 @@ export function makeVeil(scene, { rise = false, now = () => performance.now() / 
     if (rise && k > 0) { a[o + 1] *= k; a[o + 5] *= k; a[o + 9] *= k; a[o + 13] *= k; return; }
     for (const c of [0, 1, 2, 4, 5, 6, 8, 9, 10]) a[o + c] *= k;
   }
-  function shrinkPart(a, from, to, k, points) {
+  function shrinkPart(a, from, to, k, points, sized) {
+    if (sized) { for (let i = from; i < to; i++) a[i] *= k; return; }
     if (points) { if (k === 0) for (let i = from; i < to; i++) a[i * 3] = a[i * 3 + 1] = a[i * 3 + 2] = AWAY; return; }
     if (rise && k > 0) { for (let i = from; i < to; i++) a[i * 3 + 1] *= k; return; }
     let x = 0, y = 0, z = 0; const n = to - from;
@@ -40,10 +42,10 @@ export function makeVeil(scene, { rise = false, now = () => performance.now() / 
     const t = now(), growing = born.size > 0, undo = [];
     deep = true;
     scene.traverse(o => {
-      const { note, notes, per = 1 } = o.userData;
+      const { note, notes, per = 1, shrink } = o.userData;
       if (note !== undefined && note !== null && o.visible && size(note, t) === 0) { o.visible = false; undo.push(() => { o.visible = true; }); }
       if (!notes) return;
-      const attr = o.isInstancedMesh ? o.instanceMatrix : o.geometry.attributes.position, had = state.get(o);
+      const attr = o.isInstancedMesh ? o.instanceMatrix : o.geometry.attributes[shrink || "position"], had = state.get(o);
       if (!hidden.size && !growing) { if (had && had.veiled) { attr.needsUpdate = true; had.veiled = false; } return; }
       if (had && !growing && had.epoch === epoch && had.version === attr.version && had.attr === attr) return;
       // three.js measures an object once, at its first drawing: measured shrunk, it would be cut off later
@@ -52,7 +54,7 @@ export function makeVeil(scene, { rise = false, now = () => performance.now() / 
       copy.set(a);
       notes.forEach((entry, i) => {
         const k = size(entry, t); if (k === 1) return;
-        if (o.isInstancedMesh) { if (i < o.count) shrinkCopy(a, i, k); } else shrinkPart(a, i * per, Math.min((i + 1) * per, attr.count), k, o.isPoints);
+        if (o.isInstancedMesh) { if (i < o.count) shrinkCopy(a, i, k); } else shrinkPart(a, i * per, Math.min((i + 1) * per, attr.count), k, o.isPoints, !!shrink);
       });
       attr.needsUpdate = true;
       state.set(o, { epoch, version: attr.version, attr, veiled: true, copy });
