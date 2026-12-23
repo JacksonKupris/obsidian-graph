@@ -66,6 +66,7 @@ try {
   { const built = readFileSync(new URL("../dist/vault-graph-views.js", import.meta.url), "utf8");
     ok(built.includes("FreeSurfer Software License") && built.includes("have been obtained under license from The General Hospital Corporation"), "the brain's licence ships with the bundle");
     ok(built.includes("fsaverage5, the average of 40 real brains"), "and the view says which brain it draws");
+    ok(built.includes("RRID:SCR_002145") && built.includes("creativecommons.org/licenses/by/4.0"), "the real nerve cells are credited in the bundle, as their licence asks");
     ok(cortex({ p: new Float32Array([-1, -1, -1, 1, 1, 1]), l: new Float32Array(2) }).mesh.index.length === 40960 * 3, "the whole surface is there"); }
   // a slice: the side facing the viewer comes off, with its notes, its links and its pulses; a picked note is never cut away
   { await page.mount("neural"); await page.drawn();
@@ -103,7 +104,13 @@ try {
     await ev(`${V}.update({ selected: ${JSON.stringify(busiest)} })`); await ev(`${V}.focus(${JSON.stringify(busiest)})`); await ev(`${V}.turn({ dist: 16 })`); await page.drawn();
     const arms = await ev(`${A}.arms()`), links = await ev(`${A}.lit().length - 1`);
     same("close up, one arm for each linked note (10 at most)", arms[busiest], Math.min(10, links));
-    ok(Object.keys(arms).length <= 24, "and only the nearest notes have them"); await page.shot("neural-close"); }
+    ok(Object.keys(arms).length <= 24, "and only the nearest notes have them"); await page.shot("neural-close");
+    // each arm is a whole real dendrite: its pieces join, and the drawing holds every piece of every arm
+    const parts = await ev(`${A}.armParts(${JSON.stringify(busiest)})`), at = p => p.map(v => v.toFixed(4)).join(), ends = new Set(parts.map(p => at(p.points[p.points.length - 1])));
+    const roots = parts.filter(p => !ends.has(at(p.points[0])));
+    same("an arm is one tree, joined from its root to its tips", new Set(roots.map(p => at(p.points[0]))).size, arms[busiest]);
+    ok(parts.length >= arms[busiest] * 5, `and each forks at least twice (${parts.length} pieces)`);
+    same("every piece is drawn", await ev(`${A}.armsDrawn()`), await ev(`Object.keys(${A}.arms()).reduce((n, id) => n + ${A}.armParts(id).length, 0)`)); }
   // the arms and the thick links are a few drawings, whatever their number, and a frame of the firing network is quick to work out
   { await page.mount("neural"); await page.drawn(); const calls = (await ev(`${V}.cost()`)).calls;
     ok(calls > 0 && calls <= 20, `one drawing for each kind of thing (${calls})`);

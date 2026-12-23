@@ -175,6 +175,8 @@ const BREAKS = [
   { what: "a slice cuts away the note that is picked", file: "src/scenes/neural.js", from: "at: Math.max(far, held)", to: "at: far", test: "test_neuralview.js" },
   { what: "every link of the brain is drawn equally thick", file: "src/scenes/neural.js", from: "l.width = WIDE[0] + (WIDE[1] - WIDE[0]) *", to: "l.width = WIDE[0] + 0 *", test: "test_neuralview.js" },
   { what: "the thick links stay when their notes are hidden", file: "src/scenes/neural.js", from: "own(cords, busy.map(l => [ids[l.a], ids[l.b]]), cords.userData.per);", to: "", test: "test_neuralview.js" },
+  { what: "an arm loses its twigs", file: "src/scenes/neural.js", from: "% DENDRITES.length].map(", to: "% DENDRITES.length].slice(0, 1).map(", test: "test_neuralview.js" },
+  { what: "the twigs of an arm come loose from it", file: "src/scenes/neural.js", from: "points: piece.points.map(p =>", to: "points: piece.points.map(p => p.map(v => v * (1 + piece.width[0]))).map(p =>", test: "test_neuralview.js" },
   { what: "lobe names that meet are dropped", file: "src/scenes/neural.js", from: "({ stack: true, to: heart(l),", to: "({ to: heart(l),", test: "test_neuralview.js" },
   { what: "a note of any age carries the City's crane", file: "src/scenes/city.js", from: "bornAt(t) >= week)", to: "bornAt(t) >= 0)", test: "test_city.js" },
   { what: "the City has no cranes", file: "src/scenes/city.js", from: "const cranes = L.fresh.map(id => byId.get(id)),", to: "const cranes = [],", test: "test_city.js" },
