@@ -49,7 +49,7 @@
   // Custom keeps all of its colours in its own value ("custom:..."), so there Save sends that value, as it always has.
   function openColourEditor() {
     if (el.querySelector(".vg-hq-colours")) return;
-    const theme = themeNow(), custom = theme === "custom", name = (themeList().find(t => t[0] === theme) || [theme, theme])[1];
+    const theme = themeNow(), custom = theme === "custom", name = (themeList().find(t => t[0] === theme.replace(/-light$/, "")) || [theme, theme])[1];
     // the colour variables as they are now: the dialog keeps them, so it stays readable while HQ behind it and the small card show the edit
     const COLOUR_VAR = /^--(hq|background|text|interactive|color|vg)-/, varsOf = () => { const s = getComputedStyle(el); return [...s].filter(k => COLOUR_VAR.test(k)).map(k => [k, s.getPropertyValue(k)]); };
     const keep = varsOf();
