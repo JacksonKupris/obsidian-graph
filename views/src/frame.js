@@ -230,7 +230,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
         if (!shown[i]) { e.style.display = "none"; return; }
         const { it, p } = shown[i], d = 2 * (Math.max(4, Math.min(24, it.r * p.px)) + 4) + (it.n > 1 ? 8 : 0);
         ringed.set(it.id, { x: p.x + off.x, y: p.y + off.y, r: d / 2 }); e.dataset.note = it.id;
-        css(e, { display: "", opacity: (it.seen || [it.at]).every(p => stage.behind(p, it.r)) ? FAINT : "1", width: d + "px", height: d + "px", border: `2px solid ${t.warn}`, boxShadow: it.n > 1 ? `inset 0 0 0 2px transparent, inset 0 0 0 3.5px ${t.warn}` : "none", transform: `translate(${Math.round(p.x + off.x - d / 2)}px, ${Math.round(p.y + off.y - d / 2)}px)` });
+        css(e, { display: "", opacity: (it.seen || [it.at]).every((p, k) => stage.behind(p, it.r, `${it.id} ${k}`)) ? FAINT : "1", width: d + "px", height: d + "px", border: `2px solid ${t.warn}`, boxShadow: it.n > 1 ? `inset 0 0 0 2px transparent, inset 0 0 0 3.5px ${t.warn}` : "none", transform: `translate(${Math.round(p.x + off.x - d / 2)}px, ${Math.round(p.y + off.y - d / 2)}px)` });
       });
     },
     // a view that moves: its clock's buttons (play.js) stand in the row after the view's own
