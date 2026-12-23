@@ -100,6 +100,8 @@ try {
   await small.close();
   await page.mount(NAME); await page.drawn();
 
+  same("behind the hub: four wings of two blankets, and a radiator of seven panels to each pair of wings", await ev(`${A}.power()`), { blankets: 8, panels: 14 });
+
   // with motion: the rings turn, what is pressed is where it is seen, and the rings wait while a note is pointed at
   await ev(`(() => { const el = document.createElement("div"); el.id = "moving"; el.style.cssText = "position:fixed;inset:0;z-index:9"; document.body.append(el);
     window.__opened = null; window.__m = VaultGraphViews.mountViews(el, { view: "station", data: window.__DATA, inputs: {}, motion: true, onOpen: id => { window.__opened = id; }, onAction() {} }); })()`);
