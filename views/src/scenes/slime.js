@@ -135,7 +135,8 @@ export const slime = {
       beads.instanceMatrix.needsUpdate = true; if (beads.instanceColor) beads.instanceColor.needsUpdate = true;
     }
     function open(i) { selected = i; link = shown = null; refresh(); invalidate(); onOpen(S.ids[i]); }
-    const framing = () => [...S.ids.flatMap((_, i) => [tallest[i], lowest[i]].map(y => [place(i)[0], y, place(i)[1]])), ...Array.from({ length: 16 }, (_, k) => [Math.cos(k * Math.PI / 8) * (DISH + 2.6), 0, Math.sin(k * Math.PI / 8) * (DISH + 2.6)])];
+    const rim = Array.from({ length: 16 }, (_, k) => [Math.cos(k * Math.PI / 8) * (DISH + 2.6), 0, Math.sin(k * Math.PI / 8) * (DISH + 2.6)]);
+    const framing = () => [...S.ids.flatMap((_, i) => [tallest[i], lowest[i]].map(y => [place(i)[0], y, place(i)[1]])), ...rim];
     const targets = () => [...S.bars.flatMap(([i, j], e) => {   // a vein is picked along its middle, so its notes stay easy to hit
       const A = lift(i), B = lift(j), key = { kind: "link", id: String(e), tip: `${name(i)} to ${name(j)} · ${carries(e)}` };
       return [0.35, 0.5, 0.65].map(u => ({ at: bent(e, A, B, u), r: Math.max(0.22, thick(share(e))), key }));
@@ -174,7 +175,7 @@ export const slime = {
     refresh();
     return {
       targets, framing,
-      keep: () => S.hubs.flatMap(i => [[place(i)[0], tallest[i], place(i)[1]], [place(i)[0], lowest[i], place(i)[1]]]),   // no hub is cut off as a stray
+      keep: () => [...rim, ...S.hubs.flatMap(i => [[place(i)[0], tallest[i], place(i)[1]], [place(i)[0], lowest[i], place(i)[1]]])],   // the whole dish stands clear of the hint and buttons, and no hub is cut off as a stray
       click(key) { if (key.kind === "note") open(at.get(key.id)); else if (key.kind === "link") { link = link === +key.id ? null : +key.id; selected = shown = null; redraw(); } },
       hover(key) { const h = key && key.kind === "note" ? at.get(key.id) : null; if (h !== hovered) { hovered = h; refresh(); } },
       update(next) { if ("declined" in next) { inputs = { ...inputs, declined: next.declined }; if (sim) { kept(); explain(); refresh(); } } if ("selected" in next) { selected = next.selected && at.has(next.selected) ? at.get(next.selected) : null; if (selected != null) link = shown = null; refresh(); } },
@@ -186,7 +187,7 @@ export const slime = {
       stat,
       today: () => ({ text: `${carrying(S.frames[T])} of ${plural(S.bars.length, "link")} carry the vault between its ${S.hubs.length} ${FOOD}`, label: "Show it", run: () => { selected = null; t = T; playing = false; refresh(); } }),
       api: {
-        ids: () => S.ids, hubs: () => S.hubs.map(i => S.ids[i]), step: () => t, steps: () => T, playing: () => playing && t < T, widths: () => Array.from(current), final: () => Array.from(S.D),
+        ids: () => S.ids, rim: () => rim, hubs: () => S.hubs.map(i => S.ids[i]), step: () => t, steps: () => T, playing: () => playing && t < T, widths: () => Array.from(current), final: () => Array.from(S.D),
         setStep(v) { t = Math.max(0, Math.min(T, v)); playing = false; refresh(); invalidate(); }, hold() { playing = false; refresh(); }, selected: () => (selected == null ? null : S.ids[selected]),
         carrying: () => carrying(current), links: () => S.bars.length, hubAt: () => S.hubs.map(lift), link: () => link, offers: () => offered().map(r => [r.from, r.to]), shown: () => shown,
         girths: () => { const e = new Matrix4(), a = new Vector3(); return S.bars.map((_, k) => { tubes.mesh.getMatrixAt(k, e); return a.setFromMatrixColumn(e, 0).length(); }); }, feelers: () => (feel.mesh.visible ? feel.mesh.count : 0),
