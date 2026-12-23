@@ -50,6 +50,8 @@
     if (ringBadges.some(b => x < b.x + b.r && x + w > b.x - b.r && y < b.y + b.r && y + h > b.y - b.r)) return false;   // the badges are drawn last, over every label (placeRings)
     labelRects.push([x, y, w, h]); return true;
   };
+  // the dark backing of a name in the sky, so it reads over a glow
+  const skyPlate = (x, y, w, h) => { ctx.fillStyle = "rgba(1,4,11,.55)"; ctx.fillRect(x - 3, y - 1, w + 6, h + 1); };
   function draw(now) {
     const r = drawView(now);
     if (mapView() && W) polishLayer(now);
@@ -280,7 +282,7 @@
       if (!freeSpot(x - w / 2, y, w, 13) && id !== st.selected && id !== st.hover) continue;
       ctx.font = id === st.selected ? (hud ? `700 11px ${css("--vg-mono")}` : `600 12px ${font}`) : base;
       if (!hud) { ctx.lineWidth = 3; ctx.strokeStyle = bg; ctx.strokeText(text, x, y); }
-      else { ctx.globalAlpha = 0.55; ctx.fillStyle = "#01040b"; ctx.fillRect(x - w / 2 - 3, y - 1, w + 6, 13); ctx.globalAlpha = 1; }
+      else skyPlate(x - w / 2, y, w, 12);
       ctx.fillStyle = hud ? (id === st.selected ? "#e0f2fe" : "rgba(186,230,253,.82)") : fg;
       ctx.fillText(text, x, y);
       ctx.font = base; drawn++;

@@ -445,7 +445,7 @@
         cosmosCapture(); updateToday(); alpha = 0.7; cam.cx = cam.cy = cam.cz = 0;
         animateTo({ ...enterSpace(view), d: 0, cx: 0, cy: 0, cz: 0 }, 900); syncDim();
         fitted = false; afterMorph(() => { fitted = true; fit(n => !n.ghost && !n.isolated, 900); }, 1600);
-        toast("Cosmos — notes orbit the stars; add bodies from the dock to regroup them");
+        toast("Notes circle the star they link to. Add a star from the bar below to gather its notes");
       }
     }
     rebuild(false); renderLegend(); renderHud(); persistSoon(); renderToday();
