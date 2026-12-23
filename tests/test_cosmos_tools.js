@@ -20,6 +20,13 @@ const D = "window.vaultGraph._debug";
       check(!a.unnamed.length, `${w}px: every tool shows its name: ${a.unnamed.join(", ")}`);
       check(a.inside, `${w}px: the toolbar is on screen`);
       if (!mobile) check(!a.clipped.length, `${w}px: no tool is cut off: ${a.clipped.join(", ")}`);
+      // Pause and Speed carry the same names, and go through the same speeds, as in the library's views (views/src/play.js)
+      const p = JSON.parse(await tab.ev(`(() => { const P = VaultGraphViews.PLAY, s = document.querySelector(".vg-warpbtn"), b = document.querySelector(".vg-pausebtn"), seen = [];
+        const said = () => b.textContent.replace(/[^A-Za-z]/g, ""), names = [said(), b.title.split(" (")[0]]; b.click(); names.push(said(), b.title.split(" (")[0]); b.click(); names.push(said());
+        for (let i = 0; i < P.SPEEDS.length; i++) { s.click(); seen.push(s.textContent); }
+        return JSON.stringify({ names, want: [P.pause.label, P.pause.title, P.play.label, P.play.title, P.pause.label], seen, speeds: P.SPEEDS.map(x => x + "×Speed"), title: s.title === P.speed.title, back: ${D}.st.warp }); })()`));
+      check(JSON.stringify(p.names) === JSON.stringify(p.want), `${w}px: the button says Pause, then Play: ${p.names.join(" | ")}`);
+      check(p.title && p.seen.slice().sort().join() === p.speeds.slice().sort().join() && p.back === 1, `${w}px: Speed goes through the shared speeds and back to 1: ${p.seen.join(" | ")}`);
       // pause, then pick a tool: the hint is drawn under the pill, and said once
       const b = JSON.parse(await tab.ev(`(async () => { const wait = ms => new Promise(r => setTimeout(r, ms)), seen = [], real = CanvasRenderingContext2D.prototype.fillText;
         document.querySelector(".vg-pausebtn").click(); await wait(200);

@@ -295,8 +295,8 @@ function mountVaultGraph(root, DATA, opts) {
         <button class="vg-dockbtn vg-arrangebtn" title="Space the bodies out on rings"><span>✺</span>Arrange</button>
         <span class="vg-docksep"></span>
         <button class="vg-dockbtn vg-shipbtn" aria-pressed="false" title="Ship mode: fly between systems"><span>➤</span>Ship</button>
-        <button class="vg-dockbtn vg-pausebtn" aria-pressed="false" title="Pause the simulation (Space)"><span>❚❚</span>Pause</button>
-        <button class="vg-dockbtn vg-warpbtn" title="Time warp: how fast orbits run"><span class="vg-warpval">1×</span>Warp</button>
+        <button class="vg-dockbtn vg-pausebtn" aria-pressed="false" title="${VaultGraphViews.PLAY.pause.title} (Space)"><span>❚❚</span>${VaultGraphViews.PLAY.pause.label}</button>
+        <button class="vg-dockbtn vg-warpbtn" title="${VaultGraphViews.PLAY.speed.title}"><span class="vg-warpval">1×</span>${VaultGraphViews.PLAY.speed.label}</button>
       </div>
       <button class="vg-pausepill" hidden>❚❚ PAUSED · RESUME</button>
       <div class="vg-timebar" hidden><button class="vg-time-play" aria-label="Play">▶</button><input type="range" min="0" value="0" step="1" aria-label="Date"><b class="vg-time-label">Now</b><button class="vg-ibtn vg-time-close" aria-label="Close time-lapse" title="Back to now">✕</button></div>
