@@ -74,14 +74,15 @@ try {
     const all = await ev("window.__DATA.nodes.map(n => n.id)");
     await ev(`${V}.mark(Object.fromEntries(${JSON.stringify(all)}.map(id => [id, 1])))`);
     const faint = `[...document.querySelectorAll(".vgv-rings > div")].filter(e => e.style.display !== "none" && e.style.border).map(e => Number(getComputedStyle(e).opacity) < 0.6)`;
+    const looked = async () => { for (let i = 0; i < 14; i++) await page.drawn(); };   // the marks take turns being looked at, one a frame
     let low = 0, shown = 0;
     for (const yaw of [0, 0.8, 1.6, 2.4, 3.2, 4, 4.8, 5.6]) {
-      await ev(`${V}.turn({ yaw: ${yaw}, pitch: 0.3 })`); await page.drawn();
+      await ev(`${V}.turn({ yaw: ${yaw}, pitch: 0.3 })`); await looked();
       const f = await ev(faint); low += f.filter(Boolean).length; shown += f.length;
     }
     ok(low > 0, `from low down, some ringed notes are behind buildings and their rings are faint (${low} of ${shown})`);
     ok(low < shown / 2, "most are in the open");
-    await ev(`${V}.turn({ yaw: 0, pitch: 1.4 })`); await page.drawn();
+    await ev(`${V}.turn({ yaw: 0, pitch: 1.4 })`); await looked();
     const top = await ev(faint);
     ok(top.length === 12 && top.filter(Boolean).length <= 1, `from above they are in the open (${top.filter(Boolean).length} faint of ${top.length})`);
   }

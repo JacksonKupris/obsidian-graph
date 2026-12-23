@@ -49,4 +49,20 @@ move(20, 3);
 ok(behind(at, 0.4), "asked again straight away, the answer is the kept one");
 camera.position.x = 0.01; camera.updateMatrixWorld();
 ok(!behind(at, 0.4), "a moved camera asks again");
+
+// marks take turns: new ones are looked at once, then one a frame, and every one gets its turn
+scene.remove(many); wall.visible = true; wall.position.set(0, 0, 3); scene.add(wall);
+let looks = 0; const cast = wall.raycast; wall.raycast = function (...a) { looks++; return cast.apply(this, a); };
+const spots = Array.from({ length: 12 }, (_, i) => [i / 20, 0, 0]), frame = () => { clock += 33; looks = 0; return spots.map((p, i) => behind(p, 0.1, "m" + i)); };
+clock += 5000;
+ok(frame().every(Boolean) && looks === 12, "twelve new marks are all looked at in their first frame");
+let most = 0; for (let i = 0; i < 30; i++) { camera.position.x += 0.001; camera.updateMatrixWorld(); frame(); most = Math.max(most, looks); }
+ok(most === 1, `while the camera moves, one mark is looked at in a frame (${most})`);
+wall.position.set(9, 0, 3); camera.position.x += 0.001; camera.updateMatrixWorld();
+let frames = 0; do { frame(); frames++; } while (behind.waiting() && frames < 50);
+ok(frames <= 13 && frame().every(h => !h), `once it stops, every mark is right within ${frames} frames, and no more are asked for`);
+wall.position.set(0, 0, 3); for (let i = 0; i < 40; i++) frame();
+ok(frame().every(Boolean), "a thing that moves in front of a still camera is noticed too");
+for (let i = 0; i < 30; i++) { clock += 33; looks = 0; spots.forEach((p, k) => behind([p[0] + i / 1000, 0, 0], 0.1, "m" + k)); most = Math.max(most, looks); }
+ok(most === 1, "marks that move themselves keep their turn");
 done();
