@@ -11,7 +11,7 @@
 import { InstancedMesh, SphereGeometry, CylinderGeometry, CircleGeometry, TubeGeometry, QuadraticBezierCurve3, Vector3, Group, Mesh, MeshStandardMaterial, MeshBasicMaterial, LineSegments, LineBasicMaterial, LineLoop, TorusGeometry, PlaneGeometry, BufferGeometry, Float32BufferAttribute, Matrix4, Color, DoubleSide, AdditiveBlending, Raycaster, Plane, Vector2 } from "three";
 import { sparks } from "../models/parts.js";
 import { etched } from "../models/etched.js";
-import { importanceOf, special, hash } from "../notes.js";
+import { importanceOf, special, hash, topicName } from "../notes.js";
 import { plural, clip, dayLabel, daysApart } from "../text.js";
 import { tag, whole } from "../veil.js";
 
@@ -135,7 +135,7 @@ export const cones = {
       return { targets: () => [], click() {}, update() {}, stat, today: () => null, api: { empty: true } };
     }
     const byId = new Map(data.nodes.map(n => [n.id, n])), importance = importanceOf(data.nodes), name = id => byId.get(id).name;
-    const topic = new Map((data.clusters || []).map(c => [c.id, c.name]));
+    const topic = new Map((data.clusters || []).map(c => [c.id, topicName(c)]));
     const size = id => 0.28 + 0.62 * Math.sqrt(Math.max(0, importance(byId.get(id))));
     const pal = theme.palette, tone = id => pal[(byId.get(id).cluster || 0) % pal.length], m = new Matrix4(), col = new Color();
     const add = (o, to = stage.scene) => { to.add(o); return o; };

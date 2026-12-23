@@ -193,7 +193,7 @@ try {
   await phone.send("Emulation.setDeviceMetricsOverride", { width: 360, height: 780, deviceScaleFactor: 1, mobile: true });
   await phone.mount("cones"); await phone.ev("window.__views.tilt(false)"); await phone.waitFor("window.__views.api.settled()", 4000); await phone.drawn();
   // a lane's name exactly as written on a tall pane, so a note called after its topic isn't counted
-  const written = (await phone.ev("window.__DATA.clusters.map(c => c.name)")).map(n => clip(n, 12));
+  const written = (await phone.ev("window.__DATA.clusters.map(c => c.label || c.name)")).map(n => clip(n, 12));
   const count = () => phone.ev(`(() => { const names = ${JSON.stringify(written)}, seen = [...document.querySelectorAll(".vgv-labels *")].filter(n => n.offsetParent && !n.children.length).map(n => n.textContent);
     const used = new Set(window.__views.api.notes().map(id => window.__DATA.nodes.find(n => n.id === id).cluster || 0));
     return [seen.filter(t => names.includes(t)).length, used.size]; })()`);

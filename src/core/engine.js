@@ -739,9 +739,9 @@ what when where which while who how why each other same see set use used using w
   // daily notes (assoc: each pair of their notes' co-mentions, scaled by how often each note is named), or tags in common:
   // the share of their tags they have in common (same tags = 3, worth about one strong co-mention), counting only tags few
   // other topics carry. A tag on most topics, like a project every note sits under, says nothing about these two, and a share
-  // rather than a count keeps big topics, which carry more tags, from looking related for their size alone. A pair linked at
-  // the vault's usual rate for its size scores half; one linked twice as much, a third. The usual rate is all the links
-  // between topics over all the note pairs between topics, so "usual" is about two topics as big as these two.
+  // rather than a count keeps big topics, which carry more tags, from looking related for their size alone. A pair with
+  // the usual number of links or more is joined already, so it is never a gap; below that, fewer links score higher. The usual
+  // rate is all the links between topics over all the note pairs between topics, so "usual" is about two topics as big as these two.
   //   sizes: notes per topic · links, assoc, days: Map "i,j" (i < j) -> links between them, summed assoc, daily notes naming both
   //   tagSets: each topic's Set of topic tags. Returns the pairs that score, best first.
   function rankGaps({ sizes, links, assoc, days, tagSets }) {
@@ -754,6 +754,7 @@ what when where which while who how why each other same see set use used using w
       const shared = ti.filter(t => tj.has(t)), union = ti.length + tj.size - shared.length, related = 10 * (assoc.get(p) || 0) + (union ? 3 * shared.length / union : 0);
       if (related < 2) continue;
       const l = links.get(p) || 0, usual = rate * sizes[i] * sizes[j];
+      if (l && l >= usual) continue;
       out.push({ i, j, shared: sorted(shared), links: l, comentions: days.get(p) || 0, usual: Math.round(usual), score: Math.round((related / (1 + (usual ? l / usual : 0))) * 100) / 100 });
     }
     return out.sort((x, y) => y.score - x.score || x.i - y.i || x.j - y.j);

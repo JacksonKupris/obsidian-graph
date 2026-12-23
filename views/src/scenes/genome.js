@@ -304,12 +304,14 @@ export const genome = {
       ...shared.flatMap(c => { const tip = pairOf(c.a, c.b).tip; return [[c.a, c.b], [c.b, c.a]].map(([i, j]) => ({ at: cell(i, j), r: step * 0.45, key: { kind: "cell", id: `${i}-${j}`, notes: pathsOf(i, j), tip } })); }),
     ];
 
-    frame.explain({
+    // the key names only what is drawn: beads and loops while it is folded, squares once it lies flat
+    const explain = () => frame.explain({
       plain: "Each journal day is a bead on one strand, in order. A knot of one colour is a stretch of days, oldest first; inside it, days that name the same notes sit close. A gold loop joins two days far apart in time that name the same notes. Laid flat it is a grid of day against day: the brighter a square, the more notes those two days share.",
       about: `A loop is a subject you came back to: open it to see which notes.${fold.grade === "poor" ? " These days don't fit neatly into three dimensions, so read the distances inside a knot as rough and the grid as exact." : ""}`,
-      legend: [{ color: domainColour(0), text: "bead = a day, one colour = days in a row" }, { color: LOOP, text: "gold loop = two days far apart that name the same notes" }, { color: SHARED, text: "square = two days, brighter the more notes they share" }],
+      legend: flat ? [{ color: SHARED, text: "square = two days, brighter the more notes they share" }] : [{ color: domainColour(0), text: "bead = a day, one colour = days in a row" }, { color: LOOP, text: "gold loop = two days far apart that name the same notes" }],
       insights: best ? [{ text: `Strongest loop: ${best.pair} name the same ${plural(best.count, "note")}, ${plural(best.apart, "day")} apart.`, label: "Show it", run: () => show(best) }] : [],
     });
+    explain();
     paint();
     return {
       targets: () => (flat ? onGrid : [...standing, ...visible.map(L => ({ at: L.mid, r: 0.7, under: true, key: { kind: "loop", id: L.k, notes: pathsOf(L.a, L.b), tip: L.tip } }))]),
@@ -327,7 +329,7 @@ export const genome = {
       },
       // the rings face the viewer however the fold is turned
       frame() { newest.quaternion.copy(stage.camera.quaternion); chosen.quaternion.copy(stage.camera.quaternion); },
-      relabel() { flat = !orbit.tilted; overDay = hovered = null; unroll.run(flat ? 0 : 1, flat ? 1 : 0); paint(); invalidate(); },
+      relabel() { flat = !orbit.tilted; overDay = hovered = null; explain(); unroll.run(flat ? 0 : 1, flat ? 1 : 0); paint(); invalidate(); },
       update(next) { if ("selected" in next) { selected = next.selected || null; shown = null; paint(); } },
       tick(t) {
         clock = t; for (const f of lights) f.tick(t);
