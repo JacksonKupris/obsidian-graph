@@ -782,8 +782,8 @@ const VGRules = (() => {
   // a project's next step: the note's `next`, unless that only names a stage ("Done", "To do") and says nothing to do
   function stepOf(text) { const step = plainTask(text || ""); return /^(done|to ?-?do|testing|in progress|backlog)\.?$/i.test(step.trim()) ? "" : step; }
   function hqProjects(data) {
-    const hq = (data && data.hq) || {}, decisions = (hq.decisions || []).filter(d => d.status === "active");
-    return (hq.projects || []).map(s => ({ ...s, decisions: decisions.filter(d => d.project && (d.project.includes(s.name) || d.project.toLowerCase().includes(s.title.toLowerCase()))) }));
+    const hq = (data && data.hq) || {}, decisions = (hq.decisions || []).filter(d => d.status === "active" && d.project).map(d => [d, d.project.toLowerCase()]);
+    return (hq.projects || []).map(s => { const title = s.title.toLowerCase(); return { ...s, decisions: decisions.filter(([d, low]) => d.project.includes(s.name) || low.includes(title)).map(([d]) => d) }; });
   }
   // Which part of HQ shows an item: today (work), needs (only you can decide it) or upkeep (the vault itself)
   const SETTLED_STATUS = new Set(["done", "shipped", "decided", "accepted", "approved", "cancelled", "superseded", "archived"]);
