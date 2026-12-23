@@ -78,7 +78,10 @@ try {
   await ev(`${V}.update({ selected: ${JSON.stringify(ids[1])} })`); await page.drawn();
   ok(await ev(`${A}.struck() != null`), "picking a note strikes the skin");
   ok((await text(".vgv-controls")).includes("the ripple is an opening effect"), "and the ripple is labelled as an opening effect");
-  await wait(2600); await page.drawn();
+  // 2.6 seconds of the view's own time: a computer that draws few frames a second lives through them more slowly (play.js)
+  const from = await ev(`${V}.play.time`), lived = async () => (await ev(`${V}.play.time`)) - from;
+  for (let i = 0; i < 300 && (await lived()) < 2.6; i++) await wait(100);
+  ok((await lived()) >= 2.6, "the view's time runs on"); await page.drawn();
   same("the ripple dies away", await ev(`${A}.struck()`), null);
   ok(!(await text(".vgv-controls")).includes("opening effect"), "and its label goes with it");
   await ev(`${V}.update({ selected: null })`); await page.press("Hold the picture still");
