@@ -394,7 +394,7 @@
     view = nowView(view);
     if (!canvasView(view)) view = "2d";   // a link or setting may name a view since removed
     if (view === st.view) return;
-    const was = st.view;
+    const was = st.view; inUse();
     releaseKeys();   // a key held in the view being left would keep moving it
     if (!canTime(view)) stopTime();
     st.recent = [view, ...(st.recent || []).filter(v => v !== view)].slice(0, 4);   // the picker's Recent row
@@ -710,7 +710,7 @@
     setView, openLens,
     hasView: v => canvasView(VaultGraphViews.RETIRED[v] ? VaultGraphViews.RETIRED[v].view : v),   // a scene from a note exists once its block is in the state
     async snapshot() { return (await picture()).arrayBuffer(); },   // what is on screen as PNG (State of the vault)
-    _debug: { reheat() { alpha = 1; kick(); }, toast: (m, k) => toast(m, k), chartsSettled, topicReadouts: () => DATA.clusters.map(c => topicReadout(c.id)).filter(Boolean), select: id => select(id), rulesOf: () => DATA.nodes.map(n => ({ id: n.id, record: n.record, stale: OVERLAYS.stale.test(n), importance: importance(n) })), focusClusters: ids => focusClusters(ids), gl: {
+    _debug: { simClock: () => physT, reheat() { alpha = 1; kick(); }, toast: (m, k) => toast(m, k), chartsSettled, topicReadouts: () => DATA.clusters.map(c => topicReadout(c.id)).filter(Boolean), select: id => select(id), rulesOf: () => DATA.nodes.map(n => ({ id: n.id, record: n.record, stale: OVERLAYS.stale.test(n), importance: importance(n) })), focusClusters: ids => focusClusters(ids), gl: {
         info: () => GL.info(),
         // two spheres at one spot, in both drawing orders: the depth buffer decides, so the near (red) one must show either way. Pixels are read in the same task, before the page composites.
         depthCheck() { if (!GL.ok()) return null; const put = (a, b) => { GL.begin([0, 0, 0], 1); glSn = 0; for (const [d, c] of [a, b]) putSprite(W / 2, H / 2, d, 60, c, 1, 0, 0); GL.sprites("lit", glS, glSn, { light: [0, 0, -1], dark: true }); glSn = 0; return GL.pixel(W / 2, H / 2); }, near = [0.3, [1, 0, 0]], far = [0.35, [0, 0, 1]], out = { nearLast: put(far, near), nearFirst: put(near, far) }; dirty = true; kick(); return out; },
