@@ -9,7 +9,8 @@
 //   data.timeline     { clusters: { [clusterId]: [mentions per week, oldest first] } }, for a picked topic's this week
 //   inputs.now        a Date, for tests; today when left out · inputs.selected the host's selected note
 //   onOpen(id) a note · onAction("triage") to go through the tasks one by one · onAction("graph") when there is nothing to show
-import { Mesh, BufferGeometry, Float32BufferAttribute, MeshBasicMaterial, LineSegments, LineBasicMaterial, SphereGeometry, Color, DoubleSide } from "three";
+import { Mesh, Group, BufferGeometry, Float32BufferAttribute, MeshBasicMaterial, MeshStandardMaterial, MeshLambertMaterial, LineSegments, LineBasicMaterial, SphereGeometry, CircleGeometry, TorusGeometry, LatheGeometry, Vector2, Vector3, Color, DoubleSide } from "three";
+import { etched } from "../models/etched.js";
 import { special } from "../notes.js";
 import { plural, clip } from "../text.js";
 
@@ -20,6 +21,9 @@ export const AGES = [{ upTo: 7, short: "≤1 wk", long: "up to a week" }, { upTo
   { upTo: 365, short: "≤1 yr", long: "3 to 12 months" }, { upTo: Infinity, short: "1 yr+", long: "over a year" }];
 export const ageSlot = days => AGES.findIndex(a => days <= a.upTo);
 export const waited = n => (n.taskAge != null ? n.taskAge : n.age) || 0;
+export const BRASS = "#b08d57", RIM = 0.7, RIM_WIDE = 0.55, RIM_HIGH = 0.45, LEGIBLE = 3;   // where the rim starts past the outer ring; engraved marks closer than LEGIBLE pixels are hidden
+// the bevelled profile of a dial's rim, from its inner edge r outwards
+const bevel = r => [[r, 0], [r, RIM_HIGH - 0.12], [r + 0.12, RIM_HIGH], [r + RIM_WIDE - 0.12, RIM_HIGH], [r + RIM_WIDE, RIM_HIGH - 0.12], [r + RIM_WIDE, 0]].map(([x, y]) => new Vector2(x, y));
 const TIME_DIALS = [{ key: "wd", n: 7, name: "WEEK", labels: WD }, { key: "mo", n: 12, name: "YEAR", labels: MO }];
 const AGE_DIAL = { key: "age", n: AGES.length, name: "WAITING", labels: AGES.map(a => a.short) };
 const ang = (s, n) => (s / n) * 2 * Math.PI - Math.PI / 2;
@@ -70,7 +74,7 @@ export const peakOf = (r, key) => r[key].indexOf(Math.max(...r[key]));
 
 export const clock = {
   id: "clock", name: "Heat clock", hint: "When topics come up, and how long their open tasks have waited",
-  home: { yaw: 0, pitch: 1.5, dist: 60, fill: 0.87, min: 20, max: 140, minPitch: 0.55, maxPitch: 1.5, pan: true }, night: true, stage: { fog: false, ambient: 1, glow: { strength: 0.3, radius: 0.4, threshold: 0.8 } },
+  home: { yaw: 0, pitch: 1.5, dist: 60, fill: 0.87, min: 20, max: 140, minPitch: 0.55, maxPitch: 1.5, pan: true }, night: true, stage: { fog: false, ambient: 1, lit: true, sun: 1.3, toSun: [-14, 30, -10], around: 0.35, glow: { strength: 0.3, radius: 0.4, threshold: 0.85 } },
   actions: ["graph", "triage"],
   build({ stage, frame, orbit, lift, data, inputs, onOpen, onAction, theme, invalidate }) {
     const vertical = (stage.camera.aspect || 1) < 1, L = clockLayout(data, inputs.now || new Date(), vertical), add = o => { stage.scene.add(o); return o; };
@@ -105,25 +109,57 @@ export const clock = {
     }
     const geo = new BufferGeometry().setAttribute("position", new Float32BufferAttribute(pos, 3)), colours = new Float32BufferAttribute(new Float32Array(pos.length), 3);
     geo.setAttribute("color", colours);
-    add(new Mesh(geo, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }))).frustumCulled = false;
+    geo.computeVertexNormals();
+    // enamel: the cell's colour is what it says, so the surface is matt: no shine that would wash one heat into the next
+    const enamel = add(new Mesh(geo, new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })));
+    enamel.frustumCulled = false; enamel.castShadow = enamel.receiveShadow = true;
 
-    // the dial's furniture, kept to little so the cells stay clean: a hub circle, one rim and a tick at every slot's edge
-    const bright = [], arc = (d, r, out) => { for (let k = 0; k < 96; k++) { const [p, q] = at(d, (k / 96) * 2 * Math.PI, r), [u, v] = at(d, ((k + 1) / 96) * 2 * Math.PI, r); out.push(p, 0.02, q, u, 0.02, v); } };
+    // the instrument around the cells: a face plate, a bevelled brass rim with engraved marks (a long one at every slot's edge),
+    // and a domed glass with one faint reflection along the rim. Scenery: never picked, and nothing of it lies over a cell but the glass
+    const furniture = [], scales = [];
+    const piece = (geometry, material, d, y = 0, parent = stage.scene) => { const o = new Mesh(geometry, material); o.position.set(d.centre[0], y, d.centre[1]); o.userData.backdrop = true; parent.add(o); furniture.push(o); return o; };
+    const brass = new MeshStandardMaterial({ color: BRASS, metalness: 0.75, roughness: 0.34, side: DoubleSide });
+    const plate = new MeshStandardMaterial({ color: "#0d131c", metalness: 0.2, roughness: 0.8 });
+    const glass = new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.018, depthWrite: false });
+    const glint = new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.14, depthWrite: false });
+    const engraving = new LineBasicMaterial({ color: "#241806" });
+    const R = L.rOut + RIM, dome = HMAX + 1.1;
     L.dials.forEach(d => {
-      arc(d, RING0 - 0.6, bright); arc(d, L.rOut + 0.7, bright);
-      for (let s = 0; s < d.n; s++) { const a = ang(s, d.n), [p, q] = at(d, a, L.rOut + 0.7), [u, v] = at(d, a, L.rOut + 1.1); bright.push(p, 0.02, q, u, 0.02, v); }
+      piece(new CircleGeometry(R, 96).rotateX(-Math.PI / 2), plate, d, -0.03).receiveShadow = true;
+      piece(new LatheGeometry(bevel(R), 128), brass, d).castShadow = true;
+      piece(new TorusGeometry(RING0 - 0.6, 0.09, 8, 96).rotateX(Math.PI / 2), brass, d, 0.05);
+      // a sphere's cap as wide as the rim and `dome` high
+      const ball = (R * R + dome * dome) / (2 * dome);
+      piece(new SphereGeometry(ball, 64, 16, 0, Math.PI * 2, 0, Math.asin(Math.min(1, R / ball))), glass, d, dome - ball);
+      piece(new TorusGeometry(R + RIM_WIDE / 2, 0.05, 6, 48, Math.PI * 0.45).rotateX(Math.PI / 2), glint, d, RIM_HIGH + 0.08).rotation.y = Math.PI * 0.95;
+      const g = new BufferGeometry().setAttribute("position", new Float32BufferAttribute(etched(R + RIM_WIDE - 0.14, { ticks: d.n * 4, major: 4, short: 0.018, long: 0.036 }), 3));
+      const marks = new LineSegments(g, engraving); marks.position.set(d.centre[0], RIM_HIGH + 0.012, d.centre[1]); marks.rotation.y = Math.PI / 2; marks.userData.backdrop = true;
+      stage.scene.add(marks); scales.push({ marks, d, gap: (2 * Math.PI * (R + RIM_WIDE - 0.14)) / (d.n * 4) });
     });
-    { const g = new BufferGeometry().setAttribute("position", new Float32BufferAttribute(bright, 3)); add(new LineSegments(g, new LineBasicMaterial({ color: "#94a3b8", transparent: true, opacity: 0.55 }))); }
+    // engraved marks that would smear into one another on a small screen are left off
+    const p0 = new Vector3(), p1 = new Vector3();
+    function legible() {
+      const wide = stage.canvas.clientWidth || 1, tall = stage.canvas.clientHeight || 1;
+      for (const s of scales) {
+        p0.set(s.d.centre[0], RIM_HIGH, s.d.centre[1] + R).project(stage.camera); p1.set(s.d.centre[0] + s.gap, RIM_HIGH, s.d.centre[1] + R).project(stage.camera);
+        s.px = Math.hypot(((p1.x - p0.x) * wide) / 2, ((p1.y - p0.y) * tall) / 2); s.marks.visible = s.px >= LEGIBLE;
+      }
+    }
 
     // the hands: right now, on each dial, and the slice it falls in
     const hand = [], slot = [];
     timed.forEach(d => {
       const f = L.now.frac[d.key], a = ang(f * d.n, d.n), s = L.now[d.key], r0 = RING0 - 0.6, r1 = L.rOut + 0.4;
-      const [x0, z0] = at(d, a, r0), [x1, z1] = at(d, a, r1); hand.push(x0, 0.3, z0, x1, 0.3, z1);
+      // a machined blade: broad at its root, drawn to a point, with a ridge down the middle
+      const P = (r, side, y) => { const [x, z] = at(d, a, r); return [x - Math.sin(a) * side, y, z + Math.cos(a) * side]; };
+      const root = P(r0, 0, 0.36), tip = P(r1, 0, 0.36), l = P(r0 + 0.5, 0.2, 0.3), r = P(r0 + 0.5, -0.2, 0.3);
+      for (const q of [root, l, tip, root, tip, r]) hand.push(...q);
       for (const e of [ang(s, d.n), ang(s + 1, d.n)]) { const [p, q] = at(d, e, r0), [u, v] = at(d, e, r1); slot.push(p, 0.3, q, u, 0.3, v); }
     });
     const line = (pts, opacity) => { const g = new BufferGeometry().setAttribute("position", new Float32BufferAttribute(pts, 3)); return add(new LineSegments(g, new LineBasicMaterial({ color: NOW, transparent: true, opacity }))); };
-    line(hand, 1); const slotLines = line(slot, 0.55);
+    const blades = new BufferGeometry().setAttribute("position", new Float32BufferAttribute(hand, 3)); blades.computeVertexNormals();
+    const bladeOf = add(new Mesh(blades, new MeshStandardMaterial({ color: NOW, emissive: NOW, emissiveIntensity: 0.2, metalness: 0.6, roughness: 0.3, side: DoubleSide }))); bladeOf.castShadow = true;
+    const slotLines = line(slot, 0.55);
     const beads = timed.map(d => { const a = ang(L.now.frac[d.key] * d.n, d.n), [x, z] = at(d, a, L.rOut + 0.4), b = add(new Mesh(new SphereGeometry(0.4, 12, 8), new MeshBasicMaterial({ color: NOW }))); b.position.set(x, 0.3, z); return b; });
 
     const byRing = new Map(L.rings.map(r => [r.cluster, r]));
@@ -162,6 +198,8 @@ export const clock = {
       });
       if (focus != null) { const n = notesOf(focus)[0], r = byRing.get(focus), d = L.dials[0], ri = L.rings.indexOf(r), [x, z] = at(d, ang(0, d.n), RING0 + ri * STEP + THICK / 2); labels.push({ text: clip(r.name, 26), at: [x, 0.5, z], strong: true, dy: -10, ...(n ? { run: () => onOpen(n.id), title: `Open ${n.name}` } : {}) }); }
       if (selected) { const c = waitingCell(selected), d = L.dials[c.dial], [x, z] = at(d, (c.a0 + c.a1) / 2, (c.r0 + c.r1) / 2), n = noteById.get(selected).n; labels.unshift({ text: clip(n.name, 30), at: [x, c.h + 0.5, z], strong: true, dy: -18, run: () => open(selected), title: `Open ${n.name}` }); }
+      // the Waiting rings' scale: how many notes each raised cell stands for, when it is raised or its topic is picked
+      L.cells.forEach(c => { if (!isAge(c) || !c.v || !(orbit.tilted || c.cluster === focus)) return; const d = L.dials[c.dial], [x, z] = at(d, (c.a0 + c.a1) / 2, (c.r0 + c.r1) / 2); labels.push({ text: String(c.v), at: [x, c.h + 0.05, z], color: "#ffffff" }); });
       frame.labels(labels); frame.stat(stat());
     }
     const redraw = () => { paint(); controls(); invalidate(); };
@@ -210,6 +248,7 @@ export const clock = {
         if (noteById.has(next.selected)) choose(next.selected); else if (selected) clear();
       },
       // the hand's bead breathes, and the slice it stands in glows with it (one slow breath about every 4 seconds)
+      frame: legible,
       tick(t) { const b = 0.5 + 0.5 * Math.sin((t * 2 * Math.PI) / 4); beads.forEach(m => m.scale.setScalar(0.85 + 0.45 * b)); slotLines.material.opacity = 0.3 + 0.5 * b; },
       stat,
       today() {
@@ -218,9 +257,9 @@ export const clock = {
         const w = L.now.wd, best = L.rings.filter(r => r.tot).map(r => ({ r, k: r.wd[w] / r.tot })).sort((a, b) => b.k - a.k)[0], n = best && notesOf(best.r.cluster)[0];
         return best && best.k > 0 ? { text: `It is ${WD[w]}: ${clip(best.r.name, 30)} usually comes up most on this day (${Math.round(best.k * 100)}% of its mentions)`, label: n ? "Open note" : "Show ring", run: () => (n ? onOpen(n.id) : pick(best.r.cluster)) } : null;
       },
-      relabel: () => controls(),
+      relabel: () => { paint(); controls(); },
       fits: aspect => (aspect < 1) === vertical,
-      api: { beadScale: () => (beads[0] ? beads[0].scale.x : null), layout: () => L, focus: () => focus, selected: () => selected, hovered: () => hovered, tilted: () => orbit.tilted, rings: () => L.rings.length, cells: () => L.cells.length, vertical: () => vertical, cell: (d, r, s) => cellOf.get(`${d}:${r}:${s}`), top: () => top && top.cluster },
+      api: { engraved: () => scales.map(s => ({ shown: s.marks.visible, px: s.px })), furniture: () => furniture.length, beadScale: () => (beads[0] ? beads[0].scale.x : null), layout: () => L, focus: () => focus, selected: () => selected, hovered: () => hovered, tilted: () => orbit.tilted, rings: () => L.rings.length, cells: () => L.cells.length, vertical: () => vertical, cell: (d, r, s) => cellOf.get(`${d}:${r}:${s}`), top: () => top && top.cluster },
       dispose() {},
     };
   },
