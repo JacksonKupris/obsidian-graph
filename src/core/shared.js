@@ -103,7 +103,9 @@ const VGSharedMake = () => {
     ["glowA", "Top glow", "the light at the top left"], ["glowB", "Bottom glow", "the light at the bottom right"], ["base", "Backdrop", "the deep colour behind the glow"]];
   const GLOW_VARS = ["--vg-glow-a", "--vg-glow-b", "--vg-base"];
   // the Theme menu's entry for a look: the paper, or the colour theme when the paper is "My colour theme"
-  const themeOf = (paper, palette) => (paper && paper !== "theme" ? paper : customOf(palette) ? "custom" : paletteOf(palette));
+  // A paper that follows Obsidian's light or dark mode keeps a set of edits for each, so colours picked in the dark never land on the light page
+  const inLight = () => typeof document !== "undefined" && !!document.body && document.body.classList.contains("theme-light");
+  const themeOf = (paper, palette) => (paper && paper !== "theme" ? (MODE_PAPERS.includes(paper) && inLight() ? paper + "-light" : paper) : customOf(palette) ? "custom" : paletteOf(palette));
   const isHex = c => /^#[0-9a-f]{6}$/i.test(String(c));
   // a theme's saved edits, cleaned: known colours, as lowercase hex
   const editsOf = (map, theme) => { const e = (map && theme !== "custom" && map[theme]) || {}, out = {};

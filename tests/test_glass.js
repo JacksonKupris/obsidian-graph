@@ -30,6 +30,9 @@ const env = require("./env");
     await ev(`(() => { window.vaultHQ.destroy(); window.vaultHQ = mountVaultHQ(document.getElementById("hq"), DATA, { api: {}, layout: "front", paper: "glass" }); })()`); await sleep(300);
     const s = JSON.parse(await ev(`JSON.stringify((() => { const hq = document.querySelector(".vg-hq"), lead = document.querySelector(".vg-hq-lead"), main = document.querySelector(".vg-hq-btn.is-primary");
       return { paper: hq.dataset.paper, bg: getComputedStyle(hq).backgroundImage, blur: lead ? getComputedStyle(lead).backdropFilter : "", leadBg: lead ? getComputedStyle(lead).backgroundColor : "", btn: main ? getComputedStyle(main).backgroundImage : "" }; })())`));
+    // colours edited in dark mode stay in dark mode: light mode has its own set
+    check(await ev(`(() => { const was = document.body.className, map = { glass: { text: "#e2e9e8" } }; const of = m => { document.body.classList.toggle("theme-light", m === "light"); document.body.classList.toggle("theme-dark", m !== "light"); return VGShared.editsOf(map, VGShared.themeOf("glass")).text || "none"; };
+      const r = of("dark") + " " + of("light"); document.body.className = was; return r; })()`) === "#e2e9e8 none", "Glass colours edited in dark mode are put on the light page too");
     check(s.paper === "glass", `HQ's paper is ${s.paper}, not glass`);
     check(/radial-gradient/.test(s.bg), "HQ has no glow behind it");
     check(/blur/.test(s.blur), "the lead block is not frosted");
