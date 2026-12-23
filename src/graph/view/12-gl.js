@@ -91,12 +91,7 @@ void main() { vec3 N = normalize(v_n); float facing = abs(N.z), fres = pow(1.0 -
     }
     // the brain's surface, built once. A grid over the sphere for each solid, with normals taken from its neighbours, so the folds catch the light
     function buildMesh(size) {
-      const S = VGScience, solids = [], LAT = MOBILE ? 70 : 150, LON = LAT * 2;
-      const solid = (lat, lon, at) => { const p = new Float32Array((lat + 1) * (lon + 1) * 3), f = new Float32Array((lat + 1) * (lon + 1)), l = new Float32Array((lat + 1) * (lon + 1)); for (let a = 0; a <= lat; a++) for (let b = 0; b <= lon; b++) { const th = Math.PI * a / lat, ph = 2 * Math.PI * b / lon, q = at(Math.sin(th) * Math.cos(ph), Math.cos(th) * -1, Math.sin(th) * Math.sin(ph)), i = a * (lon + 1) + b; p[i * 3] = q[0]; p[i * 3 + 1] = q[1]; p[i * 3 + 2] = q[2]; f[i] = q[3]; l[i] = q[4]; } solids.push({ p, f, l, lat, lon }); };
-      const LOBES = { frontal: 0, parietal: 1, temporal: 2, occipital: 3 };
-      solid(LAT, LON, (x, y, z) => { const c = S.cortexAt(x, y, z); return [x * c.r * size, y * c.r * size, z * c.r * size, c.fold, LOBES[c.lobe]]; });
-      const C = S.CEREBELLUM; solid(LAT >> 1, LON >> 1, (x, y, z) => { const folia = Math.abs(Math.sin((y * C.ry + z * C.rz * 0.6) * 62)), bump = 1 + 0.018 * folia, m = 1 - 0.1 * Math.exp(-(x * x) / 0.006); return [(C.cx + x * C.rx * bump) * size, (C.cy + y * C.ry * bump * m) * size, (C.cz + z * C.rz * bump * m) * size, 0.15 + 0.85 * folia, 4]; });
-      const B = S.STEM; solid(24, 32, (x, y, z) => [(B.cx + x * B.r * 0.85) * size, (B.cy + y * B.r * 2.1) * size, (B.cz + z * B.r * 0.9) * size, 0.7, 5]);
+      const solids = VGScience.brainSurface(MOBILE ? 70 : 150, size);
       let verts = 0, tris = 0; solids.forEach(s => { verts += (s.lat + 1) * (s.lon + 1); tris += s.lat * s.lon * 6; });
       const data = new Float32Array(verts * 8), index = new Uint32Array(tris); let v = 0, t = 0;
       for (const s of solids) { const W1 = s.lon + 1, pt = (a, b) => { const i = (Math.min(s.lat, Math.max(0, a)) * W1 + ((b + s.lon) % s.lon)) * 3; return [s.p[i], s.p[i + 1], s.p[i + 2]]; };
@@ -186,16 +181,15 @@ void main() { vec3 N = normalize(v_n); float facing = abs(N.z), fres = pow(1.0 -
   // ---- the brain: real anatomy and a real neuron model. See src/core/science.js for both and tests/test_science.js for what holds them.
   // The network: each note a neuron, each link a synapse. Spikes take the time the axon takes: 300 units is the brain's 84 mm half
   // length, and conduction is 3 m/s short range, up to 12 m/s for the long myelinated tracts. Slowed 25 times so you can follow one.
-  const NEURO_SLOW = 25, NEURO_STEP = 0.25, NEURO_BASE = 0.26, MM_PER_UNIT = 84 / (BRAIN_SIZE), NEURO_MAX_SHOWN = MOBILE ? 150 : 500;
+  const NEURO_SLOW = 25, NEURO_STEP = 0.25, MM_PER_UNIT = VGScience.BRAIN_MM / BRAIN_SIZE, NEURO_MAX_SHOWN = MOBILE ? 150 : 500;
   let neuro = null, neuroFor = null, neuroSpikes = [], lastNeuro = 0;
-  const conduction = mm => Math.min(12, 3 + mm * 0.18);   // m/s, the same as mm per ms
   function neuroNet() {
     if (neuro && neuroFor === visLinks) return neuro;
     const list = active.filter(n => !special(n)), g = VGScience.graphOf(list.map(n => n.id), visLinks.filter(l => l.kind === "link").map(l => [l.s.id, l.t.id]));
-    const delay = (i, j) => { const a = byId[g.ids[i]], b = byId[g.ids[j]], mm = Math.hypot((a.x || 0) - (b.x || 0), (a.y || 0) - (b.y || 0), (a.z || 0) - (b.z || 0)) * MM_PER_UNIT; return mm / conduction(mm) + 0.5; };
+    const delay = (i, j) => { const a = byId[g.ids[i]], b = byId[g.ids[j]], mm = Math.hypot((a.x || 0) - (b.x || 0), (a.y || 0) - (b.y || 0), (a.z || 0) - (b.z || 0)) * MM_PER_UNIT; return VGScience.tractDelay(mm); };
     const net = VGScience.lifNetwork(g, { delay, seed: 17 });
     // background input from the rest of the brain: under what makes a cell fire alone, more for a note you've been working in. Set so the network sits at a few hertz, as cortex does
-    neuro = { g, net, list, rate: list.map(n => NEURO_BASE + 0.2 * activity(n)), start: 0 }; neuroFor = visLinks; neuroSpikes = []; return neuro;
+    neuro = { g, net, list, rate: list.map(n => VGScience.neuroRate(activity(n))), start: 0 }; neuroFor = visLinks; neuroSpikes = []; return neuro;
   }
   // a tract's route: within a hemisphere it dips under the cortex; between hemispheres it crosses at the corpus callosum, above the thalamus
   function tractBend(a, b, out) { const crosses = (a.x || 0) * (b.x || 0) < 0; if (crosses) { out[0] = 0; out[1] = -0.14 * BRAIN_SIZE; out[2] = ((a.z || 0) + (b.z || 0)) * 0.3; } else { const u = 0.58; out[0] = ((a.x || 0) + (b.x || 0)) * 0.5 * u; out[1] = ((a.y || 0) + (b.y || 0)) * 0.5 * u; out[2] = ((a.z || 0) + (b.z || 0)) * 0.5 * u; } }
@@ -239,7 +233,7 @@ void main() { vec3 N = normalize(v_n); float facing = abs(N.z), fres = pow(1.0 -
     subway: [["Lines", "Each line is one topic: a group of notes that link to each other more than to the rest. Neighbours on a line aren't necessarily linked. A line is named from what its note titles share; a one-word name gets a second word after the dot (\"Support · Claims\")."], ["Stations", "Notes. A station is bigger the more daily notes named it in the last 30 days. A black ring marks a note on two lines or joining two topics."]],
     "3d": [["Moving", "Drag to orbit; the wheel flies in and out, so near notes pass you and far ones barely move."], ["Size", "Most connecting: how many routes between other notes run through it."], ["Floor", "Shadows sit under the notes and show how high each one is. The height itself comes from the layout: linked notes pull together, and it has no meaning of its own."], ...MARK_HELP],
   };
-  function syncViewHelp() { const b = $(".vg-viewhelp"), c = $(".vg-viewcard"), help = !opts.compact && !isGame() && !libShown() && VIEW_HELP[st.view]; b.hidden = !help; if (c.dataset.view !== st.view) { c.hidden = true; b.setAttribute("aria-expanded", "false"); c.dataset.view = st.view; c.innerHTML = help ? `<dl>${help.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join("")}</dl>` : ""; } }
+  function syncViewHelp() { const b = $(".vg-viewhelp"), c = $(".vg-viewcard"), help = !opts.compact && !isGame() && !libShown() && VIEW_HELP[st.view], of = help ? st.view : ""; b.hidden = !help; if (c.dataset.view !== of) { c.hidden = true; b.setAttribute("aria-expanded", "false"); c.dataset.view = of; c.innerHTML = help ? `<dl>${help.map(([t, d]) => `<dt>${esc(t)}</dt><dd>${esc(d)}</dd>`).join("")}</dl>` : ""; } }
   // one place opens and closes the card, so the button and Escape (goBack) agree on aria-expanded
   // The button takes focus when it opens the card: a tap or a script click can leave focus on the page body, where Escape never reaches the graph's key handler.
   function setViewCard(on) { $(".vg-viewcard").hidden = !on; $(".vg-viewhelp").setAttribute("aria-expanded", String(on)); if (on) $(".vg-viewhelp").focus({ preventScroll: true }); }

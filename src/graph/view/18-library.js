@@ -14,15 +14,16 @@
   }
   function libHide() {
     if (!LIBV.host || LIBV.host.hidden) return;
-    LIBV.host.hidden = true; cv.style.visibility = ""; LIBV.key = null;   // the library's canvas stays mounted: the next visit starts where this one stopped
+    LIBV.host.hidden = true; root.classList.remove("has-lib"); cv.style.visibility = ""; LIBV.key = null;   // the library's canvas stays mounted: the next visit starts where this one stopped
     renderLegend(); renderToday(); syncViewHelp();   // all three follow the picture on screen
   }
   // A view whose 3D is a scene from the graphs library (deep: { view, inputs() }): 3D lays that scene over the canvas, where a
   // drag turns it. 2D is the plugin's own flat picture.
-  const deepOf = (v = st.view) => { const d = SCENES[v]; return d && d.deep && st.angles[v] === "tilt3d" && GL.ok() ? d.deep : null; };
+  // when(): what it needs of the moment; the plugin's own 3D is drawn otherwise (Neural's other looks, a traced path, a time-lapse).
+  const deepOf = (v = st.view) => { const d = VIEWS[v]; return d && d.deep && (d.deep.when ? d.deep.when() : st.angles[v] === "tilt3d") && GL.ok() ? d.deep : null; };
   const libShown = () => !!((SCENES[st.view] && SCENES[st.view].lib) || deepOf());   // the picture on screen is the library's
   // Can this view play a time-lapse? The plugin's own can, by drawing fewer notes; a library view says so itself (VIEWS' time).
-  const canTime = (v = st.view) => { const d = SCENES[v], deep = deepOf(v), own = deep ? deep.view : d && (d.lib === true ? v : d.lib);   // lib names the picture where its key differs from the tab's
+  const canTime = (v = st.view) => { const d = SCENES[v], deep = deepOf(v), own = deep ? !deep.when && deep.view : d && (d.lib === true ? v : d.lib);   // lib names the picture where its key differs from the tab's
     return !(d && d.game) && (!own || VaultGraphViews.VIEWS.some(x => x.id === own && x.time)); };
   // what a library view leaves out at this point of the time-lapse: the notes not shown yet, and the journal days after its date
   const notYet = () => { const s = DATA.strand, day = st.timeAt || "";
@@ -66,7 +67,10 @@
   };
   // Mount the library's view for `key` (once, and again when the data it was built from changed), show it, keep it level
   // with the pane and with the selection, and put its stat line in the status. inputs() is what the view takes beyond the data.
-  function libDraw(key, libView, inputs, remounted, live) {
+  // made(): what the picture was built from, as a key; when it is another one, the view is mounted again, turned as it was.
+  function libDraw(key, libView, inputs, remounted, live, made) {
+    if (made && LIBV.handle && LIBV.handle.view === libView && LIBV.made !== made()) libAgain();
+    if (made) LIBV.made = made();
     if (!LIBV.host) { LIBV.host = document.createElement("div"); LIBV.host.className = "vg-lib"; wrap.insertBefore(LIBV.host, wrap.firstChild); LIBV.host.addEventListener("webglcontextlost", libLost, true); }
     const arrived = LIBV.key !== key;
     if (arrived) {
@@ -76,7 +80,7 @@
         LIBV.handle = VaultGraphViews.mountViews(LIBV.host, { view: libView, data: DATA, inputs: ofNow(inputs), onOpen: libOpen, onAction: (a, d) => (LIB_ACTIONS[a] || (() => {}))(d), onTilt: on => setDim(on ? "3d" : "2d"), theme: libTheme(), motion: true });
         LIBV.selected = undefined; LIBV.size = ""; LIBV.marked = undefined; LIBV.past = null; LIBV.live = replay || !live ? undefined : live();   // part way through a time-lapse it is mounted as of today (ofNow)
       }
-      LIBV.key = key; LIBV.host.hidden = false; LIBV.tilted = undefined;
+      LIBV.key = key; LIBV.host.hidden = false; root.classList.add("has-lib"); LIBV.tilted = undefined;
     }
     // The 2D/3D switch drives the library's picture. A view that is only the library's is lifted or laid flat by it; a scene
     // that is another view's 3D is always lifted. A view's own Tilt or
@@ -88,7 +92,7 @@
     if (size !== LIBV.size) {
       LIBV.size = size; LIBV.handle.resize();
       // a view built for the pane's old shape (the Heat clock's dials, side by side or stacked) is mounted again; once, never in a loop
-      if (!remounted && !LIBV.handle.fits()) { libAgain(); return libDraw(key, libView, inputs, true, live); }
+      if (!remounted && !LIBV.handle.fits()) { libAgain(); return libDraw(key, libView, inputs, true, live, made); }
     }
     // the same rings as the plugin's own views (drawAttention), drawn by the library over its notes; attentionOf() is a new Map whenever the notes change
     const want = st.layers.attention ? attentionOf() : null;
