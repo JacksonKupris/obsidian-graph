@@ -38,6 +38,13 @@ try {
   await ev(`${A}.setMode(0)`); await page.drawn();
   const grains = await ev(`${A}.sand()`); await wait(300); await page.drawn();
   same("held, the sand does not move", await ev(`${A}.sand()`), grains);
+  // seen from above it lies on the skin: the colour on screen at each grain's place is sand, not the skin painted over it
+  const pale = await ev(`(async () => { const s = ${A}.sand(), img = new Image(); img.src = ${V}.snapshot(); await img.decode();
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0);
+    const r = document.querySelector("#host canvas").getBoundingClientRect(), out = [];
+    for (let i = 0; i < s.length; i += 3 * 5) { const p = ${V}.pageAt([s[i], s[i + 1], s[i + 2]]), q = x.getImageData(Math.round((p.x - r.left) / r.width * img.width), Math.round((p.y - r.top) / r.height * img.height), 1, 1).data; out.push(Math.min(q[0], q[1])); }
+    return out.sort((a, b) => a - b)[Math.floor(out.length / 2)]; })()`);
+  ok(pale > 150, `the sand shows pale on the skin (${pale} of 255 at the middle grain)`);
   same("the legend says what the sand is", /sand = gathers on that border/.test(await ev("document.body.textContent")), true);
 
   // the skin is stretched in a rim that does not move

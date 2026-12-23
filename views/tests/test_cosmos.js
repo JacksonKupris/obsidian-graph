@@ -305,6 +305,13 @@ try {
   const holes = await ev(`${A}.holes()`);
   ok(holes.length === 1 && holes[0].facing > 0.999 && holes[0].top > holes[0].bottom * 1.5 && holes[0].bottom > 0.1,
     `light bends over the top of the black hole and, fainter, under it (${JSON.stringify(holes)})`);
+  // its gas turns: the side coming towards the viewer is the brighter one, and from straight above neither is
+  const sides = () => ev(`(async () => { const V = window.__views, h = V.api.holes()[0], img = new Image(); img.src = V.snapshot(); await img.decode();
+    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d"); x.drawImage(img, 0, 0);
+    const s = h.screen, k = img.width / s.width, sum = way => { let t = 0; const w = Math.round(s.r * 0.9 * k), d = x.getImageData(Math.round((s.x + way * s.r * 1.75) * k - w / 2), Math.round(s.y * k - w / 2), w, w).data; for (let i = 0; i < d.length; i += 4) t += d[i] + d[i + 1] + d[i + 2]; return t / (d.length / 4); };
+    return { left: sum(-1), right: sum(1), r: s.r }; })()`);
+  const low = await sides();
+  ok(low.r > 8 && low.left > 20 && low.right > low.left * 1.25, `the side of the disc coming towards the viewer is brighter (${JSON.stringify(low)})`);
   const falls = () => ev(`${A}.falls()`);
   const drawnOut = f => f.filter(n => n.falling).every(n => n.stretch > 1.3 && n.toward > 0.99);
   const f = await falls(), going = f.filter(n => n.falling).sort((a, b) => a.far - b.far);

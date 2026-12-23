@@ -89,15 +89,19 @@ function puddles(L) {
   const mesh = new Mesh(geometry(at, col, index, 4), new MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 0.3, metalness: 0.4, depthWrite: false }));
   mesh.userData.backdrop = true; return mesh;
 }
-// fronts, laid on the land: half-moons for warm, triangles for cold, both by turns for one that stands still
+// the marks along a front, as on a weather map: half-moons for warm, triangles for cold, and for one that stands still both by
+// turns, on opposite sides. Cold air pushes in under warm, so a cold front's triangles point at its busier topic.
+export const marksOf = f => [0, 1, 2, 3].map(i => { const moon = f.kind === "warm" || (f.kind === "still" && i % 2 === 0);
+  return { u: -f.half + ((i + 0.5) * f.half) / 2, moon, side: f.kind === "cold" ? (f.ta.a > f.tb.a ? -1 : 1) : f.kind === "still" && !moon ? -1 : 1 }; });
+// fronts, laid on the land
 function frontLines(L, lit) {
   const at = [], col = [], c = new Color(), put = (x, z) => { at.push(x, L.ground(x, z) + 0.09, z); col.push(c.r, c.g, c.b); };
   L.fronts.forEach((f, k) => {
     const dim = lit(k), [ax, az] = f.along, [bx, bz] = f.to, p = (u, v) => put(f.x + ax * u + bx * v, f.z + az * u + bz * v), ink = h => c.set(dim ? h : mix(h, "#1a212c", 0.72)), n = 24, step = (2 * f.half) / n, big = Math.min(0.26, f.half * 0.2);
     ink(FRONTS[f.kind].colour);
     for (let i = 0; i < n; i++) { const u = -f.half + i * step, v = u + step; p(u, -0.05); p(v, -0.05); p(u, 0.05); p(u, 0.05); p(v, -0.05); p(v, 0.05); }
-    for (let i = 0; i < 4; i++) { const u = -f.half + ((i + 0.5) * f.half) / 2, moon = f.kind === "warm" || (f.kind === "still" && i % 2 === 0); ink(moon ? RED : BLUE);
-      if (!moon) { p(u - big, 0); p(u + big, 0); p(u, big * 1.6); } else for (let a = 0; a < 8; a++) { const q = (a / 8) * Math.PI, r = ((a + 1) / 8) * Math.PI; p(u, 0); p(u + Math.cos(q) * big, Math.sin(q) * big); p(u + Math.cos(r) * big, Math.sin(r) * big); } }
+    for (const { u, moon, side } of marksOf(f)) { ink(moon ? RED : BLUE);
+      if (!moon) { p(u - big, 0); p(u + big, 0); p(u, side * big * 1.6); } else for (let a = 0; a < 8; a++) { const q = (a / 8) * Math.PI, r = ((a + 1) / 8) * Math.PI; p(u, 0); p(u + Math.cos(q) * big, side * Math.sin(q) * big); p(u + Math.cos(r) * big, side * Math.sin(r) * big); } }
   });
   return new Mesh(geometry(at, col), new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }));
 }
