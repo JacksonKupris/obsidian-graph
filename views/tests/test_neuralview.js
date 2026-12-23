@@ -2,6 +2,8 @@
 // topic, a real click on a note opens it, the host's selection lights the note and its neighbours, and anatomy of other data is
 // refused. Where notes sit is test_science.js in the plugin.
 //   node tests/test_neuralview.js [--shots dir]
+import { readFileSync } from "node:fs";
+import { cortex } from "../src/models/brain.js";
 import { checks, openDev, skip } from "./kit.js";
 
 const NAME = "neuralview", { ok, same, done } = checks(NAME);
@@ -59,6 +61,11 @@ try {
     const seen = new Set();
     for (let i = 0; i < 50 && seen.size < 3; i++) { const now = await ev("window.__m.api.live()"); if (now.length) seen.add(JSON.stringify(now)); await new Promise(r => setTimeout(r, 100)); }
     ok(seen.size >= 3, `with motion on the pulses run by themselves (${seen.size} different pictures of them)`); }
+  // the cortex is a measured one: its credit is on screen, and the licence it is shared under is inside the bundle
+  { const built = readFileSync(new URL("../dist/vault-graph-views.js", import.meta.url), "utf8");
+    ok(built.includes("FreeSurfer Software License") && built.includes("have been obtained under license from The General Hospital Corporation"), "the brain's licence ships with the bundle");
+    ok(built.includes("fsaverage5, the average of 40 real brains"), "and the view says which brain it draws");
+    ok(cortex({ p: new Float32Array([-1, -1, -1, 1, 1, 1]), l: new Float32Array(2) }).mesh.index.length === 40960 * 3, "the whole surface is there"); }
   same("anatomy of other data is refused", /other data/.test(await page.mount("neural", { brain: { ids: ["no/such.md"], at: [[0, 0, 0]], captions: [], surface: [] } }) || ""), true);
   same("no page errors", await page.errors(), []);
 } finally { await page.close(); }

@@ -7,6 +7,7 @@
 import { SphereGeometry, BufferGeometry, BufferAttribute, LineSegments, LineBasicMaterial, Matrix4, Color, AdditiveBlending } from "three";
 import { copies, sparks } from "../models/parts.js";
 import { shell } from "../models/shell.js";
+import { cortex } from "../models/brain.js";
 import { importanceOf } from "../notes.js";
 import { plural, clip } from "../text.js";
 import { tag as own } from "../veil.js";
@@ -23,14 +24,16 @@ export const neural = {
   home: { yaw: 1.15, pitch: 0.22, dist: 62, min: 14, max: 140 }, night: true, stage: { fog: [80, 220], ambient: 0.9, lit: true, sun: 2, toSun: [20, 30, 25], whole: true },
   build({ stage, frame, data, inputs, onOpen, theme, invalidate }) {
     const B = inputs.brain, byId = new Map(data.nodes.map(n => [n.id, n])), importance = importanceOf(data.nodes);
-    const ids = B.ids.filter(id => byId.has(id)), at = new Map(B.ids.map((id, i) => [id, [B.at[i][0] * S, -B.at[i][1] * S, B.at[i][2] * S]]));
+    // the first solid is the host's cortex: a measured one takes its place, the cerebellum and stem stay the host's
+    const real = B.surface.length ? cortex(B.surface[0]) : null, solids = real ? [real.mesh, ...B.surface.slice(1)] : [];
+    const ids = B.ids.filter(id => byId.has(id)), place = q => { const p = real ? real.fit(q) : q; return [p[0] * S, -p[1] * S, p[2] * S]; }, at = new Map(B.ids.map((id, i) => [id, place(B.at[i])]));
     const index = new Map(ids.map((id, i) => [id, i])), pos = ids.map(id => at.get(id)), name = i => byId.get(ids[i]).name;
     const pal = theme.palette, m = new Matrix4(), col = new Color(), white = new Color("#ffffff"), add = o => { stage.scene.add(o); return o; };
     stage.sky({ top: "#030611", haze: "#0a1222" });
-    for (const mesh of shell(B.surface, { scale: S, colour: part => PARTS[part] })) add(mesh);
+    for (const mesh of shell(solids, { scale: S, colour: part => PARTS[part] })) { mesh.userData.licence = real && real.licence; add(mesh); }
 
     // points all over the skin: the opening view holds the whole brain, not only the notes in it
-    const skin = B.surface.flatMap(g => { const out = []; for (let i = 0; i < g.p.length; i += 3 * 7) out.push([g.p[i] * S, -g.p[i + 1] * S, g.p[i + 2] * S]); return out; });
+    const skin = solids.flatMap(g => { const out = []; for (let i = 0; i < g.p.length; i += 3 * 7) out.push([g.p[i] * S, -g.p[i + 1] * S, g.p[i + 2] * S]); return out; });
 
     const links = data.links.filter(l => l.kind === "link" && index.has(l.source) && index.has(l.target)).map(l => [index.get(l.source), index.get(l.target)]);
     const degree = ids.map(() => 0), near = ids.map(() => new Set());
@@ -90,7 +93,7 @@ export const neural = {
       return live.map(s => s.at.map(x => Math.round(x * 100) / 100));
     }
 
-    const lobes = B.captions.map(c => ({ ...c, at: [c.at[0] * S, -c.at[1] * S, c.at[2] * S], name: (data.clusters.find(k => k.id === c.cluster) || {}).name, members: ids.map((id, i) => (byId.get(ids[i]).cluster === c.cluster ? i : -1)).filter(i => i >= 0) })).filter(c => c.name && c.members.length);
+    const lobes = B.captions.map(c => ({ ...c, at: place(c.at), name: (data.clusters.find(k => k.id === c.cluster) || {}).name, members: ids.map((id, i) => (byId.get(ids[i]).cluster === c.cluster ? i : -1)).filter(i => i >= 0) })).filter(c => c.name && c.members.length);
     let selected = index.has(inputs.selected) ? index.get(inputs.selected) : null, hovered = null, topic = null;
     const lit = () => { const f = hovered != null ? hovered : selected; if (f != null) return new Set([f, ...near[f]]); return topic == null ? null : new Set(lobes.find(l => l.cluster === topic).members); };
     const stat = () => {
@@ -133,7 +136,7 @@ export const neural = {
     const hub = ids.reduce((best, _, i) => (degree[i] > degree[best] ? i : best), 0);
     frame.explain({
       plain: "Each topic is a lobe of the brain. Notes that join many others sit deep in the middle, links run between notes as wiring, and pulses travel along it.",
-      about: "Pulses come from a model of nerve cells (leaky integrate-and-fire) run on your links, shown 25 times slower than life. Lobes are sized by their real share of the cortex; notes with no topic are in the cerebellum, and people and unwritten notes float outside the skull.",
+      about: "Pulses come from a model of nerve cells (leaky integrate-and-fire) run on your links, shown 25 times slower than life. The cortex is fsaverage5, the average of 40 real brains (FreeSurfer; Fischl and others, 1999). Lobes are sized by their real share of the cortex; notes with no topic are in the cerebellum, and people and unwritten notes float outside the skull.",
       legend: [...lobes.slice(0, 6).map(l => ({ color: pal[l.cluster % pal.length], text: clip(l.name, 18) })), { color: theme.fg, text: "picked" }, ...(ids.some((id, i) => outer(i)) ? [{ color: theme.muted || "#7d8590", text: "small, outside: people, maps, notes to write" }] : [])],
       insights: ids.length ? [{ text: `${name(hub)} has the most links (${degree[hub]})`, label: "Show it", run: () => open(hub) }] : [],
     });
