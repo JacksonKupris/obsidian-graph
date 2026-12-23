@@ -89,16 +89,16 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
   // view's own button row and opens the key just above that row, so nothing floats alone at the top of the picture
   const NARROW = 460;
   let legendOpen = false, folded = null;
-  const keyBtn = button(controlsEl, { label: "Key", title: "What the colours and shapes mean", run: () => toggleKey() }, { display: "none" });
+  let keyRow = null;   // the view's button row, where the Key button goes when the pane is narrow; it is in the page only then
+  const keyBtn = button(controlsEl, { label: "Key", title: "What the colours and shapes mean", run: () => toggleKey() }); keyBtn.remove();
   keyBtn.className = "vgv-key"; keyBtn.setAttribute("aria-expanded", "false");
   function fold(force) {
     const narrow = root.clientWidth > 0 && root.clientWidth < NARROW, has = legendEl.childElementCount > 0, state = [narrow, has, legendOpen].join();
     if (!force && state === folded) return;
     folded = state;
     css(legendEl, { display: narrow && has && !legendOpen ? "none" : "flex" });
-    css(keyBtn, { display: narrow && has ? "" : "none" });
-    const row = keyBtn.parentElement, open = narrow && has && legendOpen;
-    if (row && row !== controlsEl) row.style.display = row.childElementCount > 1 || (narrow && has) ? "flex" : "none";
+    const open = narrow && has && legendOpen;
+    if (keyRow) { if (narrow && has) keyRow.appendChild(keyBtn); else keyBtn.remove(); keyRow.style.display = keyRow.childElementCount ? "flex" : "none"; }
     if (open && controlsEl.firstChild !== legendEl) controlsEl.prepend(legendEl);
     if (!open && legendEl.parentElement !== headEl) headEl.insertBefore(legendEl, chipEl);
     css(legendEl, open ? { background: t.bg, color: t.fg, padding: "8px 12px", borderRadius: "8px", alignSelf: "center" } : { background: "", padding: "", borderRadius: "", alignSelf: "", ...quiet });
@@ -166,7 +166,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     if (gestures) say(gestures);
     // every button the view has on screen, with what it does: the same words as its hover text, which a phone never shows
     for (const b of lastControls.buttons || []) if (b.title) say(b.label + ": " + b.title);
-    if (keyBtn.style.display !== "none") say(keyBtn.textContent + ": " + keyBtn.title);
+    if (keyBtn.isConnected) say(keyBtn.textContent + ": " + keyBtn.title);
     if ((info.insights || []).length) head("What to do next");
     for (const it of info.insights || []) {
       const row = cardRow(it.text);
@@ -226,7 +226,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
       css(controlsEl, at === "centre" ? { top: "50%", bottom: "auto", transform: "translateY(-50%)" } : { top: "auto", bottom: "18px", transform: "none" });
       lines.forEach((text, i) => { make("div", { textAlign: "center", textShadow: halo, ...(i || at !== "centre" ? { ...quiet, alignSelf: "center" } : { color: t.fg }), fontWeight: i || at !== "centre" ? "400" : "600", fontSize: i || at !== "centre" ? "13px" : "14px" }, controlsEl).textContent = text; });
       const row = make("div", { display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", justifyContent: "center", maxWidth: "100%" }, controlsEl); buttons.forEach(b => button(row, b, b.wide ? { maxWidth: "70vw", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : null));
-      row.appendChild(keyBtn); fold(true); placeCard();
+      keyRow = row; fold(true); placeCard();
     },
     chip(text, clear) {
       chipEl.replaceChildren();
