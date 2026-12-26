@@ -40,6 +40,17 @@ The script checks the desktop window. The phone is checked by the headless tests
 
 ## How hard a view works
 
+**Without Obsidian** (any computer with Chrome, nothing on screen, nothing to restore):
+
+```
+npm run speed                     every view in the headless test browser (about 2 minutes)
+npm run speed -- cosmos clock     only these (view keys)
+```
+
+It fails when a view draws too often, draws behind another program, or takes too many draw calls a frame. These are counts, so they are the same on every computer. The milliseconds it shows come from a browser drawing in software: compare them with each other, not with your screen.
+
+**In the running Obsidian**, for the real milliseconds and processor share:
+
 ```
 npm run perf                      every view (about 2 minutes each)
 npm run perf -- cosmos triage     only these (view keys)
