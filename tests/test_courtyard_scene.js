@@ -169,16 +169,14 @@ const D = "window.vaultGraph._debug", H = `${D}.scenes().courtyard.api.handle()`
       const moved = await (async () => { const a = await lifeAt(), p0 = await ev(`${H}.snapshot()`); await sleep(2500); return { life: a !== await lifeAt(), picture: p0 !== await ev(`${H}.snapshot()`) }; })();
       const loop0 = await ev(`${H}.api.loop()`);
       ok(loop0.running && loop0.fps === 30 && moved.picture, `${at}: with motion the yard moves at 30 frames a second (${JSON.stringify(loop0)}; picture changed: ${moved.picture}, residents moved: ${moved.life})`);
-      // Pause and Speed, the same two buttons as every other view that moves (play.js)
+      // Pause, the same button as every other view that moves (play.js)
       const hit = title => ev(`(() => { const b = [...document.querySelectorAll(".vgv-controls button")].find(x => x.offsetParent && x.title === ${JSON.stringify(title)}); if (b) b.click(); return !!b; })()`);
       const shownFor = async ms => { const a = await ev(`${H}.play.time`); await sleep(ms); return (await ev(`${H}.play.time`)) - a; };
       ok(await hit("Hold the picture still"), `${at}: Pause is offered`); await sleep(200);
       const held0 = await lifeAt(), heldPic = await ev(`${H}.snapshot()`); await sleep(900);
       ok(held0 === await lifeAt() && heldPic === await ev(`${H}.snapshot()`), `${at}: paused, the residents and the rain hold still`);
       ok(await hit("Let it move again"), `${at}: the same button lets it go on`); await sleep(200);
-      const slow = await shownFor(1000); await hit("Change how fast it moves"); await hit("Change how fast it moves"); const quick = await shownFor(1000);
-      ok(slow > 0 && quick > slow * 2, `${at}: at speed 4 its time runs faster (${slow.toFixed(2)} then ${quick.toFixed(2)})`);
-      await ev(`${H}.play.set({ speed: 1 })`);
+      ok(await shownFor(1000) > 0 && !(await hit("Change how fast it moves")), `${at}: its time runs again, and there is no speed button`);
       await ev(`${H}.api.idleFor(61000)`);
       ok((await ev(`${H}.api.loop()`)).fps === 10, `${at}: after a minute with no input it drops to 10 frames a second`);
       await ev(`${H}.api.idleFor(0)`);
@@ -195,7 +193,7 @@ const D = "window.vaultGraph._debug", H = `${D}.scenes().courtyard.api.handle()`
       await ev(`${H}.api.freeze({ now: ${STORM_NIGHT}, weather: "storm", still: false })`); await sleep(200);
       const calm = await (async () => { const a = await lifeAt(), p0 = await ev(`${H}.snapshot()`); await sleep(1500); return { life: a === await lifeAt(), picture: p0 === await ev(`${H}.snapshot()`), loop: await ev(`${H}.api.loop()`), sky: await ev(`${H}.api.sky().name`) }; })();
       ok(calm.life && calm.picture && !calm.loop.running, `${at}: with reduced motion nothing moves, not even a storm (residents still: ${calm.life}, picture still: ${calm.picture}, loop ${JSON.stringify(calm.loop)})`);
-      ok(!(await hit("Hold the picture still")) && !(await hit("Change how fast it moves")), `${at}: with reduced motion there is nothing to pause`);
+      ok(!(await hit("Hold the picture still")), `${at}: with reduced motion there is nothing to pause`);
       ok(calm.sky === "night", `${at}: with reduced motion the sky still follows the clock (${calm.sky} at 22:30)`);
       await tab.send("Emulation.setEmulatedMedia", { features: [] }); await sleep(200);
 

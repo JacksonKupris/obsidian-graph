@@ -42,9 +42,9 @@ const alpha = `s => { const c = document.createElement("canvas"); c.width = c.he
     // the Next step button says its name: a bare dot said nothing
     const next = await tab.ev(`(() => { const b = document.querySelector(".vg-nextbtn"); b.hidden = false; const s = b.querySelector("small"), r = s.getBoundingClientRect(); const out = { w: r.width, text: s.textContent }; return out; })()`);
     check(next.w > 10 && next.text === "Next", "the Next step button shows its name on a phone: " + JSON.stringify(next));
-    // Key sits in the view's row of buttons
-    const key = await tab.ev(`(() => { const box = s => { const e = document.querySelector(".vg-lib:not([hidden]) " + s); if (!e) return null; const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, w: r.width }; }; return { key: box(".vgv-key"), controls: box(".vgv-controls") }; })()`);
-    check(key.key && key.key.w > 0 && key.controls, "Key and the view's buttons must be on screen: " + JSON.stringify(key));
+    // the view's buttons are on screen
+    const controls = await tab.ev(`(() => { const e = document.querySelector(".vg-lib:not([hidden]) .vgv-controls"); if (!e) return null; const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, w: r.width, high: innerHeight }; })()`);
+    check(controls && controls.w > 0 && controls.top >= 0 && controls.bottom <= controls.high, "the view's buttons must be on screen: " + JSON.stringify(controls));
 
     // a note: the panel hides the view's own text and buttons, and nothing shows through it
     await tab.ev(`${D}.select(${JSON.stringify(quiet.id)})`); await sleep(700);
