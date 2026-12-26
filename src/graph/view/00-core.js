@@ -534,6 +534,7 @@ function mountVaultGraph(root, DATA, opts) {
   };
 
   // ---------------------------------------------------------------- physics (d3-force semantics, O(n²) repulsion)
+  const COHESION = 0.03, CROSS_PULL = 0.15;   // pull toward the topic's centre · share of a link's pull kept when it joins two topics
   const LINK_SHAPE = { link: [30, null], gap: [70, 0.02], similar: [70, 0.02], person: [55, 0.06], wanted: [35, 0.25], moc: [70, 0.015] };
   function tick() {
     // one non-finite position would spread through the repulsion pass to every note: reset it first
@@ -550,7 +551,7 @@ function mountVaultGraph(root, DATA, opts) {
       }
       for (const a of active) {
         const c = cen[a.cluster]; if (!c || c.n < 3) continue;
-        const k = 0.012 * alpha;
+        const k = (isCosmos() ? 0.012 : COHESION) * alpha;
         a.vx += (c.x / c.n - a.x) * k; a.vy += (c.y / c.n - a.y) * k; if (three) a.vz += (c.z / c.n - a.z) * k;
       }
     }
@@ -558,7 +559,10 @@ function mountVaultGraph(root, DATA, opts) {
       const s = l.s, t = l.t, shape = LINK_SHAPE[l.kind] || LINK_SHAPE.gap;
       if (s.orb || t.orb) continue;   // cosmos: orbits are pure gravity
       const ds = nb[s.id].size || 1, dt = nb[t.id].size || 1;
-      const dist = shape[0], strength = shape[1] == null ? 1 / Math.min(ds, dt) : shape[1], bias = ds / (ds + dt);
+      // a link between two topics pulls weakly while topics are grouped: at full strength the thousands of them drag every topic into one ball
+      const apart = st.cohesion && !isCosmos() && s.cluster >= 0 && t.cluster >= 0 && s.cluster !== t.cluster;
+      const strength = (shape[1] == null ? 1 / Math.min(ds, dt) : shape[1]) * (apart ? CROSS_PULL : 1);
+      const dist = shape[0], bias = ds / (ds + dt);
       let dx = t.x + t.vx - s.x - s.vx, dy = t.y + t.vy - s.y - s.vy, dz = three ? t.z + t.vz - s.z - s.vz : 0;
       const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1, f = (d - dist) / d * alpha * strength;
       dx *= f; dy *= f; dz *= f;

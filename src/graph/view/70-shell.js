@@ -404,6 +404,7 @@
     if (was !== "neural" && was !== "cosmos") keepLayout();   // remember the force layout we're leaving
     if (was === "2d") geoCache = new Map(nodes.map(n => [n.id, [n.x, n.y]]));   // the map views keep this geography
     st.view = view;
+    if (was === "cosmos") nodes.forEach(n => { n.orb = null; });   // a note left in orbit is skipped by the graph's forces
     syncMapsBtn(view); syncLayoutBtns(); syncDim();
     root.classList.toggle("is-neural", view === "neural");
     root.classList.toggle("is-cosmos", view === "cosmos");
@@ -539,8 +540,7 @@
   // from the unfiltered graph, so focus mode or hidden hubs never overwrite the familiar map.
   const layouts = { "2d": {}, "3d": {} };
   const mode = () => (st.three ? "3d" : "2d");
-  const layoutClean = () => !isCosmos() && !mapView() && !st.focusDist && !st.hidden.size && !st.leaves && !st.isolated && !st.hiddenClusters.size
-    && !st.layers.people && !st.layers.wanted && !neural() && !morph;
+  const layoutClean = () => !isCosmos() && !mapView() && !st.focusDist && !st.hidden.size && !st.leaves && !st.isolated && !st.hiddenClusters.size && !neural() && !morph;
   const r1 = v => Math.round(v * 10) / 10;
   function keepLayout() {
     if (!layoutClean()) return;

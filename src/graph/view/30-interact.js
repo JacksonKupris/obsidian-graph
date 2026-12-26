@@ -51,13 +51,13 @@
     }
     if (replay && replay.playing) { stepTime(now); more = true; dirty = true; }
     if (isCosmos() && !morph) alpha = Math.max(alpha, 0.1);   // orbits keep moving
-    const steps = isCosmos() && !away ? stepsDue(now) : 1;
+    const steps = away ? 1 : stepsDue(now);   // settling takes the same time on every screen
     if (alpha > 0.005 && !neural() && !mapView() && !(isCosmos() && (st.paused || away))) {
       for (let i = 0; i < steps; i++) tick();
       more = true;
-      // behind another program the layout still settles at full speed, but is drawn 3 times a second
-      const unseen = !morph && !tween && !drag && !document.hasFocus() && alpha > 0.005;
-      if (!isCosmos() && (!unseen || now - lastSettle >= 1000 / FPS_AWAY)) { lastSettle = now; dirty = true; }   // Cosmos never settles: its pace is below
+      // a settling layout is drawn at the pace of a view nobody is moving (the last step always), not at every screen refresh
+      const fps = paceFps(now, morph || tween || drag || cam.spin);
+      if (!isCosmos() && (!fps || alpha <= 0.005 || now - lastSettle >= 1000 / fps - 2)) { lastSettle = now; dirty = true; }   // Cosmos never settles: its pace is below
       if (alpha <= 0.005) { persistSoon(); renderStatus(); }   // settled: remember layout
       else if (settledShown && now - statusAt >= 250) { statusAt = now; renderStatus(); }
     }
