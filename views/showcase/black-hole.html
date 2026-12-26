@@ -30,24 +30,24 @@
 <canvas id="view" aria-label="A black hole with a glowing disc. Drag to orbit, scroll or pinch to move closer, arrow keys do both."></canvas>
 <div class="panel" id="head">
   <h1>Black hole</h1>
-  <p>The ring over the top is the far side of the disc: gravity bends its light round to you. Drag to orbit, scroll or pinch to move in.</p>
+  <p>The arc over the top is the back of the disc: the black hole bends its light toward you. Drag to turn, pinch or scroll to zoom.</p>
   <p id="facts"></p>
   <p id="count" hidden></p>
 </div>
 <div class="panel" id="about" hidden>
-  <p><b>What you see.</b> Each pixel is one ray of light traced backwards from your eye, bent by the hole's gravity until it hits the disc, falls in or escapes to the stars.</p>
-  <p><b>The black circle</b> is about 2.6 times wider than the hole itself, because rays that pass too close never get out.</p>
-  <p><b>One side is brighter</b> because that gas is moving toward you at around half the speed of light.</p>
-  <p><b>Try it:</b> switch Light bending off to see the same disc without gravity acting on light.</p>
-  <p><b>My notes</b> asks for your vault folder, which this page reads and sends nowhere. The 600 most recently changed become lights in the disc.</p>
-  <p><b>Painted, not measured:</b> the colours and the gas streaks. The hole does not spin in this version.</p>
+  <p><b>What you see.</b> Hot gas circling a black hole. Gravity bends light, so the back of the disc shows above and below the hole.</p>
+  <p><b>The black circle</b> is about 2.6 times as wide as the hole, because light that passes close falls in.</p>
+  <p><b>One side is brighter</b> because its gas is coming toward you at about half the speed of light.</p>
+  <p><b>Try it:</b> turn off Light bending to see the disc's real shape.</p>
+  <p><b>My notes:</b> choose your vault folder, and your 600 newest notes become lights in the disc. They are read on this device.</p>
+  <p>The colours and gas streaks are drawn for looks. This black hole does not spin.</p>
 </div>
 <div class="panel" id="bar">
   <button id="notes" aria-pressed="false">My notes</button>
   <input id="folder" type="file" webkitdirectory hidden>
   <button id="tour" aria-pressed="false">Tour</button>
   <button id="bend" aria-pressed="true">Light bending</button>
-  <button id="beam" aria-pressed="true">Speed brightening</button>
+  <button id="beam" aria-pressed="true">Brighter side</button>
   <label>Mass <input id="mass" type="range" min="1" max="9.8" step="0.1" value="6.6"></label>
   <label>Disc size <input id="size" type="range" min="6" max="20" step="0.5" value="12"></label>
   <button id="what" aria-expanded="false">What is this?</button>
@@ -289,7 +289,7 @@ function start() {
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, noteTex);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
     showNotes(true);
-    $("count").textContent = (total > MOST ? MOST + " of " + total : total + " of " + total) + " notes, newest nearest the hole. Colour is the folder; point at a light to name it.";
+    $("count").textContent = (total > MOST ? MOST + " of " + total : total + " of " + total) + " notes, newest nearest the hole. Colour is the folder; tap a light to name it.";
   }
   function resize() { for (const n of notes) n.mid = FIRST + ((Math.floor(n.at * BANDS) + 0.5) / BANDS) * span(); }
   function showNotes(on) {
@@ -410,7 +410,7 @@ function start() {
     const M = Math.pow(10, state.mass), km = 2.953 * M, secs = 4.548e-4 * M;
     const big = n => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} billion` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} million` : Math.round(n).toLocaleString("en-US"));
     const time = secs < 1 ? `${(secs * 1000).toFixed(1)} thousandths of a second` : secs < 120 ? `${secs.toFixed(0)} seconds` : secs < 7200 ? `${(secs / 60).toFixed(0)} minutes` : secs < 172800 ? `${(secs / 3600).toFixed(0)} hours` : `${(secs / 86400).toFixed(0)} days`;
-    $("facts").textContent = `${big(M)} Suns · edge of no return ${big(km)} km out · innermost gas circles it every ${time}`;
+    $("facts").textContent = `${big(M)} Suns of weight · nothing escapes within ${big(km)} km · the closest gas laps it every ${time}`;
   };
 
   const press = () => { touched = performance.now(); if (state.tour) { state.tour = false; $("tour").setAttribute("aria-pressed", "false"); } };
