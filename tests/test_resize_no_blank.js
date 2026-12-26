@@ -10,7 +10,7 @@ const { fails, ok: check } = checks();
     await tab.ev(`document.querySelectorAll(".vg-tour, .vg-tour-card").forEach(x => x.remove())`);
     await sleep(2500);   // the layout settles
     const r = await tab.ev(`new Promise(res => {
-      const cv = document.querySelector(".vg-root canvas"), wrap = cv.parentElement, ink = () => { const c = document.createElement("canvas"); c.width = cv.width; c.height = cv.height; const g = c.getContext("2d"); g.drawImage(cv, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4 * 97) if (d[i]) n++; return n; };
+      const cv = document.querySelector(".vg-cv"), wrap = cv.parentElement, ink = () => { const c = document.createElement("canvas"); c.width = cv.width; c.height = cv.height; const g = c.getContext("2d"); g.drawImage(cv, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4 * 97) if (d[i]) n++; return n; };
       const before = ink(); let seen = null, w0 = cv.width;
       new ResizeObserver(() => { if (seen === null && cv.width !== w0) seen = ink(); }).observe(wrap);   // runs after the page's own observer, before the next paint
       wrap.parentElement.style.paddingRight = "300px";

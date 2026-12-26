@@ -17,23 +17,41 @@ const fs = require("fs"), path = require("path"), sleep = ms => new Promise(r =>
     await tab.send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(1000);
     const D = "window.vaultGraph._debug"; await tab.ev(`document.querySelectorAll(".vg-tour").forEach(x => x.remove())`);
     const hasGl = await tab.ev(`typeof WebGL2RenderingContext !== "undefined" && !!document.createElement("canvas").getContext("webgl2")`);
-    // the 2D view stays as it was, and has no GL canvas showing
-    await tab.ev(`${D}.setView("2d")`); await sleep(400); await tab.ev(`${D}.drawNow()`);
-    check(await tab.ev(`(() => { const g = document.querySelector(".vg-gl"); return !g || g.hidden; })()`), "the GL canvas shows in 2D");
+    // the Graph, flat and 3D, is drawn by the library's star field; the plugin's own GL layer is for the brain
+    for (const view of ["2d", "3d"]) {
+      await tab.ev(`${D}.setView("${view}")`); await sleep(view === "3d" ? 2500 : 1200); await tab.ev(`${D}.drawNow()`);
+      await shot(view);
+      check(await tab.ev(`(() => { const g = document.querySelector(".vg-gl"); return !g || g.hidden; })()`), view + ": the brain's canvas shows over the graph");
+      if (hasGl) { const s = await tab.ev(`${D}.gl.stars()`); check(s && !s.hidden && s.stars > 20 && s.links > 20, view + ": the star field should be showing the notes and links: " + JSON.stringify(s)); }
+    }
+    // a saved picture is what is on screen: the sky and its stars, not the names on a see-through sheet
+    if (hasGl) for (const view of ["2d", "3d"]) {
+      await tab.ev(`${D}.setView("${view}")`); await sleep(900);
+      const shot = await tab.ev(`(async () => { const img = await createImageBitmap(await ${D}.picture()), c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const g = c.getContext("2d"); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data; let clear = 0, lit = 0; for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 255) clear++; if (d[i] + d[i + 1] + d[i + 2] > 120) lit++; } return { clear, lit }; })()`);
+      check(shot.clear === 0 && shot.lit > 200, view + ": the saved picture should hold the sky and the stars: " + JSON.stringify(shot));
+    }
+    // without WebGL the same graph is drawn on the 2D canvas
+    if (hasGl) {
+      await tab.ev(`${D}.setView("2d")`); await sleep(600);
+      const flat = await tab.ev(`(() => { ${D}.gl.noStars(); const c = document.querySelector(".vg-cv"); return { host: !!document.querySelector(".vg-stars"), corner: [...c.getContext("2d").getImageData(2, 2, 1, 1).data][3], ms: ${D}.drawNow() }; })()`);
+      check(!flat.host && flat.corner === 255, "with no star field the 2D canvas should draw the whole graph: " + JSON.stringify(flat));
+    }
+    await tab.ev(`${D}.setView("neural")`); await sleep(600);
+    check(await tab.ev(`(() => { const h = document.querySelector(".vg-stars"); return !h || h.hidden; })()`), "the star field stays over the brain");
+    await tab.ev(`${D}.setView("neural")`); await sleep(1500); await tab.ev(`${D}.drawNow()`);
     if (!hasGl) { check(!process.env.CI, "GitHub's browser should have WebGL2 through SwiftShader, or none of this is tested there"); console.log("  (WebGL2 not available: the 3D layer wasn't tested)"); }
     else {
-      await tab.ev(`${D}.setView("3d")`); await sleep(2500); await tab.ev(`${D}.drawNow()`);
-      const info = await tab.ev(`${D}.gl.info()`); check(info && info.ok, "the 3D view isn't using WebGL"); check(info.sprites > 0, "no notes drawn in WebGL"); check(info.lines > 0, "no links drawn in WebGL");
-      check(await tab.ev(`!document.querySelector(".vg-gl").hidden`), "the GL canvas is hidden in 3D");
       // the point of a depth buffer: drawn far-then-near and near-then-far, the near one is what shows
       const order = await tab.ev(`${D}.gl.depthCheck()`); check(order.nearLast[0] > order.nearLast[2] + 80, `near drawn last should show (red): ${order.nearLast}`); check(order.nearFirst[0] > order.nearFirst[2] + 80, `near drawn first should still show, the far one hidden behind it (red): ${order.nearFirst}`);
       // a sphere is lit: bright towards the light, darker away from it, not a flat disc
       const shade = await tab.ev(`${D}.gl.shadeCheck()`); check(shade.lit > shade.away + 40, `a sphere should be lit from one side: ${JSON.stringify(shade)}`);
+      await tab.ev(`${D}.setView("3d")`); await sleep(1500); await tab.ev(`${D}.drawNow()`);
       // the camera flies: a note nearer the camera grows and shifts more than a far one; zoom scale alone would change both alike
       const fly = await tab.ev(`(() => { const a = ${D}.active(), P = ${D}.P, cam = ${D}.cam; const seen = a.map(n => [n.id, P.get(n.id)]).filter(x => x[1]).sort((x, y) => x[1].depth - y[1].depth), near = seen[0], far = seen[seen.length - 1], s0 = [near[1].s, far[1].s]; cam.d = 300; ${D}.drawNow(); const s1 = [P.get(near[0]).s, P.get(far[0]).s]; cam.d = 0; ${D}.drawNow(); return { near: s1[0] / s0[0], far: s1[1] / s0[1] }; })()`);
       check(fly.near > fly.far + 0.02, `flying in should bring near things up faster than far ones: ${JSON.stringify(fly)}`);
       // a click lands on what's drawn: GL draws where the hit test looks, and each note has the size it was drawn at
       const placed = await tab.ev(`(() => { const a = ${D}.active(), P = ${D}.P, bad = a.filter(n => { const p = P.get(n.id); return p && !(p.r > 0); }).length; return { n: a.length, bad }; })()`); check(placed.n > 0 && placed.bad === 0, `notes with no drawn size: ${placed.bad}`);
+      await tab.ev(`${D}.setView("neural")`); await sleep(900); await tab.ev(`${D}.drawNow()`);
       // a lost context drops back to the 2D canvas instead of a blank pane
       const lost = await tab.ev(`(() => { const x = document.querySelector(".vg-gl").getContext("webgl2").getExtension("WEBGL_lose_context"); if (!x) return "none"; window.__lose = x; x.loseContext(); return "lost"; })()`);
       if (lost === "lost") { await sleep(300); await tab.ev(`${D}.drawNow()`); check(await tab.ev(`document.querySelector(".vg-gl").hidden`), "after a lost context the GL canvas should step aside"); check(await tab.ev(`(() => { const c = document.querySelector(".vg-cv"), g = c.getContext("2d"), d = g.getImageData(c.width / 2 - 200, c.height / 2 - 200, 400, 400).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return true; return false; })()`), "after a lost context the 2D canvas should be drawing"); await tab.ev(`window.__lose.restoreContext()`); await sleep(400);
@@ -41,7 +59,7 @@ const fs = require("fs"), path = require("path"), sleep = ms => new Promise(r =>
         await tab.ev(`document.querySelector(".vg-gl").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext()`); await sleep(300);
         check(!(await tab.ev(`${D}.gl.info().ok`)), "the context should be lost for this check to mean anything"); await sleep(2600); await tab.ev(`${D}.drawNow()`);
         const back = await tab.ev(`({ ...${D}.gl.info(), hidden: document.querySelector(".vg-gl").hidden, canvases: document.querySelectorAll(".vg-gl").length })`);
-        check(back.ok && back.sprites > 0 && !back.hidden && back.canvases === 1, `3D should come back on its own after a context that is never given back: ${JSON.stringify(back)}`); }
+        check(back.ok && back.sprites > 0 && !back.hidden && back.canvases === 1, `the brain should come back on its own after a context that is never given back: ${JSON.stringify(back)}`); }
       // leaving another view, the 3D graph ends up framed, even when the window is slow (the frames that move the notes may lag any timer)
       await tab.ev(`${D}.setView("neural")`); await sleep(600); await tab.ev(`${D}.setView("3d")`); await sleep(4500);
       const frame = await tab.ev(`(() => { ${D}.drawNow(); const P = ${D}.P, W = document.querySelector(".vg-cv").clientWidth, H = document.querySelector(".vg-cv").clientHeight; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const n of ${D}.active()) { const p = P.get(n.id); if (!p) continue; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); } return { x0, x1, y0, y1, W, H }; })()`);

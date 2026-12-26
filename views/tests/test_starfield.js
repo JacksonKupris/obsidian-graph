@@ -26,6 +26,9 @@ try {
   ok(on[2] > off[2] + 40, `a link is drawn between its two ends (${on[2]} against ${off[2]})`);
   const hollow = await at({ stars: [{ ...star, r: 20, kind: 1 }] }, 100, 80);
   ok(hollow[0] < 90, `a note not yet written is a ring, dark inside (${hollow})`);
+  const haze = await at({ stars: [{ ...star, r: 40, a: 0.2, kind: 4 }] }, 100, 80);
+  ok(haze[0] > none[0] + 10 && haze[0] < 120 && haze[0] > haze[2], `a topic's glow is a soft tint with no white heart (${haze})`);
+  same("the host can ask whether the picture was lost", await ev(`window.__f.lost()`), false);
   const sky = await ev(`(() => { const count = yaw => { window.__draw({ yaw }); let lit = [], n = 0; for (let y = 2; y < 300; y += 2) for (let x = 2; x < 400; x += 2) if (window.__lum(x, y) > 120) lit.push(x + "," + y); return lit; };
     const a = count(0), b = count(0.5); return { stars: a.length, moved: a.join() !== b.join() }; })()`);
   ok(sky.stars > 3, `there are far stars behind (${sky.stars} points)`);

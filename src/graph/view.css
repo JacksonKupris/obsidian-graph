@@ -880,6 +880,7 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
 
 /* the WebGL layer, under the 2D canvas: it takes no pointer events, since clicks go through the same hit test as ever */
 .vg-gl { position: absolute; inset: 0; display: block; pointer-events: none; } .vg-gl[hidden] { display: none; }
+.vg-stars { position: absolute; inset: 0; pointer-events: none; } .vg-stars canvas { display: block; } .vg-stars[hidden] { display: none; }
 .vg-sci-verdict { margin: var(--ds-space-4) 0 var(--ds-space-5); padding: var(--ds-space-4) var(--ds-space-5); border-left: 2px solid var(--vg-accent); background: var(--vg-raised); border-radius: var(--vg-r-sm); font-size: var(--vg-fs-sm); line-height: 1.45; }
 /* how to read a view: a button over the picture and the card it opens, in every view with real results */
 .vg-root .vg-viewhelp:not([hidden]) { position: absolute; z-index: 3; top: var(--vg-under-bar); left: 12px; min-height: 28px; padding: var(--ds-space-2) var(--ds-space-4); font: 600 var(--ds-fs-xs) var(--vg-font, inherit); color: var(--vg-hud-text); background: var(--vg-hud-panel); border: 1px solid var(--vg-hud-line); border-radius: var(--ds-r-sm); }

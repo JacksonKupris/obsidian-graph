@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // 2026-12-12: Jackson picked "Glass" (tokens.css: body[data-vg-paper="glass"]) for a sleek, futuristic look. The graph's own drawing
+// Since the star field, the graph is night in every look; Glass shows where the plugin's own canvas draws the graph (no WebGL),
+// which is how this test opens it. It
 // follows it: a deep purple-to-teal glow behind the notes instead of a flat fill, a soft halo round each note (stronger on the
 // picked one), links thin and tinted with the accent (brighter round the picked note), in 2D and in 3D. Without Glass the drawing
 // is exactly as before: the flat background, no halos, the usual link colour.
@@ -32,6 +34,7 @@ async function run(glass) {
   try {
     if (!await tab.waitFor(`window.vaultGraph && ${D} ? 1 : 0`, 30000)) throw new Error("the graph didn't mount");
     await tab.ev(`document.querySelectorAll('.vg-tour').forEach(x => x.remove())`);
+    await tab.ev(`${D}.gl.noStars()`);
     const settle = async () => { for (let i = 0; i < 150; i++) { await sleep(200); if (!await tab.ev(`${D}.moving()`)) return; } };
     await tab.ev(`${D}.setView("2d")`); await settle(); await tab.ev(SPY);
     out.plain2d = await tab.ev(FRAME);
@@ -44,7 +47,7 @@ async function run(glass) {
     if (SHOTS) { const r = await tab.send("Page.captureScreenshot", { format: "png" }); fs.writeFileSync(path.join(SHOTS, `graph-${glass ? "glass" : "plain"}-2d-picked.png`), Buffer.from(r.result.data, "base64")); }
     await tab.ev(`${D}.select(null)`);
     await tab.ev(`${D}.setView("3d")`); await sleep(400); await settle();
-    out.gl = await tab.ev(`(() => { if (!${D}.gl.info().ok) return null; const corner = ${D}.gl.pixelAt(0.01, 0.01); return { corner, info: ${D}.gl.info() }; })()`);
+    out.frame3d = await tab.ev(FRAME);
     const t3 = []; for (let i = 0; i < 15; i++) t3.push(await tab.ev(`${D}.drawNow()`)); t3.sort((a, b) => a - b); out.ms3d = t3[7];
     if (SHOTS) { await sleep(300); const r = await tab.send("Page.captureScreenshot", { format: "png" }); fs.writeFileSync(path.join(SHOTS, `graph-${glass ? "glass" : "plain"}-3d.png`), Buffer.from(r.result.data, "base64")); }
     out.errs = await tab.ev(`(window.__errs || []).length`);
@@ -78,12 +81,10 @@ async function run(glass) {
     const c = contrast(g.fg, g.bright);
     ok(c >= 4.5, `under Glass note names have ${c.toFixed(1)}:1 on the glow (needs 4.5)`);
     // 3D: the same glow behind the scene and a halo per note
-    if (plain.gl && glass.gl) {
-      ok(near(plain.gl.corner, p.bg), `without Glass the 3D background is the flat --vg-bg (${plain.gl.corner}, bg ${p.bg})`);
-      ok(!near(glass.gl.corner, g.bg, 6) && glass.gl.corner[2] > glass.gl.corner[1], `under Glass the 3D background has no violet glow (${glass.gl.corner}, bg ${g.bg})`);
-      const extra = glass.gl.info.sprites - plain.gl.info.sprites;
-      ok(extra >= Math.min(g.nodes, 1500) * 0.5, `under Glass the 3D graph draws ${extra} more sprites than without it, for ${g.nodes} notes (halos missing)`);
-    } else console.log("  (3D skipped: no WebGL)");
+    const p3 = plain.frame3d, g3 = glass.frame3d;
+    ok(near(p3.corner, p3.bg), `without Glass the 3D background is the flat --vg-bg (${p3.corner}, bg ${p3.bg})`);
+    ok(!near(g3.corner, g3.bg, 6) && g3.corner[2] > g3.corner[1], `under Glass the 3D background has no violet glow (${g3.corner}, bg ${g3.bg})`);
+    ok(p3.glows.length === 0 && g3.glows.length >= Math.min(g3.nodes, 1500) * 0.5, `halos in 3D: ${p3.glows.length} plain, ${g3.glows.length} under Glass, for ${g3.nodes} notes`);
     ok(!plain.errs && !glass.errs, "errors on the page");
     console.log(`  frame, median of 15: 2D ${plain.ms2d.toFixed(1)} ms plain, ${glass.ms2d.toFixed(1)} ms Glass; 3D ${plain.ms3d.toFixed(1)} ms plain, ${glass.ms3d.toFixed(1)} ms Glass (${g.nodes} notes)`);
     ok(glass.ms2d < plain.ms2d * 2 + 6, `under Glass a 2D frame takes ${glass.ms2d.toFixed(1)} ms against ${plain.ms2d.toFixed(1)} ms`);

@@ -59,7 +59,7 @@ const env = require("./env");
     const bd2 = await tab.ev(`window.vaultGraph._debug.ringBadges()`);
     assert.ok(bd2.length, "the neural view must show a badge to tap");
     {
-      const rect = await tab.ev(`(() => { const r = document.querySelector(".vg-root canvas").getBoundingClientRect(); return [r.left, r.top]; })()`);
+      const rect = await tab.ev(`(() => { const r = document.querySelector(".vg-cv").getBoundingClientRect(); return [r.left, r.top]; })()`);
       // a badge can lie under the banner or a caption (a real vault fills the pane): tap one that is in the open
       const open = await tab.ev(`window.vaultGraph._debug.ringBadges().find(b => { const e = document.elementFromPoint(${rect[0]} + b.x, ${rect[1]} + b.y); return e && e.tagName === "CANVAS"; }) || null`);
       assert.ok(open, "a badge must be in the open to tap");

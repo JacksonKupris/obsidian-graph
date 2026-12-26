@@ -1,8 +1,8 @@
 // A star field as a picture layer. The host keeps where each note is, what can be picked and every action; this only draws
 // what it is handed, in the black hole's light: far stars behind, links as threads, each note a light with a halo.
-//   starField(el) -> { canvas, draw(frame), pixel(x, y), info(), dispose() }          throws where there is no WebGL
+//   starField(el) -> { canvas, draw(frame), pixel(x, y), info(), lost(), dispose() }          throws where there is no WebGL
 //   frame  { w, h, ratio, yaw, pitch, stars: [{ x, y, r, color: [r, g, b], a, kind }], links: [{ x1, y1, x2, y2, color, a }] }
-//          x, y, r in the host's pixels, y down; color 0 to 1; kind 0 note, 1 not written yet (ring), 2 person (diamond), 3 map (hexagon)
+//          x, y, r in the host's pixels, y down; color 0 to 1; kind 0 note, 1 not written yet (ring), 2 person (diamond), 3 map (hexagon), 4 a topic's glow (no body)
 import { WebGLRenderer, Scene, OrthographicCamera, Mesh, PlaneGeometry, InstancedBufferGeometry, InstancedBufferAttribute, ShaderMaterial, AdditiveBlending, Vector2, DoubleSide } from "three";
 import { SKY } from "./light.js";
 
@@ -40,6 +40,7 @@ void main() {
   float soft = fwidth(d) + 0.02;
   float body = 1.0 - smoothstep(1.0 - soft, 1.0 + soft, d);
   if (k > 0.5 && k < 1.5) body *= smoothstep(0.7 - soft, 0.7 + soft, d);   // not written yet: a ring
+  if (k > 3.5) { float l = length(spot); gl_FragColor = vec4(col.rgb, col.a * exp(-l * l * 1.1) * (1.0 - smoothstep(1.6, 2.6, l))); return; }
   float heart = k < 0.5 ? exp(-d * d * 5.0) : 0.0;           // a written note burns white at its heart
   float halo = exp(-d * 1.7) * 0.42 * (1.0 - smoothstep(${(HALO * 0.6).toFixed(2)}, ${HALO.toFixed(1)}, length(spot)));
   if (k > 0.5 && k < 1.5) halo *= smoothstep(0.5, 1.0, d);
@@ -126,6 +127,7 @@ export function starField(el) {
       return [out[0], out[1], out[2]];
     },
     info: () => ({ ...drew }),
+    lost: () => renderer.getContext().isContextLost(),
     dispose() { links.dispose(); stars.dispose(); sky.dispose(); back.geometry.dispose(); renderer.dispose(); renderer.forceContextLoss(); canvas.remove(); },
   };
 }

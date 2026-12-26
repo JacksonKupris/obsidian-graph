@@ -711,6 +711,8 @@
         info: () => GL.info(),
         // two spheres at one spot, in both drawing orders: the depth buffer decides, so the near (red) one must show either way. Pixels are read in the same task, before the page composites.
         depthCheck() { if (!GL.ok()) return null; const put = (a, b) => { GL.begin([0, 0, 0], 1); glSn = 0; for (const [d, c] of [a, b]) putSprite(W / 2, H / 2, d, 60, c, 1, 0, 0); GL.sprites("lit", glS, glSn, { light: [0, 0, -1], dark: true }); glSn = 0; return GL.pixel(W / 2, H / 2); }, near = [0.3, [1, 0, 0]], far = [0.35, [0, 0, 1]], out = { nearLast: put(far, near), nearFirst: put(near, far) }; dirty = true; kick(); return out; },
+        noStars() { starsGone(); starsDead = true; draw(performance.now()); },
+        stars() { if (!starry) return null; draw(performance.now()); return { ...starry.field.info(), hidden: starry.host.hidden }; },
         pixelAt(fx, fy) { const c = document.querySelector(".vg-gl"); draw(performance.now()); return GL.pixel(fx * c.clientWidth, fy * c.clientHeight); },
         shadeCheck() { if (!GL.ok()) return null; GL.begin([0, 0, 0], 1); glSn = 0; putSprite(W / 2, H / 2, 0.3, 100, [0.8, 0.8, 0.8], 1, 0, 0); GL.sprites("lit", glS, glSn, { light: [-0.5, -0.8, -0.4], dark: false }); glSn = 0; const lit = GL.pixel(W / 2 - 40, H / 2 - 60), away = GL.pixel(W / 2 + 40, H / 2 + 60);
           let spec = 0; for (let i = 0; i <= 16; i++) for (let j = 0; j <= 16; j++) spec = Math.max(spec, GL.pixel(W / 2 - 80 + i * 5, H / 2 - 90 + j * 5)[0]);   // the highlight: the brightest point on the lit side
@@ -734,7 +736,7 @@
       library: libApi, setDim,
       saved: { snapshot: snapshotView, apply: applySaved, bodies: () => cos.bodies, screenBodies: () => cos.bodies.map(b => { const [x, y] = toScreen(b.x, b.y, bodyZ(b)); return { id: b.id, x, y, depth: depthOf(b) }; }), auto: () => cos.auto, captured: () => Object.fromEntries(cos.bodies.map(b => [b.id, (bodyCaptured.get(b.id) || []).length])) }, openLens, closeLens, lensFps, noteGraph, renewLinks: () => { linkGen++; }, dropLink: () => { const at = links.findIndex(l => l.kind === "link"), l = links[at]; links.splice(at, 1); return () => links.splice(at, 0, l); }, st, cam, active: () => active, P, alpha: () => alpha, layouts, setView, scenes: () => SCENES, drawMs: () => drawMs, picture, maps: () => mapCache, cos: () => cos, nodes, nb, replay: () => replay, visible, rules: VGRules },
     syncNext: syncNextBtn,
-    destroy() { persistNow(); destroyed = true; unHistory(); GL.destroy(); clearTimeout(persistTimer); 
+    destroy() { persistNow(); destroyed = true; unHistory(); GL.destroy(); starsGone(); clearTimeout(persistTimer); 
       if (RM && RM.removeEventListener) RM.removeEventListener("change", onReduced);
       win.removeEventListener("keyup", keyUp, true); win.removeEventListener("blur", releaseKeys); root.ownerDocument.removeEventListener("visibilitychange", onHidden);
       cancelAnimationFrame(raf); watchers.forEach(o => o.disconnect()); if (dprQuery) dprQuery.removeEventListener("change", dprChanged); if (io) io.disconnect(); root.innerHTML = ""; root.classList.remove("vg-root", "has-inspector", "vg-side-hidden", "vg-side-open", "is-neural", "is-compact", "is-mobile", "is-playing"); },
