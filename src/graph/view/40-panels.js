@@ -712,7 +712,12 @@
   async function picture() {
     draw(performance.now());
     if (libShown() && LIBV.handle) return (await fetch(LIBV.handle.snapshot())).blob();
-    return new Promise(res => cv.toBlob(res, "image/png"));
+    let shot = cv;
+    if (starry && !starry.host.hidden) {   // the sky is its own canvas under this one: put them together, in the same pass as the draw
+      shot = document.createElement("canvas"); shot.width = cv.width; shot.height = cv.height;
+      const g = shot.getContext("2d"); g.drawImage(starry.field.canvas, 0, 0, shot.width, shot.height); g.drawImage(cv, 0, 0);
+    }
+    return new Promise(res => shot.toBlob(res, "image/png"));
   }
   async function saveImage() {
     const blob = await picture();

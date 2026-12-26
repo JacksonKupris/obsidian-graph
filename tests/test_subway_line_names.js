@@ -17,13 +17,13 @@ const D = "window.vaultGraph._debug";
       await sleep(400);
     }
     await tab.ev(`${D}.drawNow()`);
-    const at = await tab.ev(`(() => { const r = document.querySelector(".vg-root canvas").getBoundingClientRect(), c = document.querySelector(".vg-root canvas");
+    const at = await tab.ev(`(() => { const r = document.querySelector(".vg-cv").getBoundingClientRect(), c = document.querySelector(".vg-cv");
       for (const s of ${D}.spotList().filter(s => /^Show /.test(s.title || ""))) { const x = r.left + s.x + s.w / 2, y = r.top + s.y + s.h / 2; if (document.elementFromPoint(x, y) === c) return { x, y, title: s.title }; }
       return null; })()`);
     check(at, "a line name on screen is a spot that says what it does (the check can fail)");
     if (at) {
       await mouse("mouseMoved", at.x, at.y); await sleep(300);
-      const hover = await tab.ev(`[document.querySelector(".vg-root canvas").style.cursor, [...document.querySelectorAll(".vg-tooltip.is-on, .vg-tip.is-on")].map(t => t.textContent).join(" ")].join("|")`);
+      const hover = await tab.ev(`[document.querySelector(".vg-cv").style.cursor, [...document.querySelectorAll(".vg-tooltip.is-on, .vg-tip.is-on")].map(t => t.textContent).join(" ")].join("|")`);
       check(hover.startsWith("pointer|"), "the pointer shows it can be clicked: " + hover);
       check(hover.includes(at.title), "hovering says what it does: " + hover);
       await mouse("mousePressed", at.x, at.y); await mouse("mouseReleased", at.x, at.y); await sleep(900);

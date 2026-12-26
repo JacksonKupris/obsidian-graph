@@ -14,7 +14,7 @@ const D = "window.vaultGraph._debug";
     check(await ev(`!!${D}.st.selected`), "a note should be selected to start");
     check(await press(`document.querySelector(".vg-side button")`) === false, "Tab on a panel button should keep its normal meaning");
     check(await press(`document.querySelector(".vg-toolbar button")`) === false, "Tab on a toolbar button should keep its normal meaning");
-    check(await press(`document.querySelector("canvas.vg-canvas, .vg-root canvas")`) === true, "Tab on the graph should still step to the next linked note");
+    check(await press(`document.querySelector(".vg-cv")`) === true, "Tab on the graph should still step to the next linked note");
   } catch (e) { fails.push("crashed: " + e.message); }
   await tab.close(); finish(fails, "Tab steps through linked notes only from the graph");
 })();

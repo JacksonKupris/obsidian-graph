@@ -112,29 +112,32 @@
       c.beginPath(); c.moveTo(a.x, a.y); via ? c.quadraticCurveTo(via.x, via.y, b.x, b.y) : c.lineTo(b.x, b.y); c.stroke();
     }
   }
-  function drawView(now) {
-    GL.show(glOn());
-    if (!libShown()) libHide();   // a library view's canvas lies over this one: put it away when another view is drawn
-    const deep = deepOf();
-    if (deep) { P.clear(); return libDraw(st.view, deep.view, deep.inputs, false, deep.live, deep.made); }
-    if (neural()) return drawNeural(now);
-    if (isCosmos()) return drawCosmos(now);
-    if (SCENES[st.view]) return SCENES[st.view].draw(now);
-    const dpr = screenDpr();
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const gl3 = glOn();
-    const glass = glassOn();
-    ctx.clearRect(0, 0, W, H); if (!gl3) { ctx.fillStyle = css("--vg-bg"); ctx.fillRect(0, 0, W, H); if (glass) glassBackdrop(); }   // clear first: the theme background can be see-through
-    project();
-    const litSet = lit(), fd = st.focusDist;
-    const fg = css("--vg-fg"), muted = css("--vg-muted"), bg = css("--vg-bg"), accent = css("--vg-accent");
-    const font = css("--vg-font") || "system-ui, sans-serif";
-    let order, badges = [];
-    if (gl3) ({ order, badges } = drawGraphGL(litSet, fd, accent));
-    else {
+  // zoom grows nodes sub-linearly (like 2D); in 3D without WebGL, perspective (s/k) scales near/far on top
+  const flatLook = (n, p, litSet, fd) => {
+    const rel = st.three ? Math.pow(p.s / cam.k, 1.3) * 1.2 : 1, r = Math.max(1.6, worldRadius(n) * Math.pow(cam.k, 0.8) * rel);
+    let a = litSet && !litSet.has(n.id) ? 0.08 : 1;
+    if (fd) a *= UI.focusAlpha[Math.min(fd.get(n.id) || 0, 4)];
+    if (st.three) a *= Math.min(1, Math.max(0.5, p.s / cam.k));
+    return { r, a };
+  };
+  // what is written around a note, whatever drew the note itself: the selection ring, the overlay's ring and open tasks
+  function noteMarks(n, p, r, a, accent, fg, badges) {
+    ctx.globalAlpha = a;
+    if (st.selected === n.id || (st.multi && st.multi.has(n.id))) {   // selection halo
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 2 * Math.PI);
+      ctx.lineWidth = 2.5; ctx.strokeStyle = accent; ctx.stroke();
+      ctx.globalAlpha = a * 0.25; ctx.beginPath(); ctx.arc(p.x, p.y, r + 6, 0, 2 * Math.PI); ctx.lineWidth = 4; ctx.stroke();
+    } else if (overlayHit(n) && a > 0.5) { ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 2 * Math.PI); ctx.lineWidth = 2; ctx.strokeStyle = fg; ctx.stroke(); }
+    // a note with open tasks: a small dot from far away, the count once you've zoomed in or picked it; dozens of bright
+    // numbers at once are louder than the notes they sit on
+    if (st.layers.tasks && n.tasks > 0 && a > 0.3) { if (cam.k > 1.6 || st.selected === n.id || st.hover === n.id) badges.push([p.x + r * 0.8, p.y - r * 0.8, n.tasks]); else { ctx.globalAlpha = 0.9; ctx.fillStyle = css("--vg-task"); ctx.beginPath(); ctx.arc(p.x + r * 0.75, p.y - r * 0.75, 2.2, 0, 2 * Math.PI); ctx.fill(); } }
+  }
+  // links on the 2D canvas, batched by style; only: a set of kinds, or all of them
+  function drawEdges(litSet, glass, only) {
     // edges, batched by style
     const groups = new Map();
     for (const l of visLinks) {
+      if (only && !only.has(l.kind)) continue;
       const a = P.get(l.s.id), b = P.get(l.t.id); if (!a || !b) continue;
       const dimmed = litSet && !(litSet.has(l.s.id) && litSet.has(l.t.id));
       // in 3D, ordinary links fade with distance (three bands keep the batching cheap)
@@ -154,18 +157,39 @@
       strokeEach(ctx, pts);
     }
     ctx.setLineDash([]); ctx.globalAlpha = 1;
+  }
+  function drawView(now) {
+    const night = starsOn();
+    showStars(night); GL.show(!night && glOn());
+    if (!libShown()) libHide();   // a library view's canvas lies over this one: put it away when another view is drawn
+    const deep = deepOf();
+    if (deep) { P.clear(); return libDraw(st.view, deep.view, deep.inputs, false, deep.live, deep.made); }
+    if (neural()) return drawNeural(now);
+    if (isCosmos()) return drawCosmos(now);
+    if (SCENES[st.view]) return SCENES[st.view].draw(now);
+    const dpr = screenDpr();
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const glass = !night && glassOn();
+    ctx.clearRect(0, 0, W, H); if (!night) { ctx.fillStyle = css("--vg-bg"); ctx.fillRect(0, 0, W, H); if (glass) glassBackdrop(); }   // clear first: the theme background can be see-through
+    project();
+    const litSet = lit(), fd = st.focusDist;
+    const fg = night ? NIGHT.fg : css("--vg-fg"), muted = night ? NIGHT.muted : css("--vg-muted"), bg = night ? NIGHT.bg : css("--vg-bg"), accent = css("--vg-accent");
+    const font = css("--vg-font") || "system-ui, sans-serif";
+    let order, badges = [];
+    if (night) {
+      project();
+      order = active.filter(n => P.has(n.id)).sort((a, b) => P.get(b.id).depth - P.get(a.id).depth);
+      drawStarGraph(order, litSet, fd);
+      drawEdges(litSet, glass, VGRules.SUGGESTION_KINDS);
+      if (st.path) drawPath(accent);
+      for (const n of order) { const p = P.get(n.id); if (p.a >= 0.02) noteMarks(n, p, p.r, p.a, accent, fg, badges); }
+    } else {
+    drawEdges(litSet, glass);
     if (st.path) drawPath(accent);
     // nodes, far to near
     order = active.filter(n => P.has(n.id)).sort((a, b) => P.get(b.id).depth - P.get(a.id).depth);
     const spheres = st.three && !(MOBILE && active.length > 350);   // the badges are drawn after the labels, which steer round them
-    // zoom grows nodes sub-linearly (like 2D); in 3D, perspective (s/k) scales near/far on top
-    const look = (n, p) => {
-      const rel = st.three ? Math.pow(p.s / cam.k, 1.3) * 1.2 : 1, r = Math.max(1.6, worldRadius(n) * Math.pow(cam.k, 0.8) * rel);
-      let a = litSet && !litSet.has(n.id) ? 0.08 : 1;
-      if (fd) a *= UI.focusAlpha[Math.min(fd.get(n.id) || 0, 4)];
-      if (st.three) a *= Math.min(1, Math.max(0.5, p.s / cam.k));
-      return [r, a];
-    };
+    const look = (n, p) => { const l = flatLook(n, p, litSet, fd); return [l.r, l.a]; };
     // Glass: the halos first, all of them under every note, added as light so a crowd of them brightens instead of covering notes
     if (glass) {
       const many = order.length > GLASS_HALOS; ctx.globalCompositeOperation = "lighter";
@@ -195,18 +219,10 @@
           }
         } else { ctx.fillStyle = col; ctx.fill(); }
       }
-      if (st.selected === n.id || (st.multi && st.multi.has(n.id))) {   // selection halo
-        ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 2 * Math.PI);
-        ctx.lineWidth = 2.5; ctx.strokeStyle = accent; ctx.stroke();
-        ctx.globalAlpha = a * 0.25; ctx.beginPath(); ctx.arc(p.x, p.y, r + 6, 0, 2 * Math.PI); ctx.lineWidth = 4; ctx.stroke();
-      } else if (overlayHit(n) && a > 0.5) { ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 2 * Math.PI); ctx.lineWidth = 2; ctx.strokeStyle = fg; ctx.stroke(); }
-      // a note with open tasks: a small dot from far away, the count once you've zoomed in or picked it; dozens of bright
-      // numbers at once are louder than the notes they sit on
-      if (st.layers.tasks && n.tasks > 0 && a > 0.3) { if (cam.k > 1.6 || st.selected === n.id || st.hover === n.id) badges.push([p.x + r * 0.8, p.y - r * 0.8, n.tasks]); else { ctx.globalAlpha = 0.9; ctx.fillStyle = css("--vg-task"); ctx.beginPath(); ctx.arc(p.x + r * 0.75, p.y - r * 0.75, 2.2, 0, 2 * Math.PI); ctx.fill(); } }
+      noteMarks(n, p, r, a, accent, fg, badges);
       p.r = r; p.a = a;
     }
     }
-    if (gl3 && st.path) drawPath(accent);
     ctx.globalAlpha = 1;
     labelRects = badges.map(([x, y, c]) => { const w = badgeW(c, font); return [x - w / 2, y - 6, w, 12]; });
     // cluster names at their centroid

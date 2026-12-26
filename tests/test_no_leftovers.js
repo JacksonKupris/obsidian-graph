@@ -15,7 +15,7 @@ const FOR_TESTS = new Set(["SCALES", "TODAY_KINDS", "STATE_WRITERS"]);
 const JOINED = ["src/graph/view/", "src/hq/", "src/plugin/"];
 
 const files = cp.execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], { cwd: ROOT, encoding: "utf8" }).split("\n").filter(f => f && fs.existsSync(path.join(ROOT, f)));
-const text = new Map(files.filter(f => /\.(js|css|md)$/.test(f) && !/^views\/(dist|vendor)\//.test(f)).map(f => [f, fs.readFileSync(path.join(ROOT, f), "utf8").replace(/\r\n/g, "\n")]));
+const text = new Map(files.filter(f => /(\.(js|css|md)|^config\/rules\.json)$/.test(f) &&!/^views\/(dist|vendor)\//.test(f)).map(f => [f, fs.readFileSync(path.join(ROOT, f), "utf8").replace(/\r\n/g, "\n")]));
 const uncommented = t => t.split("\n").map(l => (/^\s*\/\//.test(l) ? "" : l.replace(/\s\/\/ .*$/, ""))).join("\n");
 const each = (n, f, up = []) => { f(n, up); for (const k in n) for (const v of Array.isArray(n[k]) ? n[k] : [n[k]]) if (v && typeof v.type === "string") each(v, f, [n, ...up]); };
 const parse = t => acorn.parse(t, { ecmaVersion: "latest", allowReturnOutsideFunction: true });
@@ -63,7 +63,14 @@ function lostPaths(all) {
   return out;
 }
 
+// a folder named in the rules is one some code reads: every vault's rules file must carry each, so a dead one breaks installs
+function unreadFolders(all) {
+  const code = jsOf(all, /^(src|views\/src|scripts|tests)\/|^build\.js$/).map(([, s]) => uncommented(s)).join("\n");
+  return Object.keys(JSON.parse(all.get("config/rules.json")).folders).filter(k => !k.startsWith("_") && !new RegExp(`\\b(folders|FOLDERS|F)(\\.${k}\\b|\\[["']${k}["']\\])`).test(code));
+}
+
 const CHECKS = [
+  ["no code reads this folder setting", unreadFolders, "config/rules.json", null, "leftOverFolder"],
   ["nothing calls it", unusedNames, "src/hq/00-core.js", "\nfunction leftOverForTest() {}\n", "leftOverForTest"],
   ["no screen asks for this action", unaskedActions, "src/plugin/40-note-actions.js", null, "leftOverAction"],
   ["nothing writes this class", unwornStyles, "src/hq/hq.css", "\n.vg-left-over { top: 0; }\n", "vg-left-over"],
@@ -72,7 +79,7 @@ const CHECKS = [
 for (const [says, find, file, extra, name] of CHECKS) {
   for (const x of find(text)) fails.push(`${x} (${says})`);
   // each check finds one planted on purpose
-  const planted = new Map(text), t = text.get(file); planted.set(file, extra ? t + extra : t.replace(/( {2}viewActions\(owner\) \{[\s\S]*?\n)( {6}\w+:)/, `$1      ${name}: () => 1,\n$2`));
+  const planted = new Map(text), t = text.get(file); planted.set(file, name === "leftOverFolder" ? t.replace('"folders": {', '"folders": { "leftOverFolder": "x",') : extra ?t + extra : t.replace(/( {2}viewActions\(owner\) \{[\s\S]*?\n)( {6}\w+:)/, `$1      ${name}: () => 1,\n$2`));
   check(find(planted).some(x => x.includes(name)), `the check "${says}" missed one planted in ${file}`);
 }
 finish(fails, "nothing left behind: every function, plugin action and style is used, and every file the guides name exists", "leftovers");

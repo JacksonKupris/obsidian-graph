@@ -11,6 +11,7 @@ const D = "window.vaultGraph._debug";
   try {
     if (!await tab.waitFor(`window.vaultGraph && ${D} ? 1 : 0`, 30000)) throw new Error("the graph didn't mount");
     await noTour(tab);
+    await tab.ev(`${D}.gl.noStars()`);   // the theme's ink is what the 2D canvas writes with; over the star field it is always night
     await sleep(1500);
     await tab.ev(`(() => { window.__writes = 0; window.__reads = 0;
       new MutationObserver(l => { window.__writes += l.length; }).observe(document.querySelector(".vg-status"), { childList: true });

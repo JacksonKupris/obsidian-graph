@@ -61,3 +61,4 @@ export { PLAY } from "./play.js";
 export { clip } from "./text.js";   // how every view shortens a name
 export { courtyardModel } from "./courtyard/model.js";
 export { vaultGraphHost } from "./courtyard/host.js";
+export { starField } from "./starfield.js";   // a picture layer for a host that keeps positions and actions itself

@@ -13,7 +13,7 @@ const NAMED = `(el) => !!((el.getAttribute("aria-label") || el.getAttribute("ari
     await sleep(2500); await tab.ev(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
     const unnamed = await tab.ev(`[...document.querySelectorAll(".vg-root select, .vg-root input, .vg-root button")].filter(e => !e.hidden && e.offsetParent !== null).filter(e => !(${NAMED})(e)).map(e => e.className || e.tagName)`);
     check(unnamed.length === 0, "controls with no name: " + unnamed.slice(0, 8).join(", "));
-    const cv = await tab.ev(`(() => { const c = document.querySelector(".vg-root canvas"); return c ? { tab: c.tabIndex, name: c.getAttribute("aria-label") || (c.getAttribute("aria-labelledby") && (document.getElementById(c.getAttribute("aria-labelledby")) || {}).textContent) || "", role: c.getAttribute("role") || "" } : null; })()`);
+    const cv = await tab.ev(`(() => { const c = document.querySelector(".vg-cv"); return c ? { tab: c.tabIndex, name: c.getAttribute("aria-label") || (c.getAttribute("aria-labelledby") && (document.getElementById(c.getAttribute("aria-labelledby")) || {}).textContent) || "", role: c.getAttribute("role") || "" } : null; })()`);
     check(!!cv, "the graph canvas exists");
     if (cv) check(cv.tab >= 0 && cv.name && cv.role, "the canvas needs tabindex, role and a label: " + JSON.stringify(cv));
     await tab.ev(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "?", bubbles: true }))`); await sleep(300);

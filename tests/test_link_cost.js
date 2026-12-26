@@ -13,7 +13,7 @@ const D = "window.vaultGraph._debug";
     // Neural draws its links as curves (its wire globe is the only thing made of straight segments there), in its flat form
     for (const [view, seg] of [["2d", "lineTo"], ["neural", "quadraticCurveTo"]]) {
       const r = await tab.ev(`(() => { document.querySelectorAll('.vg-tour').forEach(x => x.remove());
-        ${D}.st.layers.people = true; ${D}.st.layers.wanted = true; ${D}.setView("${view}"); if ("${view}" !== "2d") ${D}.setDim("2d");
+        ${D}.st.layers.people = true; ${D}.st.layers.wanted = true; if ("${view}" === "2d") ${D}.gl.noStars(); ${D}.setView("${view}"); if ("${view}" !== "2d") ${D}.setDim("2d");
         const P = CanvasRenderingContext2D.prototype, keep = { beginPath: P.beginPath, ${seg}: P.${seg}, stroke: P.stroke };
         let held = 0; const r = { most: 0, lines: 0, dashed: 0, suggested: ${D}.links().filter(l => ${D}.rules.isSuggestion(l)).length };
         const mine = c => c.canvas.classList.contains("vg-cv");

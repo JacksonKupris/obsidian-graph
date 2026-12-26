@@ -130,52 +130,12 @@ void main() { vec3 N = normalize(v_n); float facing = abs(N.z), fres = pow(1.0 -
   const glScale = () => Math.min(MOBILE ? 1.5 : 2, screenDpr());
   // the key light, fixed in the world: it stays put as you orbit, so highlights slide over the spheres the way they do on real ones
   function worldLight(R) { const x = -0.5, y = -0.9, z = -0.45, [cy, sy, cp, sp] = R, x1 = x * cy + z * sy, z1 = -x * sy + z * cy; return [x1, y * cp - z1 * sp, y * sp + z1 * cp]; }
-  const isDarkBg = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] < 0.5;
   // a note's look at this distance, shared with hit-testing: the size on screen and how much it shows
   function glLook(n, p, litSet, fd, shrink = 1) {
     const rel = Math.min(5, Math.pow(p.s / cam.k, 1.3) * 1.2), r = Math.min(MOBILE ? 46 : 70, Math.max(1.6, worldRadius(n) * shrink * Math.pow(cam.k, 0.8) * rel));
     let a = litSet && !litSet.has(n.id) ? 0.1 : 1; if (fd) a *= UI.focusAlpha[Math.min(fd.get(n.id) || 0, 4)];
     a *= 1 - Math.max(0, Math.min(1, (p.s / cam.k - 3.5) / 2)) * 0.9;   // passing the camera: it thins out instead of filling the screen
     return { r, a };
-  }
-
-  // ---- the 3D graph as a place: a floor with shadows under the notes, dust that gives parallax as you turn, and each topic's haze
-  let dust = null, floorY = null;
-  function dustField(rad) { if (dust && dust.rad === rad) return dust.list; const rand = VGScience.rng(23), list = []; for (let i = 0; i < (MOBILE ? 150 : 360); i++) { const u = rand() * 2 - 1, t = rand() * 6.283, q = Math.cbrt(rand()) * rad * 1.5, h = Math.sqrt(1 - u * u); list.push([Math.cos(t) * h * q, u * q, Math.sin(t) * h * q, rand()]); } dust = { rad, list }; return list; }
-  function drawGraphGL(litSet, fd, accent) {
-    const bgC = glColor(css("--vg-bg")), R = rot(), dark = isDarkBg(bgC), light = worldLight(R), scale = glScale(), fg = glColor(css("--vg-fg")), edge = glColor(css("--vg-edge")), gapC = glColor(css("--vg-gap")), simC = glColor(css("--vg-sim")), mut = glColor(css("--vg-muted"));
-    GL.begin(bgC, scale); glSn = glGn = glLn = 0;
-    // Glass: the same two glows as the 2D graph (glassGlows), as light added to the background before anything else is drawn
-    const glass = glassOn(), many = active.length > GLASS_HALOS, glassEdge = glass ? glColor(css("--vg-graph-edge")) : null, glassHot = glass ? glColor(css("--vg-graph-edge-hot")) : null;
-    if (glass) { for (const [col, x, y, r] of glassGlows()) putGlow(x, y, 0.3, r, glColor(col), alphaOf(col), false); GL.sprites("glow", glG, glGn, { add: true }); glGn = 0; }
-    let rad = 0, bottom = -Infinity; for (const n of active) { rad = Math.max(rad, Math.hypot(n.x - cam.cx, n.y - cam.cy, n.z - cam.cz)); bottom = Math.max(bottom, n.y); } rad = Math.max(120, rad); floorY = bottom + rad * 0.18;
-    // the floor: a grid that fades with distance. From underneath it would hide nothing and explain nothing, so it goes.
-    const above = proj(cam.cx, floorY, cam.cz, R), below = proj(cam.cx, floorY - 40, cam.cz, R), showFloor = above && below && above.y > below.y && Math.sin(-cam.pitch) > -0.02 && floorY > cam.cy;
-    if (showFloor) { const step = Math.max(40, Math.round(rad / 10)), span = step * 14, gc = dark ? fg : mut, x0 = Math.round(cam.cx / step) * step, z0 = Math.round(cam.cz / step) * step;
-      for (let i = -14; i <= 14; i++) { const major = i % 5 === 0; for (let j = -14; j < 14; j++) { const fade = Math.max(0, 1 - Math.hypot(i, j + 0.5) / 14), al = (major ? 0.14 : 0.06) * fade * fade; if (al < 0.004) continue; const a1 = proj(x0 + i * step, floorY, z0 + j * step, R), b1 = proj(x0 + i * step, floorY, z0 + (j + 1) * step, R), a2 = proj(x0 + j * step, floorY, z0 + i * step, R), b2 = proj(x0 + (j + 1) * step, floorY, z0 + i * step, R); if (a1 && b1) putLine(a1, b1, gc, al, 1); if (a2 && b2) putLine(a2, b2, gc, al, 1); } } void span; }
-    GL.lines(glL, glLn, {}); glLn = 0;
-    // shadows on the floor, under each note: nearer the floor, smaller and darker
-    if (showFloor) { const squash = Math.max(0.12, Math.min(1, Math.abs(Math.sin(cam.pitch)))), sc = dark ? [0, 0, 0] : [0.1, 0.09, 0.08]; for (const n of active) { const p = proj(n.x + (n.y - floorY) * 0.25, floorY, n.z + (n.y - floorY) * 0.18, R); if (!p) continue; const h = (floorY - n.y) / (rad * 2), r = Math.max(2, worldRadius(n) * p.s * (1.5 + h * 1.6)); putGlow(p.x, p.y, depth01(p.depth), r, sc, (dark ? 0.5 : 0.28) * (1 - h * 0.55), false); }
-      GL.sprites("glow", glG, glGn, { flat: squash, add: false }); glGn = 0; }
-    // each topic's haze, behind its notes
-    if (!fd) { const sum = {}; for (const n of active) { if (n.cluster < 0 || special(n)) continue; const g = sum[n.cluster] || (sum[n.cluster] = { x: 0, y: 0, z: 0, c: 0, r: 0 }); g.x += n.x; g.y += n.y; g.z += n.z; g.c++; }
-      for (const n of active) { const g = sum[n.cluster]; if (g && !special(n)) g.r = Math.max(g.r, Math.hypot(n.x - g.x / g.c, n.y - g.y / g.c, n.z - g.z / g.c) * 0.5 + 0 * g.r); }
-      for (const [c, g] of Object.entries(sum)) { if (g.c < 4) continue; const p = proj(g.x / g.c, g.y / g.c, g.z / g.c, R); if (p) putGlow(p.x, p.y, depth01(p.depth), Math.max(30, (g.r + 40) * p.s * 1.5), glColor(colorOf(+c)), (dark ? 0.03 : 0.05) * (litSet ? 0.3 : 1), false); }
-      GL.sprites("glow", glG, glGn, { add: dark }); glGn = 0; }
-    for (const q of dustField(rad)) { const p = proj(cam.cx + q[0], cam.cy + q[1], cam.cz + q[2], R); if (p) putGlow(p.x, p.y, depth01(p.depth), (1 + q[3] * 1.8) * Math.min(2.2, p.s / cam.k * 1.2), dark ? fg : mut, dark ? 0.22 + q[3] * 0.25 : 0.2, true); }
-    GL.sprites("glow", glG, glGn, { add: dark }); glGn = 0;
-    // links, depth-tested against nothing yet: they go under the notes that are drawn next, and fade with distance
-    for (const l of visLinks) { const a = P.get(l.s.id), b = P.get(l.t.id); if (!a || !b) continue; const off = litSet && !(litSet.has(l.s.id) && litSet.has(l.t.id)), k = l.kind, hot = glass && litSet && !off && k === "link", c = hot ? glassHot : k === "gap" ? gapC : k === "similar" ? simC : k === "link" ? (glass ? glassEdge : edge) : mut, al = off ? 0.05 : hot ? 0.85 : k === "link" ? (glass ? 0.3 : 0.6) : VGRules.SUGGESTION_KINDS.has(k) ? (litSet ? 0.8 : 0.4) : k === "person" ? 0.2 : k === "moc" ? 0.14 : 0.35; putLine(a, b, c, al, k === "link" ? 1.2 : 1, VGRules.SUGGESTION_KINDS.has(k) ? 10 : k === "wanted" || k === "moc" ? 6 : 0); }
-    GL.lines(glL, glLn, {}); glLn = 0;
-    const order = active.filter(n => P.has(n.id)).sort((a, b) => P.get(b.id).depth - P.get(a.id).depth), badges = [];
-    for (const n of order) { const p = P.get(n.id), { r, a } = glLook(n, p, litSet, fd); p.r = r; p.a = a; if (a < 0.02) continue; putSprite(p.x, p.y, depth01(p.depth), r, glColor(fillOf(n)), a, n.ghost ? 1 : n.person ? 2 : n.moc ? 3 : 0, r / Math.max(0.01, p.s) / (2 * DEPTH_RANGE));
-      const h = glass && a >= 0.2 && glassHalo(n, many, litSet); if (h) putGlow(p.x, p.y, depth01(p.depth), r * h[0], glColor(fillOf(n)), a * h[1], false);
-      if (st.layers.tasks && n.tasks > 0 && a > 0.3) { if (cam.k > 1.6 || st.selected === n.id || st.hover === n.id) badges.push([p.x + r * 0.8, p.y - r * 0.8, n.tasks]); else { ctx.globalAlpha = 0.9; ctx.fillStyle = css("--vg-task"); ctx.beginPath(); ctx.arc(p.x + r * 0.75, p.y - r * 0.75, 2.2, 0, 2 * Math.PI); ctx.fill(); ctx.globalAlpha = 1; } }
-      if (st.selected === n.id || (st.multi && st.multi.has(n.id))) { ctx.beginPath(); ctx.arc(p.x, p.y, r + 1, 0, 2 * Math.PI); ctx.lineWidth = 2.5; ctx.strokeStyle = accent; ctx.stroke(); ctx.globalAlpha = 0.25; ctx.beginPath(); ctx.arc(p.x, p.y, r + 6, 0, 2 * Math.PI); ctx.lineWidth = 4; ctx.stroke(); ctx.globalAlpha = 1; }
-      else if (overlayHit(n) && a > 0.5) { ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 2 * Math.PI); ctx.lineWidth = 2; ctx.strokeStyle = css("--vg-fg"); ctx.stroke(); } }
-    GL.sprites("glow", glG, glGn, { add: true }); glGn = 0;   // Glass halos: under the notes, which are drawn next and cover their own
-    GL.sprites("lit", glS, glSn, { light, dark }); glSn = 0;
-    return { order, badges };
   }
 
   // ---- the brain: real anatomy and a real neuron model. See src/core/science.js for both and tests/test_science.js for what holds them.

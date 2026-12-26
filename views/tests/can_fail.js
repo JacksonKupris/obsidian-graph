@@ -14,6 +14,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BREAKS = [
   { what: "the newest note circles nearest the black hole", file: "src/scenes/blackhole.js", from: "(p.age || 0) - (q.age || 0)", to: "(q.age || 0) - (p.age || 0)", test: "test_blackhole.js" },
   { what: "the black hole stands in the middle of the picture", file: "src/scenes/blackhole.js", from: "stage: { middle: true, ", to: "stage: { ", test: "test_blackhole.js" },
+  { what: "a star field puts a star where the host did, y down", file: "src/starfield.js", from: "vec2 px = at.xy + spot * at.z;", to: "vec2 px = vec2(at.x, size.y - at.y) + spot * at.z;", test: "test_starfield.js" },
   { what: "a view keeps drawing while another program is in front", file: "src/pace.js", from: "seen() && doc.hasFocus()", to: "seen()", test: "test_pace.js" },
   { what: "the speed check sees a view drawing behind another program", file: "src/pace.js", from: "seen() && doc.hasFocus()", to: "seen()", test: "test_speed.js" },
   { what: "a view keeps drawing where nobody can see it", file: "src/pace.js", from: "onScreen = entries[entries.length - 1].isIntersecting;", to: "onScreen = true;", test: "test_pace.js" },
