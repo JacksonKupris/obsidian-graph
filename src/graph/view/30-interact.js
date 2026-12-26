@@ -51,7 +51,7 @@
     }
     if (replay && replay.playing) { stepTime(now); more = true; dirty = true; }
     if (isCosmos() && !morph) alpha = Math.max(alpha, 0.1);   // orbits keep moving
-    const steps = away ? 1 : stepsDue(now);   // settling takes the same time on every screen
+    const steps = away ? 1 : isCosmos() ? stepsDue(now) : Math.min(2, stepsDue(now));   // a slow frame must not be made slower by catching up   // settling takes the same time on every screen
     if (alpha > 0.005 && !neural() && !mapView() && !(isCosmos() && (st.paused || away))) {
       for (let i = 0; i < steps; i++) tick();
       more = true;
