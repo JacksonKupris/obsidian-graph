@@ -583,7 +583,6 @@
     // what a patch can't express -- a wanted note written (its placeholder goes), a new map -- remounts from the new state
     const ids = xs => (xs || []).map(x => x.id).sort().join("|");
     if (ids(D.wanted) !== ids(DATA.wanted) || ids((D.mocs || []).filter(m => !m.nav)) !== ids(mocs)) return false;
-    if (JSON.stringify(D.scenes || []) !== JSON.stringify(DATA.scenes || [])) return false;   // a scene block edited: its scene is rebuilt
     // topics are the frame everything else hangs on (names, colours, maps, gaps): a re-analysis that changed them, or moved
     // a note to another topic, remounts instead of patching notes onto the old topic list
     const topics = d => JSON.stringify([(d.clusters || []).map(c => [c.id, c.name, c.size]), d.gaps || [], d.pairs || []]);

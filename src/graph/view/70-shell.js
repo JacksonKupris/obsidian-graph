@@ -310,7 +310,6 @@
       out.push({ tab: "views", k, ic: v.icon, name: v.name, short: v.short, hint: v.hint, field: v.field, on: v.kind === "lens" ? lensKey === v.lens : st.view === k && !lensKey, run: () => openView(k) }); });
     Object.entries(PRESETS).forEach(([k, p]) => out.push({ tab: "style", k, ic: "sparkles", name: p.name, hint: p.hint, on: st.preset === k, run: () => applyPreset(k) }));
     out.sort(byName);   // A–Z within every tab
-    if (opts.writeNote && !opts.compact) out.push({ tab: "views", k: "newscene", ic: "plus", name: "New view", hint: "Your own view, written in a note", on: false, run: () => newScene() });
     return out;
   }
   // The views in groups by what you want to know (VIEW_MENUS; a view with no menu lands in "More"); Recent first when there's history
@@ -319,7 +318,7 @@
     const take = (name, keys) => { const g = keys.map(k => by.get(k)).filter(Boolean); g.forEach(i => used.add(i.k)); if (g.length) out.push([name, g]); };
     const recent = (st.recent || []).filter(k => k !== st.view && by.has(k)).slice(0, 3);
     if (recent.length) out.push(["Recent", recent.map(k => by.get(k))]);
-    VIEW_MENUS.forEach(([id, name]) => take(name, xs.filter(i => i.k === "newscene" ? id === "own" : (VIEWS[i.k] || {}).menu === id).sort(byName).map(i => i.k)));   // A–Z inside every group
+    VIEW_MENUS.forEach(([id, name]) => take(name, xs.filter(i => (VIEWS[i.k] || {}).menu === id).sort(byName).map(i => i.k)));   // A–Z inside every group
     take("More", xs.filter(i => !used.has(i.k)).map(i => i.k));
     return out;
   }
@@ -399,7 +398,6 @@
     st.recent = [view, ...(st.recent || []).filter(v => v !== view)].slice(0, 4);   // the picker's Recent row
     if (!opts.compact) { cos.viewOpens = cos.viewOpens || {}; cos.viewOpens[view] = (cos.viewOpens[view] || 0) + 1; persistSoon(); }   // which views get used (tells which to retire)
     cam.turn = 0;   // only 2D turns (fit decides); every other view draws upright
-    if (isoAngle()) cam.yaw = cam.pitch = 0;   // a floor turned by hand stays in its own view
     if (was !== "neural" && was !== "cosmos") keepLayout();   // remember the force layout we're leaving
     if (was === "2d") geoCache = new Map(nodes.map(n => [n.id, [n.x, n.y]]));   // the map views keep this geography
     st.view = view;

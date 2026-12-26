@@ -460,11 +460,6 @@
 .vg-root.is-mobile .vg-linkbtn { display: inline-flex; align-items: center; min-height: var(--vg-tap); }   /* a link-style button in a sentence */
 .vg-root.is-mobile .vg-autobtn, .vg-root.is-mobile .vg-dockbtn, .vg-root.is-mobile .vg-btn-sm { min-width: var(--vg-tap); }
 .vg-dock > * { flex-shrink: 0; }
-.vg-root .vg-form { width: min(620px, calc(100vw - 32px)); max-height: calc(100% - 32px); overflow-y: auto; }
-.vg-root .vg-form-row { display: flex; flex-wrap: wrap; gap: var(--ds-space-4); margin: var(--ds-space-3) 0; }
-.vg-root .vg-form-f { display: flex; flex-direction: column; gap: var(--ds-space-2); flex: 1 1 130px; min-width: 0; font-size: var(--vg-fs-xs); color: var(--vg-muted); }
-.vg-root .vg-form-f.is-colour { flex: 0 0 64px; }
-.vg-root .vg-form-f input[type="color"] { height: 32px; padding: var(--ds-space-1); }
 .vg-root .vg-keys { border-collapse: collapse; width: 100%; font-size: var(--vg-fs-sm); }
 .vg-root .vg-keys td { padding: var(--ds-space-2) var(--ds-space-3); border-top: 1px solid var(--vg-line); vertical-align: top; }
 .vg-root .vg-keys td:first-child { white-space: nowrap; color: var(--vg-muted); }   /* the dock scrolls sideways; its buttons keep their labels whole */
@@ -519,10 +514,6 @@
 /* in-note embeds */
 .vg-embed { position: relative; margin: var(--ds-space-4) 0; border: 1px solid var(--vg-line, var(--background-modifier-border)); border-radius: var(--ds-r-md); overflow: hidden; }
 .vg-embed-note { font-size: var(--font-ui-small, 12px); color: var(--text-muted); margin-top: var(--ds-space-2); }
-/* a ```vault-graph-scene``` block in reading view: its name, its parts, what wasn't understood, and an open button */
-.vg-scene-card { border: 1px solid var(--vg-border, var(--background-modifier-border)); border-radius: var(--ds-r-md); padding: var(--ds-space-4) var(--ds-space-5); display: flex; flex-direction: column; gap: var(--ds-space-3); align-items: flex-start; }
-.vg-scene-parts { font-size: var(--font-ui-small, 12px); color: var(--text-muted); }
-.vg-scene-errors { margin: 0; padding-left: var(--ds-space-6); font-size: var(--font-ui-small, 12px); color: var(--text-error); }
 .vg-embed .vg-root { --vg-bottom: 0px !important; }
 
 /* ---------- lenses (Views menu) ---------- */

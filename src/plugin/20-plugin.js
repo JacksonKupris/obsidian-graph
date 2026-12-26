@@ -181,9 +181,6 @@ module.exports = class VaultGraphPlugin extends Plugin {
     if (this.servesGraph) {
       // ```vault-graph``` blocks: a live local graph (or a MOC's whole topic) inside a note
       this.registerMarkdownCodeBlockProcessor("vault-graph", (src, el, ctx) => this.embed(src, el, ctx));
-      // ```vault-graph-scene``` blocks: a scene written in a note. The block shows what it makes, what wasn't understood,
-      // and opens the graph on it
-      this.registerMarkdownCodeBlockProcessor(SCENE_LANG, (src, el, ctx) => this.sceneCard(src, el, ctx));
     }
     this.addSettingTab(new VaultGraphSettings(this.app, this));
   }
@@ -217,40 +214,6 @@ module.exports = class VaultGraphPlugin extends Plugin {
     if (data) { graph.links = (data.links || []).filter(l => l.kind === "link" || l.kind === "similar").map(l => [l.source, l.target, l.kind]);
       graph.use = Object.fromEntries((data.nodes || []).map(nd => [nd.id, nd.inlinks || 0])); }
     return VGRules.recallSearch(notes, query, { n, people, graph });
-  }
-
-  // Every ```vault-graph-scene``` block in the vault as [{ path, i, raw }] (raw = the parsed YAML), for DATA.scenes.
-  // A note is read again only when it changed; notes without a code block are never read.
-  async sceneBlocks() {
-    const seen = this.sceneSeen = this.sceneSeen || new Map(), out = [];
-    for (const f of this.app.vault.getMarkdownFiles()) {
-      if (EXCLUDE_PREFIXES.some(x => f.path.startsWith(x))) continue;
-      const secs = (this.app.metadataCache.getFileCache(f) || {}).sections || [];
-      if (!secs.some(x => x.type === "code")) { seen.delete(f.path); continue; }
-      let hit = seen.get(f.path);
-      if (!hit || hit.mtime !== f.stat.mtime) {
-        const text = await this.app.vault.cachedRead(f), blocks = [];
-        for (const m of text.matchAll(SCENE_BLOCK)) { try { blocks.push(parseYaml(m[1]) || {}); } catch (e) { blocks.push({ name: "", _yaml: String(e.message || e) }); } }
-        seen.set(f.path, hit = { mtime: f.stat.mtime, blocks });
-      }
-      hit.blocks.forEach((raw, i) => out.push({ path: f.path, i, raw }));
-    }
-    return out;
-  }
-  sceneCard(src, el, ctx) {
-    const card = el.createDiv({ cls: "vg-scene-card" });
-    let raw = null, yamlError = null;
-    try { raw = parseYaml(src) || {}; } catch (e) { yamlError = String(e.message || e); }
-    const { spec, errors } = VGRules.sceneSpec(raw || {});
-    if (yamlError) errors.unshift(`The YAML doesn't parse: ${yamlError}`);
-    card.createEl("strong", { text: spec.name });
-    card.createEl("div", { cls: "vg-scene-parts", text: spec.entity.map(r => `${r.as} = ${r.label || r.when}`).join(" · ") + ` · ${spec.place} · ${spec.angle}` });
-    if (errors.length) { const ul = card.createEl("ul", { cls: "vg-scene-errors" }); errors.forEach(e => ul.createEl("li", { text: e })); }
-    const sec = ctx.getSectionInfo(el), i = sec ? (sec.text.split("\n").slice(0, sec.lineStart).join("\n").match(SCENE_BLOCK_START) || []).length : 0;
-    const btn = card.createEl("button", { text: "Open in Vault Graph" });
-    btn.onclick = async () => { const leaf = await this.open(), key = VGRules.sceneKey(ctx.sourcePath, i);
-      for (let t = 0; t < 40 && !(leaf.view.handle && leaf.view.handle.hasView && leaf.view.handle.hasView(key)); t++) await sleep(150);   // a just-edited block remounts first
-      if (leaf.view.handle) leaf.view.handle.setView(key); };
   }
 
   // The main graph's saved node positions, lent to the small views so they don't lay themselves out from scratch

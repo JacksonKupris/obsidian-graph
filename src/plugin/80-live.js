@@ -46,8 +46,6 @@ function ruleConsts() {
   CONTENT.path = VGRules.files.content_log;
 }
 ruleConsts();   // the built-in rules until onload's loadRules brings this vault's
-// a scene written in a note: ```vault-graph-scene ... ``` (VGRules.sceneSpec reads it)
-const SCENE_LANG = "vault-graph-scene", SCENE_BLOCK = /^```vault-graph-scene[^\S\n]*\n([\s\S]*?)^```/gm, SCENE_BLOCK_START = /^```vault-graph-scene/gm;
 const hasOpenTask = fc => (fc.listItems || []).some(i => i.task === " ");
 const DISMISSED = new Set();   // dismissed pairs by note name (dismissKey); kept current by the plugin, applied in liveMerge
 // Shared rules: records are never "stale"; dismissals match

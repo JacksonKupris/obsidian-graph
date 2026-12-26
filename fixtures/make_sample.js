@@ -110,7 +110,6 @@ note("03-Resources/Warehouse Handbook (duplicate to merge).md", { created: ago(2
 note("03-Resources/Release Notes 2026-03-02.md", { created: ago(230), tags: ["type/release-notes"] }, `# Release Notes 2026-03-02\n\nFixed [[Login Timeout Bug]]. Faster [[Map Screen]].\n`);   // a record, never stale
 note("03-Resources/Personal/Cycling Training Plan.md", { created: ago(10) }, `# Cycling Training Plan\n\nThree rides a week, one long. ${filler("training", 3)}\n`);   // unlinked
 note(`${F.inbox}/Ideas for the Spring Sale.md`, { created: ago(3) }, `# Ideas for the Spring Sale\n\nBundle helmets with rentals. Ask [[Ana Lopez]].\n`);
-note(`${F.scenes}/Night Market (scene).md`, {}, "# Night Market\n\n```vault-graph-scene\nname: Night market\nblurb: Stalls by topic\nplace: rows\nangle: tilt\nentity:\n  - when: stale\n    as: gem\n  - when: else\n    as: tower\n```\n");
 
 // ---- dailies: journals every day, standups on weekdays, for six weeks. The standups' numbered sections are what
 // follow-through reads; yesterday's plan shows up as done on most days, so it has every outcome.

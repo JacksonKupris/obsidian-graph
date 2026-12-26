@@ -113,23 +113,6 @@ const VGRules = (() => {
   // a map claims a topic when it lists enough of it
   const claims = (count, size) => count >= R.map_min_claim && count >= R.map_min_cover * size;
 
-  // Scene blocks: a scene written in a note (```vault-graph-scene, YAML) instead of code. These are the words a block
-  // may use; the renderer has one part per word (a test checks each has one), the plugin shows a block's errors under
-  // it, and nothing in a block runs as code. when: which notes a rule picks (first matching rule wins).
-  const SCENE_WHEN = {
-    stale: n => isStale(n), current: n => !isStale(n), active: n => (n.age || 0) <= 7, quiet: n => (n.age || 0) > 30 && !isStale(n),
-    unlinked: n => !!n.isolated, tasks: n => (n.tasks || 0) > 0, record: n => isRecord(n), else: () => true,
-  };
-  const SCENE_PARTS = {
-    group: ["topic"],
-    place: ["grid", "ring", "rows", "free"],
-    as: ["walker", "block", "window", "gem", "flask", "star", "tree", "tower"],
-    motion: ["none", "drift", "roam", "patrol", "lurch-in", "orbit", "rise", "fall"],
-    wall: ["none", "map-coverage", "activity", "size"],
-    angle: ["flat", "tilt", "iso"],
-    every: ["activity", "tasks", "stale"],          // how often an event fires: as busy as the group is, or by its counts
-    verb: ["shoot", "spark", "dispatch", "spar"],   // shoot/spark: a bolt at the nearest match; dispatch: a run there and
-  };                                                // back; spar: two from the group trade blows, the more relied-on wins
   const fuzzyScore = (query, text) => {
     const s = String(text).toLowerCase(), q = String(query).toLowerCase().replace(/\s+/g, "");
     let i = 0, score = 0, run = 0, prev = -2, first = -1;
@@ -345,55 +328,6 @@ const VGRules = (() => {
       out.push({ path: p, kind: "related", lang: "", heading: ch ? ch[1] : "", line: ch ? ch[2] : 1, score: 0, why: [why], date: n.date || "",
         snippet: ls.slice(best, best + 2).map(l => l.slice(0, 200)).join("\n") }); });
     return out;
-  }
-
-  // the view key of the i-th scene block in a note: the same in the plugin (which opens it) and the view (which draws it)
-  const sceneKey = (path, i = 0) => "note-" + stem(path).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") + (i ? "-" + i : "");
-  // sceneSpec(raw) -> { spec, errors }: a parsed block, checked and with defaults filled in. Unknown words are
-  // reported (and skipped), never guessed.
-  function sceneSpec(raw) {
-    const errors = [], o = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-    if (o !== raw) errors.push("The block isn't a list of `key: value` lines.");
-    const pick = (key, v, dflt) => { if (v == null || v === "") return dflt; const w = String(v).trim().toLowerCase();
-      if (SCENE_PARTS[key].includes(w)) return w; errors.push(`${key}: "${v}" isn't one of ${SCENE_PARTS[key].join(", ")}.`); return dflt; };
-    const colour = v => v == null ? null : /^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(String(v).trim()) ? String(v).trim() : (errors.push(`colour: "${v}" isn't a #hex colour.`), null);
-    const name = String(o.name || "").trim();
-    if (!name) errors.push("name: missing.");
-    const entity = [].concat(o.entity || []).map((r, i) => {
-      if (!r || typeof r !== "object") { errors.push(`entity ${i + 1}: needs when/as.`); return null; }
-      const isElse = r.else != null, when = isElse ? "else" : String(r.when || "").trim().toLowerCase();
-      if (!SCENE_WHEN[when]) { errors.push(`entity ${i + 1}: when "${r.when}" isn't one of ${Object.keys(SCENE_WHEN).join(", ")}.`); return null; }
-      return { when, as: pick("as", isElse ? r.else : r.as, "walker"), colour: colour(r.colour || r.color), motion: pick("motion", r.motion, "none"), label: r.label ? String(r.label).slice(0, 40) : null };
-    }).filter(Boolean);
-    if (!entity.length) entity.push({ when: "else", as: "walker", colour: null, motion: "none", label: null });
-    const events = [].concat(o.events || []).map((e, i) => {
-      const m = String((e && e.do) || "").trim().toLowerCase().match(/^(\w+)(?:\s+nearest\s+(\w+))?$/);
-      if (!m || !SCENE_PARTS.verb.includes(m[1])) { errors.push(`event ${i + 1}: do "${e && e.do}" should be "<${SCENE_PARTS.verb.join("|")}> nearest <rule>".`); return null; }
-      if (m[2] && !SCENE_WHEN[m[2]]) { errors.push(`event ${i + 1}: "${m[2]}" isn't one of ${Object.keys(SCENE_WHEN).join(", ")}.`); return null; }
-      const from = e.from ? String(e.from).trim().toLowerCase() : "current";
-      if (!SCENE_WHEN[from]) { errors.push(`event ${i + 1}: from "${e.from}" isn't a rule.`); return null; }
-      return { verb: m[1], target: m[2] || (m[1] === "spar" ? null : "stale"), from, every: pick("every", e.every, "activity"), colour: colour(e.colour || e.color) };
-    }).filter(Boolean);
-    const sky = [].concat(o.sky || []).map(colour).filter(Boolean);
-    return { errors, spec: { name: name || "Untitled scene", blurb: String(o.blurb || "").slice(0, 160), group: pick("group", o.group, "topic"),
-      place: pick("place", o.place, "grid"), angle: pick("angle", o.angle, "iso"), wall: pick("wall", o.wall, "none"), entity, events,
-      sky: sky.length ? sky : null, ground: colour(o.ground) } };
-  }
-
-  // sceneYaml(o) -> the text of a ```vault-graph-scene block for a scene object (what sceneSpec reads back). Keys in the
-  // guide's order; strings quoted so a colour's # isn't read as a comment.
-  function sceneYaml(o) {
-    const q = v => JSON.stringify(String(v)), out = [`name: ${q(o.name)}`];
-    if (o.blurb) out.push(`blurb: ${q(o.blurb)}`);
-    for (const k of ["group", "place", "angle", "wall"]) if (o[k]) out.push(`${k}: ${o[k]}`);
-    if (o.sky && o.sky.length) out.push(`sky: [${o.sky.map(q).join(", ")}]`);
-    if (o.ground) out.push(`ground: ${q(o.ground)}`);
-    if ((o.entity || []).length) { out.push("entity:");
-      o.entity.forEach(r => { out.push(r.when === "else" ? `  - else: ${r.as}` : `  - when: ${r.when}\n    as: ${r.as}`);
-        if (r.colour) out.push(`    colour: ${q(r.colour)}`); if (r.motion && r.motion !== "none") out.push(`    motion: ${r.motion}`); if (r.label) out.push(`    label: ${q(r.label)}`); }); }
-    if ((o.events || []).length) { out.push("events:");
-      o.events.forEach(e => { out.push(`  - every: ${e.every}`, `    do: ${e.verb}${e.target ? " nearest " + e.target : ""}`); if (e.from && e.from !== "current") out.push(`    from: ${e.from}`); if (e.colour) out.push(`    colour: ${q(e.colour)}`); }); }
-    return out.join("\n");
   }
 
   // ---- HQ: the vault's own work, read from its notes (the rules file's "hq"): today's journal tasks, the last
@@ -1441,7 +1375,7 @@ const VGRules = (() => {
   const ringBudget = (w, h) => Math.max(10, Math.min(28, Math.round(w * h / 40000)));
   return { nextVisit, sinceVisit, isPersonal, isPersonalItem, isRoutine, cancelLine, recentNotes, todayPicks, dueOf, highPriority, isChecklist, noRefsValue, settleRefs, pathScore, sectionWords, whenWords, jobWords, ringClusters, ringBudget, errorIsElsewhere, ENGINE_PARTS, engineOwns, applyEngineNotes, applyEngineTopics, mocNode, hqJournalDate, hqStandupDate, twoWayDrop, taskEdit, noteTaskEdits, areaOfText, inDaily, formatPattern, formatDate, wayUp, unmentioned, createdFromLine, bareLinkLine, LINK_KINDS, linkKindOf, forStandup, workNews, taskRowsOf, writtenLinks, whyWords, hqPutOff, taskWords, noteCounts, LINK_WORDS, journalOf, statusWords, codeNameWords, focusKeys, hqFocusItems, doneToday, addTaskLine, addProjectTask, hqPeople, reactionNudge, canHideKind, nameDate, bornDate, HQ: H, PROJECT_TYPES, STATUS_CHOICES: H.status_choices || [], projectType, projectStatusTag, withStatusTag, tagsOf, openTaskLines, closeMark, TASK_LINE, taskLine, completionStamp, hasCompletion, stampsDone, addWorkLine, reportRows, plainRow, stripAnsi, taskField, plainTask, inlineField, frontOf, tasksIn, itemsUnder, scopeSummary, scopeEstimate, hqJournalDate, dailyNotePath, canonicalDailyPath, canonicalJournalPath, canonicalJournal, hqKind, hqGather, hqJobs, hqProjects, fuzzyScore, todayGroup, TODAY_GROUP, statusGroup,
     RULES: R, NEXT_NOTE, WELL_LINKED, nextView, SCALES, VIEW_SCALES, viewScale, folders: R.folders, files: R.files, mergeShared, sharedSnapshot, GUIDE_LOG_KEEP, ledgerAdd, applyLedgers, ledgerDismissed, ledgerMoves, movedPath, followMoves, ledgerMoved, followLedgers, triageFrom, triageDeck, triagePoints, FOE_KINDS, foeStats, foeKind, wikiraceRoute, wikiraceScore, hqNextStep, hqNextOf, reportTitle, parseDay, linkedByName, isRecord, isStale, localDay, today, safeName, stem, pairKey, dismissKey, onMap, mapForCluster, isMapCandidate, isHubName, isHub, noteKind, SUGGESTION_KINDS, isSuggestion, isPrivate, claims, mentionNames, trophicLevels, joinsWhenLinked,
-    SCENE_WHEN, SCENE_PARTS, sceneSpec, sceneYaml, sceneKey, recallWords, recallChunks, recallNoteDate, recallTimeRange, recallNearTarget, recallSearch, todayList, todayPick, TODAY_KINDS, questDone, missionValid, graph };
+    recallWords, recallChunks, recallNoteDate, recallTimeRange, recallNearTarget, recallSearch, todayList, todayPick, TODAY_KINDS, questDone, missionValid, graph };
   }
   // rule data in layers: each later one wins, key by key (nested objects merge; a list or a value replaces)
   const isObj = x => !!x && typeof x === "object" && !Array.isArray(x);

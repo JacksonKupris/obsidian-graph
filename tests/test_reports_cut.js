@@ -53,7 +53,7 @@ const rest = text.replace(moved[0], ""); secs.forEach(s => assert.ok(rest.includ
     check(landed >= 3, `the sample vault drew only ${landed} of the sections the old keys land on, so landing wasn't tested`);
     // the pictures are what stays: each one 0.6.396 had is still a view
     const views = await tab.ev(`${D}.allViews()`), keys = views.map(v => v.key), heads = await tab.ev(`${D}.viewMenus()`);
-    check(heads.length >= 4, "the menu groups weren't read"); views.filter(v => v.menu && !heads.includes(v.menu)).forEach(v => fails.push(`${v.name} is in a group the picker doesn't have (${v.menu})`)); PICTURES.forEach(p => check(keys.includes(p), `the ${p} view is gone`));
+    check(heads.length >= 3, "the menu groups weren't read"); views.filter(v => v.menu && !heads.includes(v.menu)).forEach(v => fails.push(`${v.name} is in a group the picker doesn't have (${v.menu})`)); PICTURES.forEach(p => check(keys.includes(p), `the ${p} view is gone`));
   } catch (e) { fails.push(e.message); }
   await tab.close();
   // every report fits its panel on a computer and on a phone: nothing runs off the side, no tag is cut and no two dates touch
