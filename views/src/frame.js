@@ -90,22 +90,13 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
   // button row and opens the key just above that row, so nothing floats alone at the top of the picture
   const NARROW = 460;   // below this a label uses its short name and buttons sit closer
   let player = null;
-  let legendOpen = false, folded = null, tight = false, lastLabels = [];   // tight: a narrow pane, where a label uses its short name
-  let keyRow = null;   // the view's button row, where the Key button goes when there is a key
-  const keyBtn = button(controlsEl, { label: "Key", title: "What the colours and shapes mean", run: () => toggleKey() }); keyBtn.remove();
-  keyBtn.className = "vgv-key"; keyBtn.setAttribute("aria-expanded", "false");
+  let folded = null, tight = false, lastLabels = [];   // tight: a narrow pane, where a label uses its short name
+  css(legendEl, { display: "none" });
   function fold(force) {
-    const narrow = root.clientWidth > 0 && root.clientWidth < NARROW, has = legendEl.childElementCount > 0, state = [narrow, has, legendOpen].join();
-    if (!force && state === folded) return;
-    folded = state;
+    const narrow = root.clientWidth > 0 && root.clientWidth < NARROW;
+    if (!force && narrow === folded) return;
+    folded = narrow;
     if (narrow !== tight) { tight = narrow; if (lastLabels.some(l => l.short)) frame.labels(lastLabels, drawn); }
-    const open = has && legendOpen;
-    css(legendEl, { display: open ? "flex" : "none" });
-    if (keyRow) { if (has) keyRow.appendChild(keyBtn); else keyBtn.remove(); keyRow.style.display = keyRow.childElementCount ? "flex" : "none"; }
-    if (open && controlsEl.firstChild !== legendEl) controlsEl.prepend(legendEl);
-    if (!open && legendEl.parentElement !== headEl) headEl.insertBefore(legendEl, chipEl);
-    css(legendEl, open ? { background: t.bg, color: t.fg, padding: "8px 12px", borderRadius: "8px", alignSelf: "center" } : { background: "", padding: "", borderRadius: "", alignSelf: "", ...quiet });
-    keyBtn.setAttribute("aria-expanded", String(legendOpen));
   }
   // where the canvas's top left is inside this overlay: a host can lay the overlay and the canvas out differently (a toolbar above one),
   // so a point projected onto the canvas is moved by this before it is drawn here
@@ -131,11 +122,6 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
   const cardButton = (row, b) => button(row, b, { minHeight: TAP + "px", padding: "4px 10px", fontWeight: "500" });
   // the card ends just above the lines and buttons under it, however many rows those take
   const placeCard = () => { cardEl.style.bottom = Math.max(112, lastControls.at === "centre" ? 0 : root.clientHeight - controlsEl.offsetTop + 8) + "px"; };
-  // one panel at a time over the buttons: the key shuts the card or list that is open, and those shut the key
-  function toggleKey() {
-    legendOpen = !legendOpen;
-    if (legendOpen && (cardOpen || listOpen || picked)) { cardOpen = listOpen = false; picked = null; drawCard(); frame.controls(lastControls); keyBtn.focus(); } else { fold(true); placeCard(); }
-  }
   // the rings are on the picture only while the list of marked notes is open
   let asked = null, placed = null;   // the last rings asked for and the last placing, to repaint when the list opens or shuts
   function paintRings() {
@@ -163,8 +149,8 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
   };
   const fillCard = () => {
     const insights = !!info && cardOpen;
+    css(legendEl, { display: "none" }); headEl.insertBefore(legendEl, chipEl);   // the key waits in the head, out of sight
     cardEl.style.display = picked || listOpen || insights ? "flex" : "none"; cardEl.replaceChildren();
-    if (picked || listOpen || insights) { legendOpen = false; fold(); }
     placeCard();
     if (picked) {
       const head = make("div", { display: "flex", gap: "8px", alignItems: "center", justifyContent: "space-between" }, cardEl);
@@ -193,16 +179,15 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
       const own = [...(it.run ? [{ label: it.label || "Show", title: it.title || it.label || "Show", run: it.run }] : []), ...(it.extra || [])];
       for (const b of own) cardButton(row, b);
     }
-    if ((info.legend || []).length) {
+    if (legendEl.childElementCount) {
       head("What the marks mean");
-      for (const l of info.legend) say("• " + (l.means || l.text));
-      if (markText) say("• A ring means: " + markText + ".");
+      cardEl.appendChild(legendEl); css(legendEl, { display: "flex" });
+      for (const l of info.legend || []) if (l.means) say("• " + l.means);
     }
     head("What you can do");
     if (gestures) say(gestures);
     // every button the view has on screen, with what it does: the same words as its hover text, which a phone never shows
     for (const b of lastControls.buttons || []) if (b.title) say(b.label + ": " + b.title);
-    if (keyBtn.isConnected) say(keyBtn.textContent + ": " + keyBtn.title);
     if (info.about) { head("How it is worked out"); say(info.about); }
   };
   const frame = {
@@ -249,7 +234,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
       lines.forEach((text, i) => { make("div", { textAlign: "center", textShadow: halo, ...(i || at !== "centre" ? { ...quiet, alignSelf: "center" } : { color: t.fg }), fontWeight: i || at !== "centre" ? "400" : "600", fontSize: i || at !== "centre" ? "13px" : "14px" }, controlsEl).textContent = text; });
       const row = make("div", { display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", justifyContent: "center", maxWidth: "100%" }, controlsEl); const slim = narrow ? { padding: "6px 10px" } : null;   // as tall for a finger, and one more of them to a line
       buttons.forEach(b => button(row, b, b.wide ? { ...slim, maxWidth: "70vw", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : slim));
-      css(keyBtn, { padding: narrow ? "6px 10px" : "6px 14px" }); keyRow = row; fold(true); placeCard();
+      row.style.display = row.childElementCount ? "flex" : "none"; fold(true); placeCard();
     },
     chip(text, clear) {
       chipEl.replaceChildren();

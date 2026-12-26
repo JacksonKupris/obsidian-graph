@@ -25,11 +25,14 @@ try {
     const bare = key.filter(k => !/^.{2,45} = .{2,}$/.test(k) && !topics.some(t => t.startsWith(k.replace("…", "").trim())));
     same(`${id}: each entry reads "what you see = what it means"`, bare, []);
     for (const k of key) ok(!/stale|rests? on|relied on/i.test(k), `${id}: the key says what a word like stale means (${k})`);
-    // the key waits behind its button, so the picture is clean; pressed, it shows whole, and pressed again it goes
-    const shown = () => ev(`[...document.querySelectorAll(".vgv-legend > span")].filter(e => e.offsetParent && !e.classList.contains("vgv-mark")).length`), button = `document.querySelector(".vgv-key")`;
+    // the key is part of "What is this?": no button of its own, nothing over the picture until asked
+    const shown = () => ev(`[...document.querySelectorAll(".vgv-legend > span")].filter(e => e.offsetParent && !e.classList.contains("vgv-mark")).length`);
     same(`${id}: no key over the picture until asked`, await shown(), 0);
-    await ev(`${button}.click()`); same(`${id}: the Key button shows all of it`, await shown(), key.length);
-    await ev(`${button}.click()`); same(`${id}: and puts it away`, await shown(), 0);
+    ok(!(await ev(`!!document.querySelector(".vgv-key")`)), `${id}: there is no separate Key button`);
+    await ev(`document.querySelector('button[title^="How the notes"]').click()`);
+    same(`${id}: "What is this?" shows the whole key`, await shown(), key.length);
+    ok(await ev(`!!document.querySelector(".vgv-insights .vgv-legend")`), `${id}: inside its card`);
+    await ev(`document.querySelector('button[title="Close the insights"]').click()`); same(`${id}: and closing puts it away`, await shown(), 0);
     for (const text of [goal, hint, ...key]) ok(!JARGON.test(text), `${id}: everyday words only (${text})`);
     ok(await page.press("How the notes relate to this view and how to improve them"), `${id}: "What is this?" is there to press`);
     ok((await seen(".vgv-insights")).startsWith(goal), `${id}: the card opens with what the view is for`);

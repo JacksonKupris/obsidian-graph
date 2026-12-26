@@ -68,13 +68,13 @@ const D = "window.vaultGraph._debug", H = `${D}.scenes().courtyard.api.handle()`
       ok(named.some(t => /your vault as a courtyard/i.test(t) || t === "Courtyard"), `${at}: the picker lists it by its plain name (${JSON.stringify(named)})`);
       const frame = await ev(`(() => { const q = s => document.querySelector(".vg-lib " + s), shown = e => !!e && getComputedStyle(e).display !== "none" && e.getBoundingClientRect().height > 0;
         const ctl = q(".vgv-controls"); return { stat: ${H}.stat(), pill: (document.querySelector(".vg-status") || {}).innerText || "", line: (q(".vgv-line") || {}).innerText || "", lineShown: shown(q(".vgv-line")),
-          legend: q(".vgv-legend") ? q(".vgv-legend").childElementCount : 0, key: shown(q(".vgv-key")), legendShown: shown(q(".vgv-legend")),
+          legend: q(".vgv-legend") ? q(".vgv-legend").childElementCount : 0, key: shown(q('.vgv-controls button[title^="How the notes"]')), legendShown: shown(q(".vgv-legend")),
           hint: ctl && ctl.firstElementChild ? ctl.firstElementChild.innerText : "", buttons: ctl ? [...ctl.querySelectorAll("button")].map(b => b.textContent) : [] }; })()`);
       ok(/^\d+ buildings? · \d+ lit windows · \d+ litter · care \d+%$/.test(frame.stat), `${at}: the stat line reads like "11 buildings · 342 lit windows · 513 litter · care 86%" (${frame.stat})`);
       ok(await ev(`(() => { const s = document.querySelector(".vg-dimseg"); return !s || s.hidden; })()`), `${at}: no 2D/3D switch (the picture is only flat)`);
       ok(frame.pill.includes(frame.stat), `${at}: the status pill shows it (${frame.pill})`);
       ok(frame.lineShown && frame.line.length > 40 && !/courtyard/i.test(frame.line), `${at}: a one-line explanation, not by its own name (${frame.line})`);
-      ok(frame.legend >= 4 && (frame.legendShown || frame.key), `${at}: a legend of ${frame.legend} items${mobile ? ", folded behind Key" : ""}`);
+      ok(frame.legend >= 4 && (frame.legendShown || frame.key), `${at}: a legend of ${frame.legend} items${mobile ? ", behind What is this?" : ""}`);
       // the words lie on a painted sky and road: each block has the frame's backing and the theme's full text colour
       const bare = await ev(`(() => { const all = [...document.querySelectorAll(".vg-lib .vgv-line, .vg-lib .vgv-legend, .vg-lib .vgv-controls > div:not(:has(button))")], fg = getComputedStyle(document.querySelector(".vg-lib .vgv-frame")).color;
         return { n: all.length, bad: all.filter(e => { const s = getComputedStyle(e); return s.color !== fg || s.backgroundColor === "rgba(0, 0, 0, 0)"; }).map(e => e.innerText.slice(0, 40)) }; })()`);
@@ -169,16 +169,14 @@ const D = "window.vaultGraph._debug", H = `${D}.scenes().courtyard.api.handle()`
       const moved = await (async () => { const a = await lifeAt(), p0 = await ev(`${H}.snapshot()`); await sleep(2500); return { life: a !== await lifeAt(), picture: p0 !== await ev(`${H}.snapshot()`) }; })();
       const loop0 = await ev(`${H}.api.loop()`);
       ok(loop0.running && loop0.fps === 30 && moved.picture, `${at}: with motion the yard moves at 30 frames a second (${JSON.stringify(loop0)}; picture changed: ${moved.picture}, residents moved: ${moved.life})`);
-      // Pause and Speed, the same two buttons as every other view that moves (play.js)
+      // Pause, the same button as every other view that moves (play.js)
       const hit = title => ev(`(() => { const b = [...document.querySelectorAll(".vgv-controls button")].find(x => x.offsetParent && x.title === ${JSON.stringify(title)}); if (b) b.click(); return !!b; })()`);
       const shownFor = async ms => { const a = await ev(`${H}.play.time`); await sleep(ms); return (await ev(`${H}.play.time`)) - a; };
       ok(await hit("Hold the picture still"), `${at}: Pause is offered`); await sleep(200);
       const held0 = await lifeAt(), heldPic = await ev(`${H}.snapshot()`); await sleep(900);
       ok(held0 === await lifeAt() && heldPic === await ev(`${H}.snapshot()`), `${at}: paused, the residents and the rain hold still`);
       ok(await hit("Let it move again"), `${at}: the same button lets it go on`); await sleep(200);
-      const slow = await shownFor(1000); await hit("Change how fast it moves"); await hit("Change how fast it moves"); const quick = await shownFor(1000);
-      ok(slow > 0 && quick > slow * 2, `${at}: at speed 4 its time runs faster (${slow.toFixed(2)} then ${quick.toFixed(2)})`);
-      await ev(`${H}.play.set({ speed: 1 })`);
+      ok(await shownFor(1000) > 0 && !(await hit("Change how fast it moves")), `${at}: its time runs again, and there is no speed button`);
       await ev(`${H}.api.idleFor(61000)`);
       ok((await ev(`${H}.api.loop()`)).fps === 10, `${at}: after a minute with no input it drops to 10 frames a second`);
       await ev(`${H}.api.idleFor(0)`);
@@ -195,7 +193,7 @@ const D = "window.vaultGraph._debug", H = `${D}.scenes().courtyard.api.handle()`
       await ev(`${H}.api.freeze({ now: ${STORM_NIGHT}, weather: "storm", still: false })`); await sleep(200);
       const calm = await (async () => { const a = await lifeAt(), p0 = await ev(`${H}.snapshot()`); await sleep(1500); return { life: a === await lifeAt(), picture: p0 === await ev(`${H}.snapshot()`), loop: await ev(`${H}.api.loop()`), sky: await ev(`${H}.api.sky().name`) }; })();
       ok(calm.life && calm.picture && !calm.loop.running, `${at}: with reduced motion nothing moves, not even a storm (residents still: ${calm.life}, picture still: ${calm.picture}, loop ${JSON.stringify(calm.loop)})`);
-      ok(!(await hit("Hold the picture still")) && !(await hit("Change how fast it moves")), `${at}: with reduced motion there is nothing to pause`);
+      ok(!(await hit("Hold the picture still")), `${at}: with reduced motion there is nothing to pause`);
       ok(calm.sky === "night", `${at}: with reduced motion the sky still follows the clock (${calm.sky} at 22:30)`);
       await tab.send("Emulation.setEmulatedMedia", { features: [] }); await sleep(200);
 

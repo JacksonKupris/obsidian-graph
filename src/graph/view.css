@@ -718,7 +718,6 @@
 .is-cosmos .vg-pausepill:not([hidden]) { display: inline-flex; position: absolute; z-index: 4; left: 50%; transform: translateX(-50%); top: var(--vg-under-bar);
   padding: var(--ds-space-3) var(--ds-space-5); border-radius: var(--ds-r-pill); font: 700 var(--ds-fs-xs) var(--vg-mono); letter-spacing: .1em; color: var(--vg-hud-gold-ink); background: var(--vg-hud-gold); box-shadow: 0 4px 16px rgba(0, 0, 0, .4); }
 .vg-physline { font: 500 var(--ds-fs-xs)/1.5 var(--vg-mono); padding: var(--ds-space-3) var(--ds-space-4); margin: var(--ds-space-4) 0; border-radius: var(--vg-r-sm); background: var(--vg-hover); }
-.vg-warpval { font-size: var(--ds-fs-md) !important; font-weight: 700; }
 
 /* suggestions sidebar (Obsidian side panel; uses Obsidian's own variables) */
 .vg-suggest { padding: var(--ds-space-4) var(--ds-space-5) !important; display: flex; flex-direction: column; gap: var(--ds-space-4); }
