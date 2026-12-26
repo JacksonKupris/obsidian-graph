@@ -9,6 +9,8 @@ import { plural, named } from "../text.js";
 import { tooFew } from "./few.js";
 
 export const MOST = 600, BANDS = 8, FIRST = 3.6, OUTER = 12;
+import { GLOW, SKY } from "../light.js";
+
 const SPAN = OUTER * 0.8 - FIRST, PICK = 0.5;   // how near a ray must pass a light
 const PIXELS = { full: 900000, light: 450000, plain: 220000 };   // how many pixels the hole is worked out for, by what the computer affords (quality.js)
 const chance = i => { const x = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return x - Math.floor(x); };
@@ -49,7 +51,86 @@ export function trace(from, way, bend = 1) {
   return { fell: false, way: [vx, vy, vz], hits };
 }
 
-const SHADER = "precision highp float;\nuniform vec2 res;\nuniform mat4 invProj, camWorld;\nuniform float time, bend, beam, outer, spin, test, shownNotes;\nuniform sampler2D notes;\nconst float INNER = 3.0, FIRST = 3.6, BANDS = 8.0;\nfloat hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }\nfloat noise(vec3 x) {\n  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);\n  return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),\n             mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z);\n}\nfloat fbm(vec3 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * noise(p); p *= 2.13; a *= 0.52; } return s; }\n\nvec3 stars(vec3 d) {\n  vec3 col = vec3(0);\n  for (int k = 0; k < 3; k++) {\n    float scale = 90.0 * pow(2.1, float(k));\n    vec3 p = d * scale, cell = floor(p);\n    float h = hash(cell);\n    if (h > 0.93) {\n      vec3 at = vec3(hash(cell + 1.7), hash(cell + 9.2), hash(cell + 4.4)) * 0.6 + 0.2;\n      float s = smoothstep(0.22, 0.0, length(fract(p) - at)) * pow((h - 0.93) / 0.07, 3.0);\n      col += s * mix(vec3(1.0, 0.75, 0.55), vec3(0.65, 0.78, 1.0), hash(cell + 2.9)) * 3.0;\n    }\n  }\n  // a band of far-off dust, so the bending of the sky can be seen\n  float band = exp(-pow(dot(d, normalize(vec3(0.35, 0.9, 0.25))) * 3.2, 2.0));\n  float n = fbm(d * 4.0);\n  col += band * (vec3(0.07, 0.05, 0.11) * smoothstep(0.3, 0.8, n) + vec3(0.10, 0.06, 0.04) * pow(fbm(d * 11.0), 3.0) * 2.0);\n  return col;\n}\n\n// gas streaks: drawn twice, half a cycle apart, so the winding-up of the faster inner orbits never turns to mush\nfloat streaks(float r, float a) {\n  float w = 1.6 * pow(r, -1.5) * spin, sum = 0.0;\n  for (int k = 0; k < 2; k++) {\n    float ph = fract(time / 40.0 + 0.5 * float(k));\n    float ang = a - w * (ph * 40.0);\n    vec3 q = vec3(cos(ang) * 2.2, sin(ang) * 2.2, r * 2.4 + float(k) * 7.0);\n    float n = fbm(q) * 0.7 + fbm(vec3(q.xy * 2.5, q.z * 3.0)) * 0.45;\n    sum += n * (1.0 - abs(2.0 * ph - 1.0));\n  }\n  return sum;\n}\n\nvec3 heat(float t) {\n  vec3 c = mix(vec3(0.55, 0.07, 0.01), vec3(1.0, 0.38, 0.06), smoothstep(0.15, 0.55, t));\n  c = mix(c, vec3(1.0, 0.78, 0.48), smoothstep(0.55, 0.95, t));\n  return mix(c, vec3(0.80, 0.87, 1.0), smoothstep(1.05, 1.6, t));\n}\n\nvec4 disc(vec3 hit, vec3 ray) {\n  float r = length(hit.xz);\n  if (r < INNER || r > outer) return vec4(0);\n  float n = streaks(r, atan(hit.z, hit.x));\n  float t = pow(INNER / r, 0.75);\n  float edge = smoothstep(INNER, INNER + 0.5, r) * smoothstep(outer, outer * 0.62, r);\n  // gas on a circular orbit: its speed, and what that does to the light that reaches the eye\n  vec3 along = normalize(vec3(-hit.z, 0.0, hit.x));\n  float v = sqrt(0.5 / (r - 1.0));\n  float g = sqrt(1.0 - 1.0 / r) * sqrt(1.0 - v * v) / (1.0 - v * dot(along, -ray));\n  g = mix(1.0, g, beam);\n  float light = pow(t, 1.6) * pow(g, 3.0) * edge * (0.25 + 2.4 * pow(n, 3.0));\n  float alpha = clamp(edge * (0.35 + 0.9 * n * n), 0.0, 0.93);\n  vec3 rgb = heat(t * g * 1.15) * light * 3.2;\n  float span = max(outer * 0.8, FIRST + 2.0) - FIRST, k = (r - FIRST) / span;\n  if (shownNotes > 0.0 && k >= 0.0 && k < 1.0) {\n    // a whole band turns as one, so a note stays a dot\n    float mid = FIRST + (floor(k * BANDS) + 0.5) / BANDS * span;\n    float a = atan(hit.z, hit.x) - 0.56 * pow(mid, -1.5) * spin * time;\n    vec3 lit = textureLod(notes, vec2(a / 6.2831853, k), 0.0).rgb;\n    float there = max(lit.r, max(lit.g, lit.b)) * shownNotes;\n    rgb = rgb * (1.0 - 0.3 * shownNotes) * (1.0 - there * 0.75) + lit * 2.2 * shownNotes;\n    alpha = max(alpha, there);\n  }\n  return vec4(rgb, alpha);\n}\n\nvoid main() {\n  vec4 q0 = invProj * vec4(gl_FragCoord.xy / res * 2.0 - 1.0, 1.0, 1.0);\n  vec3 v = normalize(mat3(camWorld) * (q0.xyz / q0.w)), eye = camWorld[3].xyz;\n  vec3 p = eye, col = vec3(0);\n  float h2 = dot(cross(p, v), cross(p, v)), through = 1.0, far = length(eye) + 14.0;\n  bool fell = false;\n  for (int i = 0; i < 320; i++) {\n    float r = length(p);\n    if (r < 1.0) { fell = true; break; }\n    if (r > far && dot(p, v) > 0.0) break;\n    float dt = clamp(0.085 * (r - 0.75), 0.015, 2.5);\n    vec3 a = -1.5 * bend * h2 * p / pow(r, 5.0);\n    vec3 vh = v + a * dt * 0.5, q = p + vh * dt;\n    float rq = length(q);\n    v = vh - 1.5 * bend * h2 * q / pow(rq, 5.0) * dt * 0.5;\n    if (p.y * q.y < 0.0 && test < 0.5) {\n      vec4 d = disc(mix(p, q, p.y / (p.y - q.y)), normalize(vh));\n      col += through * d.a * d.rgb; through *= 1.0 - d.a;\n      if (through < 0.02) break;\n    }\n    p = q;\n  }\n  // a ray still circling after every step has all but fallen in\n  if (!fell && length(p) > 2.5) col += through * (test > 0.5 ? vec3(1.0) : stars(normalize(v)));\n  gl_FragColor = vec4(col, 1);\n}";
+const SHADER = `precision highp float;
+uniform vec2 res;
+uniform mat4 invProj, camWorld;
+uniform float time, bend, beam, outer, spin, test, shownNotes;
+uniform sampler2D notes;
+const float INNER = 3.0, FIRST = 3.6, BANDS = 8.0;
+${SKY}
+// gas streaks: drawn twice, half a cycle apart, so the winding-up of the faster inner orbits never turns to mush
+float streaks(float r, float a) {
+  float w = 1.6 * pow(r, -1.5) * spin, sum = 0.0;
+  for (int k = 0; k < 2; k++) {
+    float ph = fract(time / 40.0 + 0.5 * float(k));
+    float ang = a - w * (ph * 40.0);
+    vec3 q = vec3(cos(ang) * 2.2, sin(ang) * 2.2, r * 2.4 + float(k) * 7.0);
+    float n = fbm(q) * 0.7 + fbm(vec3(q.xy * 2.5, q.z * 3.0)) * 0.45;
+    sum += n * (1.0 - abs(2.0 * ph - 1.0));
+  }
+  return sum;
+}
+
+vec3 heat(float t) {
+  vec3 c = mix(vec3(0.55, 0.07, 0.01), vec3(1.0, 0.38, 0.06), smoothstep(0.15, 0.55, t));
+  c = mix(c, vec3(1.0, 0.78, 0.48), smoothstep(0.55, 0.95, t));
+  return mix(c, vec3(0.80, 0.87, 1.0), smoothstep(1.05, 1.6, t));
+}
+
+vec4 disc(vec3 hit, vec3 ray) {
+  float r = length(hit.xz);
+  if (r < INNER || r > outer) return vec4(0);
+  float n = streaks(r, atan(hit.z, hit.x));
+  float t = pow(INNER / r, 0.75);
+  float edge = smoothstep(INNER, INNER + 0.5, r) * smoothstep(outer, outer * 0.62, r);
+  // gas on a circular orbit: its speed, and what that does to the light that reaches the eye
+  vec3 along = normalize(vec3(-hit.z, 0.0, hit.x));
+  float v = sqrt(0.5 / (r - 1.0));
+  float g = sqrt(1.0 - 1.0 / r) * sqrt(1.0 - v * v) / (1.0 - v * dot(along, -ray));
+  g = mix(1.0, g, beam);
+  float light = pow(t, 1.6) * pow(g, 3.0) * edge * (0.25 + 2.4 * pow(n, 3.0));
+  float alpha = clamp(edge * (0.35 + 0.9 * n * n), 0.0, 0.93);
+  vec3 rgb = heat(t * g * 1.15) * light * 3.2;
+  float span = max(outer * 0.8, FIRST + 2.0) - FIRST, k = (r - FIRST) / span;
+  if (shownNotes > 0.0 && k >= 0.0 && k < 1.0) {
+    // a whole band turns as one, so a note stays a dot
+    float mid = FIRST + (floor(k * BANDS) + 0.5) / BANDS * span;
+    float a = atan(hit.z, hit.x) - 0.56 * pow(mid, -1.5) * spin * time;
+    vec3 lit = textureLod(notes, vec2(a / 6.2831853, k), 0.0).rgb;
+    float there = max(lit.r, max(lit.g, lit.b)) * shownNotes;
+    rgb = rgb * (1.0 - 0.3 * shownNotes) * (1.0 - there * 0.75) + lit * 2.2 * shownNotes;
+    alpha = max(alpha, there);
+  }
+  return vec4(rgb, alpha);
+}
+
+void main() {
+  vec4 q0 = invProj * vec4(gl_FragCoord.xy / res * 2.0 - 1.0, 1.0, 1.0);
+  vec3 v = normalize(mat3(camWorld) * (q0.xyz / q0.w)), eye = camWorld[3].xyz;
+  vec3 p = eye, col = vec3(0);
+  float h2 = dot(cross(p, v), cross(p, v)), through = 1.0, far = length(eye) + 14.0;
+  bool fell = false;
+  for (int i = 0; i < 320; i++) {
+    float r = length(p);
+    if (r < 1.0) { fell = true; break; }
+    if (r > far && dot(p, v) > 0.0) break;
+    float dt = clamp(0.085 * (r - 0.75), 0.015, 2.5);
+    vec3 a = -1.5 * bend * h2 * p / pow(r, 5.0);
+    vec3 vh = v + a * dt * 0.5, q = p + vh * dt;
+    float rq = length(q);
+    v = vh - 1.5 * bend * h2 * q / pow(rq, 5.0) * dt * 0.5;
+    if (p.y * q.y < 0.0 && test < 0.5) {
+      vec4 d = disc(mix(p, q, p.y / (p.y - q.y)), normalize(vh));
+      col += through * d.a * d.rgb; through *= 1.0 - d.a;
+      if (through < 0.02) break;
+    }
+    p = q;
+  }
+  // a ray still circling after every step has all but fallen in
+  if (!fell && length(p) > 2.5) col += through * (test > 0.5 ? vec3(1.0) : stars(normalize(v)));
+  gl_FragColor = vec4(col, 1);
+}
+`;
 const FLAT = "void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }";
 
 // the showcase's tour: a slow swing round, a dive to the edge of the disc, back out. [seconds, yaw, pitch, distance]
@@ -63,7 +144,7 @@ export function tourPose(t) {
 export const blackhole = {
   id: "blackhole", name: "Black hole", time: true, goal: "See what you changed lately, circling closest to the middle.", hint: "Your notes as lights in the disc of gas round a black hole.",
   home: { yaw: 0.4, pitch: 0.12, dist: 34, min: 6, max: 90, fill: 0.96, minPitch: -1.4, maxPitch: 1.4 }, night: true, drift: 0.035,
-  stage: { middle: true, fog: false, ambient: 0.4, glow: { strength: 0.45, radius: 0.6, threshold: 0.7 } },
+  stage: { middle: true, fog: false, ambient: 0.4, glow: GLOW },
   actions: ["graph"],
   build({ stage, frame, orbit, data, onOpen, onAction, theme, invalidate, play }) {
     const L = blackHoleLayout(data);

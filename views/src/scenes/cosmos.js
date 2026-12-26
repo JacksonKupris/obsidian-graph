@@ -20,6 +20,7 @@ import { advance, onOrbit, tiltOf, circleAt } from "../gravity.js";
 import { special, activityOf, staleWords, hash } from "../notes.js";
 import { copies, mix, scrap, softDot } from "../models/parts.js";
 import { blackHole } from "../models/blackhole.js";
+import { GLOW } from "../light.js";
 import { plural, clip } from "../text.js";
 import { tooFew } from "./few.js";
 import { project, nearest } from "../pick.js";
@@ -291,7 +292,7 @@ const staleHole = b => b.target == null || b.target === "stale";
 
 export const cosmos = {
   id: "cosmos", name: "Cosmos", goal: "Look around your vault by map, and clear out what has gone stale.", hint: "The vault as a sky: stars on maps, planets on searches, a black hole holding the stale notes",
-  time: true, home: { yaw: 0.5, pitch: 0.9, fill: 0.99, dist: 80, min: 8, max: 300 }, night: true, stage: { light: "camera", fog: false, ambient: 0.45, sun: 0.5, glow: { strength: 0.75, radius: 0.55, threshold: 0.8 } },
+  time: true, home: { yaw: 0.5, pitch: 0.9, fill: 0.99, dist: 80, min: 8, max: 300 }, night: true, stage: { light: "camera", fog: false, ambient: 0.45, sun: 0.5, glow: GLOW },
   actions: ["graph", "add-link", "decline-link", "move-body", "add-body", "remove-body"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
     let given = inputs || {}, L = cosmosLayout(data, given);
@@ -973,7 +974,7 @@ export const cosmos = {
         insights,
       });
     }
-    stage.sky({ top: "#02030a", haze: "#070b18", stars: 900, starColor: "#aebbe0", allRound: true });
+    stage.sky({ top: "#02030a", haze: "#070b18", stars: true, allRound: true });
     draw();
     return {
       targets: targets = () => [
