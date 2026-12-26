@@ -19,6 +19,9 @@
   button[aria-pressed="true"] { border-color: #ffb35c; color: #ffd9ab; }
   input[type=range] { width: 120px; accent-color: #ffb35c; }
   #about { left: 16px; right: 16px; top: 104px; max-width: 34em; background: #0a0a0ce8; border: 1px solid #ffffff2e; border-radius: 12px; padding: 6px 16px; }
+  #card { display: flex; flex-direction: column; gap: 2px; max-width: min(22em, calc(100vw - 16px)); background: #0a0a0cee; border: 1px solid #ffffff2e; border-radius: 10px; padding: 8px 12px; }
+  #card[hidden] { display: none; }
+  #card a { color: #ffd9ab; min-height: 40px; display: flex; align-items: center; }
   #none { inset: 40% 16px auto; text-align: center; }
   .hidden #head, .hidden #bar, .hidden #about { display: none; }
 </style>
@@ -29,15 +32,19 @@
   <h1>Black hole</h1>
   <p>The ring over the top is the far side of the disc: gravity bends its light round to you. Drag to orbit, scroll or pinch to move in.</p>
   <p id="facts"></p>
+  <p id="count" hidden></p>
 </div>
 <div class="panel" id="about" hidden>
   <p><b>What you see.</b> Each pixel is one ray of light traced backwards from your eye, bent by the hole's gravity until it hits the disc, falls in or escapes to the stars.</p>
   <p><b>The black circle</b> is about 2.6 times wider than the hole itself, because rays that pass too close never get out.</p>
   <p><b>One side is brighter</b> because that gas is moving toward you at around half the speed of light.</p>
   <p><b>Try it:</b> switch Light bending off to see the same disc without gravity acting on light.</p>
+  <p><b>My notes</b> asks for your vault folder, which this page reads and sends nowhere. The 600 most recently changed become lights in the disc.</p>
   <p><b>Painted, not measured:</b> the colours and the gas streaks. The hole does not spin in this version.</p>
 </div>
 <div class="panel" id="bar">
+  <button id="notes" aria-pressed="false">My notes</button>
+  <input id="folder" type="file" webkitdirectory hidden>
   <button id="tour" aria-pressed="false">Tour</button>
   <button id="bend" aria-pressed="true">Light bending</button>
   <button id="beam" aria-pressed="true">Speed brightening</button>
@@ -45,6 +52,7 @@
   <label>Disc size <input id="size" type="range" min="6" max="20" step="0.5" value="12"></label>
   <button id="what" aria-expanded="false">What is this?</button>
 </div>
+<div class="panel" id="card" hidden><b></b><span></span><a>Open in Obsidian</a></div>
 <div class="panel" id="none" hidden>This page needs WebGL 2. Open it in a current Chrome, Edge, Firefox or Safari.</div>
 
 <script>
@@ -59,8 +67,9 @@ precision highp float;
 out vec4 o;
 uniform vec2 res;
 uniform vec3 eye, right, up, fwd;
-uniform float time, fov, bend, beam, outer, spin, test;
-const float INNER = 3.0;
+uniform float time, fov, bend, beam, outer, spin, test, shownNotes;
+uniform sampler2D notes;   // a turn of the disc from left to right, inner edge to outer from top to bottom
+const float INNER = 3.0, FIRST = 3.6, BANDS = 8.0;
 
 float hash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise(vec3 x) {
@@ -121,7 +130,18 @@ vec4 disc(vec3 hit, vec3 ray) {
   g = mix(1.0, g, beam);
   float light = pow(t, 1.6) * pow(g, 3.0) * edge * (0.25 + 2.4 * pow(n, 3.0));
   float alpha = clamp(edge * (0.35 + 0.9 * n * n), 0.0, 0.93);
-  return vec4(heat(t * g * 1.15) * light * 3.2, alpha);
+  vec3 rgb = heat(t * g * 1.15) * light * 3.2;
+  float span = max(outer * 0.8, FIRST + 2.0) - FIRST, k = (r - FIRST) / span;
+  if (shownNotes > 0.0 && k >= 0.0 && k < 1.0) {
+    // a whole band turns as one, so a note stays a dot
+    float mid = FIRST + (floor(k * BANDS) + 0.5) / BANDS * span;
+    float a = atan(hit.z, hit.x) - 0.56 * pow(mid, -1.5) * spin * time;
+    vec3 lit = textureLod(notes, vec2(a / 6.2831853, k), 0.0).rgb;
+    float there = max(lit.r, max(lit.g, lit.b)) * shownNotes;
+    rgb = rgb * (1.0 - 0.3 * shownNotes) * (1.0 - there * 0.75) + lit * 1.25 * shownNotes;
+    alpha = max(alpha, there);
+  }
+  return vec4(rgb, alpha);
 }
 
 void main() {
@@ -222,8 +242,92 @@ function start() {
   };
   const main = target(), mips = Array.from({ length: 6 }, target);
 
+  // ---- notes: read in the page, painted into the disc
+  const BANDS = 8, FIRST = 3.6, MOST = 600, COLOURS = ["#6ec6ff", "#7dffb0", "#ff7ad9", "#c7a1ff", "#fff07a", "#5ef0e6", "#ff8f8f", "#b6ff5e"];
+  const noteTex = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, noteTex);
+  for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+  let notes = [], total = 0, vault = "";
+  const span = () => Math.max(state.outer * 0.8, FIRST + 2) - FIRST;
+  const radius = at => FIRST + at * span();
+  const chance = i => { const x = Math.sin(i * 12.9898 + 4.1) * 43758.5453; return x - Math.floor(x); };
+
+  // files: [{ path, changed (ms), text }]. Newest nearest the hole; colour by folder; wider for more links to it.
+  function place(files, name) {
+    const stem = p => p.split("/").pop().replace(/[.]md$/i, "").toLowerCase(), linked = new Map();
+    for (const file of files) for (const part of file.text.split("[[").slice(1)) {
+      const to = stem(part.split("]]")[0].split("|")[0].split("#")[0].trim());
+      linked.set(to, (linked.get(to) || 0) + 1);
+    }
+    const all = files.map(file => ({ path: file.path, name: file.path.split("/").pop().replace(/[.]md$/i, ""), folder: file.path.includes("/") ? file.path.split("/")[0] : "", changed: file.changed, links: linked.get(stem(file.path)) || 0 }));
+    total = all.length; vault = name;
+    const folders = [...new Set(all.map(n => n.folder))].sort();
+    notes = all.sort((a, b) => b.changed - a.changed).slice(0, MOST);
+    const per = Math.max(1, Math.ceil(notes.length / BANDS)), wide = 1024, tall = 256;
+    const sheet = document.createElement("canvas"); sheet.width = wide; sheet.height = tall;
+    const c = sheet.getContext("2d");
+    c.fillStyle = "#000"; c.fillRect(0, 0, wide, tall); c.globalCompositeOperation = "lighter";
+    notes.forEach((n, i) => {
+      const band = Math.floor(i / per);
+      // scattered inside its band, never across the edge, where the next band turns at another speed
+      n.at = (band + 0.22 + 0.56 * chance(i)) / BANDS;
+      n.mid = FIRST + ((band + 0.5) / BANDS) * span();
+      n.angle = ((((i % per) + 1.6 * chance(i + 999)) / per + band * 0.618) % 1) * Math.PI * 2;
+      n.colour = COLOURS[folders.indexOf(n.folder) % COLOURS.length];
+      const size = 0.075 + 0.035 * Math.min(4, Math.sqrt(n.links));
+      const x = (n.angle / (Math.PI * 2)) * wide, y = n.at * tall;
+      const rx = (size / radius(n.at) / (Math.PI * 2)) * wide, ry = (size / span()) * tall;
+      for (const at of [x - wide, x, x + wide]) {
+        c.save(); c.translate(at, y); c.scale(rx, ry);
+        const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+        g.addColorStop(0, n.colour); g.addColorStop(0.45, n.colour); g.addColorStop(1, "#000");
+        c.fillStyle = g; c.globalAlpha = 1 - 0.7 * (i / notes.length); c.fillRect(-1, -1, 2, 2);
+        c.restore();
+      }
+    });
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, noteTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet);
+    showNotes(true);
+    $("count").textContent = (total > MOST ? MOST + " of " + total : total + " of " + total) + " notes, newest nearest the hole. Colour is the folder; point at a light to name it.";
+  }
+  function resize() { for (const n of notes) n.mid = FIRST + ((Math.floor(n.at * BANDS) + 0.5) / BANDS) * span(); }
+  function showNotes(on) {
+    state.notes = on ? 1 : 0; $("notes").setAttribute("aria-pressed", String(on)); $("count").hidden = !on;
+  }
+
+  // the note under a point of the screen: the same ray the shader follows, so a bent image is picked too
+  function pick(x, y) {
+    if (!state.notes || !notes.length) return null;
+    const W = canvas.clientWidth, H = canvas.clientHeight, ux = (2 * x - W) / H, uy = (H - 2 * y) / H, { eye, f, r, u, fov } = camera(W, H);
+    resize();
+    const len = a => Math.hypot(...a);
+    let p = eye.slice(), v = f.map((c, i) => c + (ux * r[i] + uy * u[i]) * fov);
+    v = v.map(c => c / len(v));
+    const cr = [p[1] * v[2] - p[2] * v[1], p[2] * v[0] - p[0] * v[2], p[0] * v[1] - p[1] * v[0]], h2 = len(cr) ** 2, pull = q => (-1.5 * shown.bend * h2) / len(q) ** 5;
+    for (let i = 0; i < 320; i++) {
+      const d = len(p);
+      if (d < 1 || (d > len(eye) + 14 && p[0] * v[0] + p[1] * v[1] + p[2] * v[2] > 0)) return null;
+      const dt = Math.max(0.015, Math.min(2.5, 0.085 * (d - 0.75))), k = pull(p);
+      const vh = v.map((c, j) => c + k * p[j] * dt * 0.5), q = p.map((c, j) => c + vh[j] * dt), kq = pull(q);
+      v = vh.map((c, j) => c + kq * q[j] * dt * 0.5);
+      if (p[1] * q[1] < 0) {
+        const t = p[1] / (p[1] - q[1]), hx = p[0] + (q[0] - p[0]) * t, hz = p[2] + (q[2] - p[2]) * t, hr = Math.hypot(hx, hz), a = Math.atan2(hz, hx);
+        let best = null, near = 0.45;
+        for (const n of notes) {
+          const nr = radius(n.at), at = n.angle + 0.56 * Math.pow(n.mid, -1.5) * spin() * clock, turn = Math.atan2(Math.sin(a - at), Math.cos(a - at));
+          const gap = Math.hypot(hr - nr, turn * hr);
+          if (gap < near) { near = gap; best = n; }
+        }
+        if (best) return best;
+      }
+      p = q;
+    }
+    return null;
+  }
+
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const state = { yaw: 0.4, pitch: 0.12, dist: 22, outer: 12, mass: 6.6, bend: 1, beam: 1, tour: false, held: still, test: 0, scale: 0.75, fps: 0 };
+  const state = { yaw: 0.4, pitch: 0.12, dist: 22, outer: 12, mass: 6.6, bend: 1, beam: 1, tour: false, held: still, test: 0, scale: 0.75, fps: 0, notes: 0 };
   let shown = { yaw: state.yaw, pitch: state.pitch, dist: state.dist, bend: 1, beam: 1 };
   let touched = performance.now(), clock = 0, last = 0, frames = 0, since = 0, tourAt = 0;
 
@@ -235,23 +339,29 @@ function start() {
   };
   const tex = (prog, name, unit, t) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t.tex); gl.uniform1i(prog.u(name), unit); };
 
+  function camera(W, H) {
+    const { yaw, pitch, dist } = shown;
+    const eye = [dist * Math.cos(pitch) * Math.sin(yaw), dist * Math.sin(pitch), dist * Math.cos(pitch) * Math.cos(yaw)];
+    const f = eye.map(v => -v / dist), r = [Math.cos(yaw), 0, -Math.sin(yaw)];
+    const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+    // a tall screen widens the view so the disc still fits across it
+    return { eye, f, r, u, fov: 0.55 * Math.max(1, Math.min(2.1, (1.3 * H) / W)) };
+  }
+  // heavier holes turn slower: ten times the mass is ten times the period, squeezed here so both ends can be watched
+  const spin = () => Math.pow(2, (6.6 - state.mass) / 2.5);
+
   function render() {
     const dpr = Math.min(devicePixelRatio || 1, 2);
     const W = Math.max(2, Math.round(canvas.clientWidth * dpr)), H = Math.max(2, Math.round(canvas.clientHeight * dpr));
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     const w = Math.max(2, Math.round(W * state.scale)), h = Math.max(2, Math.round(H * state.scale));
     size(main, w, h);
-    const { yaw, pitch, dist } = shown;
-    const eye = [dist * Math.cos(pitch) * Math.sin(yaw), dist * Math.sin(pitch), dist * Math.cos(pitch) * Math.cos(yaw)];
-    const f = eye.map(v => -v / dist), r = [Math.cos(yaw), 0, -Math.sin(yaw)];
-    const u = [r[1] * f[2] - r[2] * f[1], r[2] * f[0] - r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
-    // a tall screen widens the view so the disc still fits across it
-    const fov = 0.55 * Math.max(1, Math.min(2.1, (1.3 * H) / W));
+    const { eye, f, r, u, fov } = camera(W, H);
     draw(scene, main.fb, w, h, p => {
       gl.uniform3fv(p.u("eye"), eye); gl.uniform3fv(p.u("fwd"), f); gl.uniform3fv(p.u("right"), r); gl.uniform3fv(p.u("up"), u);
       gl.uniform1f(p.u("time"), clock); gl.uniform1f(p.u("fov"), fov); gl.uniform1f(p.u("bend"), shown.bend); gl.uniform1f(p.u("beam"), shown.beam);
-      // heavier holes turn slower: ten times the mass is ten times the period, squeezed here so both ends can be watched
-      gl.uniform1f(p.u("outer"), state.outer); gl.uniform1f(p.u("spin"), Math.pow(2, (6.6 - state.mass) / 2.5)); gl.uniform1f(p.u("test"), state.test);
+      gl.uniform1f(p.u("outer"), state.outer); gl.uniform1f(p.u("spin"), spin()); gl.uniform1f(p.u("shownNotes"), state.notes);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, noteTex); gl.uniform1i(p.u("notes"), 0); gl.uniform1f(p.u("test"), state.test);
     });
     let from = main;
     for (const [i, m] of mips.entries()) {
@@ -310,6 +420,37 @@ function start() {
     state.pitch = Math.max(-1.45, Math.min(1.45, state.pitch + dpitch));
     state.dist = Math.max(3.5, Math.min(60, state.dist * zoom));
   };
+  const card = (n, x, y) => {
+    const el = $("card");
+    el.hidden = !n;
+    if (!n) return;
+    const days = Math.max(0, Math.round((Date.now() - n.changed) / 86400000));
+    el.querySelector("b").textContent = n.name;
+    el.querySelector("span").textContent = (n.folder || vault) + " · changed " + (days === 0 ? "today" : days === 1 ? "yesterday" : days + " days ago") + " · linked " + n.links + " times";
+    el.querySelector("a").href = "obsidian://open?vault=" + encodeURIComponent(vault) + "&file=" + encodeURIComponent(n.path);
+    el.style.left = Math.max(8, Math.min(x + 14, innerWidth - el.offsetWidth - 8)) + "px";
+    el.style.top = Math.max(8, Math.min(y + 14, innerHeight - el.offsetHeight - 8)) + "px";
+  };
+  let pinned = false, downAt = null;
+  canvas.addEventListener("pointermove", e => { if (!pinned && !e.buttons) card(pick(e.clientX, e.clientY), e.clientX, e.clientY); });
+  canvas.addEventListener("pointerdown", e => { downAt = [e.clientX, e.clientY]; });
+  canvas.addEventListener("pointerup", e => {
+    if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+    const n = pick(e.clientX, e.clientY);
+    pinned = !!n; card(n, e.clientX, e.clientY);
+  });
+  $("notes").onclick = () => {
+    if (!notes.length) return $("folder").click();
+    showNotes(!state.notes); pinned = false; card(null);
+  };
+  $("folder").onchange = async e => {
+    const files = [...e.target.files].filter(f => /[.]md$/i.test(f.name) && !f.webkitRelativePath.split("/").slice(1).some(p => p.startsWith(".") || p.startsWith("_")));
+    $("count").hidden = false;
+    if (!files.length) { $("count").textContent = "No notes (.md files) in that folder. Choose your vault folder."; return; }
+    $("count").textContent = "Reading " + files.length + " notes…";
+    place(await Promise.all(files.map(async f => ({ path: f.webkitRelativePath.split("/").slice(1).join("/"), changed: f.lastModified, text: await f.text() }))), files[0].webkitRelativePath.split("/")[0]);
+  };
+
   const fingers = new Map();
   canvas.addEventListener("pointerdown", e => { canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, [e.clientX, e.clientY]); press(); });
   for (const t of ["pointerup", "pointercancel"]) canvas.addEventListener(t, e => fingers.delete(e.pointerId));
@@ -324,7 +465,7 @@ function start() {
   });
   canvas.addEventListener("wheel", e => { e.preventDefault(); move(0, 0, Math.exp(e.deltaY * 0.001)); }, { passive: false });
   addEventListener("keydown", e => {
-    if (e.key === "Escape") return about(false);
+    if (e.key === "Escape") { pinned = false; card(null); return about(false); }
     if (e.target.tagName === "INPUT" || e.target.tagName === "BUTTON") return;
     const k = { ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], ArrowUp: [0, 0.08], ArrowDown: [0, -0.08], "+": [0, 0, 0.9], "=": [0, 0, 0.9], "-": [0, 0, 1.1] }[e.key];
     if (k) { e.preventDefault(); move(...k); }
@@ -343,7 +484,9 @@ function start() {
 
   // for the test: set the state, draw at once, read pixels
   window.blackhole = {
-    state,
+    state, pick,
+    load(files, name) { place(files, name); },
+    pixels() { const px = new Uint8Array(canvas.width * canvas.height * 4); gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, px); return { w: canvas.width, h: canvas.height, px }; },
     draw(over = {}) { Object.assign(state, over); shown = { yaw: state.yaw, pitch: state.pitch, dist: state.dist, bend: state.bend, beam: state.beam }; render(); },
     row() { const px = new Uint8Array(canvas.width * 4); gl.readPixels(0, canvas.height >> 1, canvas.width, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return { w: canvas.width, h: canvas.height, red: Array.from({ length: canvas.width }, (_, i) => px[i * 4]) }; },
   };

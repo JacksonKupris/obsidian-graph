@@ -38,6 +38,22 @@ try {
   const [left, right] = await sides(1), [l0, r0] = await sides(0);
   ok(left + right > 2000, `the disc is drawn (${left + right})`);
   ok(right / left > (r0 / l0) * 1.5, `the side coming toward you (right) is brighter: ${(right / left).toFixed(2)} against ${(r0 / l0).toFixed(2)} without`);
+  // notes: the lights are painted into the disc, and pointing at one names it, also where gravity has moved its image
+  const found = await ev(`(() => { const b = window.blackhole, files = Array.from({ length: 300 }, (_, i) => ({ path: (i % 3 ? "Work/" : "Home/") + "Note " + i + ".md", changed: Date.now() - i * 3600000, text: "[[Note " + (i % 7) + "]]" }));
+    const at = { held: true, test: 0, bend: 1, beam: 1, yaw: 0.4, pitch: 0.5, dist: 22, scale: 1 };
+    b.draw({ ...at, notes: 0 }); const off = b.pixels(); b.load(files, "Vault"); b.draw({ ...at, notes: 1 }); const on = b.pixels();
+    const cv = document.getElementById("view"), spots = [];
+    for (let y = 0; y < on.h; y += 3) for (let x = 0; x < on.w; x += 3) { const i = (y * on.w + x) * 4; if (on.px[i + 2] - off.px[i + 2] > 90) spots.push([x * cv.clientWidth / on.w, (on.h - 1 - y) * cv.clientHeight / on.h]); }
+    const named = spots.filter(([x, y]) => b.pick(x, y)).length;
+    b.draw({ notes: 0 }); const none = spots.length ? b.pick(...spots[0]) : "no spots";
+    b.draw({ notes: 1 });
+    return { spots: spots.length, named, none, count: document.getElementById("count").textContent.slice(0, 16) }; })()`);
+  ok(found.spots > 100, `note lights show in the disc (${found.spots} points)`);
+  ok(found.named > found.spots * 0.8, `pointing at a light names its note (${found.named} of ${found.spots})`);
+  same("with notes off nothing is named", found.none, null);
+  same("the count line", found.count, "300 of 300 notes");
+  await shot("black-hole-notes");
+  await ev("window.blackhole.draw({ notes: 0 })");
   same("the facts for the default mass", await ev("document.getElementById('facts').textContent.startsWith('4.0 million Suns')"), true);
   await ev("window.blackhole.draw({ beam: 1, scale: 1 })"); await shot("black-hole");
   await ev("window.blackhole.draw({ pitch: 0.55, dist: 26 })"); await shot("black-hole-above");
