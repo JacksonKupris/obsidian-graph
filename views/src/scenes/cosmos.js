@@ -7,6 +7,8 @@
 //                 a body's `name`, when the host gives one, is what it is called
 //   inputs.proposals [{ type, target, name, kind, count }] bodies the host would add; Populate lists those the sky has no body for
 //   and adds them all at once (onAction("add-body") for each); Arrange puts every body on its own orbit (onAction("move-body", { id, orbit: null }))
+//   inputs.first { key, title, why, label } today's first job, or null; onAction("first-job", { key }) when its button is pressed
+//   inputs.since { day, ids } the notes added or changed since the person's last visit, or null
 //   inputs.declined [{ from, to }] suggested links the person has declined, kept by the host so they stay gone
 //   onOpen(id) a note · onAction("graph") when there is nothing to put in the sky
 //   onAction("move-body", { id, orbit }) when a body was dragged to a new orbit (null: the move was undone); saved as that
@@ -21,7 +23,7 @@ import { special, activityOf, staleWords, hash } from "../notes.js";
 import { copies, mix, scrap, softDot } from "../models/parts.js";
 import { lensedHole } from "../models/lensed.js";
 import { GLOW } from "../light.js";
-import { plural, clip } from "../text.js";
+import { plural, clip, dayLabel } from "../text.js";
 import { tooFew } from "./few.js";
 import { project, nearest } from "../pick.js";
 import { tag, whole } from "../veil.js";
@@ -494,7 +496,7 @@ export const cosmos = {
       const count = L.comets.length * TAIL.length, col = [], index = [], tone = new Color();
       L.comets.forEach(c => TAIL.forEach(tail => {
         for (let k = 0; k <= COMET.steps; k++) {
-          const fade = (1 - k / COMET.steps) ** 1.4 * tail.bright * (!focus || focus === c.note.body ? 1 : 0.12);
+          const fade = (1 - k / COMET.steps) ** 1.4 * tail.bright * (lit(c.id, c.note.body) ? 1 : 0.12);
           for (let j = 0; j < ACROSS; j++) { tone.set(tail.color).multiplyScalar(j === 1 ? fade : 0); col.push(tone.r, tone.g, tone.b); }
         }
       }));
@@ -638,7 +640,7 @@ export const cosmos = {
       sizes = L.notes.map(n => (SIZE.note + 2 * act(byId.get(n.id))) * SCALE);
       noteMesh = copies(new SphereGeometry(1, 12, 8), new MeshBasicMaterial({ color: "#ffffff" }), L.notes, (n, i, mat) => {
         shape(n, sizes[i], mat);
-        return faded(mix(colourOf(n.id), "#ffffff", 0.4 * act(byId.get(n.id))), !focus || focus === n.body);
+        return faded(mix(colourOf(n.id), "#ffffff", 0.4 * act(byId.get(n.id))), lit(n.id, n.body));
       });
       model.add(tag(noteMesh, L.notes.map(n => n.id)));
       if (L.cloud) {
@@ -648,7 +650,7 @@ export const cosmos = {
       }
       fieldMesh = copies(new SphereGeometry(SIZE.free * SCALE, 8, 6), new MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.55 }), L.field, (f, i, mat) => {
         mat.setPosition(...stage3(f.p));
-        return faded(colourOf(f.id), !focus || (focus === "cloud" && !!f.neb));
+        return faded(colourOf(f.id), lit(f.id, f.neb ? "cloud" : null));
       });
       model.add(tag(fieldMesh, L.field.map(f => f.id)));
       rockMesh = copies(stone(), new MeshBasicMaterial({ vertexColors: true }), L.belt, (k, i, mat) => { tumble(k, mat); return faded(ROCK, !focus); });
@@ -658,7 +660,7 @@ export const cosmos = {
       tailMesh.userData.layer = "comets"; model.add(tag(tailMesh, L.comets.map(c => c.id), TAIL.length * EACH));
       moonMesh = copies(new SphereGeometry(1, 8, 6), new MeshBasicMaterial({ color: "#ffffff" }), moonsOf(L), (moon, i, mat) => {
         orb(moon, mat);
-        return faded(MOONS.color, !focus || focus === moon.body);
+        return faded(MOONS.color, lit(moon.id, moon.body));
       });
       moonMesh.frustumCulled = false; moonMesh.userData.backdrop = true;
       model.add(tag(moonMesh, moonsOf(L).map(moon => moon.id)));
@@ -821,8 +823,13 @@ export const cosmos = {
       for (let i = 1; i < p.count; i++) if (p.getY(i) < p.getY(low)) low = i;
       return { x: p.getX(low), z: p.getZ(low), drop: L.floor * SCALE - p.getY(low) };
     }
-    // what the view is narrowed to: a body or the cloud, as { title, count }
+    // the notes added or changed since the last visit that this sky draws
+    const visited = () => { const ids = new Set((given.since && given.since.ids) || []); return [...L.notes, ...L.field].filter(n => ids.has(n.id)); };
+    // the one rule for what stays lit while the sky is narrowed: a note by its id and whatever holds it
+    const lit = (id, body) => !focus || (focus === "since" ? ((given.since && given.since.ids) || []).includes(id) : focus === body);
+    // what the view is narrowed to: a body, the cloud or what is new, as { title, count }
     function focused() {
+      if (focus === "since") { const n = visited().length; return n ? { title: "Since your last visit", count: n } : null; }
       if (focus === "cloud") return L.cloud && { title: "Unlinked notes", count: L.field.filter(f => f.neb).length };
       const b = focus && L.byBody.get(focus);
       return b ? { title: title(b), count: heldBy(b.id) } : null;
@@ -978,7 +985,9 @@ export const cosmos = {
     // the key and the insights say what is in the sky now, so they are made again whenever the bodies change
     function explain() {
       const stale = falling(), biggest = L.bodies.slice().sort((p, q) => heldBy(q.id) - heldBy(p.id))[0];
-      const insights = [];
+      const insights = [], first = given.first, seen = visited().length;
+      if (first) insights.push({ text: `First job: ${first.title}. ${first.why}`, label: first.label || "Do it", run: () => onAction("first-job", { key: first.key }) });
+      if (seen) insights.push({ text: `${plural(seen, "note")} added or changed since your last visit on ${dayLabel(given.since.day)}.`, label: "Only these", run: () => pick("since") });
       if (stale.length) insights.push({ text: `${plural(stale.length, allStale() ? "stale note" : "note")} ${stale.length === 1 ? "is" : "are"} falling into the black hole.`, label: "Open one", run: () => onOpen(stale[0].id) });
       if (biggest && heldBy(biggest.id)) insights.push({ text: `${title(biggest)} holds the most: ${plural(heldBy(biggest.id), "note")}.`, label: "Only these", run: () => pick(biggest.id) });
       const weak = L.bodies.filter(b => health.get(b.id) < 70).sort((p, q) => health.get(p.id) - health.get(q.id))[0];
@@ -1034,7 +1043,8 @@ export const cosmos = {
         const fresh = next.bodies && JSON.stringify(next.bodies) !== JSON.stringify(given.bodies), again = fresh || next.kept;
         given = { ...given, ...next }; if (next.declined) dealt = [];
         if (again) { L = reshape(L, data, given); last = adding = null; if (!focused()) focus = null; }
-        if (next.declined || again) { rework(); if (!offer()) chosen = null; draw(); } },
+        if (next.declined || again) { rework(); if (!offer()) chosen = null; draw(); }
+        else if ("first" in next || "since" in next) explain(); },
       frame() {
         for (const p of moving) {
           if (p.g.userData.facing) p.g.userData.facing.quaternion.copy(stage.camera.quaternion);

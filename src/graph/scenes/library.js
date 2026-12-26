@@ -140,7 +140,10 @@
       return out;
     });
     // proposals: the same ones the old view's Populate lists (seedProposal), so both views offer the same bodies
-    return { bodies, kept: [...(cos.kept || []), ...(cos.gone || [])], declined: declinedList(), proposals: seedProposal() };
+    const ctx = actionCtx(), first = todayItems().find(i => VGActions.todayWhen(i, ctx)), fresh = visit.before ? VGRules.sinceVisit(DATA.nodes, visit.before) : { made: [], edited: [] };
+    return { bodies, kept: [...(cos.kept || []), ...(cos.gone || [])], declined: declinedList(), proposals: seedProposal(),
+      first: first ? { key: first.key, title: first.title, why: first.why, label: VGActions.todayLabel(first) } : null,
+      since: visit.before ? { day: visit.before, ids: [...fresh.made, ...fresh.edited].map(n => n.id) } : null };
   }
   const sky3dMark = () => JSON.stringify([cos.bodies.map(b => [b.id, b.type, b.target, b.name, b.mass, b.orbit]), cos.kept, cos.gone]);
   // a body added in the library also gets a place in the old view: a circular orbit outside what is there
@@ -150,6 +153,8 @@
   }
   const sky3dChanged = () => { LIBV.sky = sky3dMark(); persistSoon(); updateTodaySoon(); };
   Object.assign(LIB_ACTIONS, {
+    // Cosmos's first job's button: the same action Today and HQ run, then the sky is told the next job
+    "first-job": async d => { const item = d && todayItems().find(i => i.key === d.key); if (!item) return; await VGActions.runToday(item, actionCtx(), null); if (LIBV.handle) LIBV.handle.update({ first: sky3dInputs().first }); },
     "move-body": d => { const b = d && bodyById(d.id); if (!b) return; if (d.orbit) b.orbit = structuredClone(d.orbit); else delete b.orbit; sky3dChanged(); },
     "remove-body": d => { const b = d && bodyById(d.id); if (!b) return; sky3dRemoved.set(b.id, b); cos.bodies = cos.bodies.filter(x => x !== b); sky3dChanged(); },
     "add-body": d => {
