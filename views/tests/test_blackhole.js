@@ -49,6 +49,8 @@ try {
   await press("Tour"); await page.waitFor(`${V}.turn().yaw > ${before.yaw + 0.1}`, 30000);
   const touring = await ev(`${V}.turn()`);
   ok(touring.yaw - before.yaw > 0.1 && touring.dist < before.dist, `the tour swings round and comes closer (yaw ${touring.yaw.toFixed(2)}, distance ${touring.dist.toFixed(0)})`);
+  // a vault has notes in no topic (cluster -1): they are lights too
+  same("it mounts with a note in no topic", await page.mount("blackhole", undefined, await ev("({ ...window.__DATA, nodes: window.__DATA.nodes.map(n => ({ ...n, cluster: -1 })) })")), null);
   same("no errors", await page.errors(), []);
 } finally { await page.close(); }
 done();

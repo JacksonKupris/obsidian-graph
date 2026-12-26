@@ -3,7 +3,7 @@
 //   data.nodes[]  id, name, cluster, age (days since edited), inlinks
 //   onOpen(id) a note · onAction("graph") when there is no note to show
 // Lengths are in Schwarzschild radii (the event horizon is at r = 1): a light ray obeys a = -1.5 h² p / |p|^5, h = |p × v|.
-import { Mesh, Points, PlaneGeometry, BufferGeometry, Float32BufferAttribute, ShaderMaterial, PointsMaterial, CanvasTexture, WebGLRenderTarget, Scene, OrthographicCamera, Matrix4, Vector2, HalfFloatType, RepeatWrapping, LinearFilter } from "three";
+import { Mesh, Points, PlaneGeometry, InstancedMesh, MeshBasicMaterial, BufferGeometry, Float32BufferAttribute, ShaderMaterial, PointsMaterial, CanvasTexture, WebGLRenderTarget, Scene, OrthographicCamera, Matrix4, Vector2, HalfFloatType, RepeatWrapping, LinearFilter } from "three";
 import { special, topicName } from "../notes.js";
 import { plural, named } from "../text.js";
 import { tooFew } from "./few.js";
@@ -68,7 +68,7 @@ export const blackhole = {
   build({ stage, frame, orbit, data, onOpen, onAction, theme, invalidate, play }) {
     const L = blackHoleLayout(data);
     if (!L.notes.length) return tooFew(frame, onAction, plural(data.nodes.length, "note"), ["The Black hole needs at least one note that is not a person or a map."]);
-    const colour = c => theme.palette[(c || 0) % theme.palette.length];
+    const colour = c => (c < 0 ? theme.muted : theme.palette[(c || 0) % theme.palette.length]);   // -1: in no topic
     const topics = new Map(data.clusters.map(c => [c.id, topicName(c)]));
     // the lights: a turn of the disc from left to right, inner edge to outer from top to bottom
     const sheet = document.createElement("canvas"); sheet.width = 1024; sheet.height = 256;
@@ -100,10 +100,12 @@ export const blackhole = {
     shown.frustumCulled = false; shown.renderOrder = -5; shown.userData.backdrop = true;
     stage.scene.add(shown);
     // never drawn: the circle the disc fills and the height its far side is bent to, for the camera to frame
-    const rim = [];
-    for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; rim.push(Math.cos(a) * OUTER * 0.85, 0, Math.sin(a) * OUTER * 0.85); }
-    rim.push(0, 5, 0, 0, -5, 0);
-    stage.scene.add(new Points(new BufferGeometry().setAttribute("position", new Float32BufferAttribute(rim, 3)), new PointsMaterial({ visible: false })));
+    // (one instance for each point: any other mesh is measured by its box, whose corners reach far past a round disc)
+    const rim = [[0, 5, 0], [0, -5, 0]];
+    for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; rim.push([Math.cos(a) * OUTER, 0, Math.sin(a) * OUTER]); }
+    const edge = new InstancedMesh(new BufferGeometry(), new MeshBasicMaterial({ visible: false }), rim.length);
+    rim.forEach((p, i) => edge.setMatrixAt(i, new Matrix4().makeTranslation(...p)));
+    edge.frustumCulled = false; stage.scene.add(edge);
 
     let time = 0, open = null, touring = false, tourAt = 0;
     const size = new Vector2();
