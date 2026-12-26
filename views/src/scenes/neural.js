@@ -1,12 +1,14 @@
 // Neural: the vault as a see-through brain. Each topic is a lobe, the most connecting notes sit deep in the middle where links
 // between lobes pass, links are tracts, and notes with no topic are in the cerebellum.
 //   data.nodes[] · data.links · data.clusters (lobe names)
+// The brain is glowing tissue: each patch belongs to the nearest note and lights as that note fires.
 //   inputs.brain  the host's anatomy, in units of the brain's front-to-back half length, y downward: { ids, at: [[x, y, z]],
-//                 captions: [{ cluster, lobe 0..3, at }], surface: grids for models/shell.js, spikes: a loop of pulses (contract.js) }
+//                 captions: [{ cluster, lobe 0..3, at }], surface: grids for models/tissue.js, spikes: a loop of pulses (contract.js) }
 //   inputs.selected the host's selected note · onOpen(id) a note
-import { SphereGeometry, BufferGeometry, BufferAttribute, LineSegments, LineBasicMaterial, Matrix4, Vector3, Color, AdditiveBlending } from "three";
+import { SphereGeometry, BufferGeometry, BufferAttribute, LineSegments, LineBasicMaterial, Matrix4, Vector3, Color, AdditiveBlending, MeshBasicMaterial } from "three";
 import { copies, scrap, sparks } from "../models/parts.js";
-import { shell } from "../models/shell.js";
+import { tissue } from "../models/tissue.js";
+import { levels, faint } from "../models/tissue-field.js";
 import { ribbons } from "../models/ribbon.js";
 import { cortex } from "../models/brain.js";
 import { DENDRITES, DENDRITE_CREDIT } from "../models/dendrite-model.js";
@@ -16,8 +18,10 @@ import { plural, clip } from "../text.js";
 import { tag as own } from "../veil.js";
 
 const S = 20;   // the brain's front-to-back half length, in world units
-const PARTS = ["#7aa2ff", "#8be0c0", "#f0b37e", "#d59cf0", "#9aa7bd", "#8a93a6"];   // the four lobes, the cerebellum, the stem
+const POINTS = 130000, POINTS_SMALL = 60000, LASTS = 3 * 17;   // points of tissue (fewer on a phone); a patch fades over three flashes
 export const LOBES = ["frontal", "parietal", "temporal", "occipital"];
+const FULL = { links: 150, notes: 60 };   // up to this many, each shines at full strength
+const CORE = 0.6;   // how big a note's body is drawn, against the room it takes to click
 const STEPS = 6;   // pieces in a tract's curve
 const SLOW = 25, MOST = 600, FLASH = 17;   // pulses run 25 times slower than in a brain, this many at once; a cell glows 17 ms (0.4 s as shown) after firing
 const THICK = 400, WIDE = [0.08, 0.6];   // the busiest links are drawn as thick as the pulses they carry (world units)
@@ -37,9 +41,7 @@ export const neural = {
     const ids = B.ids.filter(id => byId.has(id)), place = q => { const p = real ? real.fit(q) : q; return [p[0] * S, -p[1] * S, p[2] * S]; }, at = new Map(B.ids.map((id, i) => [id, place(B.at[i])]));
     const index = new Map(ids.map((id, i) => [id, i])), pos = ids.map(id => at.get(id)), name = i => byId.get(ids[i]).name;
     const pal = theme.palette, m = new Matrix4(), col = new Color(), white = new Color("#ffffff"), add = o => { stage.scene.add(o); return o; };
-    stage.sky({ top: "#030611", haze: "#0a1222" });
-    const skull = shell(solids, { scale: S, colour: part => PARTS[part] });
-    for (const mesh of skull) { mesh.userData.licence = real && real.licence; add(mesh); }
+    stage.sky({ top: "#01030a", haze: "#040915" });
 
     // points all over the skin: the opening view holds the whole brain, not only the notes in it
     const skin = solids.flatMap(g => { const out = []; for (let i = 0; i < g.p.length; i += 3 * 7) out.push([g.p[i] * S, -g.p[i + 1] * S, g.p[i + 2] * S]); return out; });
@@ -50,7 +52,10 @@ export const neural = {
     // people, maps and notes to write aren't cells of this brain: the anatomy keeps them outside the skull, small and faint
     const outer = i => { return special(byId.get(ids[i])); };
     const size = i => (0.3 + 0.55 * Math.sqrt(Math.max(0, importance(byId.get(ids[i]))))) * (outer(i) ? 0.5 : 1);
-    const cells = add(own(copies(new SphereGeometry(1, 16, 12), stage.material("hull", "#ffffff"), ids, () => "#ffffff"), ids));
+    const inner = ids.map((id, i) => i).filter(i => !outer(i));
+    const flesh = add(tissue(solids, inner.map(i => pos[i]), { scale: S, count: stage.canvas.clientWidth < 700 ? POINTS_SMALL : POINTS }));
+    flesh.userData.licence = real && real.licence;
+    const cells = add(own(copies(new SphereGeometry(1, 16, 12), new MeshBasicMaterial(), ids, () => "#ffffff"), ids));
 
     // tracts: within a hemisphere they dip under the cortex; between hemispheres they cross above the thalamus, as the corpus callosum does
     const bend = (a, b) => (a[0] * b[0] < 0 ? [0, 0.14 * S, (a[2] + b[2]) * 0.3] : [0, 1, 2].map(k => (a[k] + b[k]) * 0.29));
@@ -61,7 +66,7 @@ export const neural = {
     });
     const wires = new BufferGeometry();
     wires.setAttribute("position", new BufferAttribute(lines, 3)); wires.setAttribute("color", new BufferAttribute(tints, 3));
-    const tracts = own(new LineSegments(wires, new LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: AdditiveBlending })), links.map(([a, b]) => [ids[a], ids[b]]), STEPS * 2);
+    const tracts = own(new LineSegments(wires, new LineBasicMaterial({ vertexColors: true, opacity: faint(links.length, FULL.links) ** 1.5, transparent: true, depthWrite: false, blending: AdditiveBlending })), links.map(([a, b]) => [ids[a], ids[b]]), STEPS * 2);
     tracts.userData.backdrop = true; add(tracts);
 
     // a pulse rides the same curve as its tract
@@ -74,11 +79,17 @@ export const neural = {
     for (const s of shots) carried.set(between(s.a, s.b), (carried.get(between(s.a, s.b)) || 0) + 1);
     const paired = new Set(), busy = links.map(([a, b]) => ({ a, b, pulses: carried.get(between(a, b)) || 0 })).filter(l => l.pulses && !paired.has(between(l.a, l.b)) && paired.add(between(l.a, l.b))).sort((x, y) => y.pulses - x.pulses).slice(0, THICK);
     for (const l of busy) { l.width = WIDE[0] + (WIDE[1] - WIDE[0]) * Math.sqrt(l.pulses / busy[0].pulses) ** 3; l.strip = { points: Array.from({ length: STEPS + 1 }, (_, i) => spot(l.a, l.b, i / STEPS)), width: [l.width, l.width] }; }
-    const cords = add(ribbons(busy.map(l => l.strip), { glow: true, strength: 0.55 })); own(cords, busy.map(l => [ids[l.a], ids[l.b]]), cords.userData.per);
-    let live = [], now = 0, glow = new Set();
+    const cords = add(ribbons(busy.map(l => l.strip), { glow: true, strength: 0.55 * faint(links.length, FULL.links) })); own(cords, busy.map(l => [ids[l.a], ids[l.b]]), cords.userData.per);
+    let live = [], now = 0, glow = new Set(), heat = new Float32Array(ids.length);
+    const patch = new Color();
+    // each patch in its note's topic colour, dimmed when something else is picked, lit as the note fires
+    function soak() {
+      const some = lit();
+      flesh.paint(k => { const i = inner[k], shown = !some || some.has(i); patch.set(pal[(byId.get(ids[i]).cluster || 0) % pal.length]); if (!shown) patch.multiplyScalar(0.18); return [patch, shown && !off(i) ? heat[i] : 0]; });
+    }
     // each pulse is a glow in its colour with a white centre
     const at1 = i => (live[i] ? live[i].at : [0, 0, 0]);
-    const halo = sparks(MOST, at1, { size: 8, opacity: 0.75 }), core = sparks(MOST, at1, { size: 2.6 }), hues = new BufferAttribute(new Float32Array(MOST * 3), 3);
+    const halo = sparks(MOST, at1, { size: 7, opacity: 0.6 * faint(links.length, FULL.links) }), core = sparks(MOST, at1, { size: 2.2, opacity: 0.85 }), hues = new BufferAttribute(new Float32Array(MOST * 3), 3);
     halo.object.geometry.setAttribute("color", hues); halo.object.material.vertexColors = true;
     function fire() {
       live.forEach((p, i) => { col.set(p.color); hues.setXYZ(i, col.r, col.g, col.b); });
@@ -87,13 +98,14 @@ export const neural = {
     }
     add(halo.object); add(core.object);
     // a soft light round every note, in its lobe's colour, so it reads inside the skull from the opening view
-    const auras = sparks(ids.length, i => pos[i], { size: 26, opacity: 0.4 }), auraHues = new BufferAttribute(new Float32Array(Math.max(1, ids.length) * 3), 3);
+    const auras = sparks(ids.length, i => pos[i], { size: 24, opacity: 0.28 * faint(ids.length, FULL.notes) }), auraHues = new BufferAttribute(new Float32Array(Math.max(1, ids.length) * 3), 3);
     auras.object.geometry.setAttribute("color", auraHues); auras.object.material.vertexColors = true; add(own(auras.object, ids));
     // where every pulse is at this moment of the loop (simulated ms), and which cells have just fired
     function play(ms) {
       if (!loop) return [];
       now = ((ms % loop) + loop) % loop;
       const some = lit(), found = [], fired = new Set();
+      heat = levels(shots, now, LASTS, ids.length, heat);
       let lo = 0, hi = shots.length;
       while (lo < hi) { const mid = (lo + hi) >> 1; if (shots[mid].t0 < now - longest - FLASH) lo = mid + 1; else hi = mid; }
       for (let i = lo; i < shots.length && shots[i].t0 <= now; i++) {
@@ -104,6 +116,7 @@ export const neural = {
       }
       live = found;
       fire();
+      soak();
       if (fired.size !== glow.size || [...fired].some(i => !glow.has(i))) { glow = fired; colour(); }
       return live.map(s => s.at.map(x => Math.round(x * 100) / 100));
     }
@@ -122,7 +135,7 @@ export const neural = {
         const far = (sign > 0 ? hi : -lo) - (hi - lo) * DEPTHS[step], held = selected == null ? -Infinity : pos[selected][axis] * sign + size(selected) * 1.6;
         plane = { side, at: Math.max(far, held), stopped: held >= far };
       }
-      skull.cut(plane);
+      flesh.cut(plane);
     }
     // the side of the brain that faces the viewer most squarely, so a slice always opens toward whoever looks
     const facing = () => { const v = stage.camera.getWorldDirection(new Vector3()).toArray(), axis = [0, 1, 2].reduce((best, k) => (Math.abs(v[k]) > Math.abs(v[best]) ? k : best), 0); return { axis, sign: v[axis] > 0 ? -1 : 1, step: 0 }; };
@@ -185,14 +198,15 @@ export const neural = {
         col.set(i === f ? theme.fg : pal[(byId.get(id).cluster || 0) % pal.length]); if (some && !some.has(i)) col.multiplyScalar(0.22);
         if (glow.has(i)) col.lerp(white, 0.75);
         if (outer(i) && i !== f) col.multiplyScalar(0.55);
-        cells.setColorAt(i, col); auraHues.setXYZ(i, ...(outer(i) || off(i) ? [0, 0, 0] : [col.r, col.g, col.b]));
+        auraHues.setXYZ(i, ...(outer(i) || off(i) ? [0, 0, 0] : [col.r, col.g, col.b]));
+        col.lerp(white, 0.2); cells.setColorAt(i, col);
       });
       cells.instanceColor.needsUpdate = auraHues.needsUpdate = true;
     }
     function paint() {
       const f = hovered != null ? hovered : selected, some = lit();
       ids.forEach((id, i) => {
-        const r = off(i) ? 0 : size(i) * (i === f ? 1.5 : 1);
+        const r = off(i) ? 0 : size(i) * CORE * (i === f ? 1.6 : 1);
         cells.setMatrixAt(i, m.makeScale(r, r, r).setPosition(...pos[i]));
       });
       colour();
@@ -202,7 +216,7 @@ export const neural = {
         for (let k = 0; k < STEPS * 2; k++) tints.set([col.r, col.g, col.b], (e * STEPS * 2 + k) * 3);
       });
       cords.paint((strip, i) => { const { a, b } = busy[i], on = !some || (f != null ? a === f || b === f : some.has(a) && some.has(b)); return off(a) || off(b) ? null : col.set(pal[(byId.get(ids[a]).cluster || 0) % pal.length]).multiplyScalar(on ? 0.8 : 0.05); });
-      armColour(); skull.open(opening());
+      armColour(); flesh.open(opening());
       cells.instanceMatrix.needsUpdate = true; wires.attributes.color.needsUpdate = true;
       const labels = f != null ? [{ note: ids[f], text: clip(name(f), 34), at: pos[f], strong: true, dy: -18, run: () => open(f), title: `Open ${name(f)}` }]
         : lobes.filter(l => !l.members.every(off)).map(l => ({ stack: true, to: heart(l), text: `${clip(l.name, 24)} · ${l.members.length}`, at: l.at, strong: l.cluster === topic, color: pal[l.cluster % pal.length], run: () => pick(l.cluster), title: `Show only ${l.name}` }));
@@ -232,6 +246,7 @@ export const neural = {
       today: () => null,
       api: { play: ms => { const found = play(ms); invalidate(); return found; }, loop: () => loop, live: () => live.map(s => s.at), skin: () => skin, ids: () => ids.slice(), links: () => links.length, lobes: () => lobes.map(l => ({ cluster: l.cluster, name: l.name, notes: l.members.length })), pick, topic: () => topic, selected: () => (selected == null ? null : ids[selected]), lit: () => { const s = lit(); return s ? [...s].map(i => ids[i]) : null; }, at: id => pos[index.get(id)],
         cut: () => plane && { side: plane.side, at: plane.at }, shown: () => ids.filter((id, i) => !off(i)), opening, tracts: () => busy.map(l => ({ pulses: l.pulses, width: l.width })),
+        tissue: () => ({ points: flesh.owner.length, owner: Array.from({ length: flesh.owner.length }, (_, i) => (flesh.owner[i] < 0 ? null : ids[inner[flesh.owner[i]]])), at: flesh.geometry.attributes.position.array }), heat: id => heat[index.get(id)],
         armParts: id => branches(ids.indexOf(id)).map(({ points, width }) => ({ points, width })), armsDrawn: () => (arms ? arms.geometry.attributes.position.count / arms.userData.per : 0),
         arms: () => Object.fromEntries(armed.map(i => [ids[i], Math.min(ARMS, near[i].size)])) },
       dispose() {},
