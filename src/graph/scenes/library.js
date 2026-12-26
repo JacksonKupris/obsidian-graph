@@ -83,6 +83,14 @@
     today: libToday, api: libApi(),
   });
 
+  // Reef: a whole built from its atoms up; Escape climbs out one level before anything else closes.
+  scene("reef", {
+    name: "Reef", icon: "reef", menu: "see", space: true, lib: true, field: "Chemistry",
+    layout: () => ({ pos: new Map(), bounds: [] }),
+    draw: () => libDraw("reef", "reef", () => ({})),
+    today: libToday, api: libApi(), escape: () => { const h = libApi().handle(); return !!(h && h.api.up && h.api.up()); },
+  });
+
   // Light cones: a view that lives only in the library, so it is in the menu under its own name.
   scene("cones", {
     name: "Before and after a note", short: "Before & after", icon: "ripple", menu: "see", space: true, lib: true, field: "Physics",
