@@ -612,7 +612,8 @@
     else if (st.body && isCosmos()) selectBody(st.body);
     if (!opts.compact) updateTodaySoon();
     renderToday(); refreshLens();   // an open lens shows the new state too
-    libDrop();   // a library view was given the old data when it mounted: it mounts again from this
+    // a library view was given the old data when it mounted: it mounts again from this, turned as it was if on screen
+    if (LIBV.handle && !LIBV.host.hidden) libAgain(); else libDrop();
     return true;
   }
   function reveal(id) {
