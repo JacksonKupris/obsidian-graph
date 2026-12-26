@@ -1,5 +1,5 @@
 // The real cortex for the Neural view, and the way the host's note places are moved onto it.
-//   cortex(guide) → { mesh: { p, f, l, index } for models/shell.js, fit([x, y, z]) → the same place on the real brain, licence }
+//   cortex(guide) → { mesh: { p, f, l, index } for models/tissue.js, fit([x, y, z]) → the same place on the real brain, licence }
 //   guide: the host's own cortex grid (science.brainSurface): it says how long the brain is, where its middle is and which
 //   lobe lies in which direction. y downward, as the host's maps are.
 // The host places notes on its drawn-by-formula cortex; fit() moves each along the line from the centre, by how much further or

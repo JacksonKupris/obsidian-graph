@@ -62,6 +62,31 @@ try {
     for (let i = 0; i < 50 && seen.size < 3; i++) { const now = await ev("window.__m.api.live()"); if (now.length) seen.add(JSON.stringify(now)); await new Promise(r => setTimeout(r, 100)); }
     ok(seen.size >= 3, `with motion on the pulses run by themselves (${seen.size} different pictures of them)`);
     await ev("window.__m.dispose(); document.body.lastElementChild.remove()"); }   // it covered the whole page
+  // the brain is glowing tissue: every point of it belongs to the note nearest to it, and lights when that note fires
+  { await page.mount("neural"); await page.drawn();
+    const t = await ev(`(() => { const t = ${A}.tissue(), ids = ${A}.ids(), inner = [...new Set(t.owner)], at = inner.map(id => ${A}.at(id)); let wrong = 0;
+      for (let i = 0; i < t.points; i += 97) { const d = p => Math.hypot(p[0] - t.at[i * 3], p[1] - t.at[i * 3 + 1], p[2] - t.at[i * 3 + 2]); if (d(${A}.at(t.owner[i])) > Math.min(...at.map(d)) + 1e-3) wrong++; }
+      return { points: t.points, patches: inner.length, wrong }; })()`);
+    ok(t.points >= 60000 && t.patches > 5, `the brain is tissue: ${t.points} points in ${t.patches} notes' patches`);
+    same("each point belongs to the note nearest to it", t.wrong, 0);
+    await ev(`${A}.play(0)`); await page.drawn();
+    const fired = await ev(`(() => { const B = window.__BRAIN, s = B.spikes.shots.find(s => ${A}.ids().includes(B.ids[s[0]])); ${A}.play(s[2]); return { id: B.ids[s[0]], now: ${A}.heat(B.ids[s[0]]) }; })()`);
+    await page.drawn();
+    ok(fired.now > 0.9, `a note that fires lights its patch (${fired.id}: ${fired.now})`);
+    // the busiest moment of the loop, sliced: lit patches still read as tissue, not a white stain
+    const busiest = await ev(`(() => { const s = window.__BRAIN.spikes; let best = 0, at = 0; for (const x of s.shots) { const n = s.shots.filter(y => y[2] <= x[2] && y[2] > x[2] - 51).length; if (n > best) { best = n; at = x[2]; } } return at; })()`);
+    await page.press("Cut away the side facing you"); await ev(`${A}.play(${busiest})`); await page.drawn();
+    { await page.shot("neural-busy"); const p = await page.pixels(); ok(p.burnt / (p.w * p.h) < 0.01, `sliced at the busiest moment, under 1% is pure white (${(100 * p.burnt / (p.w * p.h)).toFixed(2)}%)`); }
+    await page.mount("neural"); await page.drawn();
+    ok(await ev(`(() => { ${A}.play(0 + ${A}.loop() * 2 - 1); return ${A}.heat(${JSON.stringify(fired.id)}) < 1; })()`), "and it fades after"); }
+  // a real vault has thousands of links: they are light added to light, so each is drawn fainter the more there are
+  { await ev(`(() => { const d = window.__DATA, n = d.nodes.map(x => x.id), links = []; let a = 7;
+      const pick = () => n[(a = (a * 48271) % 2147483647) % n.length];
+      while (links.length < 3000) { const s = pick(), t = pick(); if (s !== t) links.push({ ...d.links[0], source: s, target: t }); }
+      window.__mount("neural", undefined, { ...d, links }); })()`); same("a graph of 3,000 links mounts", await ev(`window.__error`), null); await page.drawn();
+    const p = await page.pixels(); await page.shot("neural-dense");
+    ok(p.burnt / (p.w * p.h) < 0.01, `3,000 links don't burn the middle out to white (${(100 * p.burnt / (p.w * p.h)).toFixed(2)}% pure white)`);
+    await page.mount("neural"); await page.drawn(); }
   // the cortex is a measured one: its credit is on screen, and the licence it is shared under is inside the bundle
   { const built = readFileSync(new URL("../dist/vault-graph-views.js", import.meta.url), "utf8");
     ok(built.includes("FreeSurfer Software License") && built.includes("have been obtained under license from The General Hospital Corporation"), "the brain's licence ships with the bundle");
