@@ -275,6 +275,8 @@ const BREAKS = [
   { what: "picking a note no longer strikes the skin", file: "src/scenes/modes.js", from: "selected != null) { struck = 0;", to: "selected != null) { struck = null;", test: "test_modesview.js" },
   { what: "springs are never drawn as coils", file: "src/scenes/modes.js", from: "coiled = near();", to: "coiled = false;", test: "test_modesview.js" },
   { what: "a still note in Normal modes is coloured as if it swung", file: "src/scenes/modes.js", from: "else col.set(theme.muted);", to: "", test: "test_modesview.js" },
+  { what: "marked notes are ringed before anyone asks", file: "src/frame.js", from: "listOpen ? marked : []", to: "marked", test: "test_marks.js" },
+  { what: "the key covers the picture from the start", file: "src/frame.js", from: "const open = has && legendOpen;", to: "const open = has && !legendOpen;", test: "test_goals.js" },
   { what: "the Reactor's opening stays put when the model is turned", file: "src/scenes/reactor.js", from: "open.rotation.y = Math.atan2(eye.x, eye.z) - YAW;", to: "", test: "test_reactor.js" },
   { what: "the Reactor's roof covers the hall seen from above", file: "src/scenes/reactor.js", from: "< ROOF_OFF;", to: "< 9;", test: "test_reactor.js" },
   { what: "every Reactor pump turns at one speed", file: "src/scenes/reactor.js", from: "speed: 1.5 + 5 * lp.share", to: "speed: 1.5", test: "test_reactor.js" },

@@ -11,9 +11,9 @@ try {
   for (const view of ["loadpaths", "modes", "slime"]) {
     same(`${view} mounts`, await page.mount(view), null);
     await ev(`${V}.api.hold && ${V}.api.hold(0.25)`); await page.drawn();
-    const legend = await ev(`[...document.querySelectorAll(".vgv-legend > span")].map(s => s.innerText)`);
+    const legend = await ev(`[...document.querySelectorAll(".vgv-legend > span")].map(s => s.textContent)`);
     ok(legend.length >= 3, `${view}: the legend names its colours (${legend.join(" | ")})`);
-    // on a phone the key is folded behind a Key button; the fit is judged with it open
+    // the key is folded behind a Key button; the fit is judged with it open
     await ev(`(() => { const k = document.querySelector(".vgv-key"); if (k && k.offsetParent) k.click(); })()`);
     const lr = await rect(".vgv-legend"), W = await ev("innerWidth");
     ok(lr && lr.l >= 0 && lr.r <= W, `${view}: the legend fits the pane (${JSON.stringify(lr)})`);
@@ -21,7 +21,7 @@ try {
     const was = await ev(`document.querySelector(".vgv-stat").textContent`);
     await ev(`document.querySelector(".vgv-stat").textContent = "mean level 2.2 · top 3.4 · ".repeat(5)`);
     const sr = await rect(".vgv-stat"), under = await rect(".vgv-legend");
-    ok(sr && under && sr.b - sr.t > 24 && under.t >= sr.b, `${view}: the legend sits below a two-line stat (stat ends ${sr && sr.b}, legend starts ${under && under.t})`);
+    ok(sr && under && sr.b - sr.t > 24 && under.t >= sr.b, `${view}: the open key stays clear of a two-line stat (stat ends ${sr && sr.b}, key starts ${under && under.t})`);
     await ev(`document.querySelector(".vgv-stat").textContent = ${JSON.stringify(was)}`);
     ok(await page.press("How the notes relate to this view and how to improve them"), `${view}: the Insights button is there to press`);
     await page.shot("explain-" + view);
