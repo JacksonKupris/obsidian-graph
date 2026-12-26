@@ -57,6 +57,10 @@ try {
   same("the facts for the default mass", await ev("document.getElementById('facts').textContent.startsWith('4.0 million Suns')"), true);
   same("the switches and sliders wait behind Settings", await ev("[document.getElementById('settings').hidden, document.getElementById('set').click(), document.getElementById('settings').hidden, document.getElementById('mass').getBoundingClientRect().width > 0]"), [true, null, false, true]);
   await ev("document.getElementById('set').click()");
+  await send("Emulation.setDeviceMetricsOverride", { width: 360, height: 560, deviceScaleFactor: 1, mobile: true });
+  await ev("document.getElementById('what').click()");
+  same("on a small phone, About stops above the buttons and its last line can be reached", await ev("(() => { const a = document.getElementById('about'), b = document.getElementById('bar').getBoundingClientRect(); a.scrollTop = 1e6; const last = a.lastElementChild.getBoundingClientRect(); return [a.getBoundingClientRect().bottom <= b.top, last.bottom <= b.top]; })()"), [true, true]);
+  await ev("document.getElementById('what').click()"); await send("Emulation.clearDeviceMetricsOverride");
   await ev("window.blackhole.draw({ beam: 1, scale: 1 })"); await shot("black-hole");
   await ev("window.blackhole.draw({ pitch: 0.55, dist: 26 })"); await shot("black-hole-above");
   await ev("window.blackhole.draw({ bend: 0, pitch: 0.12 })"); await shot("black-hole-flat");

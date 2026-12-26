@@ -21,7 +21,7 @@
   #settings { left: 8px; right: 8px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 48px); margin: auto; max-width: 22em; display: flex; flex-direction: column; gap: 8px; }
   #settings[hidden] { display: none; }
   #settings label { justify-content: space-between; }
-  #about { left: 16px; right: 16px; top: 104px; max-width: 34em; background: #0a0a0ce8; border: 1px solid #ffffff2e; border-radius: 12px; padding: 6px 16px; }
+  #about { left: 16px; right: 16px; top: 104px; max-height: calc(100% - 104px - 64px - env(safe-area-inset-bottom)); overflow-y: auto; box-sizing: border-box; max-width: 34em; background: #0a0a0ce8; border: 1px solid #ffffff2e; border-radius: 12px; padding: 6px 16px; }
   #card { display: flex; flex-direction: column; gap: 2px; max-width: min(22em, calc(100vw - 16px)); background: #0a0a0cee; border: 1px solid #ffffff2e; border-radius: 10px; padding: 8px 12px; }
   #card[hidden] { display: none; }
   #card a { color: #ffd9ab; min-height: 40px; display: flex; align-items: center; }
