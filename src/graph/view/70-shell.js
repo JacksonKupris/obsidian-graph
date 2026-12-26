@@ -387,7 +387,6 @@
 
   // ---------------------------------------------------------------- views + controls
   // a view explains itself the first time on this device; after that its legend is enough
-  function introduce(view, text) { let seen = {}; try { seen = JSON.parse(localStorage.getItem("vg-intros") || "{}"); } catch (e) { /* first time, then */ } if (seen[view] || !text) return; seen[view] = 1; try { localStorage.setItem("vg-intros", JSON.stringify(seen)); } catch (e) { /* it shows again next time */ } toast(text); }
   // run this once the notes have got where they're going. A plain timer can't know: the morph moves with the frames, which slow right down when the window isn't focused, and framing a half-finished move leaves the view framed wrong for good.
   const afterMorph = (fn, ms) => { const go = () => { if (destroyed) return; if (morph) { setTimeout(go, 60); return; } fn(); }; setTimeout(go, ms); };
   function setView(view) {
@@ -417,14 +416,12 @@
       applyMapLayout(true);
       animateTo({ cx: 0, cy: 0, cz: 0, ...turn }, 600);
       fitted = false; afterMorph(() => { fitted = true; fit(mapFitPred(), 700); }, 1000);
-      introduce(view, SCENES[view].lib ? "" : SCENES[view].toast ?? SCENES[view].hint);   // the library's views carry it on the picture, and so does a game's opening screen (toast: "")
     } else if (view === "neural") {
       if (was === "2d") nodes.forEach(n => { n.z = n.z0 * 0.6; });
       brainLayout(true);
       animateTo({ k: Math.min(cam.k, 1), tx: 0, ty: 0, cx: 0, cy: 0, cz: 0, pitch: st.angles.neural === "flat" ? 0 : -0.25, yaw: 0 }, 1400);
       layNeural(); syncDim();   // the toggle was set before this, from whatever view came before
       fitted = false; afterMorph(() => { fitted = true; fit(n => !special(n), 900); }, 1500);
-      introduce(view, VIEWS.neural.hint);
     } else {
       st.three = view === "3d"; cv.style.cursor = st.three ? "grab" : "default";
       const L = layouts[mode()], known = Object.keys(L).length > nodes.length * 0.3;
@@ -590,13 +587,15 @@
       opts.store.save({
         v: 1, layouts, layoutSeeds, layoutBackup,
         view: { view: st.view, three: st.three, angles: st.angles, cityNight: st.cityNight, cityPlan: st.cityPlan, vision: st.vision, sizeBy: st.sizeBy, colorBy: st.colorBy, gaps: st.gaps, preset: st.preset, tab: st.tab,
-                cohesion: st.cohesion, layers: st.layers, recent: st.recent, sideHidden: root.classList.contains("vg-side-hidden"), hiddenClusters: [...st.hiddenClusters] },
+                cohesion: st.cohesion, layers: st.layers, recent: st.recent, panel: root.classList.contains("vg-side-hidden") ? "closed" : "open", hiddenClusters: [...st.hiddenClusters] },
         saved: savedViews, review, cosmos: cos, toured: tourSeen,
       });
       if (opts.sharedStore) opts.sharedStore.save({ v: 1, saved: savedViews, review, cosmos: cos });   // synced across devices with the vault
     } catch (e) { /* storage full or unavailable: the view just won't be remembered */ }
   }
   function persistSoon() { clearTimeout(persistTimer); persistTimer = setTimeout(persistNow, 800); }
+  // the stage starts clean: the side panel waits for its button (a saved choice wins, below)
+  if (!opts.panelOpen && !opts.compact) root.classList.add("vg-side-hidden");
   function restoreSaved() {
     let saved = null;
     try { saved = opts.store && opts.store.load(); } catch (e) { saved = null; }
@@ -617,7 +616,7 @@
     if (Array.isArray(v.recent)) st.recent = v.recent;
     if (v.layers) Object.entries(v.layers).forEach(([k, on]) => k in st.layers && setLayer(k, !!on, true));
     if (v.preset && PRESETS[v.preset]) { st.preset = v.preset; }
-    if (v.sideHidden) root.classList.add("vg-side-hidden");
+    if (v.panel) root.classList.toggle("vg-side-hidden", v.panel === "closed");
     (v.hiddenClusters || []).forEach(c => clusterById[c] && st.hiddenClusters.add(c));
     if (v.tab === "insights" || v.tab === "clusters") setTab(v.tab);
     if (Array.isArray(saved.saved)) savedViews = saved.saved;

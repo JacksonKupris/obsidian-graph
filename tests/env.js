@@ -20,15 +20,15 @@ const rules = build.loadRules(RULES_FILE);
 const readData = () => JSON.parse(fs.readFileSync(VAULT ? path.join(VAULT, rules.files.data) : path.join(SAMPLE, "sample-graph.json"), "utf8"));
 // the sample's graph data is made with the sample vault (dir() below), so anything asking for it first makes sure it is there
 const data = () => { if (!VAULT) module.exports.dir(); return readData(); };
-const page = () => build.buildPage(data(), rules);
+const page = () => pageWith("");
 // the page with extra mount options (`mobile: true,`, a recall stub...) put where it mounts the graph. A page that
 // no longer mounts it that way throws, so a test can't quietly run without its options.
 const MOUNT = 'window.vaultGraph = mountVaultGraph(document.getElementById("vg"), DATA, {';
+// Test pages start with the side panel open (most tests work in it); tests/test_panel.js checks the real default, closed.
 function pageWith(extra, d) {
-  const p = d ? build.buildPage(d, rules) : page();
-  if (!extra) return p;
+  const p = build.buildPage(d || data(), rules);
   if (!p.includes(MOUNT)) throw new Error("the page doesn't mount the graph the way tests/env.js MOUNT expects");
-  return p.replace(MOUNT, () => `${MOUNT} ${extra}`);   // a function: a "$" in the options stays as written
+  return p.replace(MOUNT, () => `${MOUNT} panelOpen: true, ${extra || ""}`);   // a function: a "$" in the options stays as written
 }
 // a value as JS source safe inside an inline <script> (note text can hold "</script>" or "<!--")
 const inlineJson = v => JSON.stringify(v).replace(/</g, "\\u003c");
