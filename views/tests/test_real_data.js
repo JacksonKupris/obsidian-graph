@@ -9,11 +9,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { checks, openDev, skip } from "./kit.js";
+import brainOf from "../scripts/sample_brain.cjs";
 
 const NAME = "real data", { ok, same, done } = checks(NAME);
 const file = process.argv.slice(2).find(a => a.endsWith(".json")) || process.env.VAULT_DATA || path.join(os.homedir(), "Documents", "Main", "_scripts", "out", "vault-graph.json");
 if (!fs.existsSync(file)) { console.log(`SKIPPED - ${NAME}: no graph data at ${file}. Pass one: node tests/test_real_data.js <vault-graph.json>`); process.exit(0); }
 const data = JSON.parse(fs.readFileSync(file, "utf8"));
+// what a view needs the host to work out is worked out from the same data, or the view rightly refuses it
+const INPUTS = { neural: { brain: brainOf(data) } };
 
 // the lit share of the page, and where the middle of what is lit sits (0..1 across and down)
 const MEASURE = `(async () => {
@@ -35,7 +38,7 @@ for (const mobile of [false, true]) {
     for (const view of await page.ev("VaultGraphViews.VIEWS.map(v => v.id)")) {
       // Food web draws a web the host works out from written link direction; the dev page only has the sample vault's, which names other notes
       if (view === "foodweb" || view === "subway" || view === "weather") { console.log(`SKIPPED ${size} ${view}: needs what the host works out for it`); continue; }
-      const err = await page.mount(view, undefined, data);
+      const err = await page.mount(view, INPUTS[view], data);
       // Genome draws a fold the host computes from the journals; without it the view refuses the data, which is not a defect
       if (err && err.includes("inputs.fold")) { console.log(`SKIPPED ${size} ${view}: needs the host's fold`); continue; }
       if (err) { ok(false, `${size} ${view}: did not mount: ${err}`); continue; }
