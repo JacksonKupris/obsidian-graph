@@ -12,6 +12,8 @@ import { build } from "../build.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BREAKS = [
+  { what: "the newest note circles nearest the black hole", file: "src/scenes/blackhole.js", from: "(p.age || 0) - (q.age || 0)", to: "(q.age || 0) - (p.age || 0)", test: "test_blackhole.js" },
+  { what: "the black hole stands in the middle of the picture", file: "src/scenes/blackhole.js", from: "stage: { middle: true, ", to: "stage: { ", test: "test_blackhole.js" },
   { what: "a view keeps drawing while another program is in front", file: "src/pace.js", from: "seen() && doc.hasFocus()", to: "seen()", test: "test_pace.js" },
   { what: "a view keeps drawing where nobody can see it", file: "src/pace.js", from: "onScreen = entries[entries.length - 1].isIntersecting;", to: "onScreen = true;", test: "test_pace.js" },
   { what: "a change made while another program is in front stops halfway", file: "src/run.js", from: "orbit.step(pace.looking() ? real : 1)", to: "orbit.step(real)", test: "test_pace.js" },

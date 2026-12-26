@@ -20,7 +20,7 @@ const overlaps = () => ev(`(() => { const r = [...document.querySelectorAll(".vg
 
 try {
   const all = await ev("VaultGraphViews.VIEWS.map(v => ({ id: v.id, under: v.under }))");
-  same("the models that may turn all the way under", all.filter(v => v.under).map(v => v.id), ["cas9", "atom", "station"]);
+  same("the models that may turn all the way under", all.filter(v => v.under).map(v => v.id), ["cas9", "atom", "station", "blackhole"]);
   for (const { id: view, under } of all) {
     same(`${view} mounts`, await page.mount(view), null);
     await ev("(window.__views.api.hold || (() => {}))(0.25)");

@@ -38,7 +38,7 @@ try {
     const off = await labels();
     ok(!off.includes("Pause") && !off.some(l => /^Speed/.test(l)), `${view}: held still by the host, it offers neither (${off.join(" | ")})`);
   }
-  const must = ["atom", "cas9", "city", "clock", "cones", "cosmos", "foodweb", "genome", "loadpaths", "modes", "neural", "reactor", "slime", "station", "subway", "weather"];
+  const must = ["atom", "blackhole", "cas9", "city", "clock", "cones", "cosmos", "foodweb", "genome", "loadpaths", "modes", "neural", "reactor", "slime", "station", "subway", "weather"];
   same("every view that moves has them", must.filter(v => !moving.includes(v)), []);
 
   // speed: the same stretch of real time is four times as long in the view, and the button goes round

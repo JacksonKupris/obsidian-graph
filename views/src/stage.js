@@ -28,7 +28,7 @@ ShaderChunk.tonemapping_pars_fragment = ShaderChunk.tonemapping_pars_fragment.re
     color *= shown / peak;
     return mix( color, vec3( shown ), 1.0 - 1.0 / ( 0.15 * max( peak - 1.0, 0.0 ) + 1.0 ) );
   }`);
-export function makeStage(el, t, { fog = [40, 120], light = "fixed", ambient = 0.6, glow = null, whole = false, quality = null, lit = false, sun: sunlight = 2.2, toSun = [20, 30, 25], around = 1, watch: watching = quality == null, clock = () => performance.now() } = {}) {
+export function makeStage(el, t, { fog = [40, 120], light = "fixed", ambient = 0.6, glow = null, whole = false, middle = false, quality = null, lit = false, sun: sunlight = 2.2, toSun = [20, 30, 25], around = 1, watch: watching = quality == null, clock = () => performance.now() } = {}) {
   let level = quality || qualityOf({ gpu: gpuName(), phone: !!globalThis.matchMedia?.("(pointer: coarse)").matches }), afford = LEVELS[level], times = [];
   let watch = watching;
   const renderer = new WebGLRenderer({ antialias: afford.samples > 0 });
@@ -103,7 +103,8 @@ export function makeStage(el, t, { fog = [40, 120], light = "fixed", ambient = 0
     const good = drawn().concat(also.map(p => new Vector3(p[0], p[1], p[2])));
     seen = holds(); shift = [0, 0]; fitK = 1;
     if (!good.length) { centre.set(0, 0, 0); return 0; }
-    centre.set(mid(good.map(p => p.x)), mid(good.map(p => p.y)), mid(good.map(p => p.z)));
+    // middle: a scene built round its origin keeps that point in the middle of the picture, whatever perspective does to the near side
+    if (middle) centre.set(0, 0, 0); else centre.set(mid(good.map(p => p.x)), mid(good.map(p => p.y)), mid(good.map(p => p.z)));
     const W = renderer.domElement.clientWidth || 1, H = renderer.domElement.clientHeight || 1;
     const top = room ? room.top : 0, bottom = room ? room.bottom : H, tall = Math.max(0.3 * H, bottom - top);
     const sy = Math.sin(yaw), cy = Math.cos(yaw), sp = Math.sin(pitch), cp = Math.cos(pitch);
@@ -123,7 +124,8 @@ export function makeStage(el, t, { fog = [40, 120], light = "fixed", ambient = 0
     const boxAt = far => {
       const d = far * further, xs = [], ys = [];
       for (const [near, side, up] of parts) { const depth = d - near; if (depth <= camera.near) return null; xs.push(side / (depth * half * (W / H))); ys.push(up / (depth * half)); }
-      return { x: span(xs), y: span(ys) };
+      const both = ([a, b]) => (middle ? [-Math.max(-a, b), Math.max(-a, b)] : [a, b]);
+      return { x: both(span(xs)), y: both(span(ys)) };
     };
     const inside = b => !!b && b.x[1] - b.x[0] <= 2 * fill && b.y[1] - b.y[0] <= (2 * fill * tall) / H;
     let lo = 0, hi = 1;
