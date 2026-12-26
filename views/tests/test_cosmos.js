@@ -29,6 +29,18 @@ let far = 0;
 for (let i = 0; i < 200; i++) { step(L, 60); far = Math.max(far, dist(noteAt(L, a), bodyAt(L, star.id))); }
 ok(far < 110, "and a note stays with its star: " + far.toFixed(0));
 // the grid under the sky: it dips under each body, deeper under the heavier one, and the dip goes where the body goes
+// the black hole of stale notes is the middle of the sky: everything goes round it and it stays put
+{
+  const bodies = [{ id: "s", type: "star", target: "map" }, { id: "h", type: "blackhole", target: "stale", matches: ["old"], orbit: { parent: null, p: [200, 0, 0], v: [0, 0, 1] } },
+    { id: "t", type: "blackhole", target: "tasks", matches: [] }];
+  const C = cosmosLayout(data, { bodies }), at = id => bodyAt(C, id);
+  step(C, 600);
+  same("the stale black hole stands in the middle, whatever orbit was saved for it", at("h"), [0, 0, 0]);
+  ok(Math.hypot(...at("s")) > 100 && Math.hypot(...at("t")) > 100, "the star and a filter's black hole go round it");
+  same("and it stays when something tries to move it", [moveBody(C, "h", [300, 0, 0]).p, at("h")], [[0, 0, 0], [0, 0, 0]]);
+  ok(C.notes.filter(n => n.body === "h").every(n => n.p.every(Number.isFinite) && Math.hypot(...n.p) > 60), "its notes circle outside its dark middle");
+  ok(trailsOf(C).every(t => t.id !== "h" && t.points.flat().every(Number.isFinite)), "it leaves no trail");
+}
 {
   const G = cosmosLayout(data), s = G.bodies.find(b => b.type === "star"), h = G.bodies.find(b => b.type === "blackhole");
   const dip = id => { const p = bodyAt(G, id); return wellAt(G, p[0], p[2]); };
@@ -107,7 +119,7 @@ same("a host's own bodies replace the first sky", cosmosLayout(data, { bodies: [
 // moving a body: it takes a new orbit from where it is let go, and the host's saved orbit puts it there again
 {
   const nodes = [note("map", { moc: true }), note("a"), note("b"), note("old", { age: 900 })];
-  const bodies = [{ id: "s", type: "star", target: "map" }, { id: "p", type: "planet", target: "a" }, { id: "h", type: "blackhole" }];
+  const bodies = [{ id: "s", type: "star", target: "map" }, { id: "p", type: "planet", target: "a" }, { id: "h", type: "blackhole", target: "tasks", matches: ["old"] }];
   const make = list => cosmosLayout({ ...data, nodes }, { bodies: list }), off = (p, q) => Math.hypot(...p.map((v, i) => v - q[i]));
   const W = make(bodies);
   step(W, 600);
@@ -165,7 +177,7 @@ same("a host's own bodies replace the first sky", cosmosLayout(data, { bodies: [
   const where = t => t.star === undefined ? bodyAt(W, t.body) : bodyAt(W, t.body).map((v, i) => v + pairAt(W, W.byBody.get(t.body), t.star)[i]);
   step(W, 2000);
   const was = trailsOf(W);
-  same("one trail for each body, and one for each star of a pair", was.map(t => t.id).sort(), ["h", "p:0", "p:1", "s"]);
+  same("one trail for each body, and one for each star of a pair", was.map(t => t.id).sort(), ["p:0", "p:1", "s"]);
   ok(was.every(t => off(t.points[0], where(t)) < 1e-6), "each starts where its body is");
   ok(was.every(t => t.span > 0 && t.span <= 900 && t.points.length === was[0].points.length), "and covers the last stretch of time, no more than 900 frames");
   const long = Object.fromEntries(was.map(t => [t.id, t.points.slice(1).reduce((s, p, i) => s + off(p, t.points[i]), 0)]));
@@ -302,16 +314,20 @@ try {
   ok((await worlds()).every(x => x.star === null && x.day > 0.99), "with no star in the sky it is lit from the middle");
   await page.mount("cosmos"); await page.drawn();
   // the black hole: light bent over its top and under it, and notes drawn out towards it, the nearer the longer
-  const holes = await ev(`${A}.holes()`);
-  ok(holes.length === 1 && holes[0].facing > 0.999 && holes[0].top > holes[0].bottom * 1.5 && holes[0].bottom > 0.1,
-    `light bends over the top of the black hole and, fainter, under it (${JSON.stringify(holes)})`);
-  // its gas turns: the side coming towards the viewer is the brighter one, and from straight above neither is
-  const sides = () => ev(`(async () => { const V = window.__views, h = V.api.holes()[0], img = new Image(); img.src = V.snapshot(); await img.decode();
+  // brightness of the picture in squares set out from the middle of the dark circle, in its radii
+  const around = () => ev(`(async () => { const V = window.__views, s = V.api.holes()[0].screen, img = new Image(); img.src = V.snapshot(); await img.decode();
     const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d"); x.drawImage(img, 0, 0);
-    const s = h.screen, k = img.width / s.width, sum = way => { let t = 0; const w = Math.round(s.r * 0.9 * k), d = x.getImageData(Math.round((s.x + way * s.r * 1.75) * k - w / 2), Math.round(s.y * k - w / 2), w, w).data; for (let i = 0; i < d.length; i += 4) t += d[i] + d[i + 1] + d[i + 2]; return t / (d.length / 4); };
-    return { left: sum(-1), right: sum(1), r: s.r }; })()`);
-  const low = await sides();
-  ok(low.r > 8 && low.left > 20 && low.right > low.left * 1.25, `the side of the disc coming towards the viewer is brighter (${JSON.stringify(low)})`);
+    const k = img.width / s.width, w = Math.max(2, Math.round(s.r * 0.5 * k));
+    const mean = (dx, dy) => { const d = x.getImageData(Math.round((s.x + dx * s.r) * k - w / 2), Math.round((s.y + dy * s.r) * k - w / 2), w, w).data; let t = 0; for (let i = 0; i < d.length; i += 4) t += d[i] + d[i + 1] + d[i + 2]; return t / (d.length / 4); };
+    const most = (at) => Math.max(...[1.15, 1.35, 1.55, 1.75].map(at));
+    return { r: s.r, holes: V.api.holes().length, middle: mean(0, -0.45), over: most(d => mean(0, -d)), left: mean(-1.75, 0), right: mean(1.75, 0) }; })()`);
+  const low = await around();
+  ok(low.holes === 1 && low.r > 8, `the Cosmos has one black hole, big enough to see (${JSON.stringify(low)})`);
+  const middle = await ev(`(() => { const s = window.__views.api.holes()[0].screen; return { x: s.x / s.width, r: s.r }; })()`);
+  ok(Math.abs(middle.x - 0.5) < 0.12 && middle.r > 20, `it stands in the middle of the picture (${JSON.stringify(middle)})`);
+  ok(low.middle < low.over * 0.35, `dark in the middle, with the far side of the disc bent over the top (${JSON.stringify(low)})`);
+  ok(Math.max(low.left, low.right) > Math.min(low.left, low.right) * 1.25, "the side of the disc coming towards the viewer is brighter");
+  await page.shot("cosmos-hole");
   const falls = () => ev(`${A}.falls()`);
   const drawnOut = f => f.filter(n => n.falling).every(n => n.stretch > 1.3 && n.toward > 0.99);
   const f = await falls(), going = f.filter(n => n.falling).sort((a, b) => a.far - b.far);

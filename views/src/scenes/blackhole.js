@@ -9,7 +9,8 @@ import { plural, named } from "../text.js";
 import { tooFew } from "./few.js";
 
 export const MOST = 600, BANDS = 8, FIRST = 3.6, OUTER = 12;
-import { GLOW, SKY } from "../light.js";
+import { GLOW } from "../light.js";
+import { LENS } from "../models/lensed.js";
 
 const SPAN = OUTER * 0.8 - FIRST, PICK = 0.5;   // how near a ray must pass a light
 const PIXELS = { full: 900000, light: 450000, plain: 220000 };   // how many pixels the hole is worked out for, by what the computer affords (quality.js)
@@ -54,80 +55,13 @@ export function trace(from, way, bend = 1) {
 const SHADER = `precision highp float;
 uniform vec2 res;
 uniform mat4 invProj, camWorld;
-uniform float time, bend, beam, outer, spin, test, shownNotes;
-uniform sampler2D notes;
-const float INNER = 3.0, FIRST = 3.6, BANDS = 8.0;
-${SKY}
-// gas streaks: drawn twice, half a cycle apart, so the winding-up of the faster inner orbits never turns to mush
-float streaks(float r, float a) {
-  float w = 1.6 * pow(r, -1.5) * spin, sum = 0.0;
-  for (int k = 0; k < 2; k++) {
-    float ph = fract(time / 40.0 + 0.5 * float(k));
-    float ang = a - w * (ph * 40.0);
-    vec3 q = vec3(cos(ang) * 2.2, sin(ang) * 2.2, r * 2.4 + float(k) * 7.0);
-    float n = fbm(q) * 0.7 + fbm(vec3(q.xy * 2.5, q.z * 3.0)) * 0.45;
-    sum += n * (1.0 - abs(2.0 * ph - 1.0));
-  }
-  return sum;
-}
-
-vec3 heat(float t) {
-  vec3 c = mix(vec3(0.55, 0.07, 0.01), vec3(1.0, 0.38, 0.06), smoothstep(0.15, 0.55, t));
-  c = mix(c, vec3(1.0, 0.78, 0.48), smoothstep(0.55, 0.95, t));
-  return mix(c, vec3(0.80, 0.87, 1.0), smoothstep(1.05, 1.6, t));
-}
-
-vec4 disc(vec3 hit, vec3 ray) {
-  float r = length(hit.xz);
-  if (r < INNER || r > outer) return vec4(0);
-  float n = streaks(r, atan(hit.z, hit.x));
-  float t = pow(INNER / r, 0.75);
-  float edge = smoothstep(INNER, INNER + 0.5, r) * smoothstep(outer, outer * 0.62, r);
-  // gas on a circular orbit: its speed, and what that does to the light that reaches the eye
-  vec3 along = normalize(vec3(-hit.z, 0.0, hit.x));
-  float v = sqrt(0.5 / (r - 1.0));
-  float g = sqrt(1.0 - 1.0 / r) * sqrt(1.0 - v * v) / (1.0 - v * dot(along, -ray));
-  g = mix(1.0, g, beam);
-  float light = pow(t, 1.6) * pow(g, 3.0) * edge * (0.25 + 2.4 * pow(n, 3.0));
-  float alpha = clamp(edge * (0.35 + 0.9 * n * n), 0.0, 0.93);
-  vec3 rgb = heat(t * g * 1.15) * light * 3.2;
-  float span = max(outer * 0.8, FIRST + 2.0) - FIRST, k = (r - FIRST) / span;
-  if (shownNotes > 0.0 && k >= 0.0 && k < 1.0) {
-    // a whole band turns as one, so a note stays a dot
-    float mid = FIRST + (floor(k * BANDS) + 0.5) / BANDS * span;
-    float a = atan(hit.z, hit.x) - 0.56 * pow(mid, -1.5) * spin * time;
-    vec3 lit = textureLod(notes, vec2(a / 6.2831853, k), 0.0).rgb;
-    float there = max(lit.r, max(lit.g, lit.b)) * shownNotes;
-    rgb = rgb * (1.0 - 0.3 * shownNotes) * (1.0 - there * 0.75) + lit * 2.2 * shownNotes;
-    alpha = max(alpha, there);
-  }
-  return vec4(rgb, alpha);
-}
-
+uniform float test;
+${LENS}
 void main() {
   vec4 q0 = invProj * vec4(gl_FragCoord.xy / res * 2.0 - 1.0, 1.0, 1.0);
-  vec3 v = normalize(mat3(camWorld) * (q0.xyz / q0.w)), eye = camWorld[3].xyz;
-  vec3 p = eye, col = vec3(0);
-  float h2 = dot(cross(p, v), cross(p, v)), through = 1.0, far = length(eye) + 14.0;
-  bool fell = false;
-  for (int i = 0; i < 320; i++) {
-    float r = length(p);
-    if (r < 1.0) { fell = true; break; }
-    if (r > far && dot(p, v) > 0.0) break;
-    float dt = clamp(0.085 * (r - 0.75), 0.015, 2.5);
-    vec3 a = -1.5 * bend * h2 * p / pow(r, 5.0);
-    vec3 vh = v + a * dt * 0.5, q = p + vh * dt;
-    float rq = length(q);
-    v = vh - 1.5 * bend * h2 * q / pow(rq, 5.0) * dt * 0.5;
-    if (p.y * q.y < 0.0 && test < 0.5) {
-      vec4 d = disc(mix(p, q, p.y / (p.y - q.y)), normalize(vh));
-      col += through * d.a * d.rgb; through *= 1.0 - d.a;
-      if (through < 0.02) break;
-    }
-    p = q;
-  }
-  // a ray still circling after every step has all but fallen in
-  if (!fell && length(p) > 2.5) col += through * (test > 0.5 ? vec3(1.0) : stars(normalize(v)));
+  vec3 v = normalize(mat3(camWorld) * (q0.xyz / q0.w)), eye = camWorld[3].xyz, col;
+  float through;
+  if (!march(eye, v, col, through, length(eye) + 14.0, test)) col += through * (test > 0.5 ? vec3(1.0) : stars(normalize(v)));
   gl_FragColor = vec4(col, 1);
 }
 `;

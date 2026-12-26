@@ -108,6 +108,7 @@ export const BIN_SEP = 156;     // how far apart the two stars of a pair sit
 export const BODY_R = { star: 26, binary: 20, planet: 15, blackhole: 20, repulsor: 14 };   // how big each is, in the sky's units
 const CLEAR = 1.8, LONGEST = 0.6;   // a held note stays this many radii from its body's middle; the longest ellipse
 const FIRST_MAPS = 6;
+export const CORE = 2.4;   // the black hole in the middle: how much bigger than one that goes round
 
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
@@ -150,6 +151,7 @@ export function offers(data, bodies) {
   });
 }
 
+// The black hole of stale notes stands in the middle (fixed).
 // body id -> { parent, gm (what holds it), p and v (from its parent), at (from the core) }. Stars and pairs share
 // co-orbital rings, three to a ring and a third of a turn apart, each ring tilted its own way; black holes dive between
 // the rings; a planet goes round the star or pair that shares most of its notes.
@@ -164,11 +166,13 @@ export function arrange(data, bodies) {
     const from = parent ? out.get(parent.id).at : [0, 0, 0];
     out.set(b.id, { parent: parent ? parent.id : null, gm, p: o.p, v: o.v, at: o.p.map((v, i) => v + from[i]) });
   };
+  const core = order("blackhole").find(b => b.target == null || b.target === "stale");
+  if (core) out.set(core.id, { parent: null, gm: GM_CORE, p: [0, 0, 0], v: [0, 0, 0], at: [0, 0, 0], fixed: true });
   const suns = order(["star", "binary"]);
   suns.forEach((b, i) => { const k = Math.floor(i / 3); put(b, null, RING0 * Math.pow(RING_RATIO, k), 0.04, ((i % 3) * 2 * Math.PI) / 3 + (k * Math.PI) / 3, tiltOf("ring " + k)); });
   const outer = RING0 * Math.pow(RING_RATIO, Math.max(0, Math.ceil(suns.length / 3) - 1));
   // a black hole starts where on its ellipse it is furthest from everything already placed
-  order("blackhole").forEach((b, i) => {
+  order("blackhole").filter(b => b !== core).forEach((b, i) => {
     const a = (RING0 + outer) / 2 + 90 + 70 * i, tilt = tiltOf("hole " + b.target);
     const room = angle => { const { p } = onOrbit({ gm: GM_CORE, a, e: 0.5, angle, tilt }); return Math.min(Infinity, ...[...out.values()].map(o => Math.hypot(...p.map((v, k) => v - o.at[k])))); };
     const angles = Array.from({ length: 24 }, (_, k) => 2.3 + i * 2.4 + (k * Math.PI) / 12);
@@ -191,7 +195,7 @@ export function arrange(data, bodies) {
 
 // A held note's starting orbit around its captor: { gm, p, v }. A note named in a recent daily note plunges in like a comet, one long
 // untouched drifts onto a long ellipse, a current one stays round; the notes of one body lie close to one plane.
-export function noteStart(data, note, hold, body) {
+export function noteStart(data, note, hold, body, big = 1) {
   const h = hash(note.id), limit = (data.quality && data.quality.stale_days) || 180;
   const comet = note.recent > 0 && !hold.falling && !hold.between;
   const clear = CLEAR * BODY_R[body.type];
@@ -202,5 +206,5 @@ export function noteStart(data, note, hold, body) {
   const e = long * Math.min(1, (1 - clear / reach) / LONGEST);
   const [lean, bearing] = tiltOf([].concat(body.target || body.id).join("|"));
   const gm = hold.between ? 2 * gmOf(body) : gmOf(body);
-  return { gm, ...onOrbit({ gm, a: reach, e, angle: (h % 6283) / 1000, tilt: [lean * 0.75 + tiltOf(note.id)[0] * 0.25, bearing], dir: hold.retro ? -1 : 1 }) };
+  return { gm, ...onOrbit({ gm, a: reach * big, e, angle: (h % 6283) / 1000, tilt: [lean * 0.75 + tiltOf(note.id)[0] * 0.25, bearing], dir: hold.retro ? -1 : 1 }) };
 }
