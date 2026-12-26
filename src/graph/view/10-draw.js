@@ -105,6 +105,14 @@
     ctx.restore();
   }
   const ringBadgeAt = (x, y) => ringBadges.find(b => Math.hypot(b.x - x, b.y - y) <= b.r + (MOBILE ? 8 : 2));
+  // Lines given as a flat list, `size` points each (start, end, and for a curve its control point or null), stroked one at a time: the graphics card takes about ten times longer over one path
+  // holding thousands of long crossing lines than over the same lines on their own.
+  function strokeEach(c, pts, size = 2) {
+    for (let i = 0; i < pts.length; i += size) {
+      const a = pts[i], b = pts[i + 1], via = size === 3 && pts[i + 2];
+      c.beginPath(); c.moveTo(a.x, a.y); via ? c.quadraticCurveTo(via.x, via.y, b.x, b.y) : c.lineTo(b.x, b.y); c.stroke();
+    }
+  }
   function drawView(now) {
     GL.show(glOn());
     if (!libShown()) libHide();   // a library view's canvas lies over this one: put it away when another view is drawn
@@ -143,9 +151,8 @@
       const kind = key.replace(/\d$/, ""), band = key.match(/\d$/);
       ctx.globalAlpha = (kind === "hot" ? 0.85 : band ? bandAlpha[+band[0]] : VGRules.SUGGESTION_KINDS.has(kind) && !litSet ? 0.45 : kind === "person" ? 0.22 : kind === "moc" ? 0.12 : kind === "wanted" ? 0.4 : 1) * (glass && kind === "link" ? 0.32 : 1);
       ctx.strokeStyle = stroke[kind]; ctx.lineWidth = kind === "hot" ? 1.3 : kind === "link" ? (band && band[0] === "0" ? 1.1 : 0.8) : kind === "dim" || kind === "person" ? 0.6 : 1.2;
-      ctx.setLineDash(VGRules.SUGGESTION_KINDS.has(kind) ? [4, 4] : kind === "wanted" || kind === "moc" ? [2, 3] : []);
-      for (let i = 0; i < pts.length; i += 2) { ctx.moveTo(pts[i].x, pts[i].y); ctx.lineTo(pts[i + 1].x, pts[i + 1].y); }
-      ctx.stroke();
+      ctx.setLineDash(VGRules.SUGGESTION_KINDS.has(kind) ? [4, 4] : []);   // only suggestions, a few dozen, are dashed: dashes are slow to paint
+      strokeEach(ctx, pts);
     }
     ctx.setLineDash([]); ctx.globalAlpha = 1;
     if (st.path) drawPath(accent);
@@ -434,17 +441,16 @@
       const a = P.get(l.s.id), b = P.get(l.t.id); if (!a || !b) continue;
       const on = !litSet || (litSet.has(l.s.id) && litSet.has(l.t.id));
       const col = l.kind === "link" ? fillOf(l.s.cluster >= 0 ? l.s : l.t) : l.kind === "gap" ? "#fb7185" : l.kind === "similar" ? "#c084fc" : "#94a3b8";
-      const key = col + (on ? "|1" : "|0") + (l.kind === "link" ? "" : "|d");
+      const key = col + (on ? "|1" : "|0") + (VGRules.SUGGESTION_KINDS.has(l.kind) ? "|d" : "");
       if (!groups.has(key)) groups.set(key, []);
-      groups.get(key).push([a, b, ctl(l)]);
+      groups.get(key).push(a, b, ctl(l));
     }
     for (const [key, segs] of groups) {
       const [col, on, dash] = key.split("|");
-      ctx.beginPath(); ctx.strokeStyle = col; ctx.lineWidth = on === "1" ? 1 : 0.6;
+      ctx.strokeStyle = col; ctx.lineWidth = on === "1" ? 1 : 0.6;
       ctx.globalAlpha = litSet ? (on === "1" ? 0.55 : 0.025) : 0.13;
       ctx.setLineDash(dash ? [3, 5] : []);
-      for (const [a, b, c] of segs) { ctx.moveTo(a.x, a.y); c ? ctx.quadraticCurveTo(c.x, c.y, b.x, b.y) : ctx.lineTo(b.x, b.y); }
-      ctx.stroke();
+      strokeEach(ctx, segs, 3);
     }
     ctx.setLineDash([]);
     drawPulses(now, visLinks, visSet, litSet, ctl, fillOf);

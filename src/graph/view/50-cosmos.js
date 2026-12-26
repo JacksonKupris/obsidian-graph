@@ -468,15 +468,15 @@
   const STARFIELD = Array.from({ length: 260 }, (_, i) => { const h = hash("star" + i); return [(h % 10000) / 10000, ((h >>> 14) % 10000) / 10000, 0.3 + ((h >>> 7) % 70) / 100, (h >>> 3) % 3]; });
   // Every link as one long path: on a phone that's most of a frame, and these lines are too faint to need redrawing each time. So a phone
   // keeps them as a picture, at one pixel per point, made again a couple of times a second, and slides and scales it with the camera.
-  const LINKS_EVERY_MS = 500;
+  const LINKS_EVERY_MS = MOBILE ? 500 : 150;
   let linkLayer = null;
   function strokeFaintLinks(c) {
-    c.beginPath(); c.strokeStyle = "rgba(148,197,255,.07)"; c.lineWidth = 0.8;
-    for (const l of visLinks) { if (l.kind !== "link" && l.kind !== "moc") continue; const a = P.get(l.s.id), b = P.get(l.t.id); if (a && b) { c.moveTo(a.x, a.y); c.lineTo(b.x, b.y); } }
-    c.stroke();
+    c.strokeStyle = "rgba(148,197,255,.07)"; c.lineWidth = 0.8;
+    const pts = [];
+    for (const l of visLinks) { if (l.kind !== "link" && l.kind !== "moc") continue; const a = P.get(l.s.id), b = P.get(l.t.id); if (a && b) pts.push(a, b); }
+    strokeEach(c, pts);
   }
   function drawFaintLinks(now) {
-    if (!MOBILE) { strokeFaintLinks(ctx); return; }
     const ox = W / 2 + cam.tx, oy = H / 2 + cam.ty, turn = st.three ? cam.yaw.toFixed(3) + "/" + cam.pitch.toFixed(3) : "";
     if (!linkLayer || linkLayer.W !== W || linkLayer.H !== H) linkLayer = { W, H, canvas: Object.assign(document.createElement("canvas"), { width: Math.ceil(W), height: Math.ceil(H) }), at: -Infinity };
     if (linkLayer.at === -Infinity ? !drag && !tween : linkLayer.turn !== turn || (now - linkLayer.at >= LINKS_EVERY_MS && !drag && !tween)) {

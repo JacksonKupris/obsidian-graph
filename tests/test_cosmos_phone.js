@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Cosmos on a phone. It's the one view that ran at full rate there, and its costliest parts were all links as one long path and a glow on
 // every note. A phone now redraws at the rate the other views get, keeps the links as a picture it makes twice a second, and only glows
-// the bigger notes. A desktop draws as it did. Counted from the canvas calls the real view makes. This is a stand-in for a phone: a real
+// the bigger notes. A desktop keeps the picture too, made more often: thousands of links a frame are half a frame there as well. Counted from the canvas calls the real view makes. This is a stand-in for a phone: a real
 // one has a GPU this browser doesn't.
 //   node tests/test_cosmos_phone.js [--vault [dir]]        exit 0 = pass
 const { sleep, checks, finish, openPage } = require("./kit"), env = require("./env");
@@ -39,8 +39,8 @@ const skipTour = tab => tab.ev(`(() => { const s = [...document.querySelectorAll
     await sleep(1200); await skipTour(desk);
     await desk.ev(`${D}.setView("cosmos")`); await sleep(2500);
     const n = await desk.ev(WATCH);
-    check(n.layerLines === 0, `a desktop shouldn't keep a picture of the links: ${n.layerLines} lines off screen`); const links = await desk.ev(`${D}.links().filter(l => l.kind === "link" || l.kind === "moc").length`); check(n.longest >= links / 2, `a desktop should draw its links as it did: its longest path has ${n.longest} lines of ${links}`);
+    const links = await desk.ev(`${D}.links().filter(l => l.kind === "link" || l.kind === "moc").length`); check(n.layerLines >= links / 2, `a desktop should keep the links as a picture too: ${n.layerLines} of ${links} lines drawn off screen`);
   } catch (e) { fails.push(`desktop: ${e.message}`); }
   await desk.close();
-  finish(fails, "Cosmos on a phone: the phone rate, links as a kept picture, a desktop unchanged");
+  finish(fails, "Cosmos on a phone: the phone rate, links as a kept picture, a desktop keeps the picture too");
 })();

@@ -1,4 +1,4 @@
-// A host can mark notes (the plugin marks the ones that need attention) and every view rings them, with one legend item,
+// A host can mark notes (the plugin marks the ones that need attention) and every view rings them when asked, with one legend item,
 // because the rings come from the frame and each scene's targets(), not from a scene. Real dev page, every view that lists notes.
 //   node tests/test_marks.js
 import { checks, openDev, skip } from "./kit.js";
@@ -8,6 +8,8 @@ const page = await openDev();
 if (!page) { done(); skip(NAME); }
 const { ev } = page, V = "window.__views";
 const rings = () => ev(`[...document.querySelectorAll(".vgv-rings > div")].filter(e => e.style.display !== "none" && e.style.border).length`);
+// the one button that lists the marked notes and rings them; false when the view has none
+const toggle = () => ev(`(() => { const b = [...document.querySelectorAll(".vgv-controls button")].find(b => / (marked|to fix)$/.test(b.textContent) || b.textContent === "Close list"); if (b) b.click(); return !!b; })()`);
 const legend = () => ev(`[...document.querySelectorAll(".vgv-mark")].map(e => e.textContent)`);
 try {
   for (const view of ["slime", "loadpaths", "modes", "cones"]) {
@@ -17,7 +19,12 @@ try {
     if (!pick) { ok(false, `${view} lists its notes to the test`); continue; }
     same(`${view}: nothing is ringed until the host marks notes`, await rings(), 0);
     await ev(`${V}.mark({ ${JSON.stringify(pick[0])}: 1, ${JSON.stringify(pick[1])}: 2 }, "needs attention")`); await page.drawn();
-    same(`${view}: the two marked notes are ringed`, await rings(), 2);
+    same(`${view}: marked notes wait for the button, the picture stays clean`, await rings(), 0);
+    ok(await toggle(), `${view}: one button lists them`); await page.drawn();
+    same(`${view}: and then the two are ringed`, await rings(), 2);
+    await toggle(); await page.drawn();
+    same(`${view}: closing the list takes the rings away again`, await rings(), 0);
+    await toggle(); await page.drawn();
     same(`${view}: one legend item says what the ring means`, await legend(), ["ring = needs attention"]);
     await ev(`${V}.mark(null)`); await page.drawn();
     same(`${view}: clearing takes the rings and the legend item away`, [await rings(), (await legend()).length], [0, 0]);
@@ -38,7 +45,7 @@ try {
   if (await page.mount("slime") === null) {
     await page.drawn();
     const note = (await page.grid(16)).find(p => p.key && p.key.kind === "note");
-    await ev(`document.querySelector(".vgv-frame").style.top = "52px"; ${V}.mark({ ${JSON.stringify(note.key.id)}: 1 })`); await page.drawn();
+    await ev(`document.querySelector(".vgv-frame").style.top = "52px"; ${V}.mark({ ${JSON.stringify(note.key.id)}: 1 })`); await page.drawn(); await toggle(); await page.drawn();
     const hit = await ev(`(() => { const e = [...document.querySelectorAll(".vgv-rings > div")].find(x => x.style.display !== "none" && x.style.width); const r = e.getBoundingClientRect(); return ${V}.keyAt(r.left + r.width / 2, r.top + r.height / 2); })()`);
     same("an overlay laid out lower than the canvas: the ring is still centred on its note", hit && hit.id, note.key.id);
   }
@@ -49,7 +56,7 @@ try {
     await page.drawn();
     if (!await ev(`(() => { const a = ${V}.api; return !a.tilt || a.tilt(${tilted}) === ${tilted}; })()`)) continue;
     await page.drawn();
-    await ev(`${V}.mark(Object.fromEntries(window.__DATA.nodes.map(n => [n.id, 1])))`); await page.drawn(); await page.drawn();
+    await ev(`${V}.mark(Object.fromEntries(window.__DATA.nodes.map(n => [n.id, 1])))`); await page.drawn(); await toggle(); await page.drawn(); await page.drawn();
     const r = await ev(`(() => { const rings = new Map([...document.querySelectorAll(".vgv-rings > div")].filter(e => e.style.display !== "none").map(e => [e.dataset.note, e.getBoundingClientRect()]));
       const out = { seen: 0, struck: [] };
       for (const e of document.querySelectorAll(".vgv-frame [data-note]")) { if (e.closest(".vgv-rings") || e.style.display === "none") continue; const c = rings.get(e.dataset.note); if (!c) continue; out.seen++;
@@ -63,7 +70,7 @@ try {
   if (await page.mount("slime") === null) {
     await page.drawn();
     const note = (await page.grid(16)).find(p => p.key && p.key.kind === "note");
-    await ev(`${V}.mark({ ${JSON.stringify(note.key.id)}: 1 })`); await page.drawn();
+    await ev(`${V}.mark({ ${JSON.stringify(note.key.id)}: 1 })`); await page.drawn(); await toggle(); await page.drawn();
     same("slime: the marked note is ringed before the labels are rebuilt", await rings(), 1);
     await ev(`${V}.api.hold(); ${V}.api.setStep(0); ${V}.api.setStep(${V}.api.steps())`); await page.drawn();
     same("slime: the ring is still there after the labels are rebuilt (animation stopped)", await rings(), 1);
@@ -72,7 +79,7 @@ try {
   if (await page.mount("city") === null) {
     await page.drawn();
     const all = await ev("window.__DATA.nodes.map(n => n.id)");
-    await ev(`${V}.mark(Object.fromEntries(${JSON.stringify(all)}.map(id => [id, 1])))`);
+    await ev(`${V}.mark(Object.fromEntries(${JSON.stringify(all)}.map(id => [id, 1])))`); await page.drawn(); await toggle();
     const faint = `[...document.querySelectorAll(".vgv-rings > div")].filter(e => e.style.display !== "none" && e.style.border).map(e => Number(getComputedStyle(e).opacity) < 0.6)`;
     const looked = async () => { for (let i = 0; i < 14; i++) await page.drawn(); };   // the marks take turns being looked at, one a frame
     let low = 0, shown = 0;
@@ -90,7 +97,7 @@ try {
   for (const view of ["foodweb", "cones", "modes"]) {
     if (await page.mount(view) !== null) { ok(false, `${view} mounts`); continue; }
     await page.drawn();
-    await ev(`${V}.mark(Object.fromEntries(window.__DATA.nodes.map(n => [n.id, 1])))`); await page.drawn();
+    await ev(`${V}.mark(Object.fromEntries(window.__DATA.nodes.map(n => [n.id, 1])))`); await page.drawn(); await toggle(); await page.drawn();
     const f = await ev(`[...document.querySelectorAll(".vgv-rings > div")].filter(e => e.style.display !== "none" && e.style.border).map(e => Number(getComputedStyle(e).opacity) < 0.6)`);
     ok(f.length > 0 && f.filter(Boolean).length <= f.length * 0.75, `${view} as it opens: ${f.filter(Boolean).length} of ${f.length} rings faint`);
   }
@@ -100,15 +107,16 @@ try {
     const all = await ev("window.__DATA.nodes.map(n => n.id)");
     const worst = (await page.grid(16)).find(p => p.key && p.key.kind === "note").key.id;
     const markAll = `${V}.mark(Object.assign(Object.fromEntries(${JSON.stringify(all)}.map(id => [id, 1])), { ${JSON.stringify(worst)}: 3 }))`;
-    const more = `[...document.querySelectorAll(".vgv-controls button")].find(b => b.textContent.startsWith("+") && b.textContent.endsWith(" marked"))`;
+    const more = `[...document.querySelectorAll(".vgv-controls button")].find(b => b.textContent.endsWith(" marked"))`;
     const rows = `[...document.querySelectorAll(".vgv-insights button")]`;
     await ev(markAll); await page.drawn();
+    same("a crowd of marks shows none until asked", await rings(), 0);
+    const total = await ev(`(() => { const b = ${more}; return b ? parseInt(b.textContent, 10) : 0; })()`);
+    ok(total > 30, `one button counts them (${total} marked in all)`);
+    await ev(`${more}.click()`); await page.drawn();
     same("a crowd of marks shows twelve rings", await rings(), 12);
     const doubled = `[...document.querySelectorAll(".vgv-rings > div")].filter(e => e.style.display !== "none" && e.style.boxShadow !== "none").length`;
     same("the note with the most wrong is one of them", await ev(doubled), 1);
-    const total = await ev(`(() => { const b = ${more}; return b ? parseInt(b.textContent.slice(1), 10) + 12 : 0; })()`);
-    ok(total > 30, `one button counts the rest (${total} marked in all)`);
-    await ev(`${more}.click()`);
     same("it lists every marked note in the view", await ev(`${rows}.length`), total);
     ok(await ev(`(document.querySelector(".vgv-insights").innerText || "").includes("3 things")`), "the list says how much is wrong with a note");
     await ev(`window.__opened = null; ${rows}[0].click()`);
@@ -121,14 +129,14 @@ try {
     same("the list closes", await ev(`getComputedStyle(document.querySelector(".vgv-insights")).display`), "none");
     await page.shot("marks-crowd");
     await ev(`(() => { document.querySelector(".vgv-frame").parentElement.style.width = "390px"; ${V}.resize(); ${markAll}; })()`); await page.drawn();
-    ok(await rings() <= 12, "in a phone-sized pane, twelve rings at most");
-    await ev(`${more}.click()`);
+    await ev(`${more}.click()`); await page.drawn();
+    ok(await rings() > 0 && await rings() <= 12, "in a phone-sized pane, twelve rings at most");
     const narrow = await ev(`(() => { const c = document.querySelector(".vgv-insights").getBoundingClientRect(), o = document.querySelector(".vgv-frame").getBoundingClientRect(); return { width: c.width, frame: o.width, off: Math.abs((c.left - o.left) - (o.right - c.right)) }; })()`);
     ok(narrow.width >= narrow.frame - 22 && narrow.off <= 1, `on a phone it uses the width (${Math.round(narrow.width)} of ${Math.round(narrow.frame)} px)`);
     await ev(`[...document.querySelectorAll(".vgv-controls button")].find(b => b.textContent === "Close list").click()`);
     ok(await ev(`(() => { const b = ${more}; if (!b) return false; const r = b.getBoundingClientRect(), o = document.querySelector(".vgv-frame").getBoundingClientRect(); return r.height >= 40 && r.left >= o.left && r.right <= o.right + 0.5; })()`), "and the button is big enough to tap and on the screen");
     await ev(`${V}.mark({ ${JSON.stringify(all[0])}: 1 })`); await page.drawn();
-    same("a few marks need no button", await ev(`!!${more}`), false);
+    same("one mark still has its button", await ev(`!!${more}`), true);
   }
 } catch (e) { ok(false, "threw: " + (e && e.stack || e)); }
 await page.close(); done();

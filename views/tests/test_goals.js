@@ -18,21 +18,18 @@ try {
     if (await page.mount(id) !== null) { ok(false, `${id} mounts`); continue; }
     await page.drawn();
     same(`${id}: that sentence is on the picture`, await seen(".vgv-line"), goal);
-    const key = await ev(`[...document.querySelectorAll(".vgv-legend > span")].map(s => s.innerText)`), hint = await ev(`(() => { const c = document.querySelector(".vgv-controls"), d = c && [...c.children].find(e => e.tagName === "DIV" && !e.querySelector("button")); return d ? d.innerText : ""; })()`);
+    const key = await ev(`[...document.querySelectorAll(".vgv-legend > span")].map(s => s.textContent)`), hint = await ev(`(() => { const c = document.querySelector(".vgv-controls"), d = c && [...c.children].find(e => e.tagName === "DIV" && !e.querySelector("button")); return d ? d.innerText : ""; })()`);
     ok(key.length > 0, `${id}: it has a key`);
     // an entry names the mark a person sees, then what it means: "one group" beside a dot said neither (Jackson, 2026-12-23). Neural's topic names are the only bare ones.
     const topics = id === "neural" ? await ev(`(window.__FOLD, __DATA.clusters.map(c => c.label || c.name))`) : [];
     const bare = key.filter(k => !/^.{2,45} = .{2,}$/.test(k) && !topics.some(t => t.startsWith(k.replace("…", "").trim())));
     same(`${id}: each entry reads "what you see = what it means"`, bare, []);
     for (const k of key) ok(!/stale|rests? on|relied on/i.test(k), `${id}: the key says what a word like stale means (${k})`);
-    // a long key starts short, and its last button shows the others and hides them again
-    const shown = () => ev(`[...document.querySelectorAll(".vgv-legend > span")].filter(e => e.offsetParent && !e.classList.contains("vgv-mark")).length`), more = `document.querySelector(".vgv-legend .vgv-more")`;
-    ok(await shown() <= 8, `${id}: at most 8 entries to begin with (${await shown()} of ${key.length})`);
-    same(`${id}: a key with hidden entries has a button for them`, await ev(`!!${more}`), key.length > 8);
-    if (key.length > 8) {
-      await ev(`${more}.click()`); same(`${id}: the button shows the whole key`, await shown(), key.length);
-      await ev(`${more}.click()`); ok(await shown() < key.length, `${id}: and shortens it again`);
-    }
+    // the key waits behind its button, so the picture is clean; pressed, it shows whole, and pressed again it goes
+    const shown = () => ev(`[...document.querySelectorAll(".vgv-legend > span")].filter(e => e.offsetParent && !e.classList.contains("vgv-mark")).length`), button = `document.querySelector(".vgv-key")`;
+    same(`${id}: no key over the picture until asked`, await shown(), 0);
+    await ev(`${button}.click()`); same(`${id}: the Key button shows all of it`, await shown(), key.length);
+    await ev(`${button}.click()`); same(`${id}: and puts it away`, await shown(), 0);
     for (const text of [goal, hint, ...key]) ok(!JARGON.test(text), `${id}: everyday words only (${text})`);
     ok(await page.press("How the notes relate to this view and how to improve them"), `${id}: "What is this?" is there to press`);
     ok((await seen(".vgv-insights")).startsWith(goal), `${id}: the card opens with what the view is for`);
