@@ -673,6 +673,8 @@ export const cosmos = {
       stage.scene.add(model);
       place();
       frame.labels(labels); frame.stat(stat());
+      // zoomed in, the notes nearest the middle say their names
+      frame.names([...L.notes, ...L.field].filter(n => lit(n.id, n.body || (n.neb ? "cloud" : null))).map(n => ({ id: n.id, title: clip(name(n.id), 28), at: () => stage3(n.body ? noteAt(L, n) : n.p), run: () => onOpen(n.id) })));
       explain();
       const only = focused();
       frame.chip(only ? `Only ${clip(only.title, 28)}` : null, () => pick(null));

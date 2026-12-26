@@ -112,6 +112,7 @@ export function makeStage(el, t, { fog = [40, 120], light = "fixed", ambient = 0
   // will reach, for one that moves: they are framed with what is drawn now), keep (points never treated as strays, such as the room names need) }.
   // Returns the share of the room the fitted model covers, so two opening angles can be compared.
   function fit({ dist: homeDist, yaw, pitch, long = false, room, fill = 0.92, also = [], keep = [] }) {
+    opened = near = homeDist;
     const good = drawn().concat(also.map(p => new Vector3(p[0], p[1], p[2])));
     seen = holds(); shift = [0, 0]; fitK = 1;
     if (!good.length) { centre.set(0, 0, 0); return 0; }
@@ -152,6 +153,7 @@ export function makeStage(el, t, { fog = [40, 120], light = "fixed", ambient = 0
     return ((b.x[1] - b.x[0]) / 2) * ((b.y[1] - b.y[0]) / 2) * (H / tall);
   }
   let dome = null;
+  let opened = 1, near = 1;   // the distance the scene opens at, and the one the camera stands at now
   // the framing the camera uses: what fit() found, or part way there from an earlier one
   const mix = (a, b) => a + (b - a) * along;
   const now = () => (from ? { centre: eye.copy(from.centre).lerp(centre, along), fitK: mix(from.fitK, fitK), shift: [mix(from.shift[0], shift[0]), mix(from.shift[1], shift[1])] } : { centre, fitK, shift });
@@ -165,6 +167,8 @@ export function makeStage(el, t, { fog = [40, 120], light = "fixed", ambient = 0
       aim.unproject(camera).sub(camera.position).normalize();
       return { from: camera.position.toArray(), way: aim.toArray() };
     },
+    // how many times closer the camera stands than when the scene opened
+    zoom: () => opened / near,
     // where on the canvas (CSS pixels) the point the camera looks at is shown
     aim: () => { const m = now().shift; return { x: (renderer.domElement.clientWidth || 1) / 2 - m[0], y: (renderer.domElement.clientHeight || 1) / 2 - m[1] }; },
     // a place of the scene as orbit() counts it: from the middle, the framing's scale taken out (step: a distance, not a place)
@@ -192,6 +196,7 @@ export function makeStage(el, t, { fog = [40, 120], light = "fixed", ambient = 0
     // long: seen from far off through a narrow lens (the same size on screen, next to no perspective); a share of 1 is part way
     // pan: how far the point looked at is from the middle, as place() counts it
     orbit(yaw, pitch, far, pan, long = false) {
+      near = far;
       const m = now(), back = m.fitK, dist = far * back, shift = m.shift;
       const fov = WIDE + (LONG - WIDE) * +long, away = dist * (Math.tan((WIDE * Math.PI) / 360) / Math.tan((fov * Math.PI) / 360)), extra = away - dist;
       const end = Math.max(400, away * 3);

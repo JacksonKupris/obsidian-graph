@@ -388,7 +388,7 @@ try {
   // the first job and what changed since the last visit, handed in by the host
   await ev(`(() => { const el = document.createElement("div"); el.style.cssText = "position:fixed;left:0;top:0;width:900px;height:700px;z-index:9;background:#000"; document.body.appendChild(el); window.__did = [];
     const held = cosmosLayoutIds(); window.__since = held;
-    window.__j = VaultGraphViews.mountViews(el, { view: "cosmos", data: window.__DATA, inputs: { first: { key: "k1", title: "Link A to B", why: "They share three notes" }, since: { day: "2026-07-01", ids: held } }, onOpen() {}, onAction: (a, d) => window.__did.push([a, d]) }); window.__je = el;
+    window.__j = VaultGraphViews.mountViews(el, { view: "cosmos", onOpen: id => { window.__jopened = id; }, data: window.__DATA, inputs: { first: { key: "k1", title: "Link A to B", why: "They share three notes" }, since: { day: "2026-07-01", ids: held } }, onAction: (a, d) => window.__did.push([a, d]) }); window.__je = el;
     function cosmosLayoutIds() { return ${A}.layout().notes.slice(0, 2).map(n => n.id); } })()`);
   const press = label => ev(`(() => { const b = [...window.__je.querySelectorAll("button")].find(x => x.textContent === ${JSON.stringify(label)}); if (b) b.click(); return !!b; })()`);
   await press("What is this?");
@@ -404,6 +404,18 @@ try {
   await ev(`window.__j.update({ first: null })`);
   await press("What is this?"); if (!(await ev(`window.__je.querySelector(".vgv-insights").offsetParent !== null`))) await press("What is this?");
   ok(!(await card()).includes("First job"), "a job that is done leaves the card");
+  // zoomed in, the notes in the middle say their names
+  const zoomed = () => ev(`[...window.__je.querySelectorAll(".vgv-name")].filter(n => n.style.display !== "none").map(n => { const r = n.getBoundingClientRect(); return { text: n.textContent, l: r.left, t: r.top, r: r.right, b: r.bottom }; })`);
+  const wheel = by => ev(`{ const c = window.__je.querySelector("canvas"), r = c.getBoundingClientRect(); for (let i = 0; i < 12; i++) c.dispatchEvent(new WheelEvent("wheel", { deltaY: ${by}, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true, cancelable: true })) }`);
+  same("no note names from the opening distance", (await zoomed()).length, 0);
+  await wheel(-120); await page.drawn();
+  const near = await zoomed();
+  ok(near.length > 0 && near.length <= 12, `zooming in names the notes in the middle (${near.length})`);
+  ok(near.every((a, i) => near.every((b, j) => i === j || a.r <= b.l + 1 || b.r <= a.l + 1 || a.b <= b.t + 1 || b.b <= a.t + 1)), "and no name covers another");
+  await ev(`window.__jopened = null; window.__je.querySelector(".vgv-name").click()`);
+  ok(await ev(`window.__jopened !== null`), "pressing a name opens that note");
+  await wheel(120); await wheel(120); await page.drawn();
+  same("and they go when zoomed back out", (await zoomed()).length, 0);
   await ev(`window.__j.dispose(); window.__je.remove()`);
   const rocks = () => ev(`${A}.rocks()`);
   const sample = await ev("window.__DATA"), unwritten = sample.wanted.length + 5;
