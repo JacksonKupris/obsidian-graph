@@ -230,7 +230,7 @@ export const station = {
       ] });
     }
     function go(cluster) { if (cluster === undefined || cluster === L.cluster) return; const next = stationLayout(data, cluster); if (next.cluster !== cluster) return; L = next; draw(); }
-    stage.sky({ top: "#01030a", haze: "#050a1a", stars: 700, starColor: "#cfe0ff", allRound: true, far: [planet(stage.renderer, { toSun: SUN }), sunDisc({ toSun: SUN })] });
+    stage.sky({ top: "#01030a", haze: "#050a1a", stars: true, allRound: true, far: [planet(stage.renderer, { toSun: SUN }), sunDisc({ toSun: SUN })] });
     draw();
     const tips = { active: "edited or named lately", steady: "", stale: "stale" }, tip = (m, where) => [name(m.id), where, tips[m.state]].filter(Boolean).join(" · ");
     return {

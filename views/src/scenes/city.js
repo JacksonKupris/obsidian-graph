@@ -198,7 +198,7 @@ export const city = {
     // a look with a bloom but no sky still needs a dark backdrop, or tone mapping lifts the background to grey
     if (!glow && look.stage.glow) stage.sky({ top: "#04060c", haze: "#0e121c" });
     if (glow) {
-      stage.sky({ top: mix(theme.bg, glow, darkTheme ? 0 : 0.3), haze: mix(theme.bg, glow, darkTheme ? 0.025 : 0.1), stars: night && darkTheme ? 160 : 0 });
+      stage.sky({ top: mix(theme.bg, glow, darkTheme ? 0 : 0.3), haze: mix(theme.bg, glow, darkTheme ? 0.025 : 0.1), stars: night && darkTheme });
     }
     // the town stands in the shared landscape, sunk towards the sky behind it so the frame's text still reads
     const land = landscape(stage, { core: { x: [L.bounds.x[0] - 1.5, L.bounds.x[1] + 1.5], z: [L.bounds.z[0] - 1.5, L.bounds.z[1] + 1] }, base: glow ? theme.bg : "#0e121c", dim: darkTheme ? look.land.dim : look.land.light });
