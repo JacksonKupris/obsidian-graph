@@ -5,6 +5,11 @@ import { Vector3 } from "three";
 const v = new Vector3();
 // p [x, y, z] in stage units -> { x, y } in CSS pixels from the canvas's top left, depth (how far in front of the
 // camera) and px (pixels a stage unit covers there). null when it is behind the camera.
+// How strongly a name is drawn: full for the nearest and those about as near, then fainter with distance, never below
+// FAR_NAME (it must still be read). depth: how far the named point is; near: how far the nearest named point is.
+export const FAR_NAME = 0.65;
+export const faded = (depth, near) => Math.max(FAR_NAME, Math.min(1, 1 - (depth / near - 1.3) * 0.4));
+
 export function project(stage, p) {
   const cam = stage.camera, w = stage.canvas.clientWidth, h = stage.canvas.clientHeight;
   v.set(p[0], p[1], p[2]).applyMatrix4(cam.matrixWorldInverse);
