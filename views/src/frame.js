@@ -77,6 +77,7 @@ export function makeFrame(el, t, { picture = false } = {}) {
   // every style a host's own button rules could change is set here, so a theme can't restyle or resize it
   // the smallest a finger target may be on a phone (the plugin's --vg-tap): buttons and button rows; a label drawn on the canvas keeps the WCAG floor
 const LEAD_MIN = 12;   // px between a name and what it names before a line joins them
+const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the opening view before they show, and how many at once
   const TAP = 40, LABEL_MIN = 24;
   function button(parent, { label, title, run, off }, style) {
     const b = make("button", Object.assign({ pointerEvents: off ? "none" : "auto", cursor: "pointer", minHeight: TAP + "px", height: "auto", minWidth: TAP + "px", width: "auto", padding: "6px 14px", margin: "0",
@@ -85,6 +86,13 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
     if (title) { b.title = title; b.setAttribute("aria-label", title); }
     b.addEventListener("click", e => { e.stopPropagation(); run(); });
     return b;
+  }
+  // one of the few buttons names() hands round: what it says and opens changes as the view moves
+  function nameSlot() {
+    const slot = { it: null };
+    slot.n = button(labelsEl, { label: "", run: () => slot.it.run() }, { position: "absolute", left: "0", top: "0", whiteSpace: "nowrap", minHeight: LABEL_MIN + "px", minWidth: LABEL_MIN + "px", padding: "3px 5px", border: "none", background: "transparent", fontWeight: "500", textShadow: `0 0 3px ${t.bg}, 0 0 6px ${t.bg}` });
+    slot.n.className = "vgv-name";
+    return slot;
   }
   // the colour key waits behind a Key button, so the picture is all there is until someone asks. The button sits in the view's own
   // button row and opens the key just above that row, so nothing floats alone at the top of the picture
@@ -102,6 +110,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
   // so a point projected onto the canvas is moved by this before it is drawn here
   const origin = stage => { const c = stage.canvas.getBoundingClientRect(), o = root.getBoundingClientRect(); return { x: c.left - o.left, y: c.top - o.top }; };
   let held = null;
+  let nameable = [], named = [];
   let pinned = [], drawn = [], info = null, cardOpen = false, lastControls = {}, markText = null, picked = null;
   // the host's marked notes: a ring on each and one legend item (see rings, mark)
   const ringEls = [], ringed = new Map();   // ringed: id -> { x, y, r }, where each ring is drawn now
@@ -241,10 +250,16 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
       chipEl.style.display = text ? "flex" : "none";
       if (text) button(chipEl, { label: `${text}  ✕`, title: `${text}. Clear`, run: clear }, { borderRadius: "18px", fontWeight: "400" });
     },
+    // [{ id, title, at(), run }]: things too many to name at once. Zoomed in past NAME_ZOOM, those nearest the
+    // middle of the picture are named, up to NAMES of them, wherever a name covers nothing else
+    names(list) {
+      nameable = list;
+      for (const s of named) s.n.style.display = "none";
+    },
     // short: what a label says on a narrow pane
     labels(list, things = []) {
       const said = l => (tight && l.short) || l.text;
-      labelsEl.replaceChildren(); leadsEl.replaceChildren(); drawn = things; lastLabels = list;
+      labelsEl.replaceChildren(); leadsEl.replaceChildren(); drawn = things; lastLabels = list; named = [];
       tight = root.clientWidth > 0 && root.clientWidth < NARROW;
       pinned = list.map(l => {
         const style = { position: "absolute", left: "0", top: "0", whiteSpace: "nowrap", color: l.plate ? inkOn(l.plate) : l.color ? readable(l.color, t.bg, t.fg) : t.fg, textShadow: l.plate ? "none" : halo, font: `${l.strong ? "700 15px" : "12px"} system-ui, sans-serif`, willChange: "transform", background: l.plate || backing, borderRadius: "5px", padding: "1px 5px" };
@@ -344,6 +359,32 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
       }
       const near = Math.min(...far.map(f => f[1]));
       for (const [n, depth] of far) n.style.opacity = faded(depth, near).toFixed(2);
+      // the zoomed-in names, after every other name has its room
+      let used = 0;
+      if (nameable.length && stage.zoom() >= NAME_ZOOM) {
+        const low = headEl.offsetTop + headEl.offsetHeight + 6, mid = stage.aim(), found = [];
+        for (const it of nameable) {
+          if (away(it.id)) continue;
+          const at = it.at(), p = project(stage, at);
+          if (!p) continue;
+          const x = p.x + o.x, y = p.y + o.y;
+          if (x > 6 && x < W - 6 && y > low && y < H - 110) found.push({ it, at, x, y, off: Math.hypot(p.x - mid.x, p.y - mid.y) });
+        }
+        found.sort((a, b) => a.off - b.off);
+        for (const f of found.slice(0, NAMES * 3)) {
+          if (used >= NAMES) break;
+          const s = named[used] || (named[used] = nameSlot());
+          s.it = f.it;
+          if (s.n.textContent !== f.it.title) { s.n.textContent = f.it.title; s.n.title = "Open " + f.it.title; }
+          s.n.style.display = "";
+          const w = s.n.offsetWidth + 1, h = s.n.offsetHeight, x = Math.round(Math.max(6, Math.min(W - w - 6, f.x - w / 2))), y = Math.round(f.y + 6);
+          if (taken.some(r => x < r[0] + r[2] && x + w > r[0] && y < r[1] + r[3] && y + h > r[1]) || stage.behind(f.at, 0.5, "zoomed name")) continue;
+          s.n.style.transform = `translate(${x}px, ${y}px)`;
+          taken.push([x, y, w, h]);
+          used++;
+        }
+      }
+      for (let i = used; i < named.length; i++) named[i].n.style.display = "none";
     },
     dispose() { root.remove(); },
   };
