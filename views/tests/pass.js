@@ -8,6 +8,7 @@ export const RULES = {
   room: { text: "the model sits in the space between the key and the buttons, fills it and is centred in it", broken: m => m.room.spill > 0.03 || m.room.fill < 0.8 || m.room.off > 0.12, said: m => `spills ${m.room.spill.toFixed(2)}, fills ${m.room.fill.toFixed(2)}, ${m.room.off.toFixed(2)} off centre` },
   names: { text: "no name covers another name", broken: m => m.names > 0, said: m => `${m.names} pairs` },
   marks: { text: "at most 12 attention marks show", broken: m => m.marks > 12, said: m => `${m.marks} marks` },
+  words: { text: "no sentence shows a code value where words belong", broken: m => m.garbled.length > 0, said: m => m.garbled.join("; ") },
   cost: { text: "a frame takes at most 150 draw calls (the stand-in for frame time, which a test browser can't judge)", broken: m => m.calls > 150, said: m => `${m.calls} calls` },
   frame: { text: "the stat line, legend, buttons and names don't cover each other", broken: m => m.overlaps.length > 0, said: m => m.overlaps.slice(0, 3).join("; ") },
 };
@@ -29,7 +30,10 @@ const READ = `(() => {
   const low = [...document.querySelectorAll(".vgv-controls > *")].filter(shown).map(n => n.getBoundingClientRect().top);
   const from = Math.max(0, head.bottom - cv.top), to = Math.min(cv.height, ...low.map(y => y - cv.top)), H = to - from;
   const room = e ? { spill: Math.max(0, from - e.top, e.bottom - to) / H, fill: Math.max((e.right - e.left) / e.width, (e.bottom - e.top) / H), off: Math.max(Math.abs((e.top + e.bottom) / 2 - (from + to) / 2) / H, Math.abs((e.left + e.right) / 2 - e.width / 2) / e.width) } : { spill: 1, fill: 0, off: 1 };
-  return { room, fill: e ? Math.max((e.right - e.left) / e.width, (e.bottom - e.top) / e.height) : 0, names: clash, overlaps,
+  // every sentence the view can say: the shut cards' and the one it hands the home page included
+  const words = [document.querySelector("#host").textContent, (v.today && (v.today() || {}).text) || ""];
+  const garbled = words.flatMap(w => w.match(/.{0,40}([[]object|undefined|NaN).{0,20}/g) || []).slice(0, 3);
+  return { garbled, room, fill: e ? Math.max((e.right - e.left) / e.width, (e.bottom - e.top) / e.height) : 0, names: clash, overlaps,
     marks: [...document.querySelectorAll(".vgv-rings > *")].filter(shown).length, calls: c.calls, triangles: c.triangles, ms: c.ms };
 })()`;
 

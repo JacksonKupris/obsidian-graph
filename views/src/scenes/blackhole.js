@@ -5,7 +5,7 @@
 // Lengths are in Schwarzschild radii (the event horizon is at r = 1): a light ray obeys a = -1.5 h² p / |p|^5, h = |p × v|.
 import { Mesh, Points, PlaneGeometry, InstancedMesh, MeshBasicMaterial, BufferGeometry, Float32BufferAttribute, ShaderMaterial, PointsMaterial, CanvasTexture, WebGLRenderTarget, Scene, OrthographicCamera, Matrix4, Vector2, HalfFloatType, RepeatWrapping, LinearFilter } from "three";
 import { special, topicName } from "../notes.js";
-import { plural, named } from "../text.js";
+import { plural, clip } from "../text.js";
 import { tooFew } from "./few.js";
 
 export const MOST = 600, BANDS = 8, FIRST = 3.6, OUTER = 12;
@@ -163,7 +163,7 @@ export const blackhole = {
       plain: "Picture a black hole with gas circling it. Each coloured light in the gas is one of your notes, and the ones you changed most lately circle closest to the middle. The arc over the top is the far side of the disc: gravity bends its light toward you.",
       about: `The ${MOST} most recently changed notes are drawn, in ${BANDS} rings, newest innermost. A light is the colour of its topic and wider the more notes link to it. The black circle is about 2.6 times as wide as the hole, because light that passes close falls in. One side is brighter because its gas is coming toward you. The gas is drawn for looks.`,
       legend: [{ color: colour(newest.cluster), text: "light = a note, colour = topic, wider = more notes link to it" }, { color: "#ff8a3d", text: "orange streaks = gas, drawn for looks" }],
-      insights: [{ text: `Last changed: ${named(newest.name)}`, label: "Open", run: () => onOpen(newest.id) }],
+      insights: [{ text: `Last changed: ${clip(newest.name, 34)}`, label: "Open", run: () => onOpen(newest.id) }],
     });
     controls();
     return {
@@ -181,7 +181,7 @@ export const blackhole = {
       home: blackhole.home.dist,
       update() {},
       stat,
-      today: () => ({ text: `You last changed ${named(newest.name)}.`, label: "Open", run: () => onOpen(newest.id) }),
+      today: () => ({ text: `You last changed ${clip(newest.name, 34)}.`, label: "Open", run: () => onOpen(newest.id) }),
       dispose() { target.dispose(); lights.dispose(); hole.dispose(); quad.geometry.dispose(); },
       hide(is) { hides = is; lamps(); lights.needsUpdate = true; },
       api: { lit: () => lit().map(n => n.id), layout: () => L },
