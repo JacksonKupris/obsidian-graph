@@ -42,6 +42,24 @@ export function advance(s, gm, dt, step = STEP) {
   return s;
 }
 
+// Two bodies sweeping past each other: their relative velocity w turns toward the other (e is from the other to this one),
+// by the hyperbolic deflection angle, keeping its size. gm is both strengths together.
+export function deflect(e, w, gm, floor = 40) {
+  const d = Math.hypot(...e), speed = Math.hypot(...w), k = e.reduce((s, x, i) => s + x * w[i], 0) / (speed * speed);
+  const across = e.map((x, i) => k * w[i] - x), long = Math.hypot(...across);
+  if (long < 1e-6 || speed < 1e-6) return w.slice();   // head on, or not moving: no side to turn to
+  const turn = 2 * Math.atan(gm / (Math.max(d, floor) * speed * speed));
+  return w.map((x, i) => x * Math.cos(turn) + (across[i] / long) * speed * Math.sin(turn));
+}
+
+// the nearest and furthest a body at p moving at v gets from what it circles (the furthest is Infinity if it never comes back)
+export function apsides(p, v, gm) {
+  const r = Math.hypot(...p), speed2 = v.reduce((s, x) => s + x * x, 0), a = 1 / (2 / r - speed2 / gm);
+  if (!(a > 0)) return [0, Infinity];
+  const h2 = r * r * speed2 - p.reduce((s, x, i) => s + x * v[i], 0) ** 2, e = Math.sqrt(Math.max(0, 1 - h2 / (gm * a)));
+  return [a * (1 - e), a * (1 + e)];
+}
+
 // per unit mass, in the softened potential pull() is the slope of
 // the velocity of a round orbit through p, turning as near as p allows to the way `was` points (the axis it turned about)
 export function circleAt(p, gm, was) {
