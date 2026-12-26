@@ -473,18 +473,10 @@ try {
     ok(await page.press("Put it back"), "Arrange can be undone");
     same("the saved orbit is back", await orbits(), [false, true]);
     same("and the host is told", await ev("window.__actionDetail.id + (window.__actionDetail.orbit ? '+orbit' : '')"), "s1+orbit");
-    // speed: the button names the pace, each press moves to the next, and the sky moves that much faster
+    // the sky keeps one pace: Pause holds it, and there is no speed to choose
     await ev(`(() => { const el = document.createElement("div"); el.style.cssText = "position:fixed;left:0;top:0;width:500px;height:400px"; document.body.appendChild(el);
       window.__m = VaultGraphViews.mountViews(el, { view: "cosmos", data: window.__DATA, motion: true, onOpen() {}, onAction() {} }); window.__el = el; })()`);
-    const label = () => ev(`(([...window.__el.querySelectorAll(".vgv-controls button")].find(b => /^Speed/.test(b.textContent)) || {}).textContent)`);
-    const press = () => ev(`[...window.__el.querySelectorAll(".vgv-controls button")].find(b => /^Speed/.test(b.textContent)).click()`);
-    same("the sky starts at normal speed", await label(), "Speed 1×");
-    const moved = async () => { const a = await ev("window.__m.api.layout().t"); await ev("new Promise(r => setTimeout(r, 800))"); return (await ev("window.__m.api.layout().t")) - a; };
-    const slow = await moved();
-    for (const next of ["Speed 2×", "Speed 4×"]) { await press(); same("a press moves on", await label(), next); }
-    const fast = await moved();
-    ok(slow > 0 && fast > slow * 2.5, `at 4× the sky moves faster than at 1× (${slow.toFixed(2)} then ${fast.toFixed(2)})`);
-    for (const next of ["Speed 0.25×", "Speed 0.5×", "Speed 1×"]) { await press(); same("it goes round", await label(), next); }
+    ok(await ev(`![...window.__el.querySelectorAll(".vgv-controls button")].some(b => /^Speed/.test(b.textContent))`), "Cosmos offers no speed button");
     // layers: each thing the sky draws can be switched off and on, and switching it off hides it in the picture
     const btn = text => ev(`(() => { const b = [...window.__el.querySelectorAll(".vgv-controls button")].find(b => b.textContent.trim() === ${JSON.stringify(text)}); if (b) b.click(); return !!b; })()`);
     const layer = k => ev(`(window.__m.api.layers().find(l => l[0] === ${JSON.stringify(k)}) || [])[1]`);

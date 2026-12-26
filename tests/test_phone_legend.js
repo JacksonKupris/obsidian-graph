@@ -13,7 +13,7 @@ const OWN_LABELS = ["neural", "cosmos"];
     await noTour(tab);
     const views = (await tab.ev(`${D}.allViews()`)).filter(v => v.kind !== "lens" && !OWN_LABELS.includes(v.key));
     check(views.length > 20, "the sweep must find the canvas views: " + views.length);
-    const state = () => tab.ev(`(() => { const own = document.querySelector(".vg-lib:not([hidden]) .vgv-legend"), l = own || document.querySelector(".vg-legend"), k = own ? document.querySelector(".vg-lib:not([hidden]) .vgv-key") : document.querySelector(".vg-legend-key");
+    const state = () => tab.ev(`(() => { const own = document.querySelector(".vg-lib:not([hidden]) .vgv-legend"), l = own || document.querySelector(".vg-legend"), k = own ? document.querySelector('.vg-lib:not([hidden]) .vgv-controls button[title^="How the notes"], .vg-lib:not([hidden]) .vgv-controls button[title="Close the insights"]') : document.querySelector(".vg-legend-key");
       const seen = e => { if (!e) return false; const b = e.getBoundingClientRect(), cs = getComputedStyle(e); return cs.display !== "none" && cs.visibility !== "hidden" && b.width > 8 && b.height > 8 && b.right <= innerWidth + 1; };
       return { legend: seen(l), key: seen(k), text: ((l || {}).textContent || "").trim().length }; })()`);
     for (const v of views) {
@@ -21,18 +21,18 @@ const OWN_LABELS = ["neural", "cosmos"];
       await tab.ev(`${D}.drawNow && ${D}.drawNow()`); await sleep(100);
       let s = await state(); if (!s.text) continue;   // test_view_legends.js holds every view to having one
       if (!s.legend) {
-        check(s.key, `${v.key}: the legend is hidden on a phone and there is no Key button`);
+        check(s.key, `${v.key}: the legend is hidden on a phone and there is nothing to press for it`);
         if (!s.key) continue;
-        // a library view folds its own key behind its own Key button, which a second tap shuts; the plugin's own key shuts on Escape
-        const keySel = (await tab.ev(`!!document.querySelector(".vg-lib:not([hidden]) .vgv-legend")`)) ? ".vg-lib:not([hidden]) .vgv-key" : ".vg-legend-key";
-        await tab.ev(`document.querySelector(${JSON.stringify(keySel)}).click()`); await sleep(200);
-        check((await state()).legend, `${v.key}: the Key button doesn't open the legend`);
-        if (keySel === ".vg-legend-key") await tab.ev(`document.querySelector(".vg-root").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
-        else await tab.ev(`document.querySelector(${JSON.stringify(keySel)}).click()`);
+    // a library view's key is inside "What is this?", which a second tap shuts; the plugin's own key shuts on Escape
+        const own = !!(await tab.ev(`!!document.querySelector(".vg-lib:not([hidden]) .vgv-legend")`)), press = sel => tab.ev(`document.querySelector(${JSON.stringify(sel)}).click()`);
+        await press(own ? '.vg-lib:not([hidden]) .vgv-controls button[title^="How the notes"]' : ".vg-legend-key"); await sleep(200);
+        check((await state()).legend, `${v.key}: pressing for the key doesn't open the legend`);
+        if (own) await press('.vg-lib:not([hidden]) .vgv-controls button[title="Close the insights"]');
+        else await tab.ev(`document.querySelector(".vg-root").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
         for (let i = 0; i < 30 && (await state()).legend; i++) await sleep(100);   // a loaded machine closes it late
-        check(!(await state()).legend, `${v.key}: ${keySel === ".vg-legend-key" ? "Escape" : "a second tap"} doesn't close the legend`);
+        check(!(await state()).legend, v.key + ': the legend does not shut');
       }
     }
   } finally { await tab.close(); }
-  finish(fails, "On a phone every canvas view's legend opens from a Key button and Escape closes it");
+  finish(fails, "On a phone every canvas view's legend is one press away and shuts again");
 })();

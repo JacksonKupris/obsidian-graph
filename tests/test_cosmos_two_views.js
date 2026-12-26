@@ -71,13 +71,7 @@ const env = require("./env");
     const added = await tab.ev(`${D}.saved.bodies().filter(b => !${JSON.stringify(had)}.includes(b.id))`);
     ok(added.length === 1 && [added[0].x, added[0].y, added[0].rx, added[0].vx].every(Number.isFinite) && !("matches" in added[0]), `the new body is in the shared sky with a place in the old view too: ${JSON.stringify(added)}`);
 
-    // speed: the button names the pace and a press moves it on
-    const pace = () => tab.ev(`(() => { const b = [...document.querySelectorAll(".vg-lib button")].find(b => b.offsetParent && /^Speed/.test(b.textContent.trim())); return b && b.textContent.trim(); })()`);
-    ok((await pace()) === "Speed 1×", "the speed button starts at normal speed: " + (await pace()));
-    ok(await button("Speed") && (await pace()) === "Speed 2×", "and a press makes it faster: " + (await pace()));
-    ok(await button("Speed") && await button("Speed") && (await pace()) === "Speed 0.25×", "going round to the slowest: " + (await pace()));
-    await button("Speed"); await button("Speed");
-    ok((await pace()) === "Speed 1×", "and back to normal: " + (await pace()));
+    ok(await tab.ev(`![...document.querySelectorAll(".vg-root button")].some(b => /^Speed|^[0-9.]+×/.test(b.textContent.trim())) && !document.querySelector(".vg-warpbtn")`), "neither sky offers a speed button");
     // populate: what the old view's Populate proposes is offered here, added together, and one Undo takes it back
     const mapStar = (await tab.ev(`${D}.saved.bodies()`)).filter(b => b.type === "star" && env.data().nodes.some(n => n.id === b.target && n.moc)).map(b => b.id);
     ok(mapStar.length > 0, "a star sits on a map note to remove");

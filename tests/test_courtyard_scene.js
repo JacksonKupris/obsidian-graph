@@ -68,13 +68,13 @@ const D = "window.vaultGraph._debug", H = `${D}.scenes().courtyard.api.handle()`
       ok(named.some(t => /your vault as a courtyard/i.test(t) || t === "Courtyard"), `${at}: the picker lists it by its plain name (${JSON.stringify(named)})`);
       const frame = await ev(`(() => { const q = s => document.querySelector(".vg-lib " + s), shown = e => !!e && getComputedStyle(e).display !== "none" && e.getBoundingClientRect().height > 0;
         const ctl = q(".vgv-controls"); return { stat: ${H}.stat(), pill: (document.querySelector(".vg-status") || {}).innerText || "", line: (q(".vgv-line") || {}).innerText || "", lineShown: shown(q(".vgv-line")),
-          legend: q(".vgv-legend") ? q(".vgv-legend").childElementCount : 0, key: shown(q(".vgv-key")), legendShown: shown(q(".vgv-legend")),
+          legend: q(".vgv-legend") ? q(".vgv-legend").childElementCount : 0, key: shown(q('.vgv-controls button[title^="How the notes"]')), legendShown: shown(q(".vgv-legend")),
           hint: ctl && ctl.firstElementChild ? ctl.firstElementChild.innerText : "", buttons: ctl ? [...ctl.querySelectorAll("button")].map(b => b.textContent) : [] }; })()`);
       ok(/^\d+ buildings? · \d+ lit windows · \d+ litter · care \d+%$/.test(frame.stat), `${at}: the stat line reads like "11 buildings · 342 lit windows · 513 litter · care 86%" (${frame.stat})`);
       ok(await ev(`(() => { const s = document.querySelector(".vg-dimseg"); return !s || s.hidden; })()`), `${at}: no 2D/3D switch (the picture is only flat)`);
       ok(frame.pill.includes(frame.stat), `${at}: the status pill shows it (${frame.pill})`);
       ok(frame.lineShown && frame.line.length > 40 && !/courtyard/i.test(frame.line), `${at}: a one-line explanation, not by its own name (${frame.line})`);
-      ok(frame.legend >= 4 && (frame.legendShown || frame.key), `${at}: a legend of ${frame.legend} items${mobile ? ", folded behind Key" : ""}`);
+      ok(frame.legend >= 4 && (frame.legendShown || frame.key), `${at}: a legend of ${frame.legend} items${mobile ? ", behind What is this?" : ""}`);
       // the words lie on a painted sky and road: each block has the frame's backing and the theme's full text colour
       const bare = await ev(`(() => { const all = [...document.querySelectorAll(".vg-lib .vgv-line, .vg-lib .vgv-legend, .vg-lib .vgv-controls > div:not(:has(button))")], fg = getComputedStyle(document.querySelector(".vg-lib .vgv-frame")).color;
         return { n: all.length, bad: all.filter(e => { const s = getComputedStyle(e); return s.color !== fg || s.backgroundColor === "rgba(0, 0, 0, 0)"; }).map(e => e.innerText.slice(0, 40)) }; })()`);

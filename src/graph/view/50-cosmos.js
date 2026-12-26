@@ -116,7 +116,7 @@
   const GM_GAL = GM_UNIT * 6;   // the galaxy's central mass: field notes take about a minute per lap at r = 400
   const BIN_SEP = 156;  // binary separation a; each star sits a/2 from the barycentre
   const rsOf = b => 4 + 4 * (b.mass || 1);   // Schwarzschild radius, at display scale
-  let physT = 0;        // simulation clock (frames), advanced by the time warp
+  let physT = 0;        // simulation clock (frames), advanced by the steps taken
   // ---- binary physics (the two stars integrate their own relative orbit; nothing is on rails)
   // Equal masses, so the stars sit at +/- rel/2 from the barycentre and rel obeys rel'' = -(2 GM) rel / |rel|^3.
   // Kick-drift-kick leapfrog is symplectic: energy and angular momentum stay bounded over long runs.
@@ -377,7 +377,7 @@
   }
   function cosmosForces() {
     if (st.paused) return;
-    const warp = st.warp || 1, sub = warp > 1 ? 4 : 2, dt = warp / sub;
+    const sub = 2, dt = 1 / sub;
     if (cos.auto.motion && cos.arranged !== 2 && cos.bodies.length) arrangeOrbits(false);   // first run with moving bodies
     const fx = st.follow && bodyById(st.follow), before = fx ? toScreen(fx.x, fx.y, bodyZ(fx)) : null;
     for (let s = 0; s < sub; s++) { physT += dt; if (cos.auto.motion) stepBodies(dt); else wells = []; stepOrbits(dt); }
@@ -393,14 +393,14 @@
       if (n.pin || n.orb) continue;
       if (n.isolated && cos.auto.nebula) {   // nebula: gas held loosely together, drifting
         const dx = n.x - NEBULA[0], dy = n.y - NEBULA[1], d = Math.hypot(dx, dy) || 1, r = 20 + hash(n.id) % 110, f = (d - r) * 0.02;
-        n.vx -= dx / d * f; n.vy -= dy / d * f; n.vx += -dy / d * 0.05 * warp; n.vy += dx / d * 0.05 * warp;
+        n.vx -= dx / d * f; n.vy -= dy / d * f; n.vx += -dy / d * 0.05; n.vy += dx / d * 0.05;
       } else if (n.ghost && cos.auto.belt) {   // asteroid belt: Kepler's v = sqrt(GM/r), inner rocks overtake outer ones
-        const r = BELT_R + (hash(n.id) % 60) - 30, w = Math.sqrt(GM_UNIT * 40 / Math.pow(r, 3)) * warp, a = Math.atan2(n.y, n.x) + w;
+        const r = BELT_R + (hash(n.id) % 60) - 30, w = Math.sqrt(GM_UNIT * 40 / Math.pow(r, 3)), a = Math.atan2(n.y, n.x) + w;
         const tx = Math.cos(a) * r, ty = Math.sin(a) * r; n.vx += (tx - n.x) * 0.2; n.vy += (ty - n.y) * 0.2;
       }
     }
     repelled.forEach((b, id) => { const n = byId[id]; if (!n || n.pin || n.orb) return; const dx = n.x - b.x, dy = n.y - b.y, d2 = dx * dx + dy * dy + SOFT2;
-      if (d2 < 360 * 360) { const f = 2600 * (b.mass || 1) / d2 * warp; const d = Math.sqrt(d2); n.vx += dx / d * f; n.vy += dy / d * f; } });   // radiation pressure
+      if (d2 < 360 * 360) { const f = 2600 * (b.mass || 1) / d2; const d = Math.sqrt(d2); n.vx += dx / d * f; n.vy += dy / d * f; } });   // radiation pressure
   }
   function periodSec(b, r) { const gm = gmOf(b); return gm ? 2 * Math.PI * Math.sqrt(r * r * r / gm) / 60 : 0; }   // Kepler III
   function setPaused(on, auto) {
@@ -934,4 +934,3 @@
   $$(".vg-shipbtn").forEach(b => b.onclick = () => setShip(!st.ship));
   $$(".vg-pausebtn").forEach(b => b.onclick = () => setPaused(!st.paused));
   $(".vg-pausepill").onclick = () => setPaused(false);
-  $$(".vg-warpbtn").forEach(b => b.onclick = () => { st.warp = VaultGraphViews.PLAY.next(st.warp || 1); $$(".vg-warpval").forEach(x => x.textContent = st.warp + "×"); });
