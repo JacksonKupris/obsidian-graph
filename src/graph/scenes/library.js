@@ -83,6 +83,14 @@
     today: libToday, api: libApi(),
   });
 
+  // Black hole: the notes as lights in the disc round a black hole, the newest nearest it.
+  scene("blackhole", {
+    name: "Black hole", icon: "circle-dot", menu: "see", space: true, lib: true, field: "Physics",
+    layout: () => ({ pos: new Map(), bounds: [] }),
+    draw: () => libDraw("blackhole", "blackhole", () => ({})),
+    today: libToday, api: libApi(),
+  });
+
   // Light cones: a view that lives only in the library, so it is in the menu under its own name.
   scene("cones", {
     name: "Before and after a note", short: "Before & after", icon: "ripple", menu: "see", space: true, lib: true, field: "Physics",

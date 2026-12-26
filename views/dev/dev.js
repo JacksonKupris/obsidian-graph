@@ -4,7 +4,7 @@
 (() => {
   const V = VaultGraphViews, host = document.getElementById("host"), q = new URLSearchParams(location.search);
   const bar = document.createElement("div");
-  bar.style.cssText = "position:absolute;right:8px;bottom:96px;z-index:2;display:flex;flex-direction:column;gap:6px;align-items:flex-end;font:13px system-ui";
+  bar.style.cssText = "position:absolute;right:8px;top:8px;z-index:2;display:flex;flex-direction:column;gap:6px;align-items:flex-end;font:13px system-ui";
   document.body.appendChild(bar);
   const said = document.createElement("span");
   said.id = "said";
@@ -45,9 +45,12 @@
   // one picker, not a button per view: a column of buttons grew over the view's own buttons as views were added
   const pick = document.createElement("select"), first = q.get("view") || "city";
   pick.title = "The view shown";
+  pick.style.cssText = "background:#0b0e16;color:#e8ecf4;border:1px solid #5b6478;border-radius:8px;padding:6px 8px;font:13px system-ui";
   for (const v of V.VIEWS) { const o = document.createElement("option"); o.value = v.id; o.textContent = v.name; o.title = v.hint; pick.appendChild(o); }
   pick.value = first;
   pick.onchange = () => { history.replaceState(null, "", "?view=" + pick.value + (q.get("guide") ? "&guide=" + encodeURIComponent(q.get("guide")) : "")); window.__mount(pick.value); };
+  if (innerWidth < 460) { bar.style.top = "4px"; pick.style.cssText += ";max-width:130px;padding:3px 4px;font-size:12px"; }
+  if (innerWidth < 460) { bar.style.top = "4px"; pick.style.cssText += ";max-width:130px;padding:3px 4px;font-size:12px"; }
   bar.appendChild(said); bar.appendChild(pick);
   addEventListener("resize", () => window.__views && window.__views.resize());
   window.__mount(first);

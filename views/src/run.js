@@ -2,6 +2,8 @@
 // A scene is { id, name, hint, home, stage, actions, build(ctx) }, and build returns
 //   targets()      [{ at, r, key: { kind, id, tip } }]: what can be clicked, for pick.js
 //   click(key)     a press on one of them
+//   hide(hides)    optional: for what it paints itself, out of the veil's reach; hides(id) says a note is left out for now
+//   pickAt(ray)    optional: the key a ray { from, way } reaches, for a scene that bends light, instead of the nearest target on screen
 //   hover(key)     optional: the pointer is over one (or null)
 //   update(inputs) the host's state changed (a new scan, a selection)
 //   frame()        optional: once before every drawn frame
@@ -79,7 +81,7 @@ export function runScene(el, def, o) {
     if (stage.behind.waiting()) invalidate();   // the marks take turns being looked at: go on until each has been, from where the camera stopped
   };
   const pace = makePace(el, { frame: draw, moving: () => play.running }), invalidate = pace.invalidate;
-  const keyAt = (x, y) => { const b = stage.canvas.getBoundingClientRect(); orbit.apply(); return nearest(stage, things(), x - b.left, y - b.top); };
+  const keyAt = (x, y) => { const b = stage.canvas.getBoundingClientRect(); orbit.apply(); return scene.pickAt ? scene.pickAt(stage.ray(x - b.left, y - b.top)) : nearest(stage, things(), x - b.left, y - b.top); };
   // the picture changed under the pointer: what was said about the thing it rested on goes
   // the view is told too, or it keeps that thing lit until something else is pointed at
   const unrest = () => { frame.tip(null); frame.under(null); if (over && scene.hover) scene.hover(null); over = null; };
@@ -146,7 +148,7 @@ export function runScene(el, def, o) {
     mark(notes, text, detail) { marks = notes instanceof Map ? notes : new Map(Object.entries(notes || {})); frame.mark(marks.size ? text || "needs attention" : null, detail); invalidate(); },
     // notes to leave out of the picture (a list or Set of ids; null or empty: none), such as those a time-lapse hasn't come to: the rest
     // stays where it is, and with motion one that comes back grows into place
-    hide(ids) { veil.set(ids, moving); unrest(); invalidate(); },
+    hide(ids) { veil.set(ids, moving); scene.hide?.(veil.hides); unrest(); invalidate(); },
     update(inputs) { scene.update(inputs || {}); unrest(); refit(); invalidate(); },
     stat: () => scene.stat(),
     today: () => (scene.today ? scene.today() : null),

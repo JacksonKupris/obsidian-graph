@@ -91,6 +91,14 @@ const env = require("./env");
       ok((await tab.ev(`${cones}.handle().api.selected()`)) === cnote.id && /in its past/.test(await tab.ev(`${cones}.handle().stat()`)), "and Light cones counts its past and future");
     }
 
+    // Black hole: in the menu, and the plugin's notes are its lights
+    ok(await tab.ev(`!!${D}.scenes().blackhole && ${D}.views().includes("blackhole") && !${D}.scenes().blackhole.hidden`), "Black hole is a view in the menu");
+    await tab.ev(`${D}.setView("blackhole")`); await sleep(1900); await calm();
+    const hole = `${D}.scenes().blackhole.api`;
+    const lights = await tab.ev(`${hole}.handle().api.layout().notes.length`);
+    ok(lights >= 10, `the library makes lights of the plugin's notes (${lights})`);
+    ok((await tab.ev(`${q(".vg-status")}.innerText`)).includes(await tab.ev(`${hole}.handle().stat()`)), "its stat line is the plugin's status");
+
     // Load paths: the vault as a truss; a real click on a note selects it in the plugin and shows its bars
     ok(await tab.ev(`!!${D}.scenes().loadpaths && ${D}.views().includes("loadpaths") && !${D}.scenes().loadpaths.hidden`), "Load paths is a view in the menu");
     await tab.ev(`${D}.setView("loadpaths")`); await sleep(1900); await calm();
