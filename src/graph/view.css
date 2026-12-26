@@ -266,8 +266,8 @@
 /* an open inspector narrows the canvas: the today banner then reaches the status pill and floor bar, so they go under it */
 .vg-root.has-inspector:has(.vg-today:not([hidden])) .vg-status { top: var(--vg-under-today); }
 @keyframes vg-sheet-in { from { opacity: 0; transform: translateY(20px); } }
-/* a phone has no room for the legend beside the graph: a Key button opens it above the button (Escape or a second tap closes it) */
-.vg-legend-key { display: none; position: absolute; left: 10px; bottom: calc(42px + var(--vg-bottom, 0px)); z-index: 2; }
+/* the Key button opens the legend above itself (Escape or a second press closes it) */
+.vg-legend-key { display: inline-flex; position: absolute; left: 10px; bottom: calc(42px + var(--vg-bottom, 0px)); z-index: 2; }
 /* the ring names: folded until the needs-attention entry is clicked, then a card above the legend on a desktop and a list inside the open Key on a phone (below) */
 .vg-lg-attn-set { cursor: pointer; min-height: 24px; } .vg-lg-attn-head { display: inline-flex; align-items: center; gap: var(--ds-space-3); min-height: 24px; }
 .vg-root button.vg-lg-attn-name { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: var(--ds-space-3); min-height: 24px; padding: 0 var(--ds-space-2); border-radius: var(--vg-r-sm); font-size: var(--vg-fs-xs); color: var(--ds-text); cursor: pointer; }
@@ -275,15 +275,15 @@
 .vg-root.is-mobile button.vg-lg-attn-name, .vg-root.is-mobile .vg-lg-attn-head { min-height: var(--vg-tap, 40px); }
 .vg-lg-attn-names { display: none; }
 .vg-lg-attn-note { flex-basis: 100%; opacity: 0.8; }
-.vg-root.legend-open .vg-lg-attn-names { display: flex; flex-wrap: wrap; gap: var(--ds-space-2) var(--ds-space-5); position: absolute; left: 0; bottom: calc(100% + 6px); width: max-content; max-width: 420px; padding: var(--ds-space-4) var(--ds-space-4); border: 1px solid var(--vg-line); border-radius: var(--ds-r-md); background: var(--vg-panel); white-space: normal; cursor: default; }
+.vg-root.why-open .vg-lg-attn-names { display: flex; flex-wrap: wrap; gap: var(--ds-space-2) var(--ds-space-5); position: absolute; left: 0; bottom: calc(100% + 6px); width: max-content; max-width: 420px; padding: var(--ds-space-4) var(--ds-space-4); border: 1px solid var(--vg-line); border-radius: var(--ds-r-md); background: var(--vg-panel); white-space: normal; cursor: default; }
+/* the key waits behind its button, at every size, and the attention rings wait with it: the graph starts clean */
+.vg-legend { display: none; }
+.vg-legend:empty + .vg-legend-key, .is-neural .vg-legend-key, .is-cosmos .vg-legend-key, .has-inspector .vg-legend-key, .has-lens .vg-legend-key, .is-playing .vg-legend-key { display: none; }
+.vg-root.legend-open .vg-legend { display: flex; bottom: calc(76px + var(--vg-bottom, 0px)); z-index: 3; }
 @container vg (max-width: 460px) {
-  .vg-legend { display: none; }
-  .vg-legend-key { display: inline-flex; }
-  .vg-legend:empty + .vg-legend-key, .is-neural .vg-legend-key, .is-cosmos .vg-legend-key, .has-inspector .vg-legend-key, .has-lens .vg-legend-key, .is-playing .vg-legend-key { display: none; }
-  .vg-root.legend-open .vg-legend { display: flex; bottom: calc(76px + var(--vg-bottom, 0px)); z-index: 3; }
   /* the tooltip that lists the ring reasons never shows on touch, so the open Key spells them out beside their colours */
   .vg-root.legend-open .vg-lg-attn-set { flex-wrap: wrap; }
-  .vg-root.legend-open .vg-lg-attn-names { position: static; width: auto; max-width: none; padding: 0; border: 0; background: none; flex-basis: 100%; }
+  .vg-root.legend-open .vg-lg-attn-names { display: flex; flex-wrap: wrap; gap: var(--ds-space-2) var(--ds-space-5); position: static; width: auto; max-width: none; padding: 0; border: 0; background: none; flex-basis: 100%; white-space: normal; cursor: default; }
 }
 .vg-lg-attn-name { display: inline-flex; align-items: center; gap: var(--ds-space-2); }
 .vg-ins-why { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-2) var(--ds-space-5); margin: var(--ds-space-2) 0 var(--ds-space-4); font-size: var(--vg-fs-xs); }

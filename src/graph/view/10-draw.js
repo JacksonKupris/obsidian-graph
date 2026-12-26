@@ -76,8 +76,10 @@
   let ringMarks = { n: 0, budget: 0, notes: 0 };   // what the last frame drew: marks (rings and badges), the pane's budget, the flagged notes on screen
   // Where this frame's rings and badges go, from where its notes are (P). A view that labels around the badges calls it
   // before its labels, so they clear the badges of the same frame; the others clear last frame's.
+  // rings wait until the key is open; Neural and Cosmos have no key, so theirs stay
+  const ringsAsked = () => root.classList.contains("legend-open") || neural() || isCosmos();
   function placeRings() {
-    ringBadges = []; const hits = st.layers.attention ? attentionOf() : null; if (!hits || !hits.size) return null;
+    ringBadges = []; const hits = st.layers.attention && ringsAsked() ? attentionOf() : null; if (!hits || !hits.size) { ringMarks = { n: 0, budget: 0, notes: 0 }; return null; }
     const items = []; for (const [id] of hits) { const p = P.get(id); if (p && p.a > 0.5 && byId[id] && p.x > -30 && p.x < W + 30 && p.y > -30 && p.y < H + 30) items.push({ id, x: p.x, y: p.y, r: Math.max(4, Math.min(24, p.r || 6)) + 4 }); }
     const budget = VGRules.ringBudget(W, H), groups = VGRules.ringClusters(items, RING_GAP, budget);
     ringMarks = { n: groups.length, budget, notes: items.length };
