@@ -20,7 +20,7 @@
 //   tip(text, x, y)                     at a point of the canvas; tip(null) hides it
 //   makeFrame(el, theme, { picture: true })  for a view that paints the whole pane: its lines and legend get a backing
 //   place(stage)                        every frame: moves the labels to where their points are now
-import { project } from "./pick.js";
+import { project, faded } from "./pick.js";
 import { Color } from "three";
 
 const css = (el, style) => { Object.assign(el.style, style); return el; };
@@ -291,6 +291,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
       for (const d of drawn) { const p = project(stage, d.at); if (p) discs.set(d.id, { x: p.x + o.x, y: p.y + o.y, r: d.r * p.px + 2 }); }
       for (const [id, c] of ringed) if (!discs.has(id) || discs.get(id).r < c.r) discs.set(id, c);
       const over = (c, x, y, w, h) => x < c.x + c.r && x + w > c.x - c.r && y < c.y + c.r && y + h > c.y - c.r;
+      const far = [];   // [name, how far its point is], for the fading below
       for (const { l, n, lead, w, h } of pinned) {
         // with a choice of spots: the one it has while that covers nothing (so it doesn't hop about as the view turns), else the first that does, else none
         const beside = s => {
@@ -330,7 +331,7 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
           show = !hit();
         }
         n.style.display = show ? "" : "none";
-        if (show) { n.style.transform = `translate(${x}px, ${y}px)`; taken.push([x, y, w, h]); }
+        if (show) { n.style.transform = `translate(${x}px, ${y}px)`; taken.push([x, y, w, h]); if (!l.stack) far.push([n, p.depth]); }
         if (lead) {
           const e = show && project(stage, l.to), ex = e ? e.x + o.x : 0, ey = e ? e.y + o.y : 0, sx = Math.max(x, Math.min(x + w, ex)), sy = Math.max(y, Math.min(y + h, ey)), long = e ? Math.hypot(ex - sx, ey - sy) : 0;
           lead.style.display = long > LEAD_MIN ? "" : "none";
@@ -339,6 +340,8 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
         // over the thing the pointer rests on, a name lets the press through to it
         if (l.run) n.style.pointerEvents = show && held && held.x + o.x >= x && held.x + o.x <= x + w && held.y + o.y >= y && held.y + o.y <= y + h ? "none" : "auto";
       }
+      const near = Math.min(...far.map(f => f[1]));
+      for (const [n, depth] of far) n.style.opacity = faded(depth, near).toFixed(2);
     },
     dispose() { root.remove(); },
   };
