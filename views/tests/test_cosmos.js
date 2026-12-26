@@ -385,6 +385,26 @@ try {
   await ev(`[...document.querySelectorAll(".vgv-labels > *")].find(n => n.textContent === "Unlinked notes").click()`); await page.drawn();
   ok((await ev(`${A}.focus()`)) === "cloud" && /Unlinked notes: \d+ notes?/.test(await ev("document.body.innerText")), "pressing the cloud's name shows only its notes");
   await ev(`${A}.pick("cloud")`); await page.drawn();
+  // the first job and what changed since the last visit, handed in by the host
+  await ev(`(() => { const el = document.createElement("div"); el.style.cssText = "position:fixed;left:0;top:0;width:900px;height:700px;z-index:9;background:#000"; document.body.appendChild(el); window.__did = [];
+    const held = cosmosLayoutIds(); window.__since = held;
+    window.__j = VaultGraphViews.mountViews(el, { view: "cosmos", data: window.__DATA, inputs: { first: { key: "k1", title: "Link A to B", why: "They share three notes" }, since: { day: "2026-07-01", ids: held } }, onOpen() {}, onAction: (a, d) => window.__did.push([a, d]) }); window.__je = el;
+    function cosmosLayoutIds() { return ${A}.layout().notes.slice(0, 2).map(n => n.id); } })()`);
+  const press = label => ev(`(() => { const b = [...window.__je.querySelectorAll("button")].find(x => x.textContent === ${JSON.stringify(label)}); if (b) b.click(); return !!b; })()`);
+  await press("What is this?");
+  const card = () => ev(`window.__je.querySelector(".vgv-insights").innerText`);
+  const said = await card();
+  ok(said.indexOf("First job: Link A to B. They share three notes") >= 0 && said.indexOf("First job") < said.indexOf("holds the most"), `the first job leads what to do next (${said.slice(0, 200)})`);
+  ok(await press("Do it"), "it has a button");
+  same("which tells the host", await ev("window.__did"), [["first-job", { key: "k1" }]]);
+  ok((await card()).includes("2 notes added or changed since your last visit on Jul 1."), `what changed is said (${(await card()).slice(0, 300)})`);
+  await ev(`[...window.__je.querySelectorAll(".vgv-insights div")].find(d => d.textContent.startsWith("2 notes added") && d.querySelector("button")).querySelector("button").click()`);
+  same("and narrows the sky to them", await ev("window.__j.api.focus()"), "since");
+  ok((await ev("window.__je.innerText")).includes("Since your last visit: 2 notes"), "which the bar says");
+  await ev(`window.__j.update({ first: null })`);
+  await press("What is this?"); if (!(await ev(`window.__je.querySelector(".vgv-insights").offsetParent !== null`))) await press("What is this?");
+  ok(!(await card()).includes("First job"), "a job that is done leaves the card");
+  await ev(`window.__j.dispose(); window.__je.remove()`);
   const rocks = () => ev(`${A}.rocks()`);
   const sample = await ev("window.__DATA"), unwritten = sample.wanted.length + 5;
   same("mounts with more unwritten notes", await page.mount("cosmos", undefined, { ...sample, wanted: [...sample.wanted, ...Array.from({ length: 5 }, (_, i) => ({ id: "wanted:w" + i, name: "Unwritten " + i, refs: sample.nodes.slice(0, 1 + i * 2).map(n => n.id), creatable: true }))] }), null);

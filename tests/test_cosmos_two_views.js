@@ -9,7 +9,7 @@ const env = require("./env");
   const D = "window.vaultGraph._debug", A = `${D}.scenes().cosmos3d.api`;
   let tab = null;
   try {
-    tab = await openPage({ html: env.pageWith("") });
+    tab = await openPage({ html: env.pageWith("addToMap: async (m, ids) => { window.__added = [m, ids]; },") });
     if (!await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000)) throw new Error("the graph didn't mount");
     await tab.ev(`window.__errs = []; addEventListener("error", e => __errs.push(String(e.message)))`);
     const calm = async () => { await tab.ev(`document.querySelectorAll('.vg-tour, .vg-tour-card').forEach(x => x.remove()); ${D}.drawNow()`); await sleep(120); };
@@ -97,6 +97,22 @@ const env = require("./env");
     await tab.ev(`(() => { const bodies = ${D}.saved.bodies(); bodies.splice(bodies.findIndex(b => b.type === "star"), 1); })()`);
     await tab.ev(`${D}.setView("cosmos3d")`); await sleep(1500); await calm();
     ok((await tab.ev(`${A}.handle().api.layout().bodies.length`)) === total - 1, "a sky changed elsewhere is what Cosmos 3D shows");
+    // the first job and what changed since the last visit: the side panel's own, said in the sky
+    const inputs = () => tab.ev(`${A}.inputs()`);
+    const job = (await inputs()).first;
+    ok(!!(job && job.title), "the sample vault has a first job for the sky");
+    ok(await button("What is this?"), "the sky has its card");
+    const card = await tab.ev(`document.querySelector(".vg-lib .vgv-insights").innerText`);
+    ok(card.includes("First job: " + job.title), `the card leads with the side panel's first job (${card.slice(0, 160)})`);
+    const shownAt = () => tab.ev(`[...document.querySelectorAll(".vg-modal, .modal, .vg-toast")].filter(x => x.offsetParent || x.getClientRects().length).map(x => x.className + ": " + x.innerText.slice(0, 80)).join(" | ")`);
+    await tab.ev(`[...document.querySelectorAll(".vg-lib .vgv-insights button")].find(b => b.textContent === ${JSON.stringify(job.label)}).click()`); await sleep(700); await calm();
+    ok(!!(await tab.ev(`window.__added || null`)), "pressing it runs the job: " + await tab.ev(`JSON.stringify(window.__added || null)`));
+    await tab.ev(`(() => { const k = Object.keys(localStorage).find(k => k.startsWith("vault-graph-visit:")); localStorage.setItem(k, JSON.stringify({ day: "2000-01-01", before: null })); location.reload(); })()`);
+    await sleep(1500);
+    await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000);
+    await tab.ev(`window.__errs = []; addEventListener("error", e => __errs.push(String(e.message))); ${D}.setView("cosmos3d")`); await sleep(1900); await calm();
+    const since = (await inputs()).since;
+    ok(!!since && since.day === "2000-01-01" && since.ids.length > 0, `what changed since the last visit reaches the sky (${since && since.ids.length})`);
     ok((await tab.ev(`__errs.join("; ")`)) === "", "no errors in the page: " + await tab.ev(`__errs.join("; ")`));
   } catch (e) { fails.push(e.stack || String(e)); }
   finally { if (tab) await tab.close(); }
