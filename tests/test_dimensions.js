@@ -42,7 +42,10 @@ const NO_TIME = ["cas9", "clock", "modes"];
     check(await tab.ev(`${D}.st.three`), "Cosmos in 3D isn't real depth");
     // The bodies stop wherever they had got to, so which notes are near the middle differs from run to run: take the clear note
     // nearest the middle from anywhere on the canvas
-    const target = await tab.ev(`(() => { const cv = ${q(".vg-cv")}, r = cv.getBoundingClientRect(), all = []; ${D}.drawNow(); ${D}.P.forEach((p, id) => { if (p.a > 0.5 && p.r > 3 && document.elementFromPoint(r.left + p.x, r.top + p.y) === cv && ![...${D}.P].some(([o, q]) => o !== id && q.depth < p.depth && Math.hypot(q.x - p.x, q.y - p.y) < q.r + 8)) all.push({ id, x: r.left + p.x, y: r.top + p.y, off: Math.hypot(p.x - cv.clientWidth / 2, p.y - cv.clientHeight / 2) }); }); return all.sort((a, b) => a.off - b.off)[0] || null; })()`);
+    const clear = () => tab.ev(`(() => { const cv = ${q(".vg-cv")}, r = cv.getBoundingClientRect(), all = []; ${D}.drawNow(); ${D}.P.forEach((p, id) => { if (p.a > 0.5 && p.r > 3 && document.elementFromPoint(r.left + p.x, r.top + p.y) === cv && ![...${D}.P].some(([o, q]) => o !== id && q.depth < p.depth && Math.hypot(q.x - p.x, q.y - p.y) < q.r + 8)) all.push({ id, x: r.left + p.x, y: r.top + p.y, off: Math.hypot(p.x - cv.clientWidth / 2, p.y - cv.clientHeight / 2) }); }); return all.sort((a, b) => a.off - b.off)[0] || null; })()`);
+    // from where they stopped, notes can all stand in front of one another: turn the sky and look again
+    let target = await clear();
+    for (let turns = 0; !target && turns < 8; turns++) { await tab.ev(`${D}.cam.yaw += 0.8`); target = await clear(); }
     check(target, "no clear note in Cosmos to click");
     if (target) {
       await tab.ev(`${D}.st.selected = null`);
