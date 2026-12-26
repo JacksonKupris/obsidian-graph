@@ -18,23 +18,26 @@
   button { cursor: pointer; }
   button[aria-pressed="true"] { border-color: #ffb35c; color: #ffd9ab; }
   input[type=range] { width: 120px; accent-color: #ffb35c; }
+  #settings { left: 8px; right: 8px; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 48px); margin: auto; max-width: 22em; display: flex; flex-direction: column; gap: 8px; }
+  #settings[hidden] { display: none; }
+  #settings label { justify-content: space-between; }
   #about { left: 16px; right: 16px; top: 104px; max-width: 34em; background: #0a0a0ce8; border: 1px solid #ffffff2e; border-radius: 12px; padding: 6px 16px; }
   #card { display: flex; flex-direction: column; gap: 2px; max-width: min(22em, calc(100vw - 16px)); background: #0a0a0cee; border: 1px solid #ffffff2e; border-radius: 10px; padding: 8px 12px; }
   #card[hidden] { display: none; }
   #card a { color: #ffd9ab; min-height: 40px; display: flex; align-items: center; }
   #none { inset: 40% 16px auto; text-align: center; }
-  .hidden #head, .hidden #bar, .hidden #about { display: none; }
+  .hidden #head, .hidden #bar, .hidden #about, .hidden #settings { display: none; }
 </style>
 </head>
 <body>
 <canvas id="view" aria-label="A black hole with a glowing disc. Drag to orbit, scroll or pinch to move closer, arrow keys do both."></canvas>
 <div class="panel" id="head">
   <h1>Black hole</h1>
-  <p>The arc over the top is the back of the disc: the black hole bends its light toward you. Drag to turn, pinch or scroll to zoom.</p>
   <p id="facts"></p>
   <p id="count" hidden></p>
 </div>
 <div class="panel" id="about" hidden>
+  <p>The arc over the top is the back of the disc: the black hole bends its light toward you. Drag to turn, pinch or scroll to zoom.</p>
   <p><b>What you see.</b> Hot gas circling a black hole. Gravity bends light, so the back of the disc shows above and below the hole.</p>
   <p><b>The black circle</b> is about 2.6 times as wide as the hole, because light that passes close falls in.</p>
   <p><b>One side is brighter</b> because its gas is coming toward you at about half the speed of light.</p>
@@ -46,11 +49,14 @@
   <button id="notes" aria-pressed="false">My notes</button>
   <input id="folder" type="file" webkitdirectory hidden>
   <button id="tour" aria-pressed="false">Tour</button>
+  <button id="set" aria-expanded="false">Settings</button>
+  <button id="what" aria-expanded="false">About</button>
+</div>
+<div class="panel" id="settings" hidden>
   <button id="bend" aria-pressed="true">Light bending</button>
   <button id="beam" aria-pressed="true">Brighter side</button>
   <label>Mass <input id="mass" type="range" min="1" max="9.8" step="0.1" value="6.6"></label>
   <label>Disc size <input id="size" type="range" min="6" max="20" step="0.5" value="12"></label>
-  <button id="what" aria-expanded="false">What is this?</button>
 </div>
 <div class="panel" id="card" hidden><b></b><span></span><a>Open in Obsidian</a></div>
 <div class="panel" id="none" hidden>This page needs WebGL 2. Open it in a current Chrome, Edge, Firefox or Safari.</div>
@@ -465,7 +471,7 @@ function start() {
   });
   canvas.addEventListener("wheel", e => { e.preventDefault(); move(0, 0, Math.exp(e.deltaY * 0.001)); }, { passive: false });
   addEventListener("keydown", e => {
-    if (e.key === "Escape") { pinned = false; card(null); return about(false); }
+    if (e.key === "Escape") { pinned = false; card(null); return panel(); }
     if (e.target.tagName === "INPUT" || e.target.tagName === "BUTTON") return;
     const k = { ArrowLeft: [-0.1, 0], ArrowRight: [0.1, 0], ArrowUp: [0, 0.08], ArrowDown: [0, -0.08], "+": [0, 0, 0.9], "=": [0, 0, 0.9], "-": [0, 0, 1.1] }[e.key];
     if (k) { e.preventDefault(); move(...k); }
@@ -473,8 +479,10 @@ function start() {
     else if (e.key === "h") document.body.classList.toggle("hidden");
   });
 
-  const about = open => { $("about").hidden = !open; $("what").setAttribute("aria-expanded", String(open)); };
-  $("what").onclick = () => about($("about").hidden);
+  // one panel at a time: opening one closes the other
+  const panel = open => [["about", "what"], ["settings", "set"]].forEach(([box, button]) => { $(box).hidden = box !== open; $(button).setAttribute("aria-expanded", String(box === open)); });
+  $("what").onclick = () => panel($("about").hidden && "about");
+  $("set").onclick = () => panel($("settings").hidden && "settings");
   $("tour").onclick = () => { state.tour = !state.tour; tourAt = 0; if (state.tour) state.held = false; $("tour").setAttribute("aria-pressed", String(state.tour)); };
   for (const id of ["bend", "beam"]) $(id).onclick = () => { state[id] = state[id] ? 0 : 1; $(id).setAttribute("aria-pressed", String(!!state[id])); };
   $("mass").oninput = e => { state.mass = +e.target.value; facts(); };

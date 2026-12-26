@@ -55,6 +55,8 @@ try {
   await shot("black-hole-notes");
   await ev("window.blackhole.draw({ notes: 0 })");
   same("the facts for the default mass", await ev("document.getElementById('facts').textContent.startsWith('4.0 million Suns')"), true);
+  same("the switches and sliders wait behind Settings", await ev("[document.getElementById('settings').hidden, document.getElementById('set').click(), document.getElementById('settings').hidden, document.getElementById('mass').getBoundingClientRect().width > 0]"), [true, null, false, true]);
+  await ev("document.getElementById('set').click()");
   await ev("window.blackhole.draw({ beam: 1, scale: 1 })"); await shot("black-hole");
   await ev("window.blackhole.draw({ pitch: 0.55, dist: 26 })"); await shot("black-hole-above");
   await ev("window.blackhole.draw({ bend: 0, pitch: 0.12 })"); await shot("black-hole-flat");
