@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The list behind a ring's number says why each note is in it, offers the one to start with, and a note opened from it
 // leads back to it, by Escape or by its own button (Subway persona round, 2026-11-28).
-const { sleep, checks, finish, openPage } = require("./kit");
+const { openKey, sleep, checks, finish, openPage } = require("./kit");
 const env = require("./env");
 const D = "window.vaultGraph._debug", BOX = `document.querySelector(".vg-inspector")`;
 (async () => {
@@ -15,7 +15,8 @@ const D = "window.vaultGraph._debug", BOX = `document.querySelector(".vg-inspect
       await tab.ev(`${D}.openView("2d")`); await sleep(3500);
       const esc = async () => { for (const type of ["keyDown", "keyUp"]) await tab.send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 }); await sleep(400); };
       for (let i = 0; i < 4 && await tab.ev(`!!document.querySelector(".vg-tour, .vg-tour-card")`); i++) await esc();   // the tour is the top layer: leave it the way a person does
-      const b = await tab.ev(`(() => { const b = ${D}.ringBadges().slice().sort((a, b) => b.ids.length - a.ids.length)[0]; const r = document.querySelector(".vg-root canvas").getBoundingClientRect(); return b && { x: r.left + b.x, y: r.top + b.y, n: b.ids.length }; })()`);
+      await openKey(tab);
+      const b = await tab.ev(`(() => { const b = ${D}.ringBadges().slice().sort((a, b) => b.ids.length - a.ids.length).find(b => { const c = document.querySelector(".vg-root canvas"), o = c.getBoundingClientRect(), e = document.elementFromPoint(o.left + b.x, o.top + b.y); return e && e.tagName === "CANVAS"; }); const r = document.querySelector(".vg-root canvas").getBoundingClientRect(); return b && { x: r.left + b.x, y: r.top + b.y, n: b.ids.length }; })()`);
       check(b && b.n > 1, `${name}: a ring number is on screen (the check can fail)`);
       for (const type of ["mousePressed", "mouseReleased"]) await tab.send("Input.dispatchMouseEvent", { type, x: b.x, y: b.y, button: "left", clickCount: 1 });
       await sleep(500);

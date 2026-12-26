@@ -385,15 +385,17 @@
   root.ownerDocument.addEventListener("visibilitychange", onHidden);   // all three removed in destroy()
   holdKeys({ up: k => { const d = SCENES[st.view]; if (d && d.key) d.key(k, false); },
     all: () => Object.values(SCENES).forEach(d => d.release && d.release()) });
-  function setLegendOpen(on) { root.classList.toggle("legend-open", on); $(".vg-legend-key").setAttribute("aria-expanded", String(on)); const a = $(".vg-lg-attn-head"); if (a) a.setAttribute("aria-expanded", String(on)); }
+  function setWhyOpen(on) { root.classList.toggle("why-open", on); const a = $(".vg-lg-attn-head"); if (a) a.setAttribute("aria-expanded", String(on)); }
+  function setLegendOpen(on) { root.classList.toggle("legend-open", on); $(".vg-legend-key").setAttribute("aria-expanded", String(on)); if (!on) setWhyOpen(false); dirty = true; kick(); }
   const toggleLegend = () => setLegendOpen(!root.classList.contains("legend-open"));
   $(".vg-legend-key").onclick = toggleLegend;
-  // the needs-attention entry opens the ring names (a popover on a desktop, the open Key on a phone): the same state, so Escape and a second click close both
+  const toggleWhy = () => { const on = !root.classList.contains("why-open"); if (on) setLegendOpen(true); setWhyOpen(on); };
+  // the needs-attention entry lists the ring names above the key (a phone's open key lists them already)
   $(".vg-legend").addEventListener("click", e => {
     const why = e.target.closest("[data-why]"); if (why) { setLegendOpen(false); pickMany(nodes.filter(n => reasonsOf(n.id).includes(why.dataset.why)).map(n => n.id)); return; }   // a reason: the notes ringed for it, as a selection
     if (e.target.closest(".vg-lg-attn-names")) return;
-    if (e.target.closest(".vg-lg-attn-set")) { toggleLegend(); $(".vg-lg-attn-head").focus({ preventScroll: true }); } });   // focus stays on the entry so Escape reaches the key handler
-  $(".vg-legend").addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.closest(".vg-lg-attn-head")) { e.preventDefault(); toggleLegend(); } });
+    if (e.target.closest(".vg-lg-attn-set")) { toggleWhy(); $(".vg-lg-attn-head").focus({ preventScroll: true }); } });   // focus stays on the entry so Escape reaches the key handler
+  $(".vg-legend").addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.closest(".vg-lg-attn-head")) { e.preventDefault(); toggleWhy(); } });
   // One step back: closes the topmost layer. Escape runs it, and so does a phone's back gesture (handle.back). Returns 1 when
   // it closed something, 2 when it only left a text field (the key goes on to the host), 0 when there was nothing to close.
   function goBack(typingIn) {
@@ -402,7 +404,7 @@
     if (dialog) { (dialog.querySelector('[data-c="no"]') || dialog.querySelector('[data-c="ok"]')).click(); return 1; }
     if ($(".vg-lens").hidden && SCENES[st.view] && SCENES[st.view].escape && SCENES[st.view].escape()) return 1;
     if (tour) endTour();
-    else if (root.classList.contains("legend-open")) setLegendOpen(false);
+    else if (root.classList.contains("why-open")) setWhyOpen(false);
     else if (!$(".vg-viewcard").hidden) setViewCard(false);
     else if (!$(".vg-palette").hidden) { closePalette(); }
     else if (!$(".vg-picker").hidden) { closeMenu(); $(".vg-displaysel").focus(); }
@@ -418,6 +420,7 @@
     else if (st.selected) { if (!stepBackNote()) closeNote(); }
     else if (st.highlight) dismissHighlight();
     else if (!$(".vg-inspector").hidden && $(".vg-inspector .vg-ins-close")) $(".vg-inspector .vg-ins-close").click();   // any other panel in the inspector (Cosmos's Populate proposal)
+    else if (root.classList.contains("legend-open")) setLegendOpen(false);
     else if (st.ship) setShip(false);
     else if (tabBack) setTab(tabBack);
     else if (root.classList.contains("vg-side-open")) root.classList.remove("vg-side-open");
@@ -669,7 +672,7 @@
     if (!st.layers.attention || !attentionOf().size) return "";
     const tally = new Map(); for (const ks of attnWhy.values()) ks.forEach(k => tally.set(k, (tally.get(k) || 0) + 1));
     const looks = [...tally].sort((a, b) => b[1] - a[1]).map(([key, n]) => ({ key, n, ...VGActions.reasonLook(key) }));
-    return `<span class="vg-lg-item vg-lg-attn-set"><span class="vg-lg-attn-head" role="button" tabindex="0" aria-expanded="${root.classList.contains("legend-open")}" title="A number groups the flagged notes that sit close together on screen; zoom in or widen the pane to split it. A ring says why a note needs attention: ${looks.map(l => l.label).join(", ")}"><span class="vg-lg-dots">${looks.map(l => `<i class="vg-lg-attn" style="--ring:${l.color}"></i>`).join("")}</span>ring = needs attention · reasons</span><span class="vg-lg-attn-names">${looks.map(l => `<button type="button" class="vg-lg-attn-name" data-why="${esc(l.key)}" style="--ring:${l.color}" title="${esc(`Show the ${plural(l.n, "note")}`)}">${esc(l.label)} · ${l.n}</button>`).join("")}<span class="vg-lg-attn-note">A number groups the flagged notes that sit close together; zoom in or widen the pane to split it.</span></span></span>`;
+    return `<span class="vg-lg-item vg-lg-attn-set"><span class="vg-lg-attn-head" role="button" tabindex="0" aria-expanded="${root.classList.contains("why-open")}" title="A number groups the flagged notes that sit close together on screen; zoom in or widen the pane to split it. A ring says why a note needs attention: ${looks.map(l => l.label).join(", ")}"><span class="vg-lg-dots">${looks.map(l => `<i class="vg-lg-attn" style="--ring:${l.color}"></i>`).join("")}</span>ring = needs attention · reasons</span><span class="vg-lg-attn-names">${looks.map(l => `<button type="button" class="vg-lg-attn-name" data-why="${esc(l.key)}" style="--ring:${l.color}" title="${esc(`Show the ${plural(l.n, "note")}`)}">${esc(l.label)} · ${l.n}</button>`).join("")}<span class="vg-lg-attn-note">A number groups the flagged notes that sit close together; zoom in or widen the pane to split it.</span></span></span>`;
   };
   // A scene's own counts (alchemy's reactions, the food web's levels) go in the status pill like every other view's,
   // instead of text painted on the canvas where the banner or legend can cover it

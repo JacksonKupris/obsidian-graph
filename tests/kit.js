@@ -98,4 +98,7 @@ async function shotMatches(tab, name, b64, { approve = false, allowed = 0.001 } 
   return { status: "match", share };
 }
 
-module.exports = { noTour, steady, noteOn, sleep, checks, finish, openPage, tools, a11yAudit, contrast, FLEXOKI, shotMatches };
+// the colour key and the attention rings wait behind the Key button: a test that needs either presses it
+const openKey = async tab => { await tab.ev(`(() => { const r = document.querySelector(".vg-root"); if (!r.classList.contains("legend-open")) r.querySelector(".vg-legend-key").click(); })()`); await sleep(400); };
+
+module.exports = { openKey, noTour, steady, noteOn, sleep, checks, finish, openPage, tools, a11yAudit, contrast, FLEXOKI, shotMatches };
