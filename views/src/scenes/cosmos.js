@@ -15,11 +15,11 @@
 //   the host adds it to inputs.bodies or takes it out
 //   onAction("add-link", { from, to }) and onAction("decline-link", { from, to }) from a wormhole; the view writes nothing
 import { Group, Mesh, Line, LineSegments, SphereGeometry, RingGeometry, TorusGeometry, BufferGeometry, Float32BufferAttribute, MeshBasicMaterial, LineBasicMaterial, Sprite, SpriteMaterial, PointLight, IcosahedronGeometry, Color, Matrix4, Vector3, Quaternion, AdditiveBlending, DoubleSide } from "three";
-import { firstSky, arrange, holds, noteStart, gmOf, RING0, BIN_SEP, BODY_R, GM_CORE, holdOf, offers, healthOf } from "../sky.js";
+import { firstSky, arrange, holds, noteStart, gmOf, RING0, BIN_SEP, BODY_R, CORE, GM_CORE, holdOf, offers, healthOf } from "../sky.js";
 import { advance, onOrbit, tiltOf, circleAt } from "../gravity.js";
 import { special, activityOf, staleWords, hash } from "../notes.js";
 import { copies, mix, scrap, softDot } from "../models/parts.js";
-import { blackHole } from "../models/blackhole.js";
+import { lensedHole } from "../models/lensed.js";
 import { GLOW } from "../light.js";
 import { plural, clip } from "../text.js";
 import { tooFew } from "./few.js";
@@ -63,10 +63,10 @@ const WELL = 240, SOFT = 55, DEEPEST = 480, UNDER = 40, GRID = { lines: 37, poin
 //   relative to their body · field [{ id, p }] held by nothing · t frames run
 export function cosmosLayout(data, inputs = {}) {
   const asked = inputs.bodies || firstSky(data), placed = arrange(data, asked), own = new Map(asked.map(b => [b.id, b]));
-  const bodies = [...placed].map(([id, at]) => ({ ...own.get(id), parent: at.parent, gm: at.gm, p: at.p.slice(), v: at.v.slice() }));
+  const bodies = [...placed].map(([id, at]) => ({ ...own.get(id), parent: at.parent, gm: at.gm, p: at.p.slice(), v: at.v.slice(), ...(at.fixed && { fixed: true }) }));
   const byId = new Map(data.nodes.map(n => [n.id, n])), held = holds(data, bodies, { kept: inputs.kept });
   const notes = [...held].filter(([id, h]) => own.has(h.body) && byId.has(id)).sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([id, hold]) => {
-    const s = noteStart(data, byId.get(id), hold, own.get(hold.body));
+    const s = noteStart(data, byId.get(id), hold, own.get(hold.body), placed.get(hold.body).fixed ? CORE : 1);
     return { id, body: hold.body, hold, gm: s.gm, p: s.p.slice(), v: s.v.slice() };
   });
   const anchors = new Set(bodies.flatMap(b => (b.type === "star" || b.type === "binary" ? [].concat(b.target || []) : [])));
@@ -174,7 +174,7 @@ function periodOf(b) {
 // where each body has just been, newest first: its motion, and that of what it circles, run backwards. One for each body,
 // one for each star of a pair [{ id, body, star, span, points }]
 export function trailsOf(L) {
-  return L.bodies.flatMap(b => {
+  return L.bodies.filter(b => !b.fixed).flatMap(b => {
     const chain = [];
     for (let at = b; at; at = at.parent && L.byBody.get(at.parent)) chain.push({ gm: at.gm, p: at.p.slice(), v: at.v.slice(), since: at.since });
     // no further back than the last time it, or what it circles, was moved
@@ -227,7 +227,7 @@ function drift(L) {
   }
 }
 export function step(L, frames) {
-  for (const b of L.bodies) advance(b, b.gm, frames);
+  for (const b of L.bodies) if (!b.fixed) advance(b, b.gm, frames);
   for (const n of L.notes) advance(n, n.gm, frames);
   L.t += frames;
   drift(L);
@@ -235,11 +235,13 @@ export function step(L, frames) {
 // a body let go at a place in the sky: it takes a round orbit from there, about the nearest star when it is a planet let
 // go near one, otherwise about the core. Returns the orbit to save
 export function moveBody(L, id, at) {
-  const b = L.byBody.get(id), far = s => Math.hypot(...bodyAt(L, s.id).map((v, i) => v - at[i]));
+  const b = L.byBody.get(id);
+  if (b.fixed) return { parent: null, p: b.p.slice(), v: b.v.slice() };
+  const core = L.bodies.some(x => x.fixed) ? BODY_R.blackhole * CORE * 4 : 0, far = s => Math.hypot(...bodyAt(L, s.id).map((v, i) => v - at[i]));
   const star = b.type === "planet" ? L.bodies.filter(s => (s.type === "star" || s.type === "binary") && far(s) < CAPTURE).sort((p, q) => far(p) - far(q))[0] : null;
   let p = star ? at.map((v, i) => v - bodyAt(L, star.id)[i]) : at.slice();
   // let go on top of what it will circle, it sits beside it
-  const gap = Math.max(20, star ? SIZE[star.type] + SIZE[b.type] : 0), out = Math.hypot(...p);
+  const gap = Math.max(20, star ? SIZE[star.type] + SIZE[b.type] : core), out = Math.hypot(...p);
   if (out < gap) p = (out > 1e-6 ? p.map(v => v / out) : [1, 0, 0]).map(v => v * gap);
   const turned = [b.p[1] * b.v[2] - b.p[2] * b.v[1], b.p[2] * b.v[0] - b.p[0] * b.v[2], b.p[0] * b.v[1] - b.p[1] * b.v[0]];
   Object.assign(b, { parent: star ? star.id : null, gm: holdOf(star), since: L.t });
@@ -264,7 +266,7 @@ export function reshape(L, data, inputs) {
 // a new body, let go at a place in the sky: the new sky, and the body with the orbit to save
 export function addBody(L, data, inputs, body, at) {
   const next = reshape(L, data, { ...inputs, bodies: [...L.asked, body] });
-  const made = { ...body, orbit: moveBody(next, body.id, at) };
+  const made = next.byBody.get(body.id).fixed ? body : { ...body, orbit: moveBody(next, body.id, at) };
   next.asked = next.asked.map(b => (b.id === body.id ? made : b));
   return { L: next, body: made };
 }
@@ -567,7 +569,7 @@ export const cosmos = {
         if (b.type === "star") parts.push({ g: star(r, c, seed), at: () => bodyAt(L, b.id) });
         else if (b.type === "binary") b.target.forEach((id, i) => parts.push({ g: star(r, faded(colourOf(id), mine), seed + i, faded(colourOf(b.target[1 - i]), mine)), at: () => add(bodyAt(L, b.id), pairAt(L, b, i)), toward: () => add(bodyAt(L, b.id), pairAt(L, b, 1 - i)) }));
         else if (b.type === "planet") parts.push({ g: planet(r, c, seed), at: () => bodyAt(L, b.id), light: () => { const s = lightOf(b); return { id: s && s.id, at: s ? bodyAt(L, s.id) : [0, 0, 0] }; } });
-        else if (b.type === "blackhole") parts.push({ g: blackHole(r, { hot: HOT, fire: FIRE }), at: () => bodyAt(L, b.id) });
+        else if (b.type === "blackhole") parts.push({ g: lensedHole(r * (b.fixed ? CORE : 1), { strength: mine ? 1 : 0.25 }), at: () => bodyAt(L, b.id) });
         else { const g = new Group(); g.add(new Mesh(new TorusGeometry(r, r * 0.12, 8, 48), new MeshBasicMaterial({ color: faded(theme.warn, mine) }))); g.userData.facing = g.children[0]; parts.push({ g, at: () => bodyAt(L, b.id) }); }
         const hp = b.type === "blackhole" || b.type === "repulsor" ? null : healthOf(data, L.notes.filter(n => n.body === b.id).map(n => n.id));
         if (hp != null) {
@@ -654,7 +656,7 @@ export const cosmos = {
       at3.set(...stage3(noteAt(L, n)));
       if (!n.hold.falling) return mat.makeScale(s, s, s).setPosition(at3);
       way.set(...stage3(bodyAt(L, n.body))).sub(at3);
-      const near = SIZE.blackhole * CLOSE[0] * SCALE, far = SIZE.blackhole * CLOSE[1] * SCALE;
+      const big = L.byBody.get(n.body).fixed ? CORE : 1, near = SIZE.blackhole * big * CLOSE[0] * SCALE, far = SIZE.blackhole * big * CLOSE[1] * SCALE;
       const k = 1 + STRETCH * Math.min(1, Math.max(0, (far - way.length()) / (far - near)));
       return mat.compose(at3, turn.setFromUnitVectors(ALONG, way.normalize()), size3.set(s * k, s / Math.sqrt(k), s / Math.sqrt(k)));
     }
@@ -702,14 +704,9 @@ export const cosmos = {
       });
     }
     const spotOf = (g, r) => { const q = project(stage, g.getWorldPosition(new Vector3()).toArray()); return q && { x: q.x, y: q.y, r: r * g.getWorldScale(new Vector3()).x * q.px, width: stage.canvas.clientWidth }; };
-    // what each black hole shows now: how squarely its bent light faces the viewer, and how bright it is over and under
+    // where each black hole is drawn now: the middle of its dark circle and that circle's radius on the canvas
     function holes() {
-      const face = new Vector3(), ahead = new Vector3(), q = new Quaternion();
-      return moving.filter(p => p.g.userData.arc).map(p => {
-        const { arc, facing } = p.g.userData, at = arc.geometry.getAttribute("position"), col = arc.geometry.getAttribute("color");
-        const most = side => Math.max(...Array.from({ length: at.count }, (_, i) => (at.getY(i) * side > 0 ? Math.max(col.getX(i), col.getY(i), col.getZ(i)) : 0)));
-        return { facing: face.set(0, 0, 1).applyQuaternion(facing.getWorldQuaternion(q)).dot(ahead.set(0, 0, 1).applyQuaternion(stage.camera.quaternion)), top: most(1), bottom: most(-1), screen: spotOf(p.g, arc.geometry.parameters.innerRadius / 1.2) };
-      });
+      return moving.filter(p => p.g.userData.shadow).map(p => ({ screen: spotOf(p.g, p.g.userData.shadow) }));
     }
     // each held note as drawn: how much longer than wide, how squarely its length points at its body, how far it is from it
     function falls() {
@@ -897,7 +894,7 @@ export const cosmos = {
     function grab(key, ray) {
       if (key.kind !== "body" || adding) return null;
       const b = L.byBody.get(key.id), at = bodyAt(L, b.id), from = meets(ray, at[1]);
-      if (!from) return null;
+      if (!from || b.fixed) return null;
       const off = at.map((v, i) => v - from[i]), before = stateOf(b);
       let orbit = null;
       return {
@@ -1032,7 +1029,7 @@ export const cosmos = {
         if (!dt || over || held) return;
         step(L, dt * PACE);
         for (const { g } of moving) {
-          if (g.userData.disc) g.userData.disc.rotation.z -= dt * 0.5;
+          g.userData.tick?.(dt);
           const sun = g.userData.sun;
           if (sun) { sun.surface.rotation.y += dt * SPIN; sun.swirl += dt * SWIRL; }
         }
