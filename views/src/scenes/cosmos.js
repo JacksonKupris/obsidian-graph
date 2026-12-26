@@ -16,7 +16,7 @@
 //   onAction("add-link", { from, to }) and onAction("decline-link", { from, to }) from a wormhole; the view writes nothing
 import { Group, Mesh, Line, LineSegments, SphereGeometry, RingGeometry, TorusGeometry, BufferGeometry, Float32BufferAttribute, MeshBasicMaterial, LineBasicMaterial, Sprite, SpriteMaterial, PointLight, IcosahedronGeometry, Color, Matrix4, Vector3, Quaternion, AdditiveBlending, DoubleSide } from "three";
 import { firstSky, arrange, holds, noteStart, gmOf, RING0, BIN_SEP, BODY_R, CORE, GM_CORE, holdOf, offers, healthOf } from "../sky.js";
-import { advance, onOrbit, tiltOf, circleAt } from "../gravity.js";
+import { advance, onOrbit, tiltOf, circleAt, deflect, apsides } from "../gravity.js";
 import { special, activityOf, staleWords, hash } from "../notes.js";
 import { copies, mix, scrap, softDot } from "../models/parts.js";
 import { lensedHole } from "../models/lensed.js";
@@ -74,7 +74,7 @@ export function cosmosLayout(data, inputs = {}) {
     const h = hash(n.id), g = hash("field " + n.id), r = RING0 * (0.12 + 0.46 * Math.sqrt((h % 1009) / 1009)), a = (g % 6283) / 1000;
     return { id: n.id, p: [Math.cos(a) * r, (((h >>> 10) % 101) - 50) * 0.6 * (1 - r / RING0), Math.sin(a) * r] };
   });
-  const L = { asked, bodies, byBody: new Map(bodies.map(b => [b.id, b])), notes, field, cloud: null, belt: [], comets: [], worms: [], t: 0 };
+  const L = { asked, bodies, byBody: new Map(bodies.map(b => [b.id, b])), notes, field, cloud: null, belt: [], comets: [], worms: [], t: 0, passes: 0, seen: new Map(), met: new Set() };
   // the grid's level (under every orbit) and how far out it reaches
   const paths = bodies.flatMap(b => { const c = b.parent ? bodyAt(L, b.parent) : [0, 0, 0]; return orbitPath(b, 48).map(p => add(p, c)); });
   L.floor = Math.min(0, ...paths.map(p => p[1])) - UNDER;
@@ -190,7 +190,7 @@ export function trailsOf(L) {
 // how far the grid dips at (x, z): the pull of every body there, the nearer and heavier the deeper. pulls [{ gm, p }]
 function dipOf(pulls, x, z) {
   let sum = 0;
-  for (const { gm, p } of pulls) sum += gm / Math.hypot(p[0] - x, p[2] - z, SOFT);
+  for (const { gm, p } of pulls) sum += gm / Math.hypot(p[0] - x, p[1], p[2] - z, SOFT);
   return Math.min(DEEPEST, sum * WELL);
 }
 const pullsOf = L => L.bodies.map(b => ({ gm: gmOf(b), p: bodyAt(L, b.id) }));
@@ -226,10 +226,45 @@ function drift(L) {
     f.p = [c.p[0] + Math.cos(b) * d * 0.9, c.p[1] + lift, c.p[2] + Math.sin(b) * d * 0.9];
   }
 }
+const LOOK = 5;                  // frames between looks for a close pass
+const PASS = 0.5;                // how near is a close pass, in the two bodies' shared Hill radius
+const BOUND = [2600, 520];       // the furthest a pass may send a body from the middle, or a planet from its star
+// Bodies bend each other's course only when they sweep close: a constant pull would need friction to keep the sky together.
+// Speed between the two is kept and momentum shared by strength. A pass that would throw either one out is left alone.
+function passBys(L) {
+  const all = L.bodies.filter(b => !b.fixed && gmOf(b) > 0), seen = new Map();
+  const whole = (b, key) => { let sum = [0, 0, 0]; for (let at = b; at; at = at.parent && L.byBody.get(at.parent)) sum = add(sum, at[key]); return sum; };
+  const minus = (a, b) => a.map((x, i) => x - b[i]), inner = L.bodies.some(b => b.fixed) ? BODY_R.blackhole * CORE * 4 : 0;
+  const stays = (b, v) => { const [near, far] = apsides(b.p, v, b.gm); return far <= BOUND[b.parent ? 1 : 0] && near >= (b.parent ? BODY_R.star : inner); };
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+    const b = all[i], o = all[j];
+    if (b.parent === o.id || o.parent === b.id) continue;
+    const at = whole(b, "p"), to = whole(o, "p"), e = minus(at, to), w = minus(whole(b, "v"), whole(o, "v"));
+    const key = b.id + "|" + o.id, closing = e.reduce((s, x, k) => s + x * w[k], 0);
+    seen.set(key, closing);
+    const gb = gmOf(b), go = gmOf(o), gm = gb + go, d = Math.hypot(...e), speed2 = w.reduce((s, x) => s + x * x, 0);
+    const reach = PASS * ((Math.hypot(...at) + Math.hypot(...to)) / 2) * Math.cbrt(gm / (3 * GM_CORE));
+    // the bend points them back together, so one meeting counts once: they have to draw apart before the next
+    if (L.met.has(key)) { if (d > 2 * reach) L.met.delete(key); continue; }
+    if (!(L.seen.get(key) < 0 && closing >= 0)) continue;   // only the step they are nearest
+    if (d > reach || speed2 / 2 < gm / Math.max(d, 1)) continue;   // too far, or going round each other
+    const change = minus(deflect(e, w, gm), w);
+    const mine = b.v.map((x, k) => x + (change[k] * go) / gm), theirs = o.v.map((x, k) => x - (change[k] * gb) / gm);
+    if (!stays(b, mine) || !stays(o, theirs)) continue;
+    Object.assign(b, { v: mine, since: L.t }); Object.assign(o, { v: theirs, since: L.t });
+    L.passes++; L.met.add(key);
+  }
+  L.seen = seen;
+}
 export function step(L, frames) {
-  for (const b of L.bodies) if (!b.fixed) advance(b, b.gm, frames);
-  for (const n of L.notes) advance(n, n.gm, frames);
-  L.t += frames;
+  // a long step is taken in pieces, so no close pass falls between two looks
+  const pieces = Math.max(1, Math.ceil(Math.abs(frames) / LOOK)), each = frames / pieces;
+  for (let i = 0; i < pieces; i++) {
+    for (const b of L.bodies) if (!b.fixed) advance(b, b.gm, each);
+    for (const n of L.notes) advance(n, n.gm, each);
+    L.t += each;
+    passBys(L);
+  }
   drift(L);
 }
 // a body let go at a place in the sky: it takes a round orbit from there, about the nearest star when it is a planet let
@@ -303,7 +338,7 @@ export const cosmos = {
     const byId = new Map(data.nodes.map(n => [n.id, n])), name = id => (byId.get(id) || { name: id }).name, act = activityOf(data.nodes);
     const colour = c => theme.palette[(c || 0) % theme.palette.length], colourOf = id => colour((byId.get(id) || {}).cluster);
     let targets = null;
-    let model = null, moving = [], noteMesh = null, fieldMesh = null, rockMesh = null, tailMesh = null, moonMesh = null, health = new Map(), wormLines = [], wake = null, grid = null, labels = [], focus = null, over = false;
+    let model = null, tracks = null, drawnPasses = 0, moving = [], noteMesh = null, fieldMesh = null, rockMesh = null, tailMesh = null, moonMesh = null, health = new Map(), wormLines = [], wake = null, grid = null, labels = [], focus = null, over = false;
     let held = null, last = null;   // the body being dragged · the last change to the sky: what to say, and how to undo it
     let adding = null;              // null · "choose" a body to add · the one being placed
     let populating = false;
@@ -556,12 +591,28 @@ export const cosmos = {
         pos.needsUpdate = true;
       });
     }
+    // the line each body is on, drawn again when a close pass changes one
+    function orbits() {
+      const shown = tracks ? tracks.visible : true;
+      if (tracks) { scrap(model, tracks); moving = moving.filter(m => m.g.parent); }
+      tracks = new Group(); tracks.userData.layer = "orbits"; tracks.visible = shown; drawnPasses = L.passes;
+      const rings = new Set();   // bodies that share a ring share its line
+      for (const b of L.bodies) {
+        const ring = `${b.parent}|${b.type === "blackhole" ? b.id : Math.round(Math.hypot(...b.p) / 20)}`;
+        if (rings.has(ring)) continue;
+        rings.add(ring);
+        const path = line(orbitPath(b), !focus || focus === b.id ? theme.muted : mix(theme.muted, theme.bg, 0.82), 0.18);
+        tracks.add(path);
+        if (b.parent) moving.push({ g: path, at: () => bodyAt(L, b.parent) });
+      }
+      model.add(tracks);
+    }
     function draw() {
       if (model) scrap(stage.scene, model);
-      model = new Group(); moving = []; labels = []; health.clear();
+      model = new Group(); moving = []; labels = []; health.clear(); tracks = null;
+      orbits();
       grid = net(); grid.userData.layer = "grid"; model.add(grid);
       const shades = [];   // each trail's colour, in the order trailsOf gives them
-      const rings = new Set();   // bodies that share a ring share its line
       const faded = (c, mine) => (mine ? c : mix(c, theme.bg, 0.82));
       for (const b of L.bodies) {
         const mine = !focus || focus === b.id, c = faded(colour(b.type === "star" ? (byId.get(b.target) || {}).cluster : topicOf(b)), mine), r = SIZE[b.type] * SCALE, seed = hash(b.id) % 97;
@@ -580,13 +631,6 @@ export const cosmos = {
         for (const p of parts) { model.add(p.g); moving.push(p); }
         if (b.type === "binary") b.target.forEach(id => shades.push({ c: faded(colourOf(id), mine) }));
         else shades.push({ c: b.type === "blackhole" ? faded(theme.warn, mine) : c });
-        const ring = `${b.parent}|${b.type === "blackhole" ? b.id : Math.round(Math.hypot(...b.p) / 20)}`;
-        if (!rings.has(ring)) {
-          rings.add(ring);
-          const path = line(orbitPath(b), faded(theme.muted, mine), 0.18);
-          path.userData.layer = "orbits"; model.add(path);
-          if (b.parent) moving.push({ g: path, at: () => bodyAt(L, b.parent) });
-        }
         const at = [0, 0, 0], where = () => bodyAt(L, b.id);
         if (labels.length < LABELS) labels.push({ at, where, text: clip(title(b), 22), dy: -36, run: () => pick(b.id), title: `Only ${title(b)}` });
       }
@@ -1024,10 +1068,11 @@ export const cosmos = {
           const at = (id, p, r) => { const q = project(stage, stage3(p)); return q && { id, x: q.x, y: q.y, r: r * SCALE * q.px }; };
           return { width, ...room, spots: [...L.bodies.map(b => at(b.id, bodyAt(L, b.id), BODY_R[b.type] || 0)), L.cloud && at("cloud", L.cloud.p, L.cloud.r / 2)].filter(Boolean), count: L.bodies.length + (L.cloud ? 1 : 0) };
         },
-        layers: () => layersPresent().map(([k]) => [k, model.children.filter(o => o.userData.layer === k).every(o => o.visible)]), rings, moons: () => (moonMesh ? moonMesh.count : 0), layout: () => L, focus: () => focus, pick, dip, suns, worlds, holes, falls, gas, rocks, comets, worms, trails, chosen: () => { const w = offer(); return w && { id: w.id, from: w.from, to: w.to, why: w.why || "Suggested by the analysis" }; }, step: frames => { step(L, frames); invalidate(); } },
+        layers: () => layersPresent().map(([k]) => [k, model.children.filter(o => o.userData.layer === k).every(o => o.visible)]), rings, moons: () => (moonMesh ? moonMesh.count : 0), layout: () => L, paths: () => tracks.children.map(l => Array.from(l.geometry.getAttribute("position").array.slice(0, 6))), focus: () => focus, pick, dip, suns, worlds, holes, falls, gas, rocks, comets, worms, trails, chosen: () => { const w = offer(); return w && { id: w.id, from: w.from, to: w.to, why: w.why || "Suggested by the analysis" }; }, step: frames => { step(L, frames); if (L.passes !== drawnPasses) orbits(); invalidate(); } },
       tick(t, dt) {
         if (!dt || over || held) return;
         step(L, dt * PACE);
+        if (L.passes !== drawnPasses) orbits();
         for (const { g } of moving) {
           g.userData.tick?.(dt);
           const sun = g.userData.sun;

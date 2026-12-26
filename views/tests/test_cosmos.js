@@ -41,6 +41,32 @@ ok(far < 110, "and a note stays with its star: " + far.toFixed(0));
   ok(C.notes.filter(n => n.body === "h").every(n => n.p.every(Number.isFinite) && Math.hypot(...n.p) > 60), "its notes circle outside its dark middle");
   ok(trailsOf(C).every(t => t.id !== "h" && t.points.flat().every(Number.isFinite)), "it leaves no trail");
 }
+// bodies that pass close bend each other's course, up and down as well as round
+{
+  // two stars going opposite ways, missing each other by 60 in height
+  const one = { id: "s1", type: "star", target: "map", orbit: { parent: null, p: [400, 30, -80], v: [0, 0, 0.806] } };
+  const two = { id: "s2", type: "star", target: "a", orbit: { parent: null, p: [400, -30, 80], v: [0, 0, -0.806] } };
+  const pair = cosmosLayout(data, { bodies: [one, two] }), alone = cosmosLayout(data, { bodies: [one] });
+  for (let i = 0; i < 300; i++) { step(pair, 1); step(alone, 1); }
+  const at = (C, id) => bodyAt(C, id);
+  same("one close pass is counted", pair.passes, 1);
+  ok(at(pair, "s1")[1] < at(alone, "s1")[1] - 20, "and pulls the upper one down toward the other: " + (at(pair, "s1")[1] - at(alone, "s1")[1]).toFixed(0));
+  ok(trailsOf(pair).find(t => t.id === "s1").span < 300, "whose trail starts again from the pass");
+  let out = 0;
+  for (let i = 0; i < 3000; i++) { step(pair, 60); out = Math.max(out, Math.hypot(...at(pair, "s1")), Math.hypot(...at(pair, "s2"))); }
+  ok(out < 2600, "and no pass throws a body out of the sky: " + out.toFixed(0));
+}
+// the black hole in the middle is not pushed by what passes it
+{
+  const C = cosmosLayout(data);
+  for (let i = 0; i < 2000; i++) step(C, 5);
+  same("the middle stays the middle", bodyAt(C, "hole"), [0, 0, 0]);
+}
+// the grid is under the sky: a body high over it dips it less
+{
+  const high = y => wellAt(cosmosLayout(data, { bodies: [{ id: "s", type: "star", target: "map", orbit: { parent: null, p: [400, y, 0], v: [0, 0, 0.8] } }] }), 400, 0);
+  ok(high(200) < high(0) - 10, "height counts in the dip: " + high(0).toFixed(0) + " and " + high(200).toFixed(0));
+}
 {
   const G = cosmosLayout(data), s = G.bodies.find(b => b.type === "star"), h = G.bodies.find(b => b.type === "blackhole");
   const dip = id => { const p = bodyAt(G, id); return wellAt(G, p[0], p[2]); };
@@ -312,6 +338,13 @@ try {
   await page.shot("cosmos-planet");
   await ev(`${V}.update({ bodies: [{ id: "p", type: "planet", target: ${JSON.stringify(sky.word)} }] })`); await page.drawn();
   ok((await worlds()).every(x => x.star === null && x.day > 0.99), "with no star in the sky it is lit from the middle");
+  // two stars going opposite ways: after they pass, the lines drawn are the new courses
+  const meet = [["s1", 30, -80, 0.806], ["s2", -30, 80, -0.806]].map(([id, y, z, v]) => ({ id, type: "star", target: sky.map, orbit: { parent: null, p: [400, y, z], v: [0, 0, v] } }));
+  await ev(`${V}.update({ bodies: ${JSON.stringify(meet)} })`); await page.drawn();
+  const lines = await ev(`${A}.paths()`);
+  await ev(`${A}.step(300)`); await page.drawn();
+  same("the two passed close", await ev(`${A}.layout().passes`), 1);
+  ok(JSON.stringify(await ev(`${A}.paths()`)) !== JSON.stringify(lines), "and their orbit lines are drawn again");
   await page.mount("cosmos"); await page.drawn();
   // the black hole: light bent over its top and under it, and notes drawn out towards it, the nearer the longer
   // brightness of the picture in squares set out from the middle of the dark circle, in its radii
