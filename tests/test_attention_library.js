@@ -1,12 +1,13 @@
 #!/usr/bin/env node
 // The attention ring reaches the views the graphs library draws (slime mould, load paths, normal modes, light cones): the
-// plugin hands the flagged notes to the library (handle.mark), which rings them and adds one legend item. The Show switch
+// plugin hands the flagged notes to the library (handle.mark), which adds one legend item and, once the marked-notes button is pressed, rings them. The Show switch
 // (Display tab, "Needs attention") is the same one the plugin's own views use, so turning it off clears these too.
 const assert = require("assert");
 const { sleep, openPage } = require("./kit");
 const env = require("./env");
 const rings = `[...document.querySelectorAll(".vg-lib .vgv-rings > div")].filter(e => e.style.display !== "none" && e.style.width).length`;
 const legend = `[...document.querySelectorAll(".vg-lib .vgv-mark")].length`;
+const button = `[...document.querySelectorAll(".vg-lib button")].find(b => / (marked|to fix)$/.test(b.textContent.trim()))`;
 (async () => {
   const tab = await openPage({ html: env.pageWith("", env.data()) });
   try {
@@ -16,7 +17,9 @@ const legend = `[...document.querySelectorAll(".vg-lib .vgv-mark")].length`;
     assert.ok(flagged > 0, "the sample vault must have flagged notes");
     const seen = [];
     for (const view of ["slime", "loadpaths", "modes", "cones"]) {
-      await tab.ev(`window.vaultGraph._debug.openView(${JSON.stringify(view)})`); await tab.waitFor(`${rings} > 0 ? 1 : 0`, 30000); await sleep(1200);   // a slow computer takes longer to draw the first frame; then let the view settle
+      await tab.ev(`window.vaultGraph._debug.openView(${JSON.stringify(view)})`); assert.ok(await tab.waitFor(`${button} ? 1 : 0`, 30000), view + ": a button offers the flagged notes"); await sleep(1200);   // a slow computer takes longer to draw the first frame; then let the view settle
+      assert.strictEqual(await tab.ev(rings), 0, view + ": no ring until asked");
+      await tab.ev(`${button}.click()`); await tab.waitFor(`${rings} > 0 ? 1 : 0`, 30000); await sleep(600);
       const n = await tab.ev(rings);
       assert.ok(n > 0, view + ": flagged notes must be ringed by the library (saw " + n + " of " + flagged + " flagged)");
       assert.strictEqual(await tab.ev(legend), 1, view + ": one legend item explains the ring");
