@@ -25,7 +25,8 @@
     "perf": "node scripts/perf.js",
     "ship": "node scripts/ship.js",
     "build:views": "node views/build.js",
-    "test:views": "node views/tests/run.js"
+    "test:views": "node views/tests/run.js",
+    "speed": "node views/tests/speed.js"
   },
   "engines": {
     "node": ">=22"
