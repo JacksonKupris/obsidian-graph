@@ -206,12 +206,8 @@ function mountVaultGraph(root, DATA, opts) {
     return layoutSeed() ? cs.sort((a, b) => seededHash("topic" + a.id) - seededHash("topic" + b.id)) : cs; };
   // Shared by the scenes, so each asks the same question the same way:
   //   topicNotes(c)     a topic's notes (no maps, people or unwritten notes); linkedOnly: leave out unlinked ones
-  //   topicBusy(c)      how active the topic is: its notes' activity added up
-  //   topicsWithNotes() the topics in order that have notes to show
   //   daylight()        { hr, night, dusk } from your clock: the one rule for scenes with a sky
   const topicNotes = (c, linkedOnly) => nodes.filter(n => n.cluster === c && !special(n) && !n.ghost && (!linkedOnly || !n.isolated));
-  const topicBusy = c => topicNotes(c).reduce((s, n) => s + activity(n), 0);
-  const topicsWithNotes = linkedOnly => topicOrder().filter(c => topicNotes(c.id, linkedOnly).length);
   const daylight = () => { const d = new Date(), hr = d.getHours() + d.getMinutes() / 60, night = hr < 5.5 || hr >= 20.5;
     return { hr, night, dusk: !night && (hr < 8 || hr >= 18) }; };
   nodes.forEach(n => {
@@ -701,22 +697,6 @@ function mountVaultGraph(root, DATA, opts) {
     const padTop = opts.compact ? 48 : line("--vg-under-bar") + 12 + (!replay && !todayHidden.has(st.view) && todayFor(st.view) ? line("--vg-today-h") : 0), pad = opts.compact || W < 500 ? 12 : 40;
     // the legend lies along the bottom of the canvas: frame above it
     const lg = $(".vg-legend").getBoundingClientRect(), padBottom = !opts.compact && lg.height ? Math.max(pad, Math.min(H / 4, cv.getBoundingClientRect().bottom - lg.top + 12)) : pad;
-    // a scene drawn through the iso kit: frame the turned, tilted picture, and move the camera in flat units
-    const Mi = isoScene(), isoOn = !!Mi;
-    if (isoOn) { let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
-      cam.k = 1; cam.tx = 0; cam.ty = 0; project();
-      // the notes, plus the scene's own outline (mapCache[view].bounds: flat [x, y] corners of floors, walls...)
-      const pts = pick.map(n => P.get(n.id)).filter(Boolean), Rr = rot();
-      ((mapCache[st.view] || {}).bounds || []).forEach(([x, y]) => { const q = proj(x, y, 0, Rr); if (q) pts.push(q); });
-      Object.assign(cam, saved);
-      pts.forEach(q => { const u = q.x - W / 2, v = q.y - H / 2, X = Mi[0] * u + Mi[1] * v, Y = Mi[2] * u + Mi[3] * v;
-        a0 = Math.min(a0, X); a1 = Math.max(a1, X); b0 = Math.min(b0, Y - 40); b1 = Math.max(b1, Y + 20); });
-      if (a0 === Infinity) return;
-      const k = Math.min(opts.compact ? 1.8 : 4, Math.max(0.05, Math.min((W - 2 * pad) / Math.max(a1 - a0, 1), (H - padTop - padBottom) / Math.max(b1 - b0, 1))));
-      const cx = (a0 + a1) / 2 * k, cy = (b0 + b1) / 2 * k - (padTop - padBottom) / 2, [tx, ty] = isoFlat(-cx, -cy);   // flat offset whose angled image is -(cx, cy)
-      animateTo({ k, tx, ty }, ms == null ? 500 : ms);
-      return;
-    }
     // what sits over the canvas is off limits too: the Cosmos dock along the bottom, the Today panel down the side
     const padB = isCosmos() && !opts.compact ? 96 : padBottom, padR = pad;
     const k = Math.min(opts.compact ? 1.8 : 4, Math.max(0.05, Math.min((W - pad - padR) / Math.max(x1 - x0, 1), (H - padTop - padB) / Math.max(y1 - y0, 1))));
@@ -748,7 +728,7 @@ function mountVaultGraph(root, DATA, opts) {
     project();
     const p = P.get(id); if (!p) return;
     const k = Math.max(cam.k, zoom || 2.5), r = k / cam.k;
-    const [px, py] = isoFlat(p.x - W / 2, p.y - H / 2), [vx, vy] = isoFlat(v.x - W / 2, v.y - H / 2);
+    const px = p.x - W / 2, py = p.y - H / 2, vx = v.x - W / 2, vy = v.y - H / 2;
     animateTo({ k, tx: (cam.tx - px) * r + vx, ty: (cam.ty - py) * r + vy }, 500);
   }
   const nearAngle = (from, to) => from + ((((to - from) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);

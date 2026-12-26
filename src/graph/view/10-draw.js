@@ -37,9 +37,6 @@
   // a halo's size and strength, shared by 2D and 3D: [radius as a multiple of the note's, alpha as a share of the note's], or null for none
   const glassHalo = (n, many, litSet) => { if (n.ghost) return null; const hot = st.selected === n.id || st.hover === n.id || (st.multi && st.multi.has(n.id)); return hot ? [4.5, 0.9] : !many || (litSet && litSet.has(n.id)) ? [2.8, 0.3] : null; };
   let labelRects = [];
-  // the screen boxes of the solids and figures drawn this frame (iso.hit adds them), so note names keep off them
-  let bodies = [];
-  const body = box => { bodies.push(box); return box; };   // record a shape drawn this frame: [x, y, w, h] on screen
   // where a label w wide starting at x is drawn: shifted inside the pane, the way haloText shifts it
   const paneX = (x, w) => W > 40 ? Math.max(4, Math.min(W - 4 - Math.min(w, W - 8), x)) : x;
   // Reserve a label's box, as it will be drawn

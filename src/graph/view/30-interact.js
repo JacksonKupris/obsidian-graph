@@ -161,17 +161,8 @@
     n.pin = [base[0] + wx, base[1] + wy, base[2] + wz];
     alpha = Math.max(alpha, 0.25); kick();
   }
-  // Turn and tilt by a drag. A drawn floor turns where it stands: about its own middle while that's in the pane,
-  // else about the middle of the pane.
-  function turnBy(yaw, pitch) {
-    if (!isoTurns()) { cam.yaw += yaw; cam.pitch = Math.max(-1.45, Math.min(1.45, cam.pitch + pitch)); return; }
-    const bounds = (mapCache[st.view] || {}).bounds || [], mid = i => (Math.min(...bounds.map(b => b[i])) + Math.max(...bounds.map(b => b[i]))) / 2;
-    const q = bounds.length ? proj(mid(0), mid(1), 0, rot()) : null, M = isoScene();
-    let u = q ? [q.x - W / 2, q.y - H / 2] : null, at = u && [M[0] * u[0] + M[1] * u[1], M[2] * u[0] + M[3] * u[1]];
-    if (!at || Math.abs(at[0]) > W / 2 || Math.abs(at[1]) > H / 2) { u = [0, 0]; at = [0, 0]; }
-    cam.yaw += yaw; cam.pitch = isoPitch(cam.pitch + pitch);
-    const now = isoFlat(...at); cam.tx += now[0] - u[0]; cam.ty += now[1] - u[1];
-  }
+  // Turn and tilt by a drag.
+  function turnBy(yaw, pitch) { cam.yaw += yaw; cam.pitch = Math.max(-1.45, Math.min(1.45, cam.pitch + pitch)); }
   let drag = null, pinch = null, lastTap = null, pressTimer = 0;
   const pointers = new Map();
   // A scene that owns the canvas outright (a game: several fingers, a captured mouse) gets the raw events first. Before
@@ -196,7 +187,7 @@
     const body = isCosmos() ? bodyHit(x, y) : null;
     const n = body ? null : hit(x, y);
     const lasso = st.lasso || e.altKey;
-    drag = { x, y, x0: x, y0: y, moved: false, orbit: (st.three || isoTurns()) && !e.shiftKey, node: lasso ? null : n, body, lasso, vy: 0, vp: 0, touch: e.pointerType === "touch" };
+    drag = { x, y, x0: x, y0: y, moved: false, orbit: st.three && !e.shiftKey, node: lasso ? null : n, body, lasso, vy: 0, vp: 0, touch: e.pointerType === "touch" };
     tween = null; cam.spin = null;
     if (e.pointerType === "touch" && n && !lasso) {   // long-press selects (and buzzes)
       pressTimer = setTimeout(() => { if (drag && !drag.moved) { drag.longPress = true; select(n.id); if (navigator.vibrate) navigator.vibrate(12); } }, 520);
@@ -210,7 +201,7 @@
     if (pinch && pointers.size >= 2) {
       const [a, b] = [...pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y) || 1, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
       const k = Math.min(12, Math.max(0.03, pinch.k0 * d / pinch.d0)), r = k / pinch.k0;
-      const [ax, ay] = isoFlat(pinch.mx - W / 2, pinch.my - H / 2), [px, py] = isoFlat(mx - pinch.mx, my - pinch.my);
+      const ax = pinch.mx - W / 2, ay = pinch.my - H / 2, px = mx - pinch.mx, py = my - pinch.my;
       cam.k = k; cam.tx = ax - (ax - pinch.tx0) * r + px; cam.ty = ay - (ay - pinch.ty0) * r + py;
       cam.userMoved = true; dirty = true; kick(); return;
     }
@@ -225,7 +216,7 @@
         else if (drag.orbit) {
           drag.vy = dx * 0.006; drag.vp = dy * 0.006;
           turnBy(drag.vy, drag.vp);
-        } else { const [px, py] = isoFlat(dx, dy); cam.tx += px; cam.ty += py; st.follow = null; }
+        } else { cam.tx += dx; cam.ty += dy; st.follow = null; }
         if (!drag.node) cam.userMoved = true;
         drag.x = x; drag.y = y; tip.classList.remove("is-on"); dirty = true; kick();
       }
@@ -235,7 +226,7 @@
     const n = hit(x, y), id = n ? n.id : null;
     if (id !== st.hover) {
       st.hover = id; dirty = true; kick();
-      cv.style.cursor = n ? "pointer" : (st.three || isoTurns() ? "grab" : "default");
+      cv.style.cursor = n ? "pointer" : (st.three ? "grab" : "default");
       if (n && opts.onHoverNote && !special(n)) opts.onHoverNote(n.id, e);
     }
     if (n) {
@@ -319,7 +310,7 @@
     if (glOn()) {   // in the 3D scenes the wheel flies: things come towards you and past you, and what's nearer moves more
       const room = UI.size.focal - cam.d; cam.d = Math.max(glHome - 1800, Math.min(UI.size.focal + 1400, cam.d - e.deltaY * 0.0016 * Math.max(90, Math.abs(room)))); cam.userMoved = true; dirty = true; kick(); return; }
     const [mx, my] = local(e), k = Math.min(12, Math.max(0.03, cam.k * Math.exp(-e.deltaY * 0.0015))), r = k / cam.k;
-    const [ax, ay] = isoFlat(mx - W / 2, my - H / 2); cam.tx = ax - (ax - cam.tx) * r; cam.ty = ay - (ay - cam.ty) * r;
+    const ax = mx - W / 2, ay = my - H / 2; cam.tx = ax - (ax - cam.tx) * r; cam.ty = ay - (ay - cam.ty) * r;
     cam.k = k; cam.userMoved = true; dirty = true; kick();
   }, { passive: false });
 
@@ -473,7 +464,7 @@
   function walk(key) {
     const [dx, dy] = ARROW[key];
     if (!st.selected && libOn()) { LIBV.handle.nudge(dx, dy); return; }
-    if (!st.selected) { const [px, py] = isoFlat(dx * 80, dy * 80); cam.tx -= px; cam.ty -= py; cam.userMoved = true; dirty = true; kick(); return; }
+    if (!st.selected) { cam.tx -= dx * 80; cam.ty -= dy * 80; cam.userMoved = true; dirty = true; kick(); return; }
     project();
     const a = noteSpot(st.selected); if (!a) return;
     let best = null, bestScore = Infinity;
@@ -579,60 +570,6 @@
       box.onkeydown = e => { trapTab(box, e); if (e.key === "Escape") { e.stopPropagation(); done(false); } };
       (box.querySelector("textarea") || box.querySelector('[data-c="ok"]')).focus({ preventScroll: true });   // a long body opens at its top
     });
-  }
-  // formBox(title, rows, okLabel) -> the values by key, or null if cancelled. rows: [[field, ...], ...], each row side by
-  // side; a field: { k, label, type: "text" | "select" | "color", options, value, required, hint }. Same dialog as confirmBox.
-  function formBox(title, rows, okLabel) {
-    return new Promise(resolve => {
-      const ctl = f => f.type === "select" ? `<select class="vg-input" data-k="${f.k}">${f.options.map(o => { const [v, t] = [].concat(o); return `<option value="${esc(v)}"${v === f.value ? " selected" : ""}>${esc(t || v)}</option>`; }).join("")}</select>`
-        : `<input class="vg-input" data-k="${f.k}" type="${f.type === "color" ? "color" : "text"}" value="${esc(f.value || "")}"${f.hint ? ` placeholder="${esc(f.hint)}"` : ""}${f.required ? " required" : ""}>`;
-      const box = document.createElement("div"); box.className = "vg-confirm";
-      box.innerHTML = `<div class="vg-confirm-box vg-form" role="dialog" aria-modal="true" aria-label="${esc(title)}"><b class="vg-confirm-title">${esc(title)}</b>
-        ${rows.map(r => `<div class="vg-form-row">${r.map(f => `<label class="vg-form-f${f.type === "color" ? " is-colour" : ""}"><span>${esc(f.label)}</span>${ctl(f)}</label>`).join("")}</div>`).join("")}
-        <div class="vg-form-err" hidden></div>
-        <div class="vg-confirm-acts"><button class="vg-btn vg-btn-ghost" data-c="no">Cancel</button><button class="vg-btn vg-btn-primary" data-c="ok">${esc(okLabel || "Save")}</button></div></div>`;
-      root.appendChild(box);
-      const done = v => { box.remove(); root.focus({ preventScroll: true }); resolve(v); };
-      box.querySelector('[data-c="no"]').onclick = () => done(null);
-      box.querySelector('[data-c="ok"]').onclick = () => {
-        const empty = [...box.querySelectorAll("[required]")].find(x => !x.value.trim()); if (empty) { empty.focus(); return; }
-        done(Object.fromEntries([...box.querySelectorAll("[data-k]")].map(x => [x.dataset.k, x.value.trim()]))); };
-      box.onclick = e => { if (e.target === box) done(null); };
-      box.onkeydown = e => { trapTab(box, e); if (e.key === "Escape") { e.stopPropagation(); done(null); } if (e.key === "Enter" && e.target.tagName === "INPUT") box.querySelector('[data-c="ok"]').click(); };
-      box.querySelector("input, select").focus();
-    });
-  }
-  // New scene: a form over the scene words (VGRules.SCENE_PARTS / SCENE_WHEN), written as a scene note in the scenes
-  // folder; the note opens with its block, which has the Open button
-  async function newScene() {
-    const P = VGRules.SCENE_PARTS, rules = Object.keys(VGRules.SCENE_WHEN).filter(w => w !== "else");
-    const ruleRow = (i, when, as, motion, colour) => [
-      { k: `w${i}`, label: i ? "And notes that are" : "Notes that are", type: "select", options: [["", "(none)"], ...rules], value: when },
-      { k: `a${i}`, label: "look like", type: "select", options: P.as, value: as },
-      { k: `m${i}`, label: "and move", type: "select", options: P.motion, value: motion },
-      { k: `c${i}`, label: "colour", type: "color", value: colour }];
-    const v = await formBox("New view", [
-      [{ k: "name", label: "Name", required: true, hint: "Night market" }, { k: "blurb", label: "What it shows", hint: "Topics as stalls; busy ones glow" }],
-      [{ k: "place", label: "Topics placed in a", type: "select", options: P.place, value: "grid" },
-       { k: "angle", label: "Seen", type: "select", options: P.angle, value: "iso" },
-       { k: "wall", label: "Walls show", type: "select", options: P.wall, value: "none" }],
-      ruleRow(0, "stale", "walker", "drift", "#94a3b8"),
-      ruleRow(1, "unlinked", "walker", "roam", "#f87171"),
-      [{ k: "else", label: "Everything else looks like", type: "select", options: P.as, value: "block" }],
-      [{ k: "verb", label: "Now and then", type: "select", options: [["", "(nothing happens)"], ...P.verb], value: "" },
-       { k: "target", label: "aimed at the nearest", type: "select", options: rules, value: "stale" },
-       { k: "every", label: "as often as the topic's", type: "select", options: P.every, value: "activity" }],
-    ], "Create");
-    if (!v) return;
-    const o = { name: v.name, blurb: v.blurb, group: "topic", place: v.place, angle: v.angle, wall: v.wall,
-      entity: [0, 1].filter(i => v[`w${i}`]).map(i => ({ when: v[`w${i}`], as: v[`a${i}`], motion: v[`m${i}`], colour: v[`c${i}`] })).concat([{ when: "else", as: v.else }]),
-      events: v.verb ? [{ verb: v.verb, target: v.verb === "spar" ? null : v.target, every: v.every }] : [] };
-    const { errors } = VGRules.sceneSpec({ ...o, entity: o.entity.map(r => r.when === "else" ? { else: r.as } : r), events: o.events.map(e => ({ every: e.every, do: e.verb + (e.target ? " nearest " + e.target : "") })) });
-    if (errors.length) { toast(errors[0], "warn"); return; }
-    const title = safeName(v.name) + " (scene)";
-    const md = `---\ncreated: ${today()}\ntags:\n  - meta/knowledge-graph\n---\n# ${title}\n\n${v.blurb ? v.blurb + "\n\n" : ""}\`\`\`vault-graph-scene\n${VGRules.sceneYaml(o)}\n\`\`\`\n`;
-    try { await opts.writeNote(`${FOLDERS.scenes}/${title}.md`, md, { mode: "create", open: true }); toast(`Created ${title}`, "ok"); }
-    catch (e) { toast(e.message, "warn"); }
   }
   // an action changed something (here or in the sidebar): tick Today's three and save
   function actionDone() { updateToday(); persistSoon(); }

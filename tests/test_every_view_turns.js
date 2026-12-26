@@ -1,15 +1,14 @@
 #!/usr/bin/env node
 // Every view with a 2D/3D switch has a real 3D: after 3D, a real drag turns the view's own camera and moves what it draws
 // by more than a flat slide. Nothing is faked by tilting the picture with CSS. A view added later is checked without
-// being named here, and so is a view written in a note that asks to open flat. A view that is only ever flat (flat: true,
+// being named here. A view that is only ever flat (flat: true,
 // the courtyard's pixel picture) has no 3D to turn.
 //   node tests/test_every_view_turns.js [--vault <dir>] [--mobile]        exit 0 = pass
 const { openPage, sleep, checks, finish } = require("./kit"), env = require("./env");
 const { fails, that } = checks();
 const check = (what, pass, detail) => { if (process.env.SHOW) console.log(what, pass, detail); that(what, pass, detail); };
-const note = (name, angle) => ({ path: `Views/${name}.md`, i: 0, raw: { name, angle, wall: "size", entity: [{ when: "tasks", as: "block" }, { else: "gem" }] } });
 (async () => {
-  const tab = await openPage({ html: env.pageWith("", { ...env.data(), scenes: [note("Yard", "iso"), note("Plan", "flat")] }), mobile: process.argv.includes("--mobile") });
+  const tab = await openPage({ html: env.page(), mobile: process.argv.includes("--mobile") });
   try {
     if (!await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 60000)) throw new Error("the page did not mount");
     const D = "window.vaultGraph._debug", ev = async code => JSON.parse(await tab.ev(`(() => { const D = ${D}, cv = document.querySelector(".vg-cv"), host = document.querySelector(".vg-lib"); ${code} })()`));
@@ -18,7 +17,7 @@ const note = (name, angle) => ({ path: `Views/${name}.md`, i: 0, raw: { name, an
       return JSON.stringify({ lib, yaw: lib ? h.turn().yaw : D.cam.yaw, spots: lib ? [] : [...D.P].map(([id, p]) => [id, p.x, p.y]),
         css: [...document.querySelectorAll(".vg-root canvas")].map(c => getComputedStyle(c).transform).filter(t => t !== "none") });`);
     const views = await ev(`return JSON.stringify(D.views().filter(v => !(D.scenes()[v] || {}).game && !(D.scenes()[v] || {}).flat));`);
-    check("views to check, with both written in notes", views.length > 15 && views.filter(v => v.startsWith("note-")).length === 2, views.join(" "));
+    check("views to check", views.length > 15, views.join(" "));
     const mouse = async (type, x, y, down) => { await tab.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: down ? 1 : 0, clickCount: 1 }); await sleep(25); };
     for (const v of views) {
       await ev(`document.querySelectorAll(".vg-tour").forEach(x => x.remove()); D.setView(${JSON.stringify(v)}); return "0";`); await sleep(900);

@@ -39,7 +39,6 @@
       const owns = VGRules.engineOwns(!Platform.isDesktopApp);
       if (!data.engine && owns.length) { if (this.engineNotesDone) VGRules.applyEngineNotes(data, this.engineNotesDone, owns); else this.engineNotesSoon(); }
       try { liveMerge(this.app, data, this.dataMtime()); } catch (e) { console.error("Vault Graph: live merge failed", e); }
-      data.scenes = await this.sceneBlocks();
       try { data.hq = await this.hqData(); data.hqError = null; } catch (e) { console.error("Vault Graph: HQ notes not read", e); data.hq = null; data.hqError = (e && e.message) || String(e); }
       this.version = (this.version || 0) + 1;
       if (data.live && data.live.indexNotReady) this.mergeWhenIndexed();

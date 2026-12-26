@@ -496,34 +496,6 @@ for (const f of ["view.js", "plugin.js", "hq"]) {
         const was = seen[menu + "/" + ic]; if (was) fails.push(`views ${was} and ${key} share the "${ic}" icon in ${menu}`); seen[menu + "/" + ic] = key;
       }
     }
-    // scene blocks: every word a block may use has its part in the renderer (a word without one would draw nothing),
-    // and sceneSpec reports unknown words instead of guessing
-    const P_ = VGRules.SCENE_PARTS, sprites = view.slice(view.indexOf("const SPRITES = {"), view.indexOf("const drawSprite = ")), motions = view.slice(view.indexOf("const MOTION = {"), view.indexOf("const gridDims"));
-    P_.as.forEach(w => { if (!new RegExp(`\\n    ${w}: \\(`).test(sprites)) fails.push(`scene part as: ${w} has no sprite in SPRITES`); });
-    P_.motion.filter(w => w !== "none" && w !== "lurch-in").forEach(w => { if (!new RegExp(`\\n    ${w}: \\(`).test(motions)) fails.push(`scene part motion: ${w} isn't in MOTION`); });
-    P_.angle.forEach(w => { if (!new RegExp(`ISO_VIEWS = \\{[^}]*\\b${w}:`).test(view)) fails.push(`scene part angle: ${w} isn't in ISO_VIEWS`); });
-    const specSrc = view.slice(view.indexOf("function specScene("), view.indexOf("const scr = "));
-    [...P_.place.filter(w => w !== "grid"), ...P_.wall.filter(w => w !== "none"), ...P_.every.filter(w => w !== "stale"), ...P_.verb.filter(w => w !== "shoot" && w !== "spark")]
-      .forEach(w => { if (!view.includes(`=== "${w}"`)) fails.push(`scene word "${w}" isn't handled in the renderer`); });
-    check("specScene draws through the shared parts", ["placeGroups(", "packIn(", "ringAround(", "drawSprite(", "MOTION.", "chance(", "topicLabel("].filter(x => !specSrc.includes(x)), []);
-    const good = VGRules.sceneSpec({ name: "T", place: "ring", entity: [{ when: "stale", as: "gem", colour: "#abc", motion: "orbit" }, { else: "tree" }], events: [{ do: "dispatch nearest tasks", from: "active" }] });
-    check("a good block has no errors", good.errors, []);
-    check("a good block's parts", [good.spec.place, good.spec.entity.map(r => r.when + ":" + r.as), good.spec.events[0].verb + ">" + good.spec.events[0].target], ["ring", ["stale:gem", "else:tree"], "dispatch>tasks"]);
-    const bad = VGRules.sceneSpec({ name: "B", place: "spiral", entity: [{ when: "sleepy", as: "walker" }, { when: "stale", as: "dragon" }], events: [{ do: "explode" }] });
-    check("a bad block reports each unknown word", bad.errors.length, 4);
-    check("a bad block falls back to defaults", [bad.spec.place, bad.spec.entity.map(r => r.as)], ["grid", ["walker"]]);
-    // what the New scene form writes (sceneYaml) reads back as the same scene once parsed as YAML, as Obsidian does
-    {
-      const o = { name: "Night #1: market", blurb: "Stalls", group: "topic", place: "rows", angle: "tilt", wall: "activity",
-        entity: [{ when: "stale", as: "gem", motion: "orbit", colour: "#abcdef" }, { when: "else", as: "tower" }], events: [{ verb: "spark", target: "unlinked", every: "tasks", colour: "#f00" }, { verb: "spar", every: "activity" }] };
-      let parsed = null;
-      try { parsed = JSON.parse(execFileSync(PY, ["-c", "import sys, json, yaml; print(json.dumps(yaml.safe_load(sys.stdin.read())))"], { input: VGRules.sceneYaml(o), encoding: "utf8", stdio: ["pipe", "pipe", "ignore"] })); }
-      catch (e) { console.log("  (skipped the scene block round trip: needs Python with PyYAML)"); }
-      const back = parsed && VGRules.sceneSpec(parsed);
-      if (back) check("a written scene block reads back without errors", back.errors, []);
-      if (back) check("a written scene block reads back the same", [back.spec.name, back.spec.place, back.spec.angle, back.spec.wall, back.spec.entity.map(r => [r.when, r.as, r.motion, r.colour]), back.spec.events.map(e => [e.verb, e.target, e.every, e.colour])],
-        ["Night #1: market", "rows", "tilt", "activity", [["stale", "gem", "orbit", "#abcdef"], ["else", "tower", "none", null]], [["spark", "unlinked", "tasks", "#f00"], ["spar", null, "activity", null]]]);
-    }
     // two devices writing the shared game file keep each other's changes (mergeShared, used by the plugin's saveShared)
     {
       const M = VGRules.mergeShared;
@@ -573,7 +545,6 @@ for (const f of ["view.js", "plugin.js", "hq"]) {
       check("shared state with mission functions can be saved", [err, snap && snap.cosmos.missions[0].id, snap && "stale" in snap.cosmos.missions[0]], ["", "m1", false]);
       check("the shared store copies state with sharedSnapshot, not structuredClone", /structuredClone/.test(plug.slice(plug.indexOf("sharedStore() {"), plug.indexOf("// The latest MOC Alignment report"))), false);
     }
-    check("scene keys are the same for plugin and view",[VGRules.sceneKey("_System/Vault Graph Scenes/Superhero Dispatch (scene).md"), VGRules.sceneKey("a/B.md", 1)], ["note-superhero-dispatch-scene", "note-b-1"]);
     // the polish layer (pulses, select wave, reticle) is one copy: every map view and scene draws it after its picture,
     // and Neural calls the same functions instead of its own
     check("every map view and scene draws the polish layer", /function draw\(now\) \{\s*const r = drawView\(now\);\s*if \(mapView\(\) && W\) polishLayer\(now\);/.test(view), true);

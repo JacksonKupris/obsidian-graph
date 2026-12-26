@@ -72,14 +72,6 @@ setTimeout(async () => {
           const n = box ? [...box.querySelectorAll("button, a, input, select, summary")].filter(e => !e.closest("[hidden]") && !/close/.test(e.className) && e.offsetParent).length : 0;
           if (!n) __errs.push("dead end: lens " + k + " with " + keep + " notes has nothing to click");
         }
-        // with the plugin's hooks the picker offers New scene, and its form opens and cancels
-        if (keep) { document.querySelector(".vg-lens:not([hidden]) .vg-lens-close")?.click(); await sleep(50);
-          const vs = document.querySelector(".vg-viewsel");
-          if (!vs.querySelector("option[value=newscene]")) __errs.push("New view: no entry in the View select");
-          else { vs.value = "newscene"; vs.dispatchEvent(new Event("change")); await sleep(100); const f = document.querySelector(".vg-confirm .vg-form");
-            if (!f || f.querySelectorAll("select").length < 8) __errs.push("New scene: the form didn't open with its choices");
-            document.querySelector('.vg-confirm [data-c="no"]')?.click(); await sleep(50);
-            if (document.querySelector(".vg-confirm")) __errs.push("New scene: Cancel left the form open"); } }
       } catch (e) { __errs.push("small vault (" + keep + " notes): " + e.message); }
     }
     window.__counts = { views, lenses: lenses.length };

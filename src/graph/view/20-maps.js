@@ -11,7 +11,7 @@
   function view(key, def) { return VIEWS[key] = { icon: "grid", ...def }; }   // no field of its own beside the definition's: a scene has a key() already
   // the picker's groups, in order: a view says which it's in (menu); within one, views come in the order they're defined.
   // A view with no menu lands in "More".
-  const VIEW_MENUS = [["see", "Whole vault"], ["reports", "Reports"], ["play", "Play"], ["own", "Your views"]];
+  const VIEW_MENUS = [["see", "Whole vault"], ["reports", "Reports"], ["play", "Play"]];
   // A view merged into another (the library's table): its name, wherever it was kept or linked, opens the replacement with
   // the look it had.
   function nowView(v) {
@@ -41,7 +41,7 @@
   // ---------------------------------------------------------------- scene registry
   // A scene registers everything about itself in one call, in its own file (src/graph/scenes/*.js, put here by
   // the build): scene(key, { name, icon, hint, menu, toast, layout(geo) -> { pos: Map(id -> [x, y]), ... }, draw(now), fps,
-  // iso ("iso" | "tilt": drawn with isoKit, framed to match), press(phase, x, y) -> true (takes a drag off the notes, e.g. painting),
+  // press(phase, x, y) -> true (takes a drag off the notes, e.g. painting),
   // pointer(phase, event, x, y) -> true, wheel(event), escape() -> true, game: true (a game owns the canvas: raw pointers, keeps
   // running under reduced motion, no time-lapse),
   // fit(n) -> bool (what "fit" frames), lit(id) -> Set|null (what selecting a note lights), legend(item) -> html (not with lib: the library draws its own key),
@@ -73,10 +73,6 @@
     today() { const ks = keystones(), x = ks[0];
       return x ? { text: `Relied on and stale: ${x.n.name} · ${x.deps} notes depend on it, unchanged for ${x.n.age} days (${ks.length} like it)`, label: "Review", run: () => { reveal(x.n.id); } } : null; } });
   /*@scenes*/
-  // scenes written in notes (the plugin collects every ```vault-graph-scene block into DATA.scenes); a block with
-  // errors still draws from the words it got right, and its note shows the errors
-  (DATA.scenes || []).forEach(b => { const { spec } = VGRules.sceneSpec(b.raw), key = VGRules.sceneKey(b.path, b.i);
-    if (!VIEWS[key]) scene(key, { ...specScene(key, spec, b.path), menu: "own" }); });
   const mapView = () => !!SCENES[st.view];
   let geoCache = null, mapCache = {}, impMax = null;
   // how much the vault leans on a note, 0-1 (links in, daily mentions, influence)
@@ -172,7 +168,7 @@
     const dpr = screenDpr();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
     ctx.clearRect(0, 0, W, H);   // the theme background can be see-through (Hearth cards): without this, frames smear
-    P.clear(); labelRects = []; bodies = []; spots = [];
+    P.clear(); labelRects = []; spots = [];
     return { dpr, R: rot(), litSet: lit(), font: css("--vg-font") || "system-ui, sans-serif", k: cam.k };
   }
   // Clickable areas a scene draws that aren't notes (a floor, a lever, a palette chip): spot(x, y, w, h, fn) each
@@ -181,37 +177,7 @@
   const spot = (x, y, w, h, fn, title) => spots.push([x, y, w, h, fn, title]);
   const spotAt = (x, y) => spots.slice().reverse().find(([sx, sy, w, h]) => x >= sx && x <= sx + w && y >= sy && y <= sy + h);   // the one on top
   let pressing = false;   // a scene's press() has the pointer
-  // ---- isometric kit: 3D for any scene. A scene keeps its flat world layout (x, y as its layout placed the notes)
-  // and draws through this instead of scr(): the plane is turned 45° and tilted around the pane's centre, z is height
-  // in world units. Hit spots come from iso.hit, so clicks, hover and the inspector work the same as in flat scenes.
-  //   const iso = isoKit(R, k, "iso" | "tilt");  iso.p(x, y, z) -> screen point   iso.rect(x, y, w, h) -> 4 corners (back, right, front, left)
-  //   iso.poly(pts, fill, stroke, lw)  iso.wall(a, b, h, fill, stroke)  iso.slab(x, y, w, h, thick, top, sideL, sideR, edge)
-  //   iso.block(p, size, height, colour, edge) -> faces   iso.prism(front, d, colour, o) (any solid; see prism)
-  //   iso.hit(p, halfWidth, height)   iso.depthSort(items, item -> point)
-  // The angles 3D scenes share: "iso" turns the plane 45° and tilts it (floors, towns); "tilt" only leans it back, so
-  // rows and columns stay square to you (tables, boards). Each is a 2x2 matrix from flat screen offsets to the angled ones.
-  const ISO_VIEWS = { iso: [0.62, -0.62, 0.36, 0.36], tilt: [0.92, 0, 0, 0.58], flat: [1, 0, 0, 1] };   // flat: top-down, blocks show as squares
-  // the angle the current view draws at, by name, or null for a view that doesn't draw through the kit: a scene sets
-  // iso: "iso" | "tilt" (true = "iso"); the person's choice for the view (st.angles,
-  // the angle button or 3) wins over both
-  const isoAngle = () => { const d = SCENES[st.view], own = d && d.iso ? (d.iso === true ? "iso" : d.iso) : null;
-    return own && (st.angles[st.view] || own); };
-  const isoTurns = () => { const a = isoAngle(); return !!a && a !== "flat"; };   // in 3D: a drag turns and tilts it
-  // In 3D the camera's yaw turns the floor and its pitch tilts it, from the angle's own start: c is how tall a square
-  // of floor looks (nearly edge-on to nearly from above), rise how much of a height shows from there
-  const ISO_TILT = { low: 0.2, high: 0.92, per: 0.5 };
-  function isoCamera() {
-    const m = ISO_VIEWS[isoAngle()]; if (!isoTurns()) return { m, rise: 1 };
-    const c0 = Math.hypot(m[2], m[3]), c = Math.max(ISO_TILT.low, Math.min(ISO_TILT.high, c0 + cam.pitch * ISO_TILT.per)), f = c / c0, cos = Math.cos(cam.yaw), sin = Math.sin(cam.yaw);
-    return { m: [m[0] * cos + m[1] * sin, m[1] * cos - m[0] * sin, (m[2] * cos + m[3] * sin) * f, (m[3] * cos - m[2] * sin) * f], rise: Math.sqrt((1 - c * c) / (1 - c0 * c0)) };
-  }
-  // the pitch kept inside what the tilt can show, so a drag back answers at once
-  const isoPitch = p => { const m = ISO_VIEWS[isoAngle()], c0 = Math.hypot(m[2], m[3]); return Math.max((ISO_TILT.low - c0) / ISO_TILT.per, Math.min((ISO_TILT.high - c0) / ISO_TILT.per, p)); };
-  const isoScene = () => isoAngle() ? isoCamera().m : null;
-  // a move or a spot on the screen (from the pane's middle) as the same on the flat plan the camera pans over
-  const isoFlat = (x, y) => { const m = isoScene(); if (!m) return [x, y]; const det = m[0] * m[3] - m[1] * m[2]; return [(m[3] * x - m[1] * y) / det, (m[0] * y - m[2] * x) / det]; };
-  // 2D or 3D: one control in every view, the same place and the same key (3). The graph swaps its two layouts, a scene
-  // drawn through the kit changes angle, Neural turns or lies flat, a view with a library 3D shows it, and in every one
+  // 2D or 3D: one control in every view, the same place and the same key (3). The graph swaps its two layouts, Neural turns or lies flat, a view with a library 3D shows it, and in every one
   // a drag in 3D turns what's there. Nothing tilts the flat picture to stand in for depth.
   // A game has no switch: it's already first-person.
   const isGame = () => !!(SCENES[st.view] && SCENES[st.view].game);
@@ -224,12 +190,11 @@
   const isSpace = (v = st.view) => !!(VIEWS[v] && VIEWS[v].space);
   // flatFirst: it opens in 2D until 3D is chosen (a saved "tilt3d" is that choice, from when 3D only leaned the page)
   const spaceOn = (v = st.view) => isSpace(v) && (VIEWS[v].flatFirst ? ["3d", "tilt3d"].includes(st.angles[v]) : st.angles[v] !== "flat");
-  function enterSpace(v = st.view) { st.three = spaceOn(v); cam.spin = null; cv.style.cursor = st.three || isoTurns() ? "grab" : "default"; return st.three ? VIEWS[v].home || SPACE_HOME : { yaw: 0, pitch: 0 }; }   // home: the angle a scene asks to open at
+  function enterSpace(v = st.view) { st.three = spaceOn(v); cam.spin = null; cv.style.cursor = st.three ? "grab" : "default"; return st.three ? VIEWS[v].home || SPACE_HOME : { yaw: 0, pitch: 0 }; }   // home: the angle a scene asks to open at
   const laySpace = () => { animateTo({ ...enterSpace(), d: 0 }, 600); afterMorph(() => fit(mapFitPred(), 600), 650); };
   function dimOf() {
-    const v = st.view, angle = isoAngle();
+    const v = st.view;
     if (v === "2d" || v === "3d") return v;
-    if (angle) return angle === "flat" ? "2d" : "3d";
     if (neural()) return st.three ? "3d" : "2d";
     if (isSpace()) return spaceOn() ? "3d" : "2d";
     return !isGame() && st.angles[v] === "tilt3d" && !why3D(v) ? "3d" : "2d";
@@ -238,8 +203,7 @@
     const v = st.view; if (isGame() || d === dimOf()) return;
     const why = d === "3d" && why3D(v); if (why) return toast(why, "warn");
     if (v === "2d" || v === "3d") return setView(d);
-    if (isoAngle()) { const own = SCENES[v].iso; st.angles[v] = d === "2d" ? "flat" : own === true || own === "flat" ? "iso" : own; fit(null); }   // a view that opens flat is raised at the usual angle
-    else if (neural()) { st.angles.neural = d === "2d" ? "flat" : "3d"; layNeural(); brainLayout(true); }
+    if (neural()) { st.angles.neural = d === "2d" ? "flat" : "3d"; layNeural(); brainLayout(true); }
     else if (isSpace()) { st.angles[v] = d === "2d" ? "flat" : "3d"; laySpace(); }
     else { st.angles[v] = d === "3d" ? "tilt3d" : "flat"; }
     syncDim(); syncLayoutBtns(); syncSelects(); persistSoon(); dirty = true; kick();
@@ -251,263 +215,10 @@
     $$("[data-dim]").forEach(b => b.setAttribute("aria-pressed", b.dataset.dim === d));
     syncViewHelp();
   }
-  // shadeOf(colour, t): colour darkened by t (0..1); a colour that isn't #rrggbb shades a neutral blue-grey
-  const shadeOf = (c, t) => hexMix(/^#[0-9a-f]{6}$/i.test(c) ? c : "#a5b4cf", "#000000", t);
-  // prism(front, d, colour, o): a flat shape (screen points in order round it) pushed back along d (a screen offset)
-  // into a solid. Draws the side faces that look toward you, shaded by the one light (UI.light: up = colour, turned
-  // left / right / a top leaning right = darker), then the front face, and returns the back outline. Every solid is
-  // one of these (a note's block, a floor slab, the palace's body and roof), so faces always meet and are lit alike.
-  // Opaque faces get a hairline in their own colour, so no anti-aliasing seam shows between them.
-  //   o.faces { up, left, right, slope }: colours instead of the shaded ones   o.front: the front face's colour
-  //   o.edge, o.lw: the front face's outline   o.sides: outline the side faces too
-  function prism(front, d, colour, o = {}) {
-    const n = front.length, back = front.map(q => ({ x: q.x + d.x, y: q.y + d.y }));
-    let area = 0; front.forEach((q, i) => { const r = front[(i + 1) % n]; area += q.x * r.y - r.x * q.y; });
-    const turn = area > 0 ? 1 : -1;   // which way round the outline goes, so each edge's outer side is known
-    const face = (pts, fill, edge, lw) => { ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath();
-      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
-      const line = edge || (/^#[0-9a-f]{6}$/i.test(fill || "") ? fill : null);
-      if (line) { ctx.strokeStyle = line; ctx.lineWidth = edge ? lw || 1 : 0.75; ctx.lineJoin = "round"; ctx.stroke(); } };
-    front.forEach((a, i) => { const b = front[(i + 1) % n], ex = b.x - a.x, ey = b.y - a.y, len = Math.hypot(ex, ey); if (len < 0.01) return;
-      const nx = turn * ey / len, ny = -turn * ex / len;   // the edge's outward normal
-      if (nx * d.x + ny * d.y <= 0.001) return;           // a face turned away, behind the front
-      const kind = ny < -0.5 ? (nx > 0.15 ? "slope" : "up") : nx < 0.15 ? "left" : "right", f = o.faces || {};   // a face square to you counts as left
-      face([a, b, back[(i + 1) % n], back[i]], f[kind] || (kind === "up" ? colour : shadeOf(colour, UI.light[kind])), o.sides ? o.edge : null, o.lw); });
-    face(front, o.front || colour, o.edge, o.lw);
-    return back;
-  }
-  function isoKit(R, k, view) {
-    const { m, rise } = isoAngle() ? isoCamera() : { m: ISO_VIEWS[view || "iso"], rise: 1 }, ax = (Math.abs(m[0]) + Math.abs(m[1])) / 2, ay = (Math.abs(m[2]) + Math.abs(m[3])) / 2 || m[3];
-    const p = (x, y, z = 0) => { const a = scr(x, y, R), u = a.x - W / 2, v = a.y - H / 2; return { x: W / 2 + m[0] * u + m[1] * v, y: H / 2 + m[2] * u + m[3] * v - z * k * rise, s: a.s }; };
-    const lift = (q, h) => ({ x: q.x, y: q.y - h * rise });
-    const poly = (pts, fill, stroke, lw) => { ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath();
-      if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw || 1; ctx.stroke(); } };
-    const rect = (x, y, w, h) => [p(x, y), p(x + w, y), p(x + w, y + h), p(x, y + h)];
-    const wall = (a, b, h, fill, stroke) => poly([a, b, lift(b, h), lift(a, h)], fill, stroke);
-    const shade = shadeOf;
-    // a slab: its top, and the front sides showing its thickness (px)
-    const slab = (x, y, w, h, thick, top, sideL, sideR, edge) => { const c = rect(x, y, w, h);
-      prism(c, { x: 0, y: thick }, top, { faces: { left: sideL, right: sideR }, edge }); return c; };
-    // a box standing on screen point q: size = its footprint's side (px, before the angle), height (px). Draws the
-    // sides that face you, then the top; returns the top's corners (T/Rp/B/Lp = highest/right/lowest/left), its centre c
-    // and half extents hw/hh
-    const block = (q, size, height, colour, edge) => {
-      const h = size / 2, foot = [[-h, -h], [h, -h], [h, h], [-h, h]].map(([u, v]) => ({ x: q.x + m[0] * u + m[1] * v, y: q.y + m[2] * u + m[3] * v }));
-      const top = foot.map(f => lift(f, height)), tall = height * rise;
-      prism(top, { x: 0, y: tall }, colour, { edge, lw: 0.7 });
-      const ys = top.map(t => t.y), xs = top.map(t => t.x), by = (f, v) => top[f.indexOf(v)];
-      const T = by(ys, Math.min(...ys)), B = by(ys, Math.max(...ys));
-      return { top, T, B, c: { x: q.x, y: q.y - tall }, hw: (Math.max(...xs) - Math.min(...xs)) / 2, hh: (Math.max(...ys) - Math.min(...ys)) / 2 };
-    };
-    // a solid or figure standing on q, hw wide each side and height tall: its hit spot, and its screen box (box: x, y,
-    // w, h, footprint included), which also goes in bodies so note names are placed off it
-    const hit = (q, hw, height) => { const foot = hw * ay / ax, box = body([q.x - hw, q.y - height - foot, 2 * hw, height + 2 * foot]);
-      return { x: q.x, y: q.y - height / 2, r: Math.max(6, hw + 2, height / 2 + 2), box }; };
-    const depthSort = (items, at) => items.sort((a, b) => at(a).y - at(b).y);   // farther (higher on screen) first
-    // a rect's edges, farthest first: the first two stand behind what's on the floor, the last two in front
-    const edges = c => depthSort(c.map((a, i) => [a, c[(i + 1) % 4]]), ([a, b]) => ({ y: (a.y + b.y) / 2 }));
-    return { p, lift, poly, rect, edges, wall, slab, block, prism, hit, depthSort, shade, ax, ay, rise };
-  }
-
-  // ---- parts every scene shares: one figure and one set of motions. A scene picks them by name, so a zombie, the
-  // palace's visitor and any figure still to come are one drawing with different poses.
-  // walker(q, size, colour, { pose, head, sway, phase, lantern }) draws a stick figure standing on screen point q and
-  // returns { head, h }. pose: walk | reach (arms out) | guard (fists up) | raise (arms up). phase moves the legs.
-  const POSES = { walk: [[0.5, 0.35], [-0.5, 0.35]], reach: [[1.4, -0.03], [1.3, 0.03]], guard: [[0.7, -0.22], [0.45, -0.12]], raise: [[0.5, -0.45], [-0.5, -0.45]] };
-  function walker(q, s, col, o = {}) {
-    const h = s * 3.2, step = reducedMotion() ? 0 : Math.sin(o.phase || 0) * s * 0.35, sway = o.sway || 0;
-    const hip = { x: q.x + sway * 0.3, y: q.y - h * 0.45 }, neck = { x: q.x + sway, y: q.y - h * 0.85 }, sh = { x: q.x + sway, y: q.y - h * 0.75 }, head = { x: q.x + sway, y: q.y - h };
-    ctx.strokeStyle = col; ctx.lineWidth = Math.max(1.2, s * 0.55); ctx.lineCap = "round"; ctx.beginPath();
-    ctx.moveTo(q.x - s * 0.5 + step, q.y); ctx.lineTo(hip.x, hip.y); ctx.lineTo(q.x + s * 0.5 - step, q.y);
-    ctx.moveTo(hip.x, hip.y); ctx.lineTo(neck.x, neck.y);
-    (POSES[o.pose] || POSES.walk).forEach(([ax, ay]) => { ctx.moveTo(sh.x, sh.y); ctx.lineTo(sh.x + ax * s, sh.y + ay * h); });
-    ctx.stroke();
-    if (o.lantern) { const g = ctx.createRadialGradient(head.x, head.y, 0, head.x, head.y, h * 2.2); g.addColorStop(0, "rgba(253,224,71,.4)"); g.addColorStop(1, "rgba(253,224,71,0)");
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(head.x, head.y, h * 2.2, 0, 2 * Math.PI); ctx.fill(); }
-    ctx.fillStyle = o.head || UI.colour.skin; ctx.beginPath(); ctx.arc(head.x, head.y, Math.max(1.4, s * 0.55), 0, 2 * Math.PI); ctx.fill();
-    return { head, h };
-  }
-  // MOTION.<name>(id, now, ...) -> [dx, dy] in layout units, different per note (seeded by its id), [0, 0] with reduced motion
-  const still = [0, 0];
-  const MOTION = {
-    roam: (id, now, r = 30) => { if (reducedMotion()) return still; const t = now / 4000 + (hash(id) % 100); return [Math.cos(t) * r, Math.sin(t * 0.8) * r]; },
-    patrol: (id, now, r = 6) => { if (reducedMotion()) return still; const t = now / 2200 + (hash(id) % 100); return [Math.sin(t) * r, Math.cos(t * 0.7) * r * 0.66]; },
-    // toward a point and back, as if pushing at it
-    lurch: (id, now, at, to, reach = 0.12) => { if (reducedMotion()) return still; const t = now / 1600 + (hash(id) % 100) / 16, pull = 0.5 + 0.5 * Math.sin(t);
-      return [(to[0] - at[0]) * reach * pull + Math.sin(t * 3) * 3, (to[1] - at[1]) * reach * pull]; },
-    // pushed away from a point for ms after `since`, easing back
-    knock: (since, now, at, from, dist = 28, ms = 700) => { const d0 = now - since; if (since == null || d0 < 0 || d0 >= ms || reducedMotion()) return still;
-      const f = dist * (1 - d0 / ms), d = Math.hypot(at[0] - from[0], at[1] - from[1]) || 1; return [(at[0] - from[0]) / d * f, (at[1] - from[1]) / d * f]; },
-    // a run at a target and back, once every `period` ms for `share` of it
-    sortie: (id, now, at, to, period = 9000, share = 0.25) => { if (reducedMotion() || !to) return still; const run = (now / period + (hash(id) % 97) / 97) % 1;
-      if (run >= share) return still; const f = Math.sin(run / share * Math.PI) * 0.48; return [(to[0] - at[0]) * f, (to[1] - at[1]) * f]; },
-    // a slow small sway, as if floating
-    drift: (id, now, r = 10) => { if (reducedMotion()) return still; const t = now / 6000 + (hash(id) % 100); return [Math.sin(t) * r, Math.sin(t * 1.3) * r * 0.5]; },
-    // round a centre point at the distance it stands
-    orbit: (id, now, at, around, period = 40000) => { if (reducedMotion()) return still; const a = (now / period) * 2 * Math.PI * (hash(id) % 2 ? 1 : -1), c = Math.cos(a), s = Math.sin(a),
-      u = at[0] - around[0], v = at[1] - around[1]; return [around[0] + u * c - v * s - at[0], around[1] + u * s + v * c - at[1]]; },
-    // up (or down) a short way, over and over, each note at its own point in the loop
-    rise: (id, now, r = 40) => { if (reducedMotion()) return still; return [0, -((now / 3000 + (hash(id) % 100) / 100) % 1) * r]; },
-    fall: (id, now, r = 40) => { if (reducedMotion()) return still; return [0, ((now / 3000 + (hash(id) % 100) / 100) % 1) * r]; },
-  };
   // A grid for n things, as square as it gets: stretch > 1 makes it wider than tall. { cols, rows }, never 0 columns
   const gridDims = (n, stretch = 1) => { const cols = Math.max(1, Math.ceil(Math.sqrt(n * stretch))); return { cols, rows: Math.ceil(n / cols) }; };
   // A timed event: true about perSecond times a second, for a frame dt ms long (a shot, a falling leaf)
   const chance = (perSecond, dt) => Math.random() < perSecond * dt / 1000;
-  // windowSprite(x0, y0, w, h, o) draws a window, top-left at x0/y0. o.state: "lit" (warm light; o.busy > 0.5 sends a
-  // figure across now and then), "boarded" (nobody's been in a while) or "plain". o.seed varies the flicker per
-  // window, o.night darkens the glass, o.frame is the outline colour, o.tasks adds a red sill, o.selected a highlight.
-  function windowSprite(x0, y0, ww, wh, o) {
-    if (o.state === "lit") {
-      const fl = reducedMotion() ? 1 : 0.85 + 0.15 * Math.sin(o.now / 170 + o.seed % 13);
-      ctx.fillStyle = `rgba(253,${200 + Math.round(30 * fl)},110,${0.75 + 0.25 * fl})`; ctx.fillRect(x0, y0, ww, wh);
-      if (ww > 6 && o.busy > 0.5 && !reducedMotion()) { const t = ((o.now / 2600 + (o.seed % 100) / 100) % 1.6) - 0.3; if (t >= 0 && t <= 1) {
-        const fx = x0 + t * ww, fh = wh * 0.6; ctx.fillStyle = "rgba(40,30,25,.75)"; ctx.beginPath(); ctx.arc(fx, y0 + wh - fh, Math.max(1, fh * 0.16), 0, 2 * Math.PI); ctx.fill(); ctx.fillRect(fx - fh * 0.12, y0 + wh - fh * 0.82, fh * 0.24, fh * 0.82); } }
-    } else if (o.state === "boarded") {
-      ctx.fillStyle = o.night ? "#121418" : "#3b3d44"; ctx.fillRect(x0, y0, ww, wh);
-      if (ww > 5) { ctx.strokeStyle = "#8b6b43"; ctx.lineWidth = Math.max(1, ww * 0.12); ctx.beginPath(); ctx.moveTo(x0, y0 + wh * 0.25); ctx.lineTo(x0 + ww, y0 + wh * 0.55); ctx.moveTo(x0, y0 + wh * 0.7); ctx.lineTo(x0 + ww, y0 + wh * 0.4); ctx.stroke(); }
-    } else { ctx.fillStyle = o.night ? "#2c3e5c" : "#9cc3dc"; ctx.fillRect(x0, y0, ww, wh); }
-    ctx.strokeStyle = o.frame; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, ww, wh);
-    if (o.tasks) { ctx.fillStyle = UI.colour.tasks; ctx.fillRect(x0 - 1, y0 + wh, ww + 2, Math.max(1.5, 2.5 * Math.sqrt(o.k || 1))); }
-    if (o.selected) { ctx.strokeStyle = UI.colour.selected; ctx.lineWidth = 2; ctx.strokeRect(x0 - 3, y0 - 3, ww + 6, wh + 6); }
-  }
-  // ---- group layouts: where each group (a topic's settlement, column, district) stands, and its notes inside it.
-  // placeGroups(n, place, cell) -> { at: [[cx, cy]...], span } in layout units; cell = room per group. place: grid
-  // (square-ish), ring (round a centre), rows (a wide band), free (scattered, seeded so it's the same each time)
-  function placeGroups(n, place, cell) {
-    let at;
-    if (place === "ring" && n > 1) { const r = Math.max(cell, n * cell / (2 * Math.PI)); at = [...Array(n)].map((_, i) => [Math.cos(i / n * 2 * Math.PI - Math.PI / 2) * r, Math.sin(i / n * 2 * Math.PI - Math.PI / 2) * r]); }
-    else if (place === "free") { const s = Math.sqrt(n) * cell; at = [...Array(n)].map((_, i) => { const [u, v] = scatter("group:" + i); return [(u - 0.5) * s, (v - 0.5) * s]; }); }
-    else { const { cols, rows } = gridDims(n, place === "rows" ? 4 : 1);
-      at = [...Array(n)].map((_, i) => [(i % cols - (cols - 1) / 2) * cell, (Math.floor(i / cols) - (rows - 1) / 2) * cell]); }
-    return { at, span: Math.max(cell / 2, ...at.map(([x, y]) => Math.max(Math.abs(x), Math.abs(y)) + cell / 2)) };
-  }
-  // notes in rows and columns inside a square yard (centre cx/cy, half its side), with a margin
-  const packIn = (ms, cx, cy, half, pos, margin = 20) => { const g = gridDims(ms.length).cols, step = (2 * half - 2 * margin) / g;
-    ms.forEach((n, j) => pos.set(n.id, [cx - half + margin + (j % g + 0.5) * step, cy - half + margin + (Math.floor(j / g) + 0.5) * step])); };
-  // notes round the outside of a yard, r0 out plus up to `band`, each at its own angle (seeded by its id)
-  const ringAround = (ms, cx, cy, r0, pos, band = 70) => ms.forEach(n => { const a = (hash(n.id) % 628) / 100, r = r0 + (hash(n.id + "r") % band); pos.set(n.id, [cx + Math.cos(a) * r, cy + Math.sin(a) * r]); });
-  // ---- sprites: what a note can be drawn as, by name. drawSprite(kind, iso, q, s, colour, o) draws one standing on screen
-  // point q at size s (px) and returns { h, hw }: its height and half width, for the click area. o: pose, phase, sway
-  // (walker), now/seed/state/busy/tasks (window), level (flask), height (block).
-  const SPRITES = {
-    walker: (iso, q, s, col, o) => { walker(q, s, col, o); return { h: s * 3.2, hw: s * 1.2 }; },
-    block: (iso, q, s, col, o) => { const h = s * (o.height || 3), t = iso.block(q, s * 2.2, h, col, "rgba(0,0,0,.35)"); return { h, hw: t.hw }; },
-    tower: (iso, q, s, col) => { const t = iso.block(q, s * 1.6, s * 6, "#8b7355", "rgba(0,0,0,.4)"); ctx.fillStyle = col; ctx.beginPath(); ctx.arc(t.c.x, t.c.y, Math.max(2, s * 0.4), 0, 2 * Math.PI); ctx.fill(); return { h: s * 6, hw: t.hw }; },
-    window: (iso, q, s, col, o) => { windowSprite(q.x - s, q.y - s * 2.6, s * 2, s * 2.6, { ...o, frame: col }); return { h: s * 2.6, hw: s }; },
-    gem: (iso, q, s, col) => { const t = { x: q.x, y: q.y - s * 3 }, r = { x: q.x + s * 1.2, y: q.y - s * 1.9 }, l = { x: q.x - s * 1.2, y: q.y - s * 1.9 };
-      iso.poly([t, r, q, l], col, "rgba(0,0,0,.4)"); iso.poly([t, r, { x: q.x, y: q.y - s * 1.9 }], "rgba(255,255,255,.35)"); return { h: s * 3, hw: s * 1.2 }; },
-    flask: (iso, q, s, col, o) => { const by = q.y - s * 1.2, lvl = o.level == null ? 0.6 : o.level;
-      ctx.fillStyle = "rgba(226,232,240,.25)"; ctx.beginPath(); ctx.arc(q.x, by, s * 1.2, 0, 2 * Math.PI); ctx.fill(); ctx.fillRect(q.x - s * 0.35, by - s * 2.2, s * 0.7, s * 1.3);
-      ctx.save(); ctx.beginPath(); ctx.arc(q.x, by, s * 1.2, 0, 2 * Math.PI); ctx.clip(); ctx.fillStyle = col; ctx.fillRect(q.x - s * 1.2, by + s * 1.2 - lvl * s * 2.4, s * 2.4, s * 2.4); ctx.restore();
-      ctx.strokeStyle = "rgba(226,232,240,.8)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(q.x, by, s * 1.2, 0, 2 * Math.PI); ctx.stroke(); ctx.strokeRect(q.x - s * 0.35, by - s * 2.2, s * 0.7, s * 1.05);
-      return { h: s * 3.4, hw: s * 1.2 }; },
-    star: (iso, q, s, col) => { const cy = q.y - s * 1.8; ctx.fillStyle = col; ctx.beginPath();
-      for (let i = 0; i < 10; i++) { const r = i % 2 ? s * 0.6 : s * 1.5, a = i / 10 * 2 * Math.PI - Math.PI / 2; i ? ctx.lineTo(q.x + Math.cos(a) * r, cy + Math.sin(a) * r) : ctx.moveTo(q.x + Math.cos(a) * r, cy + Math.sin(a) * r); }
-      ctx.closePath(); ctx.fill(); return { h: s * 3.3, hw: s * 1.5 }; },
-    tree: (iso, q, s, col) => { ctx.fillStyle = "#6b4f2c"; ctx.fillRect(q.x - s * 0.25, q.y - s * 1.6, s * 0.5, s * 1.6);
-      ctx.fillStyle = col; ctx.beginPath(); ctx.arc(q.x, q.y - s * 2.6, s * 1.3, 0, 2 * Math.PI); ctx.fill(); return { h: s * 3.9, hw: s * 1.3 }; },
-  };
-  const drawSprite = (kind, iso, q, s, col, o = {}) => (SPRITES[kind] || SPRITES.walker)(iso, q, s, col, o);
-
-  // ---- a scene written in a note: specScene(spec) turns a checked ```vault-graph-scene block (VGRules.sceneSpec) into
-  // a scene() definition from the parts above. Groups are topics; each note is drawn by the first entity rule it
-  // matches; walls, events and the camera angle come from the block. Unlinked notes stand out between the groups.
-  function specScene(key, spec, path) {
-    const W_ = VGRules.SCENE_WHEN, CELL = 520, S = { bolts: [], runs: new Map(), hit: new Map(), last: 0 };
-    const ruleOf = n => spec.entity.find(r => W_[r.when](n)) || null;
-    const outside = r => r && (r.motion === "lurch-in" || r.motion === "orbit");   // these stand round the yard, not in it
-    const ruleName = r => r.label || (r.when === "else" ? "other" : r.when);
-    const wallOf = (g, M) => spec.wall === "map-coverage" ? g.cover : spec.wall === "activity" ? Math.min(1, topicBusy(g.c) / Math.max(1, g.ids.length * 0.4))
-      : spec.wall === "size" ? g.ids.length / M.biggest : 0;
-    const count = (g, when) => g.ids.filter(id => byId[id] && W_[when](byId[id])).length;
-    const nearest = (from, ids, when) => { let b = null, bd = Infinity; for (const id of ids) { const n = byId[id]; if (!n || id === from.id || !W_[when](n) || !P.has(id)) continue;
-      const d = Math.hypot(n.x - from.x, n.y - from.y); if (d < bd) { bd = d; b = n; } } return b; };
-    return {
-      name: spec.name, icon: "sparkles", iso: spec.angle, fps: 30,
-      hint: spec.blurb || `A scene from ${VGShared.nameOf(path || "a note")}`,
-      layout(geo) {
-        const pos = new Map(geo), cs = topicsWithNotes(true), { at, span } = placeGroups(cs.length, spec.place, CELL), groups = [];
-        cs.forEach((c, i) => { const ms = topicNotes(c.id, true).sort(byImportance), [cx, cy] = at[i], m = mocOf[c.id];
-          const half = Math.min(200, 50 + 22 * Math.sqrt(ms.length)), out = ms.filter(n => outside(ruleOf(n)));
-          packIn(ms.filter(n => !outside(ruleOf(n))), cx, cy, half, pos); ringAround(out, cx, cy, half + 30, pos);
-          if (m && byId[m.id]) pos.set(m.id, [cx - half + 14, cy - half + 14]);
-          groups.push({ c: c.id, cx, cy, half, ids: ms.map(n => n.id), cover: m && ms.length ? ms.filter(n => VGRules.onMap(m, n.id)).length / ms.length : 0 }); });
-        nodes.filter(n => n.isolated && !special(n) && !n.ghost).forEach(n => { const [u, v] = scatter("out:" + n.id); pos.set(n.id, [(u - 0.5) * 2 * span, (v - 0.5) * 2 * span]); });
-        const e = span + 80;
-        return { pos, groups, byC: Object.fromEntries(groups.map(g => [g.c, g])), biggest: Math.max(1, ...groups.map(g => g.ids.length)), bounds: [[-e, -e], [e, e], [-e, e], [e, -e]] };
-      },
-      fit: n => !special(n) && !n.ghost,
-      draw(now) {
-        const { R, litSet, k } = mapFrame(), M = mapCache[key], iso = isoKit(R, k, spec.angle), dt = tickOf(S, now), { night } = daylight();
-        backdrop(...(spec.sky || (night ? ["#0b1020", "#1c2433"] : ["#93c5fd", "#e0f2fe"])));
-        if (!M) return;
-        const [b0, b1] = M.bounds, ground = spec.ground || (night ? "#232a22" : "#5b6b4a");
-        iso.slab(b0[0], b0[1], b1[0] - b0[0], b1[1] - b0[1], Math.max(4, 14 * k), ground, null, null, "rgba(0,0,0,.25)");
-        const on = c => !litSet || [...litSet].some(id => byId[id] && byId[id].cluster === c), wallH = g => Math.max(3, (6 + 46 * wallOf(g, M)) * k);
-        const yards = iso.depthSort(M.groups.slice(), g => iso.p(g.cx, g.cy)), rectOf = g => iso.rect(g.cx - g.half, g.cy - g.half, 2 * g.half, 2 * g.half);
-        yards.forEach(g => { const c = rectOf(g); ctx.globalAlpha = on(g.c) ? 1 : 0.35;
-          iso.poly(c, hexMix(colorOf(g.c), ground, 0.65), "rgba(0,0,0,.3)");
-          if (spec.wall !== "none") iso.edges(c).slice(0, 2).forEach(([a, b], i) => iso.wall(a, b, wallH(g), iso.shade(colorOf(g.c), 0.45 + 0.1 * i), "rgba(0,0,0,.4)")); });
-        ctx.globalAlpha = 1;
-        // everyone, back to front
-        const items = [];
-        for (const n of nodes) { if (special(n) || n.ghost || !mapShown(n)) continue; const r = ruleOf(n); if (!r) continue;
-          const g = M.byC[n.cluster], ctr = g ? [g.cx, g.cy] : [0, 0]; let x = n.x, y = n.y; const add = ([dx, dy]) => { x += dx; y += dy; };
-          add(r.motion === "none" ? still : r.motion === "lurch-in" ? MOTION.lurch(n.id, now, [x, y], ctr) : r.motion === "orbit" ? MOTION.orbit(n.id, now, [x, y], ctr) : MOTION[r.motion](n.id, now));
-          const run = S.runs.get(n.id); let pose = r.as === "walker" && n.tasks > 0 ? "guard" : "walk";
-          if (run) { const f = (now - run.t0) / run.ms; if (f >= 1 || !byId[run.to]) S.runs.delete(n.id); else { const to = byId[run.to], reach = Math.sin(f * Math.PI) * run.reach;
-            add([(to.x - x) * reach, (to.y - y) * reach]); pose = run.pose; } }
-          const hit = S.hit.get(n.id); if (hit) add(MOTION.knock(hit.t, now, [x, y], hit.from));
-          items.push([n, r, iso.p(x, y), pose]); }
-        iso.depthSort(items, it => it[2]);
-        for (const [n, r, q, pose] of items) {
-          const lit0 = !litSet || litSet.has(n.id), s = Math.max(2, (2.5 + 3 * importance(n)) * Math.sqrt(k)), col = r.colour || colorOf(n.cluster);
-          ctx.globalAlpha = lit0 ? 1 : 0.25;
-          const d = drawSprite(r.as, iso, q, s, col, { pose, phase: now / 180 + hash(n.id), now, seed: hash(n.id), state: staleFor(n, Q.stale_days) ? "boarded" : activity(n) > 0.3 ? "lit" : "plain",
-            busy: activity(n), tasks: n.tasks > 0, night, k, level: 0.2 + 0.8 * activity(n), height: 2 + 6 * importance(n) });
-          if (n.tasks > 0 && r.as !== "window") { ctx.fillStyle = UI.colour.tasks; ctx.beginPath(); ctx.arc(q.x + d.hw, q.y - d.h, Math.max(1.5, s * 0.35), 0, 2 * Math.PI); ctx.fill(); }
-          if (st.selected === n.id) { ctx.strokeStyle = UI.colour.selected; ctx.lineWidth = 2; ctx.beginPath(); ctx.ellipse(q.x, q.y, d.hw * 1.6, d.hw * 0.8, 0, 0, 2 * Math.PI); ctx.stroke(); }
-          P.set(n.id, { ...iso.hit(q, d.hw, d.h), s: q.s, depth: -importance(n), a: lit0 ? 1 : 0.3 });
-        }
-        ctx.globalAlpha = 1;
-        // each group's map stands at its corner
-        M.groups.forEach(g => { const m = mocOf[g.c]; if (!m || !byId[m.id] || !visible(byId[m.id])) return; const q = iso.p(byId[m.id].x, byId[m.id].y), s = Math.max(4, 8 * Math.sqrt(k));
-          const d = drawSprite("tower", iso, q, s, "#fbbf24"); P.set(m.id, { ...iso.hit(q, d.hw, d.h), s: q.s, depth: -2, a: 1 }); });
-        if (spec.wall !== "none") yards.forEach(g => { const h = wallH(g) * 0.55; ctx.globalAlpha = on(g.c) ? 0.8 : 0.3;
-          iso.edges(rectOf(g)).slice(2).forEach(([a, b], i) => iso.wall(a, b, h, iso.shade(colorOf(g.c), 0.4 + 0.1 * i), "rgba(0,0,0,.4)")); });
-        ctx.globalAlpha = 1;
-        // events: each fires about as often as its group is busy (or has tasks, or stale notes)
-        if (!reducedMotion()) M.groups.forEach(g => spec.events.forEach(ev => {
-          const rate = ev.every === "activity" ? topicBusy(g.c) / 9 : ev.every === "tasks" ? count(g, "tasks") / 12 : count(g, "stale") / 20;
-          if (!rate || !chance(rate, dt)) return;
-          const from = g.ids.map(id => byId[id]).filter(n => n && P.has(n.id) && W_[ev.from](n) && !S.runs.has(n.id)); if (!from.length) return;
-          const a = from[Math.floor(Math.random() * from.length)];
-          if (ev.verb === "spar") { const b = from.filter(n => n !== a)[Math.floor(Math.random() * (from.length - 1))]; if (!b) return;
-            S.runs.set(a.id, { to: b.id, t0: now, ms: 1400, reach: 0.4, pose: "guard" }); S.runs.set(b.id, { to: a.id, t0: now, ms: 1400, reach: 0.4, pose: "guard" });
-            const [win, lose] = byImportance(a, b) <= 0 ? [a, b] : [b, a]; S.hit.set(lose.id, { t: now + 700, from: [win.x, win.y] }); return; }   // knocked back as the blows land
-          const b = nearest(a, g.ids, ev.target); if (!b) return;
-          if (ev.verb === "dispatch") { S.runs.set(a.id, { to: b.id, t0: now, ms: 2600, reach: 0.9, pose: "walk" }); return; }
-          S.bolts.push({ a: a.id, b: b.id, t: 0, colour: ev.colour || (ev.verb === "spark" ? "#a5f3fc" : "#fde047") }); S.hit.set(b.id, { t: now, from: [a.x, a.y] }); }));
-        S.bolts = S.bolts.filter(bo => (bo.t += dt) < 240);
-        S.bolts.forEach(bo => { const a = P.get(bo.a), b = P.get(bo.b); if (!a || !b) return; ctx.strokeStyle = bo.colour; ctx.globalAlpha = 1 - bo.t / 240; ctx.lineWidth = 1.4;
-          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); }); ctx.globalAlpha = 1;
-        M.groups.forEach(g => { const [a, b] = iso.edges(rectOf(g))[0];   // named over its far side, whichever that is now
-          topicLabel(g.c, clip(shortName(g.c), 28).toUpperCase(), (a.x + b.x) / 2, (a.y + b.y) / 2 - wallH(g) * iso.rise - 22, Math.max(60, Math.hypot(b.x - a.x, b.y - a.y) + 40), "#f8fafc", "#0f172a", 10.5, { readout: true }); });
-        noteLabels(items.map(it => it[0]).sort(byImportance).map(n => n.id), "#f8fafc", "#0f172a", k > 1.4 ? 60 : 14);
-        const tally = new Map(); items.forEach(([, r]) => tally.set(r, (tally.get(r) || 0) + 1));
-        setSceneStat(spec.entity.filter(r => tally.get(r)).map(r => `${tally.get(r)} ${ruleName(r)}`).join(" · "));
-      },
-      legend: item => spec.entity.map(r => item(`<b style='color:${esc(r.colour || "#e2e8f0")}'>●</b>`, `${esc(r.as)} = ${esc(ruleName(r))}`)).join("")
-        + (spec.wall !== "none" ? item("▮", `wall = ${esc(spec.wall)}`) : ""),
-      today() {
-        const M = mapCache[key], r = spec.entity.find(x => x.when !== "else"); if (!M || !r) return null;
-        const g = M.groups.slice().sort((a, b) => count(b, r.when) - count(a, r.when))[0]; if (!g || !count(g, r.when)) return null;
-        const ids = g.ids.filter(id => W_[r.when](byId[id]));
-        return { text: `Most ${ruleName(r)}: ${clusterName(g.c)} · ${plural(ids.length, "note")}`, label: "Show them", run: () => setHighlight(new Set(ids), `${clusterName(g.c)} · ${ruleName(r)}`) };
-      },
-    };
-  }
   const scr = (x, y, R) => proj(x, y, 0, R);
   // Every map label goes through here: it stays inside the pane (shifted in from the edge, or cut with "…" when
   // wider than the pane), so small panes and sidebars don't show names running off the side.
@@ -535,20 +246,8 @@
     v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.38)");
     ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
   }
-  // A topic's name over its group (a well, column, settlement or bay): fitted to maxW, left out where a label already is
   // A topic's health in a few words (Neural's lobes and the scenes' topic labels): notes, active this week, share stale
   const topicReadout = c => { const g = lobeStats[c]; return g && g.notes ? `${plural(g.notes, "note")} · ${g.fresh} edited this week · ${Math.round(100 * g.stale / g.notes)}% stale (${Q.stale_days}d+)` : ""; };
-  // o.readout: a second, quieter line with topicReadout under the name (big group labels: settlements, yards)
-  function topicLabel(c, text, x, y, maxW, fill, halo, size, o = {}) {
-    const px = size || Math.max(8, Math.min(11, 10 * Math.sqrt(cam.k))), font = css("--vg-font") || "system-ui, sans-serif", f = `700 ${px}px ${font}`;
-    const t = fitW(text != null ? text : clip(shortName(c), 28), f, Math.max(20, maxW)); if (!t) return;
-    ctx.font = f; const w = ctx.measureText(t).width;
-    const sf = `500 ${Math.max(7.5, px * 0.8)}px ${font}`, sub = o.readout ? fitW(topicReadout(c), sf, Math.max(20, maxW)) : "";
-    ctx.font = sf; const ws = sub ? ctx.measureText(sub).width : 0, bw = Math.max(w, ws), h = sub ? px * 2.3 : 14;
-    if (!freeSpot(x - bw / 2, y - 7, bw, h)) return;
-    haloText(t, x, y, fill, halo, f, "center");
-    if (sub) { ctx.globalAlpha *= 0.8; haloText(sub, x, y + px * 1.25, fill, halo, sf, "center"); ctx.globalAlpha /= 0.8; }
-  }
   // The longest start of `text` that fits maxW pixels in `font`, with "…" when cut ("" when not even that fits).
   // Labels in small panes and narrow rooms end cleanly instead of running into their neighbours.
   function fitW(text, font, maxW) {

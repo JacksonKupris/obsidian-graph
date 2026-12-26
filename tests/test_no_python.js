@@ -36,7 +36,7 @@ async function readLenses(data, hooks) {
   const fails = [], { Plugin, TFile } = stub.load(env.rules), app = stub.fakeVault(env.dir(), TFile);
   app.metadataCache.getCache = p => app.metadataCache.getFileCache({ path: p });
   const p = Object.assign(Object.create(Plugin.prototype), { app, settings: { dataPath: "_scripts/out/vault-graph.json", script: "_scripts/vault_graph.py", rulesPath: "_scripts/vault_graph_rules.json" } });
-  p.saveSettings = async () => {}; p.writeLiveDiag = () => {}; p.sceneBlocks = async () => [];
+  p.saveSettings = async () => {}; p.writeLiveDiag = () => {};
   const engine = await p.graphData();
   if (!engine || !engine.engine) { console.log("FAIL - no-Python: the plugin didn't build its own graph"); process.exit(1); }
   const hq = env.hqData(), history = await p.taskHistory(), written = p.writtenLinks(), drift = await p.driftScan();
