@@ -328,7 +328,9 @@ const LEAD_MIN = 12;   // px between a name and what it names before a line join
           for (let tries = 0, r = hit(); l.stack && r && tries < 3; tries++, r = hit()) y = r[1] + r[3] + 2;
           // judged on the whole pixels it is drawn at
           x = Math.round(x); y = Math.round(y);
-          show = !hit();
+          // a note's name goes while something solid stands before what it names; the picked one (strong) and one that must be read stay
+          const thing = l.note && !l.strong && !l.stack && (l.to || at);
+          show = !hit() && !(thing && stage.behind(thing, (drawn.find(d => d.id === l.note) || {}).r || 0.5, `name ${l.note}`));
         }
         n.style.display = show ? "" : "none";
         if (show) { n.style.transform = `translate(${x}px, ${y}px)`; taken.push([x, y, w, h]); if (!l.stack) far.push([n, p.depth]); }
