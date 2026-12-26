@@ -42,9 +42,13 @@ const env = require("./env");
 
     // fresh vault data patched into the page: the library's view is mounted again from it, not left on the old notes
     await tab.ev(`window.__h0 = ${api}.handle()`);
+    const turned = await tab.ev(`(() => { const h = ${api}.handle(), at = h.turn(); h.turn({ yaw: at.yaw + 0.6, dist: at.dist * 0.7 }); return h.turn(); })()`);
     ok(await tab.ev(`window.vaultGraph.applyLive(structuredClone(${JSON.stringify(data)}))`) === true, "the plugin takes the fresh data in place");
     await tab.ev(`${D}.drawNow()`); await sleep(1500);
     ok(await tab.ev(`!!${api}.handle() && ${api}.handle() !== window.__h0`), "the library's view was mounted again with the fresh data");
+
+    const after = await tab.ev(`${api}.handle().turn()`);
+    ok(Math.abs(after.yaw - turned.yaw) < 0.05 && Math.abs(after.dist / turned.dist - 1) < 0.05, `changed notes leave the picture turned and zoomed as it was (yaw ${turned.yaw.toFixed(2)} -> ${after.yaw.toFixed(2)}, distance ${turned.dist.toFixed(1)} -> ${after.dist.toFixed(1)})`);
 
     // the library's frame lies under the toolbar, and its stat line (the status pill's) is not drawn twice
     const lay = await tab.ev(`(() => { const f = ${q(".vg-lib .vgv-frame")}, t = ${q(".vg-toolbar")}, s = ${q(".vg-lib .vgv-stat")}; return { frame: f && f.getBoundingClientRect().top, bar: t && t.getBoundingClientRect().bottom, stat: s && getComputedStyle(s).display }; })()`);
