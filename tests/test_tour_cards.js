@@ -4,7 +4,7 @@ const { sleep, checks, finish, openPage } = require("./kit"), env = require("./e
 const { fails, ok: check } = checks();
 (async () => {
   for (const [w, h, mobile] of [[1280, 800, false], [390, 844, true]]) {
-    const tab = await openPage({ html: env.pageWith("", env.data()), mobile }), V = "window.vaultGraph._debug";
+    const tab = await openPage({ html: env.pageWith("tour: true,", env.data()), mobile }), V = "window.vaultGraph._debug";
     try {
       await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile });
       check(await tab.waitFor(`window.vaultGraph && ${V} ? 1 : 0`, 30000), "the graph must mount");

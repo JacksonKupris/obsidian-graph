@@ -19,6 +19,7 @@
 //   opts.setTaskStatus / setNoteTasks   optional (plugin): complete or cancel one task, or every task in a note
 //   opts.linkText(id, from)             optional (plugin): Obsidian's link text for a note
 //   opts.store {load, save}             optional: remembered view + layout
+//   opts.tour                           optional: false = no first-run tour (tests, embeds that explain the graph themselves)
 //   opts.compact                        optional: minimal chrome (local-graph side pane, in-note embeds)
 //   opts.embed                          optional: inside a note -- the wheel and one-finger
 //                                       drags scroll the page; Ctrl+wheel or two fingers zoom

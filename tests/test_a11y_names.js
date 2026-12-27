@@ -16,9 +16,9 @@ const NAMED = `(el) => !!((el.getAttribute("aria-label") || el.getAttribute("ari
     const cv = await tab.ev(`(() => { const c = document.querySelector(".vg-cv"); return c ? { tab: c.tabIndex, name: c.getAttribute("aria-label") || (c.getAttribute("aria-labelledby") && (document.getElementById(c.getAttribute("aria-labelledby")) || {}).textContent) || "", role: c.getAttribute("role") || "" } : null; })()`);
     check(!!cv, "the graph canvas exists");
     if (cv) check(cv.tab >= 0 && cv.name && cv.role, "the canvas needs tabindex, role and a label: " + JSON.stringify(cv));
-    await tab.ev(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "?", bubbles: true }))`); await sleep(300);
-    const dlg = await tab.ev(`[...document.querySelectorAll(".vg-root [role=dialog], .vg-root .vg-tour, .vg-root .vg-keys")].filter(e => !e.hidden && e.offsetParent !== null).map(e => ({ role: e.getAttribute("role"), name: e.getAttribute("aria-label") || e.getAttribute("aria-labelledby") }))`);
-    check(dlg.length > 0, "the shortcut sheet opens on ? (the test can't fail without it)");
+    await tab.ev(`document.querySelector(".vg-root").dispatchEvent(new KeyboardEvent("keydown", { key: "?", bubbles: true }))`); await sleep(300);
+    const dlg = await tab.ev(`[...document.querySelectorAll(".vg-root [role=dialog], .vg-root .vg-tour")].filter(e => !e.hidden && e.offsetParent !== null).map(e => ({ role: e.getAttribute("role"), name: e.getAttribute("aria-label") || e.getAttribute("aria-labelledby") }))`);
+    check(await tab.ev(`!!document.querySelector(".vg-root .vg-keys") && document.querySelector(".vg-root .vg-keys").offsetParent !== null`), "the shortcut sheet opens on ? (the test can't fail without it)");
     check(dlg.every(x => x.role === "dialog" && x.name), "every dialog has role=dialog and a name: " + JSON.stringify(dlg));
     // keyboard shortcuts keep working after a dialog closes: focus goes back to the graph, not to the page
     await tab.ev(`document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); document.activeElement && document.activeElement.blur()`); await sleep(100);

@@ -3,7 +3,7 @@
 const { sleep, checks, finish, openPage } = require("./kit"), env = require("./env");
 const { fails, ok: check } = checks();
 (async () => {
-  const tab = await openPage({ html: env.pageWith("", env.data()) }), ev = e => tab.ev(e);
+  const tab = await openPage({ html: env.pageWith("tour: true,", env.data()) }), ev = e => tab.ev(e);
   try {
     if (!await tab.waitFor(`window.vaultGraph && window.vaultGraph._debug ? 1 : 0`, 30000)) throw new Error("the graph didn't mount");
     await ev(`(() => { const c = document.querySelector(".vg-side .ds-card, .vg-side button"); c && c.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); c && c.click(); })()`);
