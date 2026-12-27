@@ -6,7 +6,7 @@ const { sleep, checks, finish, openPage } = require("./kit"), env = require("./e
 const { fails, ok: check } = checks();
 const D = "window.vaultGraph._debug";
 async function load(extra) {
-  const tab = await openPage({ html: env.pageWith("", env.data()) });
+  const tab = await openPage({ html: env.pageWith("tour: true,", env.data()) });
   if (!await tab.waitFor(`window.vaultGraph && ${D} ? 1 : 0`, 30000)) throw new Error("the graph didn't mount");
   return tab;
 }

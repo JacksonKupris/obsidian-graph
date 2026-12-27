@@ -6,7 +6,7 @@ const { fails, ok: check } = checks();
   for (const has of [false, true]) {
     const data = env.data();
     if (has) data.changes = { since: "2026-10-01" }; else delete data.changes;
-    const tab = await openPage({ html: env.pageWith("", data), mobile: false });
+    const tab = await openPage({ html: env.pageWith("tour: true,", data), mobile: false });
     try {
       await tab.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
       check(await tab.waitFor("document.querySelector('.vg-tour') ? 1 : 0", 30000), "the tour must open on a first visit");

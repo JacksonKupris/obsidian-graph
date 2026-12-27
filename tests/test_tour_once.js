@@ -5,7 +5,15 @@
 const { sleep, checks, finish, openPage } = require("./kit"), env = require("./env");
 const { fails, ok: check } = checks();
 (async () => {
-  const tab = await openPage({ html: env.pageWith("", env.data()) });
+  // a test page has no tour unless it asks: a tour opening late swallowed the next Escape and hid messages on slow runners
+  const plain = await openPage({ html: env.pageWith("", env.data()) });
+  try {
+    if (!await plain.waitFor(`window.vaultGraph && window.vaultGraph._debug ? 1 : 0`, 30000)) throw new Error("the graph didn't mount");
+    await sleep(3500);   // past the 1.8 s the app waits before showing it
+    check(!await plain.ev(`!!document.querySelector(".vg-tour")`), "a test page shows no tour unless it asks for one");
+  } catch (e) { fails.push("crashed: " + e.message); }
+  await plain.close();
+  const tab = await openPage({ html: env.pageWith("tour: true,", env.data()) });
   try {
     if (!await tab.waitFor(`window.vaultGraph && window.vaultGraph._debug ? 1 : 0`, 30000)) throw new Error("the graph didn't mount");
     await tab.ev(`localStorage.removeItem("vault-graph:" + DATA.vault)`);

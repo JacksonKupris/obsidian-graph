@@ -25,10 +25,11 @@ const page = () => pageWith("");
 // no longer mounts it that way throws, so a test can't quietly run without its options.
 const MOUNT = 'window.vaultGraph = mountVaultGraph(document.getElementById("vg"), DATA, {';
 // Test pages start with the side panel open (most tests work in it); tests/test_panel.js checks the real default, closed.
+// No first-run tour either, unless the test passes `tour: true,`: one opening late takes the next Escape and hides messages.
 function pageWith(extra, d) {
   const p = build.buildPage(d || data(), rules);
   if (!p.includes(MOUNT)) throw new Error("the page doesn't mount the graph the way tests/env.js MOUNT expects");
-  return p.replace(MOUNT, () => `${MOUNT} panelOpen: true, ${extra || ""}`);   // a function: a "$" in the options stays as written
+  return p.replace(MOUNT, () => `${MOUNT} panelOpen: true, tour: false, ${extra || ""}`);   // a function: a "$" in the options stays as written
 }
 // a value as JS source safe inside an inline <script> (note text can hold "</script>" or "<!--")
 const inlineJson = v => JSON.stringify(v).replace(/</g, "\\u003c");
