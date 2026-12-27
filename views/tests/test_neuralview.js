@@ -152,10 +152,35 @@ try {
     ok(calls > 0 && calls <= 20, `one drawing for each kind of thing (${calls})`);
     const ms = await ev(`(() => { const t = []; for (let i = 0; i < 200; i++) { const s = performance.now(); ${A}.play(i * 15); t.push(performance.now() - s); } return t.sort((a, b) => a - b)[100]; })()`);
     ok(ms < 4, `placing the pulses takes under 4 ms (${ms})`); }
-  // every lobe is named from any side
-  { await page.mount("neural"); await page.drawn(); const names = (await ev(`${A}.lobes()`)).length;
+  // the sample with its notes dealt into twelve topics of different sizes, named at their own notes
+  const twelve = await ev(`(() => { const D = window.__DATA, B = window.__BRAIN, of = new Map(B.ids.map((id, i) => [id, Math.floor(Math.sqrt(i / B.ids.length) * 12)]));
+    const data = { ...D, nodes: D.nodes.map(n => (of.has(n.id) ? { ...n, cluster: of.get(n.id) } : n)), clusters: Array.from({ length: 12 }, (_, id) => ({ ...D.clusters[0], id, label: "Topic " + id })) };
+    const captions = data.clusters.map(c => ({ cluster: c.id, lobe: c.id % 4, at: B.at[B.ids.findIndex(id => of.get(id) === c.id)] }));
+    return { data, brain: { ...B, captions } }; })()`);
+  const wide = () => page.mount("neural", { brain: twelve.brain }, twelve.data);
+  // clean to start: the biggest topics are named, from any side; closer in, all of them; a picked one always
+  { await wide(); await page.drawn(); const all = await ev(`${A}.lobes()`), most = 8;
+    const named = () => ev(`[...document.querySelectorAll(".vgv-frame button")].filter(b => /^Show only /.test(b.title) && b.offsetWidth).map(b => b.title.slice(10))`);
+    ok(all.length > most, `the made-up vault has more topics than are named at first (${all.length})`);
+    const sizes = all.slice().sort((x, y) => y.notes - x.notes);
     for (const yaw of [0, 1.15, 2.4, 3.6, 4.9]) { await ev(`${V}.turn({ yaw: ${yaw} })`); await page.drawn();
-      same(`all lobes named, turned to ${yaw}`, await ev(`[...document.querySelectorAll(".vgv-frame button")].filter(b => /^Show only /.test(b.title) && b.offsetWidth).length`), names); } await page.shot("neural-names"); }
+      const got = await named(); same(`the opening view names ${most} topics, turned to ${yaw}`, got.length, most);
+      ok(got.every(t => sizes.some(c => c.name === t && c.notes >= sizes[most - 1].notes)), `and they are the biggest (${got.join(", ")})`); }
+    const small = sizes[sizes.length - 1]; await ev(`${A}.pick(${small.cluster})`); await page.drawn();
+    ok((await named()).includes(small.name), `a picked topic is named however small (${small.name})`);
+    await ev(`${A}.pick(${small.cluster})`);
+    await ev(`${V}.turn({ dist: 30 })`); await page.drawn(); await page.drawn();
+    // (some are then past the edge of the picture, so the ones made are counted, not the ones in sight)
+    same("closer in, every topic has its name", await ev(`document.querySelectorAll('.vgv-frame button[title^="Show only "]').length`), all.length);
+    await page.shot("neural-names"); }
+  // during a time-lapse the names and the line at the top count what has arrived
+  { await wide(); await page.drawn(); const ids = await ev(`${A}.ids()`), before = await text(".vgv-stat");
+    await ev(`${V}.hide(${JSON.stringify(ids.filter((_, i) => i % 2))})`); await page.drawn();
+    const after = await text(".vgv-stat"), links = t => +(/(\d+) links?/.exec(t) || [])[1];
+    ok(links(after) < links(before), `fewer links are counted (${before} -> ${after})`);
+    const counts = await ev(`[...document.querySelectorAll(".vgv-frame button")].filter(b => /^Show only /.test(b.title) && b.offsetWidth).map(b => +b.textContent.split(" ").pop())`);
+    const total = (await ev(`${A}.lobes()`)).map(c => c.notes).sort((x, y) => y - x).slice(0, counts.length).reduce((x, y) => x + y, 0);
+    ok(counts.length > 0 && counts.reduce((x, y) => x + y, 0) < total, `and the names count fewer notes (${counts.join(", ")} of ${total})`); }
   // notes a time-lapse hasn't come to take their links and their glow with them
   { await page.mount("neural"); await page.drawn(); await ev(`${A}.play(0)`); await ev(`${V}.hide(${A}.ids())`); await ev(`${V}.turn({ dist: 60 })`); await page.drawn(); const bare = await ev(`${V}.snapshot()`);
     const B = await ev("window.__BRAIN"), D = await ev("window.__DATA"), one = B.spikes.shots[0], ends = [B.ids[one[0]], B.ids[one[1]]];
