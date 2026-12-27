@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 // Every view with a 2D/3D switch has a real 3D: after 3D, a real drag turns the view's own camera and moves what it draws
 // by more than a flat slide. Nothing is faked by tilting the picture with CSS. A view added later is checked without
-// being named here. A view that is only ever flat (flat: true,
-// the courtyard's pixel picture) has no 3D to turn.
+// being named here.
 //   node tests/test_every_view_turns.js [--vault <dir>] [--mobile]        exit 0 = pass
 const { openPage, sleep, checks, finish } = require("./kit"), env = require("./env");
 const { fails, that } = checks();
@@ -16,7 +15,7 @@ const check = (what, pass, detail) => { if (process.env.SHOW) console.log(what, 
     const seen = () => ev(`const lib = !!host && !host.hidden, h = lib && D.scenes().city.api.handle(); if (!lib) D.drawNow();
       return JSON.stringify({ lib, yaw: lib ? h.turn().yaw : D.cam.yaw, spots: lib ? [] : [...D.P].map(([id, p]) => [id, p.x, p.y]),
         css: [...document.querySelectorAll(".vg-root canvas")].map(c => getComputedStyle(c).transform).filter(t => t !== "none") });`);
-    const views = await ev(`return JSON.stringify(D.views().filter(v => !(D.scenes()[v] || {}).game && !(D.scenes()[v] || {}).flat));`);
+    const views = await ev(`return JSON.stringify(D.views().filter(v => !(D.scenes()[v] || {}).game));`);
     check("views to check", views.length > 15, views.join(" "));
     const mouse = async (type, x, y, down) => { await tab.send("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: down ? 1 : 0, clickCount: 1 }); await sleep(25); };
     for (const v of views) {
