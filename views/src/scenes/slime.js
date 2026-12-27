@@ -8,16 +8,16 @@
 import { InstancedMesh, BufferGeometry, BufferAttribute, Points, PointsMaterial, SphereGeometry, CircleGeometry, Mesh, Matrix4, Color, Vector3 } from "three";
 import { slimeInsights } from "../insights.js";
 import { plural, clip } from "../text.js";
-import { vaultSlime, DISH } from "../physarum.js";
+import { vaultSlime, grow, DISH } from "../physarum.js";
 import { hops, share as spread3, extent } from "../protoplasm.js";
 import { hash } from "../notes.js";
-import { simulate } from "../simulate.js";
+import { rank, candidates, score } from "../simulate.js";
 import { surface } from "../surfaces.js";
 import { veins, flake, dish, fan } from "../models/mould.js";
 import { tag } from "../veil.js";
 
 export const FRAMES_PER_SECOND = 8, CARRY = 0.1;
-const REACH = 0.9;   // seconds an offered link takes to grow across
+const REACH = 1.8;   // seconds the mould takes to grow again with an offered link
 const GRAINS = 9000, GRAIN = "#ffeb93", SPREAD = 0.45;   // SPREAD: the share of the growth it takes to reach every note
 // a vein's radius for the flow it carries, as a share of the most: flow goes with the cube of the radius (Murray's law), as measured in
 // this mould, 2.53 to 3.29 (Akita and others, 2017, doi 10.1088/1361-6463/50/2/024001). Never too thin to see
@@ -76,11 +76,22 @@ export const slime = {
     tag(tubes.mesh, S.bars.map((_, e) => barOf(e))).frustumCulled = tag(beads, S.ids).frustumCulled = tag(flakes, S.hubs.map(i => S.ids[i])).frustumCulled = tag(fans, S.hubs.map(i => S.ids[i])).frustumCulled = false;
     tag(feel.mesh, Array.from({ length: n * FEEL }, (_, k) => S.ids[Math.floor(k / FEEL)]));
     let t = play.on ? 0 : T, growing = play.on, selected = inputs.selected && at.has(inputs.selected) ? at.get(inputs.selected) : null, hovered = null, link = null;   // link: the picked vein
-    const widths = () => { const a = S.frames[Math.floor(t)], b = S.frames[Math.min(T, Math.floor(t) + 1)], f = t - Math.floor(t); return Array.from(a, (x, e) => x + (b[e] - x) * f); };
+    const widths = () => { const trial = tried(); if (trial) return S.bars.map((_, e) => S.D[e] + (trial[e] - S.D[e]) * reach); const a = S.frames[Math.floor(t)], b = S.frames[Math.min(T, Math.floor(t) + 1)], f = t - Math.floor(t); return Array.from(a, (x, e) => x + (b[e] - x) * f); };
     const carrying = w => w.filter(x => x / peak >= CARRY).length;
     const size = i => (hub.has(i) ? 1.05 : 0.42);
-    let current = widths(), sim = null, shown = null, reach = 1;   // sim: what Simulate found · shown: the offer looked at · reach: how far it has grown
+    let sim = null, shown = null, reach = 1, current = null;   // sim: what Simulate found · shown: the offer looked at · reach: how far it has grown
     const offered = () => (sim ? rowsFor().map(r => ({ ...r, ij: [at.get(r.from), at.get(r.to)] })) : []);
+    // trying links: the mould grown again with them in, the same way it was grown the first time
+    const trying = () => (shown === "all" ? offered().map(r => r.ij) : shown != null && offered()[shown] ? [offered()[shown].ij] : []);
+    const pairs = S.hubs.flatMap((a, k) => S.hubs.slice(k + 1).map(b => [a, b])), trials = new Map();
+    function tried() {
+      const more = trying(); if (!more.length) return null;
+      const key = String(more);
+      if (!trials.has(key)) trials.set(key, grow(n, [...S.bars, ...more], { pairs, steps: Math.max(200, pairs.length) }).D);
+      return trials.get(key);
+    }
+    const shorter = more => 1 - score(n, [...S.bars, ...more], S.hubs) / score(n, S.bars, S.hubs);
+    const percent = x => Math.max(1, Math.round(x * 100));
     // a note rises and sinks as the mould grows: the camera is framed for the highest and lowest each one gets, so growth never leaves the room
     const tallest = new Float64Array(n), lowest = new Float64Array(n).fill(Infinity);
     for (let k = 0; k <= T; k++) { current = S.frames[k]; heights(); high.forEach((y, i) => { tallest[i] = Math.max(tallest[i], y); lowest[i] = Math.min(lowest[i], y); }); }
@@ -91,20 +102,25 @@ export const slime = {
       const f = hovered != null ? hovered : selected;
       if (link != null && hovered == null) return `${name(S.bars[link][0])} to ${name(S.bars[link][1])} · ${carries(link)}`;
       if (f != null) { const own = S.bars.map((b, e) => (b[0] === f || b[1] === f ? e : -1)).filter(e => e >= 0), keep = own.filter(e => current[e] / peak >= CARRY).length; return `${name(f)} · ${hub.has(f) ? "hub · " : ""}${keep} of ${plural(own.length, "link")} used`; }
+      if (shown != null && trying().length) {
+        const more = trying(), D = tried(), added = D.slice(S.bars.length).filter(w => w / peak >= CARRY).length;
+        return `With ${plural(more.length, "new link")}: routes between your ${FOOD} get ${percent(shorter(more))}% shorter · ${carrying(D.slice(0, S.bars.length)) + added} links used, ${carrying(S.D)} now`;
+      }
       return `${carrying(current)} of ${plural(S.bars.length, "link")} used · between ${S.hubs.length} ${FOOD} · step ${Math.round(t)} of ${T}`;
     };
     function controls() {
       const done = t >= T;
       frame.controls({ lines: [done ? `The links your ${FOOD} rely on` : "Lines thicken where they are used a lot and fade where they are not"], buttons: [
-        { label: "Start over", title: play.on ? "Grow it again from tubes of equal width" : "Back to tubes of equal width", off: t === 0, run: () => { t = 0; growing = play.on; refresh(); play.hold(false); } },
+        { label: "Start over", title: play.on ? "Grow it again from tubes of equal width" : "Back to tubes of equal width", off: t === 0, run: () => { shown = null; t = 0; growing = play.on; refresh(); play.hold(false); } },
         { label: "End", title: "Jump to the finished picture", off: t >= T, run: finish },
+        ...(shown != null ? [{ label: "Back to now", title: "Put the mould back as your links are now", run: () => { shown = null; redraw(); } }] : []),
         { label: "Simulate", title: `Find links that would shorten the routes between your ${FOOD}, and test each against random links`, run: runSim },
       ] });
     }
     function labels() {
       const out = [], f = hovered != null ? hovered : selected; pins.length = 0;
       const pin = (i, l) => { l.at = lift(i); l.note = S.ids[i]; pins.push([i, l.at]); out.push(l); };   // shape() moves the point as the note rises
-      const ends = link != null ? S.bars[link] : shown != null && offered()[shown] ? offered()[shown].ij : [];
+      const ends = link != null ? S.bars[link] : [...new Set(trying().flat())];
       for (const i of ends) if (i !== f) pin(i, { text: clip(name(i), 34), strong: true, dy: -20, run: () => open(i), title: `Open ${name(i)}` });
       const offer = shown != null ? offered()[shown] : null;
       if (offer) { const [a, b] = offer.ij.map(lift); out.push({ at: [(a[0] + b[0]) / 2, Math.max(a[1], b[1]) + 0.9, (a[2] + b[2]) / 2], text: "Add this link", strong: true, color: NEW, run: () => addOffer(offer), title: `Add a link between ${name(offer.ij[0])} and ${name(offer.ij[1])}` }); }
@@ -112,7 +128,7 @@ export const slime = {
       if (f != null) pin(f, { text: clip(name(f), 34), strong: true, dy: -20, run: () => open(f), title: `Open ${name(f)}` });
       frame.labels(out);
     }
-    function finish() { t = T; growing = false; refresh(); invalidate(); }
+    function finish() { shown = null; t = T; growing = false; refresh(); invalidate(); }
     const front = () => Math.min(1, t / (T * SPREAD)) * OUT;
     const grown = e => { const [i, j] = S.bars[e]; return extent(front(), Math.min(hop[i], hop[j]), Math.max(hop[i], hop[j])); };
     // the point v of the way along a vein from a to b, the bend the graphics card gives it included
@@ -174,8 +190,9 @@ export const slime = {
       feel.done(); feel.mesh.visible = search >= 0.02;
       const rows = offered(); offers.mesh.count = Math.min(OFFERS, rows.length);
       rows.slice(0, OFFERS).forEach(({ ij: [a, b] }, k) => {
-        const A = lift(a), B = lift(b), up = 0.7, u = k === shown ? reach : 1;
-        offers.set(k, [A[0], A[1] + up, A[2]], [0, 1, 2].map(x => A[x] + (B[x] - A[x]) * u + (x === 1 ? up : 0)), k === shown ? 0.26 : shown == null ? 0.12 : 0.05, { bend: 0.8, seed: k, flow: k === shown ? 1 : 0.3 });
+        const on = shown === "all" || k === shown, A = lift(a), B = lift(b), up = 0.7, u = on ? reach : 1;
+        const flows = on ? tried()[S.bars.length + (shown === "all" ? k : 0)] / peak : 0;
+        offers.set(k, [A[0], A[1] + up, A[2]], [0, 1, 2].map(x => A[x] + (B[x] - A[x]) * u + (x === 1 ? up : 0)), on ? Math.max(0.12, thick(Math.min(1, flows))) : shown == null ? 0.12 : 0.05, { bend: 0.8, seed: k, flow: on ? 1 : 0.3 });
       });
       offers.done(); fans.instanceMatrix.needsUpdate = fans.instanceColor.needsUpdate = true; flakes.instanceMatrix.needsUpdate = true; if (flakes.instanceColor) flakes.instanceColor.needsUpdate = true;
       for (const [i, a] of pins) a[1] = high[i];
@@ -193,28 +210,32 @@ export const slime = {
       return A[1] <= B[1] ? along(e, A, B, u) : along(e, B, A, 1 - u);
     }
     const I = slimeInsights({ n, bars: S.bars, kept: S.kept, hubs: S.hubs, order: S.ids.map((_, i) => i) }, name);
-    // Simulate: the greedy loop (simulate.js) on this view's own notes. Each row is one link, tested against random links; it leaves
+    // Simulate: the engine (simulate.js) on this view's own notes. Each row is one link, tested against random links; it leaves
     // the list when it is added or declined, so the card moves on to the next. The view never writes: the host adds the link.
     const gone = new Set(), kept = () => { gone.clear(); for (const d of inputs.declined || []) gone.add(d.from + ">" + d.to); };
     kept();
-    const rowsFor = () => (sim ? sim.rows.filter(r => !gone.has(r.from + ">" + r.to)) : []);
+    const rowsFor = () => (sim ? sim.rows.filter(r => !gone.has(r.from + ">" + r.to)).slice(0, OFFERS) : []);   // decline one and the next best takes its place
     const simRow = r => {
       const k = r.from + ">" + r.to, ij = [at.get(r.from), at.get(r.to)], one = `about 1 in ${Math.max(2, Math.round(1 / r.p))}`;
       return { text: `Link ${name(ij[0])} to ${name(ij[1])}: routes between your ${FOOD} get ${Math.max(1, Math.round(r.pct * 100))}% shorter. A random link would do this ${one} times.`, label: "Add link", title: `Add a link between ${name(ij[0])} and ${name(ij[1])}`,
         run: () => addOffer(r),
-        extra: [{ label: "Decline", title: "Skip this link", run: () => { gone.add(k); shown = null; explain(); redraw(); onAction("decline-link", { from: r.from, to: r.to }); } }, { label: "Show", title: `Show the link ${name(ij[0])} to ${name(ij[1])} in the dish`, run: () => look(k) }] };
+        extra: [{ label: "Decline", title: "Skip this link", run: () => { gone.add(k); shown = null; explain(); redraw(); onAction("decline-link", { from: r.from, to: r.to }); } }, { label: "Show", title: `Grow the mould again with the link ${name(ij[0])} to ${name(ij[1])}`, run: () => look(k) }] };
     };
     function addOffer(r) { gone.add(r.from + ">" + r.to); shown = null; explain(); redraw(); onAction("add-link", { from: r.from, to: r.to }); }
     const redraw = () => { refresh(); invalidate(); };
-    function look(k) { shown = rowsFor().findIndex(r => r.from + ">" + r.to === k); if (shown < 0) shown = null; selected = link = null; reach = play.running ? 0 : 1; frame.card(false); redraw(); }
+    function look(k) { shown = rowsFor().findIndex(r => r.from + ">" + r.to === k); if (shown < 0) shown = null; showOff(); }
+    function showOff() { t = T; growing = false; selected = link = null; reach = play.running ? 0 : 1; frame.card(false); redraw(); }
     function runSim() {
-      const r = simulate(n, S.bars, S.hubs, { steps: 5, max: 200, shuffles: 50, seed: 1, skip: S.fed === "hubs" ? S.hubs : null });   // a hub is a generated map: a link is only offered between two notes
-      let before = r.before; const rows = r.added.map(a => { const row = { from: S.ids[a.link[0]], to: S.ids[a.link[1]], p: a.p, pct: before > 0 ? a.gain / before : 0 }; before -= a.gain; return row; });
+      // every link is measured on its own, against your links as they are and against random ones, so the rows are alternatives
+      const skip = S.fed === "hubs" ? S.hubs : null, base = score(n, S.bars, S.hubs);   // a hub is a generated map: a link is only offered between two notes
+      const rows = rank(n, S.bars, S.hubs, candidates(n, S.bars, { max: 200, seed: 1, skip }), { shuffles: 50, seed: 1, skip })
+        .map(a => ({ from: S.ids[a.link[0]], to: S.ids[a.link[1]], p: a.p, pct: a.gain / base }));
       sim = { rows }; shown = null; kept(); explain(); redraw(); frame.card(true);
     }
     function explain() {
       const rows = rowsFor(), head = sim && !rows.length ? [{ text: sim.rows.length ? "No more links to test." : `No link does better than a random one would. Your ${FOOD} already reach each other about as well as links can.`, label: "Show it", run: () => { selected = null; finish(); } }] : [];
-      frame.explain({ plain: I.plain, about: I.about, legend: LEGEND, insights: [...rows.map(simRow), ...head, ...I.insights.map(it => ({ text: it.text, label: it.label, run: () => { if (it.note != null) open(it.note); else { selected = null; finish(); } } }))] });
+      const all = rows.length > 1 ? [{ text: `All ${rows.length} links together: routes between your ${FOOD} get ${percent(shorter(offered().map(r => r.ij)))}% shorter.`, label: "Try all", title: "Grow the mould again with every one of these links", run: () => { shown = "all"; showOff(); } }] : [];
+      frame.explain({ plain: I.plain, about: I.about, legend: LEGEND, insights: [...rows.map(simRow), ...all, ...head, ...I.insights.map(it => ({ text: it.text, label: it.label, run: () => { if (it.note != null) open(it.note); else { selected = null; finish(); } } }))] });
     }
     const LEGEND = [{ color: LIVE, text: "yellow line = a link your notes rely on, thicker = more", means: "A yellow line is a link on a short way between your main notes. The thicker it is, the more those ways use it." },
       { color: DRY, text: "faint line = a link little used", means: "A faint line is a link that is rarely the short way anywhere." },
@@ -234,7 +255,7 @@ export const slime = {
         if (!dt) return;
         clock = now;
         const reaching = shown != null && reach < 1;
-        if (reaching) reach = Math.min(1, reach + dt / REACH);
+        if (reaching) { reach = Math.min(1, reach + dt / REACH); current = widths(); if (reach === 1) { refresh(); return; } }
         if (growing && t < T) { t = Math.min(T, t + dt * FRAMES_PER_SECOND); if (t >= T) { growing = false; refresh(); return; } current = widths(); frame.stat(stat()); } else if (!reaching) { stream(); return; }
         shape();
       },
