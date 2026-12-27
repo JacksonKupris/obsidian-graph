@@ -3,7 +3,8 @@
 // still picture has everything in it, and a topic, a front and a note each answer a press.
 //   node tests/test_weather.js [--shots dir]
 import { checks, openDev, skip } from "./kit.js";
-import { weatherLayout, marksOf, FRONTS, state, times, RADIUS, RELIEF, BUSY } from "../src/scenes/weather.js";
+import { weatherLayout, marksOf, FRONTS, state, times, RADIUS, RELIEF, BUSY, drift } from "../src/scenes/weather.js";
+import { cutOut } from "../src/terrain.js";
 import { puffs, bolt } from "../src/models/clouds.js";
 
 const NAME = "weather", { ok, same, done } = checks(NAME);
@@ -39,6 +40,21 @@ ok(L.clouds.every(c => { for (let a = 0; a < 6.28; a += 0.3) if (L.ground(c.at[0
   same("a cloud looks the same every time", puffs({ r: 1, tall: 1, seed: 9 }), puffs({ r: 1, tall: 1, seed: 9 })); }
 { const b = bolt([1, 2], 5, 0, 3); same("lightning goes from the cloud to the ground", [b[0][1], b[b.length - 1][1], b[0][0], b[b.length - 1][2]].map(v => +v.toFixed(6)), [5, 0, 1, 2]); }
 
+// the land meets the countryside: level all round its edge, so there is no step and no cut side
+{ const steep = weatherLayout(data, { ...map, field: { ...field, at: field.at.map(() => 1) } }), [hx, hz] = steep.half;
+  ok([-1, -0.4, 0, 0.7, 1].every(u => [[u * hx, hz], [u * hx, -hz], [hx, u * hz], [-hx, u * hz]].every(([x, z]) => Math.abs(steep.ground(x, z)) < 1e-9)) && Math.abs(steep.ground(0, 0) - steep.rise) < 1e-9, "the ground is level at the map's edge and full height inside it"); }
+// the countryside leaves out the ground the view draws itself: a triangle wholly inside goes, one reaching outside stays
+{ const at = [0, 0, 0, 1, 0, 0, 0, 0, 1, 5, 0, 5], core = { x: [-1, 2], z: [-1, 2] };
+  same("only the triangle inside the view's ground is cut out", cutOut([0, 1, 2, 1, 3, 2], at, core), [1, 3, 2]); }
+// the air follows the wind. A wind that blows round a point carries it round that point, and it neither falls in nor flies off
+{ const round = { half: [10, 10], wind: (x, z) => { const d = Math.hypot(x, z) || 1; return [(-z / d) * 0.2, (x / d) * 0.2]; } };
+  let p = [4, 0], turned = 0, was = 0;
+  for (let i = 0; i < 1200; i++) { p = drift(round, p[0], p[1], 1 / 30); const a = Math.atan2(p[1], p[0]); turned += (a - was + 9.4248) % 6.2832 - 3.1416; was = a; }
+  ok(turned > 6.2832 && Math.abs(Math.hypot(...p) - 4) < 0.02, `air circles the low and keeps its distance (${turned.toFixed(1)} rad, ${Math.hypot(...p).toFixed(3)} from it)`);
+  const east = w => ({ half: [10, 10], wind: () => [w, 0] }), far = w => drift(east(w), 0, 0, 0.1)[0];
+  ok(far(0.3) > far(0.05) && far(0.05) > 0 && drift(east(0.3), 0, 0, 0.1)[1] === 0, "a stronger wind carries it further, straight downwind");
+  same("in still air nothing moves", drift(east(0), 2, 3, 0.1), [2, 3]); }
+
 const page = await openDev();
 if (!page) { done(); skip(NAME); } else {
   const V = "window.__views", api = `${V}.api`, buttons = t => page.ev(`[...document.querySelectorAll('button[title^="${t}"]')].map(b => b.textContent)`);
@@ -47,6 +63,9 @@ if (!page) { done(); skip(NAME); } else {
   same("the sample's clouds are its busy and stormy topics", S.clouds.map(c => c[0]).sort(), S.states.filter(t => t[1] === "busy" || t[1] === "storm").map(t => t[0]).sort());
   ok(S.clouds.some(c => c[1]) && S.rain > 0, "a storm rains"); await page.shot("open");
   ok(await page.ev(`${api}.bolts().every(Boolean) && ${api}.lamps()[0] > 0`), "without motion the lightning stands in the picture");
+  const air = await page.ev(`(() => { const a = ${api}.air(); return { trails: a.trails, lit: a.lit, far: a.far, country: a.country }; })()`);
+  ok(air.trails >= 500 && air.lit > air.trails * 0.6 && air.far > 0.3, `the still picture shows the air as trails along the wind (${JSON.stringify(air)})`);
+  ok(air.country.trees > 100, "and countryside runs on past the map");
   // every topic's name is above the top of its cloud on the screen
   const above = await page.ev(`(() => { const L = ${api}.layout(), box = document.querySelector("canvas").getBoundingClientRect(); return [...document.querySelectorAll('button[title^="Light the notes of "]')].filter(b => b.offsetWidth).map(b => { const t = L.topics.find(q => b.title === "Light the notes of " + q.name), c = L.clouds.find(k => k.c === t.c); if (!c) return null; const top = ${V}.pageAt([c.at[0], c.at[1] + c.tall, c.at[2]]), r = b.getBoundingClientRect(); return [t.name, Math.round(r.bottom), Math.round(top.y)]; }).filter(Boolean); })()`);
   ok(above.length > 0 && above.every(([, bottom, top]) => bottom <= top + 6), `names stand above their clouds (${JSON.stringify(above)})`);

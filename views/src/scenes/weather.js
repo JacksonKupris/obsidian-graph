@@ -5,16 +5,17 @@
 //   inputs.weather   worked out by the host (src/contract.js WEATHER_SHAPE); update({ weather }) draws another week
 //   inputs.selected  the host's selected note
 //   onOpen(id) a note · onAction("graph") when there are no topics
-import { Mesh, Group, BufferGeometry, Float32BufferAttribute, IcosahedronGeometry, CylinderGeometry, MeshBasicMaterial, MeshStandardMaterial, LineSegments, LineBasicMaterial, PointLight, Color, DoubleSide } from "three";
+import { Mesh, Group, BufferGeometry, Float32BufferAttribute, IcosahedronGeometry, CylinderGeometry, MeshBasicMaterial, MeshStandardMaterial, LineSegments, LineBasicMaterial, PointLight, Color, DoubleSide, AdditiveBlending } from "three";
 import { plural, clip } from "../text.js";
 import { tag } from "../veil.js";
 import { surface } from "../surfaces.js";
 import { copies, scrap, mix, span } from "../models/parts.js";
+import { landscape } from "../terrain.js";
 import { clouds, rain, bolt, dice } from "../models/clouds.js";
 
 export const RADIUS = 14, RELIEF = 2.3, BUSY = 0.35;   // BUSY: doublings away from usual before a topic counts as busier or quieter
-const CLOUD_UP = 2.5, NARROW = 0.85, FLASH = 4.6;
-const LAND = "#5d6f5c", WARM = "#c2492f", COOL = "#3a78c9", PALE = "#e8eef5", RED = "#dc2626", BLUE = "#2563eb", VIOLET = "#7c3aed";
+const CLOUD_UP = 2.5, NARROW = 0.85, FLASH = 4.6, EDGE = 1.8;   // EDGE: the strip round the map where the ground eases down to the countryside
+const WARM = "#c2492f", COOL = "#3a78c9", PALE = "#e8eef5", RED = "#dc2626", BLUE = "#2563eb", VIOLET = "#7c3aed";
 export const FRONTS = { warm: { colour: RED, say: "both busier than usual", key: "red front = two busy topics" }, cold: { colour: BLUE, say: "one busier, one not", key: "blue front = a busy topic and one that isn't" }, still: { colour: VIOLET, say: "neither busier than usual", key: "purple front = two topics, neither busy" } };
 export const times = t => `${t.ratio >= 10 ? Math.round(t.ratio) : t.ratio.toFixed(1)}× usual`;
 export const state = t => (t.storm ? "storm" : t.a >= BUSY ? "busy" : t.a <= -BUSY ? "quiet" : "steady");
@@ -34,9 +35,11 @@ function crop(f, notes) {
 export function weatherLayout(data, w) {
   const f = crop(w.field, w.notes), wide = (f.w - 1) * f.cell, deep = (f.h - 1) * f.cell, s = (2 * RADIUS) / Math.max(wide, deep), cx = f.x0 + wide / 2, cy = f.y0 + deep / 2;
   const at = (x, y) => [(x - cx) * s, (y - cy) * s], rise = RELIEF / f.at.reduce((m, v) => Math.max(m, Math.abs(v)), 0.8);
+  const half = [(wide * s) / 2, (deep * s) / 2], ease = d => { const u = Math.max(0, Math.min(1, d / EDGE)); return u * u * (3 - 2 * u); };
+  const inland = (x, z) => ease(half[0] - Math.abs(x)) * ease(half[1] - Math.abs(z));   // 0 on the map's edge, 1 well inside it
   const ground = (x, z) => {   // height at any place, straight between the four nearest places of the pressure map
     const u = Math.max(0, Math.min(f.w - 1.001, (x / s + cx - f.x0) / f.cell)), v = Math.max(0, Math.min(f.h - 1.001, (z / s + cy - f.y0) / f.cell)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * f.w + i;
-    return rise * ((f.at[k] * (1 - a) + f.at[k + 1] * a) * (1 - b) + (f.at[k + f.w] * (1 - a) + f.at[k + f.w + 1] * a) * b);
+    return rise * inland(x, z) * ((f.at[k] * (1 - a) + f.at[k + 1] * a) * (1 - b) + (f.at[k + f.w] * (1 - a) + f.at[k + f.w + 1] * a) * b);
   };
   const byId = new Map(data.nodes.map(n => [n.id, n])), notes = w.notes.filter(n => byId.has(n.id)).map(n => { const [x, z] = at(n.x, n.y); return { id: n.id, n: byId.get(n.id), c: n.c, x, z, y: ground(x, z) }; });
   const own = new Map(); notes.forEach(n => { if (!own.has(n.c)) own.set(n.c, []); own.get(n.c).push(n); });
@@ -50,32 +53,33 @@ export function weatherLayout(data, w) {
   const by = new Map(topics.map(t => [t.c, t]));
   const fronts = w.fronts.map(q => { const a = by.get(q.a), b = by.get(q.b), dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 1, half = Math.min(1.7, d * 0.35); return { ...q, ta: a, tb: b, x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, along: [-dz / d, dx / d], to: [dx / d, dz / d], half }; });
   const inside = (x, y) => x >= f.x0 && x <= f.x0 + wide && y >= f.y0 && y <= f.y0 + deep, iso = w.iso.map(c => { const seg = []; for (let i = 0; i + 3 < c.seg.length; i += 4) { const [a, b, d, e] = c.seg.slice(i, i + 4); if (inside(a, b) && inside(d, e)) seg.push(...at(a, b), ...at(d, e)); } return { lv: c.lv, y: c.lv * rise, seg }; });
-  const g = w.wind, wind = (x, z) => { const i = Math.round((x / s + cx - w.field.x0) / g.cell), j = Math.round((z / s + cy - w.field.y0) / g.cell), k = (Math.min(g.h - 1, Math.max(0, j)) * g.w + Math.min(g.w - 1, Math.max(0, i))) * 2; return [g.uv[k], g.uv[k + 1]]; };
-  return { s, rise, ground, base: Math.min(0, ...f.at) * rise - 1, topics, notes, clouds: sky, fronts, iso, wind, half: [(wide * s) / 2, (deep * s) / 2], at, r: Math.max(0.06, Math.min(0.15, 1.7 / Math.sqrt(Math.max(1, notes.length)))) };
+  const g = w.wind, wind = (x, z) => {   // straight between the four nearest places of the wind grid
+    const u = Math.max(0, Math.min(g.w - 1.001, (x / s + cx - w.field.x0) / g.cell)), v = Math.max(0, Math.min(g.h - 1.001, (z / s + cy - w.field.y0) / g.cell)), i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = (j * g.w + i) * 2, down = k + g.w * 2;
+    return [0, 1].map(c => (g.uv[k + c] * (1 - a) + g.uv[k + 2 + c] * a) * (1 - b) + (g.uv[down + c] * (1 - a) + g.uv[down + 2 + c] * a) * b);
+  };
+  return { s, rise, ground, topics, notes, clouds: sky, fronts, iso, wind, half, at, r: Math.max(0.06, Math.min(0.15, 1.7 / Math.sqrt(Math.max(1, notes.length)))) };
 }
 
 const geometry = (at, colour, index, per = 3) => { const g = new BufferGeometry().setAttribute("position", new Float32BufferAttribute(at, 3)); if (colour) g.setAttribute("color", new Float32BufferAttribute(colour, per)); if (index) g.setIndex(index); g.computeVertexNormals(); return g; };
 
-// the land as one sheet, warm where it is low and cool where it is high, darker where rain has fallen, with its cut sides
-function land(L, stage) {
-  const [hx, hz] = L.half, BASE = L.base, nx = Math.max(24, Math.round((110 * hx) / RADIUS)), nz = Math.max(24, Math.round((110 * hz) / RADIUS)), at = [], col = [], index = [], c = new Color(), low = new Color(WARM), high = new Color(COOL), flat = new Color(LAND), wet = new Color("#1c2733");
+// the land as one sheet of grass, warm where it is low and cool where it is high, darker where rain has fallen
+function land(L, stage, grass) {
+  const [hx, hz] = L.half, nx = Math.max(24, Math.round((110 * hx) / RADIUS)), nz = Math.max(24, Math.round((110 * hz) / RADIUS)), at = [], col = [], index = [], c = new Color(), low = new Color(WARM), high = new Color(COOL), wet = new Color("#1c2733");
   const storms = L.clouds.filter(k => k.storm);
   for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
     const x = -hx + (2 * hx * i) / nx, z = -hz + (2 * hz * j) / nz, y = L.ground(x, z), f = Math.min(1, Math.abs(y) / RELIEF);
-    c.copy(flat).lerp(y < 0 ? low : high, Math.min(1, f * 1.25) * 0.88);
+    grass(x, z, c).lerp(y < 0 ? low : high, Math.min(1, f * 1.25) * 0.88);
     for (const k of storms) { const d = Math.hypot(x - k.at[0], z - k.at[2]) / k.r; c.lerp(wet, 0.62 * Math.max(0, Math.min(1, 1.9 - d * 1.35))); }
     at.push(x, y, z); col.push(c.r, c.g, c.b);
     if (i < nx && j < nz) { const k = j * (nx + 1) + i; index.push(k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2); }
   }
-  const top = new Mesh(geometry(at, col, index), surface(new MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0 }), "grass", { units: 5, strength: 0.55 }));
-  const side = [], edge = (n, p) => { for (let i = 0; i < n; i++) { const [a, b] = p(i / n), [d, e] = p((i + 1) / n), y = L.ground(a, b), v = L.ground(d, e); side.push(a, y, b, a, BASE, b, d, v, e, d, v, e, a, BASE, b, d, BASE, e); } };
-  edge(60, f => [-hx + 2 * hx * f, hz]); edge(60, f => [hx, hz - 2 * hz * f]); edge(60, f => [hx - 2 * hx * f, -hz]); edge(60, f => [-hx, -hz + 2 * hz * f]);
-  return [top, new Mesh(geometry(side), surface(stage.material("matte", "#5a4a3c"), "gravel", { units: 3, strength: 0.7 }))];
+  const earth = surface(stage.material("matte", "#ffffff"), "grass"); earth.vertexColors = true;   // the countryside's own grass, so no edge shows
+  return new Mesh(geometry(at, col, index), earth);
 }
 // lines of equal pressure, laid on the land; every fourth is stronger, as on a printed chart
 function contours(L, strong) {
   const at = [];
-  L.iso.filter(c => (Math.round(c.lv / 0.12) % 4 === 0) === strong).forEach(c => { for (let i = 0; i < c.seg.length; i += 2) at.push(c.seg[i], c.y + 0.045, c.seg[i + 1]); });
+  L.iso.filter(c => (Math.round(c.lv / 0.12) % 4 === 0) === strong).forEach(c => { for (let i = 0; i < c.seg.length; i += 2) at.push(c.seg[i], L.ground(c.seg[i], c.seg[i + 1]) + 0.045, c.seg[i + 1]); });
   return new LineSegments(new BufferGeometry().setAttribute("position", new Float32BufferAttribute(at, 3)), new LineBasicMaterial({ color: "#f1f5f9", transparent: true, opacity: strong ? 0.6 : 0.24, depthWrite: false }));
 }
 // a sheen of standing water under each storm, following the ground and fading out at its edge
@@ -105,23 +109,40 @@ function frontLines(L, lit) {
   });
   return new Mesh(geometry(at, col), new MeshBasicMaterial({ vertexColors: true, side: DoubleSide }));
 }
-// streaks that drift with the wind: round the valleys and hills along the contour lines, leaning in towards a valley
-function windStreaks(L, n) {
-  const rnd = dice(5), geo = new BufferGeometry().setAttribute("position", new Float32BufferAttribute(new Float32Array(n * 6), 3));
-  const object = new LineSegments(geo, new LineBasicMaterial({ color: "#d3ecff", transparent: true, opacity: 0.4, depthWrite: false })); object.frustumCulled = false; object.userData.backdrop = true;
-  const start = p => { p.x = (rnd() * 2 - 1) * L.half[0]; p.z = (rnd() * 2 - 1) * L.half[1]; p.life = 1.5 + rnd() * 4; return p; }, parts = Array.from({ length: n }, () => start({}));
+// Where the air at (x, z) is `dt` seconds on (back, when dt is below zero): it moves with the wind there, as fast as the wind is
+// strong, judged halfway along the step so that air circling a low stays on its circle.
+export function drift(L, x, z, dt) {
+  const go = (px, pz) => { const [u, v] = L.wind(px, pz), m = Math.hypot(u, v), k = m < 0.005 ? 0 : Math.min(2.6, m * 8) / m; return [u * k, v * k]; };
+  const [a, b] = go(x, z), [c, d] = go(x + (a * dt) / 2, z + (b * dt) / 2);
+  return [x + c * dt, z + d * dt];
+}
+// the air itself: many short trails, each the path its bit of air has just come along, so circling and crowding can be seen
+const TAIL = 8, STEP = 0.16, AIR = "#bfe0ff", AIR_LOW = "#ffc7a3";
+function airflow(L, n) {
+  const rnd = dice(5), at = new Float32Array(n * TAIL * 6), col = new Float32Array(n * TAIL * 6), geo = new BufferGeometry().setAttribute("position", new Float32BufferAttribute(at, 3)).setAttribute("color", new Float32BufferAttribute(col, 3));
+  const object = new LineSegments(geo, new LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.65, depthWrite: false, blending: AdditiveBlending })); object.frustumCulled = false; object.userData.backdrop = true;
+  const pale = new Color(AIR), warm = new Color(AIR_LOW), [hx, hz] = L.half;
+  const start = p => { for (let i = 0; i < 6; i++) { p.x = (rnd() * 2 - 1) * hx; p.z = (rnd() * 2 - 1) * hz; if (Math.hypot(...L.wind(p.x, p.z)) > 0.03) break; } p.age = 0; p.life = 2 + rnd() * 5; return p; };
+  const parts = Array.from({ length: n }, () => { const p = start({}); p.age = rnd() * p.life; return p; }), lengths = new Float32Array(n);
   const move = dt => {
-    const p = geo.getAttribute("position");
+    const P = geo.getAttribute("position"), C = geo.getAttribute("color"), p = P.array, c = C.array;
     parts.forEach((q, i) => {
-      q.life -= dt; if (q.life <= 0 || Math.abs(q.x) > L.half[0] || Math.abs(q.z) > L.half[1]) start(q);
-      const [u, v] = L.wind(q.x, q.z), m = Math.hypot(u, v), fast = Math.min(1, m * 4), ux = m ? u / m : 0, uz = m ? v / m : 0, long = m < 0.01 ? 0 : 0.12 + 0.42 * fast;
-      q.x += ux * dt * (0.25 + fast) * 0.9; q.z += uz * dt * (0.25 + fast) * 0.9;
-      p.setXYZ(i * 2, q.x, L.ground(q.x, q.z) + 0.24, q.z); p.setXYZ(i * 2 + 1, q.x - ux * long, L.ground(q.x - ux * long, q.z - uz * long) + 0.24, q.z - uz * long);
+      q.age += dt; if (q.age >= q.life || Math.abs(q.x) > hx || Math.abs(q.z) > hz) start(q);
+      [q.x, q.z] = drift(L, q.x, q.z, dt);
+      const ink = L.ground(q.x, q.z) < -0.25 ? warm : pale, seen = Math.min(1, q.age * 2, (q.life - q.age) * 2) * 0.85 + 0.15;
+      let x = q.x, z = q.z, y = L.ground(x, z) + 0.3, long = 0;
+      for (let k = 0; k < TAIL; k++) {
+        const [bx, bz] = drift(L, x, z, -STEP), by = L.ground(bx, bz) + 0.3, o = (i * TAIL + k) * 6, near = seen * (1 - k / TAIL) ** 1.4, far = seen * (1 - (k + 1) / TAIL) ** 1.4;
+        p[o] = x; p[o + 1] = y; p[o + 2] = z; p[o + 3] = bx; p[o + 4] = by; p[o + 5] = bz;
+        c[o] = ink.r * near; c[o + 1] = ink.g * near; c[o + 2] = ink.b * near; c[o + 3] = ink.r * far; c[o + 4] = ink.g * far; c[o + 5] = ink.b * far;
+        long += Math.hypot(bx - x, bz - z); x = bx; y = by; z = bz;
+      }
+      lengths[i] = long;
     });
-    p.needsUpdate = true;
+    P.needsUpdate = C.needsUpdate = true;
   };
   move(0);
-  return { object, move };
+  return { object, move, seen: () => ({ trails: n, lit: lengths.filter(v => v > 0.05).length, far: lengths.reduce((m, v) => m + v, 0) / n }) };
 }
 
 export const weather = {
@@ -132,7 +153,7 @@ export const weather = {
   actions: ["graph"],
   build({ stage, frame, data, inputs, onOpen, onAction, invalidate }) {
     const narrow = a => a < NARROW, shape = narrow(stage.camera.aspect);
-    let w = inputs.weather, L = weatherLayout(data, w), model = null, sky = null, drops = null, wind = null, strikes = [], pins = null, frontMesh = null, byId = new Map();
+    let w = inputs.weather, L = weatherLayout(data, w), model = null, sky = null, drops = null, wind = null, country = null, round = "", strikes = [], pins = null, frontMesh = null, byId = new Map();
     let selected = null, picked = null, front = null, clock = 0;
     const count = s => L.topics.filter(t => t.state === s).length;
     const stat = () => {
@@ -149,12 +170,16 @@ export const weather = {
     function build() {
       if (model) scrap(stage.scene, model);
       model = new Group(); byId = new Map(L.notes.map(n => [n.id, n]));
-      const storms = L.clouds.filter(c => c.storm), box = L.half;
+      const storms = L.clouds.filter(c => c.storm);
       stage.sky(storms.length ? { top: "#080b12", haze: "#1b2432" } : { top: "#101a2c", haze: "#2a3b55" });
-      model.add(...land(L, stage), contours(L, false), contours(L, true));
+      const [hx, hz] = L.half;
+      if (round !== `${hx} ${hz}`) {   // the countryside is the same for every week that covers the same ground
+        if (country) scrap(stage.scene, country.group);
+        country = landscape(stage, { core: { x: [-hx, hx], z: [-hz, hz] }, base: "#101a2c", dim: 0.42, floor: -0.04, open: true, fine: 200 });
+        round = `${hx} ${hz}`; stage.scene.add(country.group);
+      }
+      model.add(land(L, stage, country.grass), contours(L, false), contours(L, true));
       if (storms.length) model.add(puddles(L));
-      const frameBar = copies(new CylinderGeometry(1, 1, 1, 10), stage.material("hull", "#2b3440"), [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]], ([a, b, c, d], i, m) => { span(m, [a * box[0], L.base, b * box[1]], [c * box[0], L.base, d * box[1]], 0.16); });
-      model.add(frameBar);
       pins = copies(new IcosahedronGeometry(1, 2), new MeshStandardMaterial({ roughness: 0.5, metalness: 0 }), L.notes, (n, i, m) => { m.makeScale(L.r, L.r, L.r).setPosition(n.x, n.y + L.r * 0.7, n.z); return PALE; });
       model.add(tag(pins, L.notes.map(n => n.id)));
       sky = clouds(L.clouds, { detail: shape ? 3 : 4 }); if (L.clouds.length) model.add(sky.object);
@@ -166,7 +191,7 @@ export const weather = {
         return { c: c.c, object, lamp, seed: c.seed };
       });
       strike(null);
-      wind = windStreaks(L, shape ? 90 : 190); model.add(wind.object);
+      wind = airflow(L, shape ? 400 : 900); model.add(wind.object);
       stage.scene.add(model);
     }
     // One soft flash at a time, seconds apart, never a flicker. t null: the still picture, with the bolt standing there faintly lit.
@@ -213,7 +238,7 @@ export const weather = {
       frame.explain({
         plain: "Picture a relief map of your topics. Ground sinks where your daily notes name a topic more than usual, and rises where they name it less. Clouds gather over busy ground, and it rains where mentions jumped this week.",
         about: "A topic's usual is its average mentions a week before the last three, which are compared with it. The lines on the ground are isobars: each joins places of equal height, so close lines mean a sharp difference. A front marks two topics named in the same daily notes.",
-        legend: [{ color: WARM, text: "valley = named more than usual in daily notes" }, { color: COOL, text: "hill = named less than usual" }, { color: "#cbd5e1", text: "cloud = a busy topic, rain = it jumped this week" }, ...Object.entries(FRONTS).filter(([kind]) => L.fronts.some(f => f.kind === kind)).map(([, f]) => ({ color: f.colour, text: f.key + ", named in the same daily notes" }))], insights,
+        legend: [{ color: WARM, text: "valley = named more than usual in daily notes" }, { color: COOL, text: "hill = named less than usual" }, { color: "#cbd5e1", text: "cloud = a busy topic, rain = it jumped this week" }, { color: AIR, text: "trail = the wind, faster where the ground differs sharply" }, ...Object.entries(FRONTS).filter(([kind]) => L.fronts.some(f => f.kind === kind)).map(([, f]) => ({ color: f.colour, text: f.key + ", named in the same daily notes" }))], insights,
       });
     }
     function redraw() {
@@ -242,8 +267,8 @@ export const weather = {
       },
       stat,
       today: () => { const t = L.topics.find(q => q.state === "storm") || L.topics.find(q => q.state === "busy"); return t ? { text: `${t.name} is ${t.ratio.toFixed(1)}× busier than usual in your daily notes`, label: "Show it", run: () => { if (picked !== t.c) pick(t.c); } } : null; },
-      api: { layout: () => L, selected: () => selected, picked: () => picked, front: () => front, rain: () => drops.drops.length, bolts: () => strikes.map(k => k.object.visible), lamps: () => strikes.map(k => (k.lamp ? k.lamp.intensity : 0)) },
-      dispose() { scrap(stage.scene, model); },
+      api: { layout: () => L, selected: () => selected, picked: () => picked, front: () => front, rain: () => drops.drops.length, air: () => ({ ...wind.seen(), country: country.counts }), bolts: () => strikes.map(k => k.object.visible), lamps: () => strikes.map(k => (k.lamp ? k.lamp.intensity : 0)) },
+      dispose() { scrap(stage.scene, model); if (country) scrap(stage.scene, country.group); },
     };
   },
 };

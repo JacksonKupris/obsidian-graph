@@ -66,25 +66,35 @@ export function landLayout(core) {
 
 const COLOURS = { meadow: "#5f8a52", dry: "#8a9a5b", high: "#7c7f72", shore: "#bfae84", water: "#3d7ea6", trunk: "#6b4f3a", pine: "#3f7a4f", leaf: "#6f9e48", rock: "#8d9096", bush: "#55803f", fields: ["#c3ab5a", "#8c6a45", "#86ad4f"] };
 
+// The triangles of an indexed sheet without those lying wholly inside `core`: the hole a view's own ground fills.
+export function cutOut(index, at, core) {
+  const inside = i => at[i * 3] >= core.x[0] && at[i * 3] <= core.x[1] && at[i * 3 + 2] >= core.z[0] && at[i * 3 + 2] <= core.z[1], keep = [];
+  for (let i = 0; i < index.length; i += 3) if (!(inside(index[i]) && inside(index[i + 1]) && inside(index[i + 2]))) keep.push(index[i], index[i + 1], index[i + 2]);
+  return keep;
+}
+
 // The landscape as one group, to add to the scene.
 //   base  the colour the land sinks towards, and dim (0 to 1) how far: low by day, high at night or behind a theme's text
 //   floor the height of the ground under the view
-// Returns { group, layout, counts: { trees, rocks, bushes, fields, water } }.
-export function landscape(stage, { core, base, dim = 0.3, floor = -0.16 }) {
+//   open  leave the core out of the land, for a view whose own ground goes below the floor; fine  squares along a side
+// Returns { group, layout, grass(x, z, colour) (the flat ground's colour there), counts: { trees, rocks, bushes, fields, water } }.
+export function landscape(stage, { core, base, dim = 0.3, floor = -0.16, open = false, fine = 360 }) {
   const L = landLayout(core), group = new Group(), tone = c => new Color(c).lerp(new Color(base), dim);
   const add = mesh => { mesh.userData.backdrop = true; mesh.frustumCulled = false; group.add(mesh); return mesh; };
-  const ground = new PlaneGeometry(L.reach * 2, L.reach * 2, 360, 360).rotateX(-Math.PI / 2), p = ground.getAttribute("position"), colour = [];
+  const ground = new PlaneGeometry(L.reach * 2, L.reach * 2, fine, fine).rotateX(-Math.PI / 2), p = ground.getAttribute("position"), colour = [];
   const meadow = tone(COLOURS.meadow), dry = tone(COLOURS.dry), high = tone(COLOURS.high), shore = tone(COLOURS.shore), c = new Color(), crops = COLOURS.fields.map(tone);
+  const grass = (x, z, out) => out.copy(meadow).lerp(dry, rise(0.35, 0.75, noise(x / 21 + 90, z / 21 + 90)));
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i) + L.mid[0], z = p.getZ(i) + L.mid[1], y = L.height(x, z);
     p.setXYZ(i, x, floor + y, z);
-    c.copy(meadow).lerp(dry, rise(0.35, 0.75, noise(x / 21 + 90, z / 21 + 90))).lerp(high, rise(5, 11, y)).lerp(shore, 1 - rise(L.lake.r * 1.05, L.lake.r * 1.4, Math.hypot(x - L.lake.x, z - L.lake.z)));
+    grass(x, z, c).lerp(high, rise(5, 11, y)).lerp(shore, 1 - rise(L.lake.r * 1.05, L.lake.r * 1.4, Math.hypot(x - L.lake.x, z - L.lake.z)));
     // a field is its crop's colour, in furrows
     const plot = L.fields.find(f => inField(f, x, z));
     if (plot) c.copy(crops[plot.kind]).multiplyScalar(Math.floor(across(plot, x, z)[1] / 1.3) % 2 ? 0.88 : 1.04);
     colour.push(c.r, c.g, c.b);
   }
   ground.setAttribute("color", new Float32BufferAttribute(colour, 3)); ground.computeVertexNormals();
+  if (open) ground.setIndex(cutOut(ground.index.array, p.array, core));
   const earth = surface(stage.material("matte", "#ffffff"), "grass"); earth.vertexColors = true;
   add(new Mesh(ground, earth));
   const water = surface(stage.material("metal", tone(COLOURS.water)), "water"); water.roughness = 0.18; water.metalness = 0.55;
@@ -106,5 +116,5 @@ export function landscape(stage, { core, base, dim = 0.3, floor = -0.16 }) {
   copies(leafy, new IcosahedronGeometry(0.65, 1), stage.material("matte", "#ffffff"), t => stand(t, 1.15), (t, i) => shade(COLOURS.leaf, i));
   copies(L.bushes, new IcosahedronGeometry(1, 0), stage.material("matte", "#ffffff"), b => { q.identity(); at.set(b.x, floor + b.y + b.size * 0.45, b.z); s.set(b.size, b.size * 0.75, b.size); }, (b, i) => shade(COLOURS.bush, i));
   copies(L.rocks, new DodecahedronGeometry(0.7), surface(stage.material("matte", tone(COLOURS.rock)), "gravel"), r => { q.setFromEuler(spin.set(r.turn, r.turn * 1.7, 0)); at.set(r.x, floor + r.y + r.size * 0.15, r.z); s.set(r.size, r.size * 0.7, r.size); });
-  return { group, layout: L, counts: { trees: L.trees.length, rocks: L.rocks.length, bushes: L.bushes.length, fields: L.fields.length, water: 1 } };
+  return { group, layout: L, grass, counts: { trees: L.trees.length, rocks: L.rocks.length, bushes: L.bushes.length, fields: L.fields.length, water: 1 } };
 }
