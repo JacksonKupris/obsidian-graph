@@ -151,6 +151,14 @@ try {
     // one link and one pulse are kept, so the key has the same lines and the picture the same frame
     await page.mount("neural", { brain: { ...B, spikes: { ms: 1000, shots: [one] } } }, { ...D, links: D.links.filter(l => ends.includes(l.source) && ends.includes(l.target)) }); await ev(`${A}.play(0)`); await ev(`${V}.hide(${A}.ids())`); await ev(`${V}.turn({ dist: 60 })`); await page.drawn();
     ok(bare.length > 10000 && await ev(`${V}.snapshot()`) === bare, "with every note hidden, no link is left behind"); }
+  // the host may colour notes by something other than topic: the picture follows, and the key says what the colours mean
+  { const B = await ev("window.__BRAIN"), tint = Object.fromEntries(B.ids.map((id, i) => [id, i % 2 ? "#ff0000" : "#00ff00"]));
+    same("a tinted brain mounts", await page.mount("neural", { brain: { ...B, tint, tintKey: [{ color: "#ff0000", text: "named more lately" }] } }), null); await page.drawn();
+    const got = await ev(`(() => { const a = ${A}, t = a.tissue(), own = t.owner.find(Boolean); return { own, patch: a.patch(own), want: a.ids().indexOf(own) }; })()`);
+    same("a note's patch takes the host's colour", got.patch, tint[got.own] === "#ff0000" ? [255, 0, 0] : [0, 255, 0]);
+    await ev(`[...document.querySelectorAll(".vgv-frame button")].find(b => b.textContent.trim() === "What is this?").click()`);
+    const shown = await ev(`document.querySelector(".vgv-frame").innerText`);
+    ok(shown.includes("named more lately"), "the key says what the colours mean"); }
   same("anatomy of other data is refused", /other data/.test(await page.mount("neural", { brain: { ids: ["no/such.md"], at: [[0, 0, 0]], captions: [], surface: [] } }) || ""), true);
   // no note showing (every topic filtered off): the empty screen, with a way on
   same("Neural mounts with no notes showing", await page.mount("neural", { brain: { ids: [], at: [], captions: [], surface: [], spikes: { ms: 1000, shots: [] } } }), null);

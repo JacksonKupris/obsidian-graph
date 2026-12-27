@@ -43,6 +43,7 @@ export function tissue(grids, cells, { scale = 1, count = 120000 } = {}) {
     for (let i = 0; i < cells.length; i++) { const [c, level] = of(i); table.set([c.r * 255, c.g * 255, c.b * 255, level * 255], i * 4); }
     map.needsUpdate = true;
   };
+  points.patch = i => Array.from(table.subarray(i * 4, i * 4 + 3));   // the colour a cell's patch has now
   points.cut = plane => { if (plane) cut.set(...plane.side, plane.at); else cut.set(0, 0, 0, 1); };
   points.open = place => { if (place) opening.set(...place.at, place.r); else opening.set(0, 0, 0, 0); };
   points.paint(() => [{ r: 0.3, g: 0.36, b: 0.5 }, 0]);

@@ -35,6 +35,14 @@ const D = "window.vaultGraph._debug";
     }
     await press('[data-dim="2d"]'); await is("plugin", "2D");
     await press('[data-dim="3d"]'); await is("library", "3D again");
+    // colouring notes by recent mentions keeps the library's brain, which takes the same colours
+    const colour = v => tab.ev(`(e => { e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event("change", { bubbles: true })); return 1; })(document.querySelector(".vg-color"))`);
+    await colour("recent"); await sleep(1500); await is("library", "coloured by recent mentions");
+    const key = await tab.ev(`(() => { [...document.querySelectorAll(".vg-lib button")].find(b => b.textContent.trim() === "What is this?").click(); return document.querySelector(".vg-lib").innerText; })()`);
+    check(["not named in daily notes", "named in daily notes", "named most, last"].every(x => key.includes(x)), "the brain's key says what the colours mean");
+    const warm = await tab.ev(`(() => { const a = ${D}.library().handle().api, t = a.tissue(); return [...new Set(t.owner.filter(Boolean))].map(id => a.patch(id)).filter(([r, g, b]) => !(r > g && g >= b) && !(Math.abs(r - g) < 9 && Math.abs(g - b) < 40)).length; })()`);
+    check(warm === 0, `every patch is grey, amber or red, never a topic's colour (${warm} aren't)`);
+    await colour("cluster"); await sleep(1500); await is("library", "coloured by topic again");
     // another set of notes is another brain
     const ids = `${D}.library().handle().api.ids().length`, n0 = await tab.ev(ids);
     await press(".vg-l-people"); await sleep(1500);

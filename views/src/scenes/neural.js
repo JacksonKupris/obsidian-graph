@@ -3,7 +3,8 @@
 //   data.nodes[] · data.links · data.clusters (lobe names)
 // The brain is glowing tissue: each patch belongs to the nearest note and lights as that note fires.
 //   inputs.brain  the host's anatomy, in units of the brain's front-to-back half length, y downward: { ids, at: [[x, y, z]],
-//                 captions: [{ cluster, lobe 0..3, at }], surface: grids for models/tissue.js, spikes: a loop of pulses (contract.js) }
+//                 captions: [{ cluster, lobe 0..3, at }], surface: grids for models/tissue.js, spikes: a loop of pulses (contract.js),
+//                 tint: { id: colour } and tintKey: [{ color, text }] when the host colours notes by something other than topic }
 //   inputs.selected the host's selected note · onOpen(id) a note
 import { SphereGeometry, BufferGeometry, BufferAttribute, LineSegments, LineBasicMaterial, Matrix4, Vector3, Color, AdditiveBlending, MeshBasicMaterial } from "three";
 import { copies, scrap, sparks } from "../models/parts.js";
@@ -41,6 +42,7 @@ export const neural = {
     const ids = B.ids.filter(id => byId.has(id)), place = q => { const p = real ? real.fit(q) : q; return [p[0] * S, -p[1] * S, p[2] * S]; }, at = new Map(B.ids.map((id, i) => [id, place(B.at[i])]));
     const index = new Map(ids.map((id, i) => [id, i])), pos = ids.map(id => at.get(id)), name = i => byId.get(ids[i]).name;
     const pal = theme.palette, m = new Matrix4(), col = new Color(), white = new Color("#ffffff"), add = o => { stage.scene.add(o); return o; };
+    const tint = i => (B.tint && B.tint[ids[i]]) || pal[(byId.get(ids[i]).cluster || 0) % pal.length];
     stage.sky({ top: "#01030a", haze: "#040915" });
 
     // points all over the skin: the opening view holds the whole brain, not only the notes in it
@@ -85,7 +87,7 @@ export const neural = {
     // each patch in its note's topic colour, dimmed when something else is picked, lit as the note fires
     function soak() {
       const some = lit();
-      flesh.paint(k => { const i = inner[k], shown = !some || some.has(i); patch.set(pal[(byId.get(ids[i]).cluster || 0) % pal.length]); if (!shown) patch.multiplyScalar(0.18); return [patch, shown && !off(i) ? heat[i] : 0]; });
+      flesh.paint(k => { const i = inner[k], shown = !some || some.has(i); patch.set(tint(i)); if (!shown) patch.multiplyScalar(0.18); return [patch, shown && !off(i) ? heat[i] : 0]; });
     }
     // each pulse is a glow in its colour with a white centre
     const at1 = i => (live[i] ? live[i].at : [0, 0, 0]);
@@ -112,7 +114,7 @@ export const neural = {
         const s = shots[i];
         if (off(s.a) || off(s.b) || (some && !(some.has(s.a) && some.has(s.b)))) continue;
         if (now - s.t0 < FLASH) fired.add(s.a);
-        if (s.t1 > now && found.length < MOST) found.push({ color: s.inhib ? INHIBITORY : pal[(byId.get(ids[s.a]).cluster || 0) % pal.length], at: spot(s.a, s.b, (now - s.t0) / Math.max(0.001, s.t1 - s.t0)) });
+        if (s.t1 > now && found.length < MOST) found.push({ color: s.inhib ? INHIBITORY : tint(s.a), at: spot(s.a, s.b, (now - s.t0) / Math.max(0.001, s.t1 - s.t0)) });
       }
       live = found;
       fire();
@@ -170,7 +172,7 @@ export const neural = {
           points: piece.points.map(p => root.map((v, q) => v + (x[q] * p[0] + y[q] * p[1] + z[q] * p[2]) * r * 3)) }));
       });
     }
-    const armColour = () => { if (!arms) return; const some = lit(); arms.paint(({ note }) => (off(note) ? null : note === selected ? theme.fg : col.set(pal[(byId.get(ids[note]).cluster || 0) % pal.length])), ({ note }) => (some && !some.has(note) ? 0.25 : 1)); };
+    const armColour = () => { if (!arms) return; const some = lit(); arms.paint(({ note }) => (off(note) ? null : note === selected ? theme.fg : col.set(tint(note))), ({ note }) => (some && !some.has(note) ? 0.25 : 1)); };
     function reach() {
       const cam = stage.camera, from = cam.matrixWorldInverse.elements.join() + stage.canvas.clientHeight + (plane ? plane.side + ":" + plane.at : "") + ":" + selected;
       if (from === seenFrom) return; seenFrom = from;
@@ -195,7 +197,7 @@ export const neural = {
     function colour() {
       const f = hovered != null ? hovered : selected, some = lit();
       ids.forEach((id, i) => {
-        col.set(i === f ? theme.fg : pal[(byId.get(id).cluster || 0) % pal.length]); if (some && !some.has(i)) col.multiplyScalar(0.22);
+        col.set(i === f ? theme.fg : tint(i)); if (some && !some.has(i)) col.multiplyScalar(0.22);
         if (glow.has(i)) col.lerp(white, 0.75);
         if (outer(i) && i !== f) col.multiplyScalar(0.55);
         auraHues.setXYZ(i, ...(outer(i) || off(i) ? [0, 0, 0] : [col.r, col.g, col.b]));
@@ -212,14 +214,14 @@ export const neural = {
       colour();
       links.forEach(([a, b], e) => {
         const on = !some || (f != null ? a === f || b === f : some.has(a) && some.has(b));
-        col.set(pal[(byId.get(ids[a]).cluster || 0) % pal.length]).multiplyScalar(off(a) || off(b) ? 0 : on ? (some ? 1 : 0.5) : 0.04);
+        col.set(tint(a)).multiplyScalar(off(a) || off(b) ? 0 : on ? (some ? 1 : 0.5) : 0.04);
         for (let k = 0; k < STEPS * 2; k++) tints.set([col.r, col.g, col.b], (e * STEPS * 2 + k) * 3);
       });
-      cords.paint((strip, i) => { const { a, b } = busy[i], on = !some || (f != null ? a === f || b === f : some.has(a) && some.has(b)); return off(a) || off(b) ? null : col.set(pal[(byId.get(ids[a]).cluster || 0) % pal.length]).multiplyScalar(on ? 0.8 : 0.05); });
+      cords.paint((strip, i) => { const { a, b } = busy[i], on = !some || (f != null ? a === f || b === f : some.has(a) && some.has(b)); return off(a) || off(b) ? null : col.set(tint(a)).multiplyScalar(on ? 0.8 : 0.05); });
       armColour(); flesh.open(opening());
       cells.instanceMatrix.needsUpdate = true; wires.attributes.color.needsUpdate = true;
       const labels = f != null ? [{ note: ids[f], text: clip(name(f), 34), at: pos[f], strong: true, dy: -18, run: () => open(f), title: `Open ${name(f)}` }]
-        : lobes.filter(l => !l.members.every(off)).map(l => ({ stack: true, to: heart(l), text: `${clip(l.name, 24)} · ${l.members.length}`, at: l.at, strong: l.cluster === topic, color: pal[l.cluster % pal.length], run: () => pick(l.cluster), title: `Show only ${l.name}` }));
+        : lobes.filter(l => !l.members.every(off)).map(l => ({ stack: true, to: heart(l), text: `${clip(l.name, 24)} · ${l.members.length}`, at: l.at, strong: l.cluster === topic, color: B.tint ? theme.fg : pal[l.cluster % pal.length], run: () => pick(l.cluster), title: `Show only ${l.name}` }));
       frame.labels(labels); frame.stat(stat());
       play(now);
     }
@@ -230,7 +232,7 @@ export const neural = {
     frame.explain({
       plain: "Each topic is a lobe of the brain. Notes that join many others sit deep in the middle, links run between notes as wiring, and pulses travel along it. Up close, a note has one arm for each note it links with.",
       about: "Pulses come from a model of nerve cells (leaky integrate-and-fire) run on your links, shown 25 times slower than life. The cortex is fsaverage5, the average of 40 real brains (FreeSurfer; Fischl and others, 1999). The frontal lobe holds the most notes and the occipital the fewest; studies draw the borders between lobes differently, so the shares are approximate; notes with no topic are in the cerebellum, and people and unwritten notes float outside the skull. Close up, the shapes of a note's arms are those of " + DENDRITE_CREDIT + ".",
-      legend: [...lobes.slice(0, 6).map(l => ({ color: pal[l.cluster % pal.length], text: clip(l.name, 18) })), { color: theme.fg, text: "brightest dot = the note you picked" }, ...(busy.length ? [{ color: theme.muted || "#7d8590", text: "thicker line = carries more pulses" }] : []), ...(ids.some((id, i) => outer(i)) ? [{ color: theme.muted || "#7d8590", text: "small dots outside = people, maps, notes to write" }] : [])],
+      legend: [...(B.tint ? B.tintKey || [] : lobes.slice(0, 6).map(l => ({ color: pal[l.cluster % pal.length], text: clip(l.name, 18) }))), { color: theme.fg, text: "brightest dot = the note you picked" }, ...(busy.length ? [{ color: theme.muted || "#7d8590", text: "thicker line = carries more pulses" }] : []), ...(ids.some((id, i) => outer(i)) ? [{ color: theme.muted || "#7d8590", text: "small dots outside = people, maps, notes to write" }] : [])],
       insights: ids.length ? [{ text: `${name(hub)} has the most links (${degree[hub]})`, label: "Show it", run: () => open(hub) }] : [],
     });
     controls(); paint();
@@ -246,7 +248,7 @@ export const neural = {
       today: () => null,
       api: { play: ms => { const found = play(ms); invalidate(); return found; }, loop: () => loop, live: () => live.map(s => s.at), skin: () => skin, ids: () => ids.slice(), links: () => links.length, lobes: () => lobes.map(l => ({ cluster: l.cluster, name: l.name, notes: l.members.length })), pick, topic: () => topic, selected: () => (selected == null ? null : ids[selected]), lit: () => { const s = lit(); return s ? [...s].map(i => ids[i]) : null; }, at: id => pos[index.get(id)],
         cut: () => plane && { side: plane.side, at: plane.at }, shown: () => ids.filter((id, i) => !off(i)), opening, tracts: () => busy.map(l => ({ pulses: l.pulses, width: l.width })),
-        tissue: () => ({ points: flesh.owner.length, owner: Array.from({ length: flesh.owner.length }, (_, i) => (flesh.owner[i] < 0 ? null : ids[inner[flesh.owner[i]]])), at: flesh.geometry.attributes.position.array }), heat: id => heat[index.get(id)],
+        tissue: () => ({ points: flesh.owner.length, owner: Array.from({ length: flesh.owner.length }, (_, i) => (flesh.owner[i] < 0 ? null : ids[inner[flesh.owner[i]]])), at: flesh.geometry.attributes.position.array }), heat: id => heat[index.get(id)], patch: id => flesh.patch(inner.indexOf(index.get(id))),
         armParts: id => branches(ids.indexOf(id)).map(({ points, width }) => ({ points, width })), armsDrawn: () => (arms ? arms.geometry.attributes.position.count / arms.userData.per : 0),
         arms: () => Object.fromEntries(armed.map(i => [ids[i], Math.min(ARMS, near[i].size)])) },
       dispose() {},
