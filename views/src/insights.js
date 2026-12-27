@@ -18,7 +18,7 @@ export function loadInsights({ n, bars, ground, sag, sagging, weakest, busiest, 
   return { plain: "Picture your notes as a bridge. Links are the beams and notes are the joints. A note held up by only one beam droops, and a beam doing all the carrying is the one that snaps first.", about: "Each written link is a steel bar and each note a joint; the tenth of notes the vault leans on most are the ground. Load is the notes' weight, and an iron weight hangs from each note with open tasks: the bigger, the more tasks. A note sags when few links hold it, and a link carries more when more notes lean on it.", insights: out };
 }
 
-// Normal modes: the sheet rings in the shapes the links allow; a mode is a cut of the vault, and few links crossing it means a clean cut.
+// Normal modes: the plate rings in the shapes the links allow; a mode is a cut of the vault, and few links crossing it means a clean cut.
 export function modeInsights({ bars, vector, freq, k, count }, name) {
   const side = i => sideOf(vector[i]);
   const up = vector.filter((_, i) => side(i) > 0).length, down = vector.filter((_, i) => side(i) < 0).length;
@@ -27,7 +27,7 @@ export function modeInsights({ bars, vector, freq, k, count }, name) {
   if (hi !== lo) out.push({ text: `${name(hi)} and ${name(lo)} swing furthest apart. A link between them, or through a shared note, ties the halves together.`, label: "Open " + name(hi).slice(0, 18), note: hi });
   const rest = vector.filter((_, i) => side(i) === 0).length;
   if (rest) out.push({ text: `${plural(rest, "note")} sit on the line between, belonging to neither half. They join the two; keep their links.`, label: "Show it", show: true });
-  return { plain: "Picture your notes as a drum skin. Tap it and it wobbles in a pattern. The two halves that move against each other are the two clumps of your notes that hardly talk to each other.", about: "Notes are masses on a stretched sheet and links are springs. The sheet rings in the shapes the links allow; amber moves up while blue moves down, and the line between them stays still. The slower a shape moves, the cleaner the split.", insights: out, freq, count };
+  return { plain: "Picture your notes as weights on a metal plate that is being shaken, with sand on it. The sand jumps off the parts that move and settles on the line that stays still. That line is the border between two clumps of notes that hardly talk to each other.", about: "Notes stand on the plate and your links tie them together, which decides the shapes it can shake in. Amber moves up while blue moves down, and sand collects where nothing moves. The slower a shape moves, the cleaner the split.", insights: out, freq, count };
 }
 
 // Slime mould: tubes are links; the ones that carry flow between the hubs thicken, the rest fade. Notes off the backbone are only reached by detour.
