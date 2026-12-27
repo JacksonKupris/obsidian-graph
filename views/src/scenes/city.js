@@ -1,5 +1,5 @@
 // City: the vault as a town, by day or as a neon city at night. Each topic is a district and each note a building in its
-// topic's colour. Height is how much the vault leans on the note, lit windows how recently it was edited, a grey or dark
+// topic's colour. Height is how much the vault leans on the note (or another measure the person picks), lit windows how recently it was edited, a grey or dark
 // building is stale, a yellow crane stands on a note written this week, a beacon on the roof is an open task, the low pale
 // hall with a flag is the topic's map, and notes in no topic are stalls in the market at the front. Cars are a district's
 // activity. The streets are laid out like a real town's (townplans.js), one plan of several. Pick a building: its links arc to the buildings it joins and everything else dims.
@@ -7,8 +7,9 @@
 //   data.links     the links drawn as arcs from the picked building (every kind but a wanted one)
 //   inputs.selected  the host's selected note · inputs.night  true for the night look · inputs.hour  the hour the day sky shows
 //   inputs.plan  the town plan's id (PLANS in townplans.js; the first when missing or unknown)
+//   inputs.height  what a building's height shows (HEIGHTS' ids; the first when missing or unknown)
 //   onOpen(id)     a note · onAction("graph") when there are too few notes to build a city
-//   onAction("look", { night, plan })  the person pressed Night, Day or Plan: the host keeps both and mounts the view again
+//   onAction("look", { night, plan, height })  the person pressed Night, Day, Plan or Height: the host keeps all three and mounts the view again
 import { Mesh, InstancedMesh, ExtrudeGeometry, Shape, Vector2, Vector3, BoxGeometry, ConeGeometry, SphereGeometry, CylinderGeometry, IcosahedronGeometry, MeshBasicMaterial, BufferGeometry, Float32BufferAttribute, LineSegments, LineBasicMaterial, CanvasTexture, RepeatWrapping, SRGBColorSpace, NearestFilter, Matrix4, Color } from "three";
 import { importanceOf, activityOf, staleOf, staleWords, special, hash } from "../notes.js";
 import { districtsOf, scatter } from "../districts.js";
@@ -35,21 +36,37 @@ function reachOf(town, half) {
   for (const r of town.roads) walk(r.pts, r.w / 2);
   return reach;
 }
+// What a building's height can show. Area on the ground stays the note's length; height goes by the square root of the
+// value, so a note with a quarter as much still stands half as tall and small notes don't vanish.
+export const HEIGHTS = [
+  { id: "reliance", name: "Reliance", tall: "a note everything else leans on", about: "how much the vault leans on it: links in, mentions in daily notes, how much runs through it and recent mentions" },
+  { id: "links", name: "Links in", value: n => n.inlinks || 0, text: v => `${plural(v, "link")} in`, tall: "a note many others link to", about: "the number of notes that link to it" },
+  { id: "words", name: "Length", value: n => n.words || 0, text: v => plural(v, "word"), tall: "a long note", about: "the number of words in the note" },
+  { id: "age", name: "Days untouched", value: n => n.age || 0, text: v => `${plural(v, "day")} untouched`, tall: "a note nobody has edited for a long time", about: "the days since the note was last edited" },
+];
+const heightOf = id => HEIGHTS.find(h => h.id === id) || HEIGHTS[0];
+
 // Where everything stands. Pure (no GPU), so tests check it.
 //   plan (the id used) · town (what townPlan laid out: blocks, roads, water, greens, monument)
+//   scale { id, name, ticks: [{ h, text }] }: the height of the biggest value and of a quarter of it, in words
 //   towers [{ n, x, z, a (the way it faces), w, h, kind: "tower"|"hall"|"stall", d (district index, -1 for a stall), level }]
 //   fresh [id]  the towers written in the week before `now`, newest first, at most 15
 //   districts [{ cluster, name, notes, moc, x, z (its middle), nameAt, cars }]
 //   front (z of the first row of stalls) · market { x, z, w, deep, notes } or null · landmarks [id] (the three tallest)
-export function cityLayout(data, { now = Date.now(), plan } = {}) {
-  const importance = importanceOf(data.nodes), active = activityOf(data.nodes), stale = staleOf(data);
+export function cityLayout(data, { now = Date.now(), plan, height } = {}) {
+  const by = heightOf(height), measure = by.value || importanceOf(data.nodes);
+  // reliance is already a share of the vault's most (0 to 1); a counted thing is divided by the biggest count
+  const most = by.value ? Math.max(1, ...data.nodes.filter(n => !special(n)).map(measure)) : 1, tallAt = v => 0.9 + 9 * Math.sqrt(Math.max(0, v / most));
+  const top = by.value ? most : Math.max(0, ...data.nodes.filter(n => !special(n)).map(measure)), part = by.value ? Math.round(top / 4) : top / 4;
+  const scale = { id: by.id, name: by.name, ticks: [{ h: tallAt(top), text: by.text ? by.text(top) : "most relied on" }, { h: tallAt(part), text: by.text ? by.text(part) : "a quarter as much" }] };
+  const active = activityOf(data.nodes), stale = staleOf(data);
   const ds = districtsOf(data), town = townPlan(plan, ds.map(d => ({ n: d.notes.length, hall: !!d.moc }))), towers = [], placed = new Set();
   ds.forEach((d, i) => {
     const block = town.blocks[i];
     [d.x, d.z] = block.centre; d.nameAt = block.nameAt;
     // the most relied-on notes take the plan's best lots, so each district has a skyline with a peak
     d.notes.forEach((n, j) => {
-      const side = Math.max(0.7, Math.min(1.8, 0.35 + Math.log1p(n.words || 0) * 0.2)), h = 0.9 + 9 * Math.sqrt(Math.max(0, importance(n)));
+      const side = Math.max(0.7, Math.min(1.8, 0.35 + Math.log1p(n.words || 0) * 0.2)), h = tallAt(measure(n));
       towers.push({ n, ...block.lots[j], w: side, h, kind: "tower", d: i, level: litLevel(n, active, stale) }); placed.add(n.id);
     });
     // the topic's map: a low town hall on the spot the plan keeps for it
@@ -72,7 +89,7 @@ export function cityLayout(data, { now = Date.now(), plan } = {}) {
   const fresh = towers.filter(t => t.kind === "tower" && bornAt(t) >= week).sort((a, b) => bornAt(b) - bornAt(a)).slice(0, 15).map(t => t.n.id);
   // the three tallest buildings, which the view names
   const landmarks = towers.filter(t => t.kind === "tower").sort((a, b) => b.h - a.h || (a.n.id < b.n.id ? -1 : 1)).slice(0, 3).map(t => t.n.id);
-  return { plan: planOf(plan).id, town, towers, districts: ds, front, fresh, landmarks, market, bounds: { x: [-across / 2, across / 2], z: [town.bounds.z[0], Math.max(town.bounds.z[1], market ? market.z + market.deep / 2 + 0.5 : front)] } };
+  return { plan: planOf(plan).id, scale, town, towers, districts: ds, front, fresh, landmarks, market, bounds: { x: [-across / 2, across / 2], z: [town.bounds.z[0], Math.max(town.bounds.z[1], market ? market.z + market.deep / 2 + 0.5 : front)] } };
 }
 
 // things looked up by where they are: each is filed under every cell of a coarse grid its box touches
@@ -162,19 +179,19 @@ const NIGHT = {
 // a district's name takes its colour, pulled toward the theme's text so it reads on the label in light and dark
 export const districtInk = (color, theme) => "#" + mix(color, theme.fg, new Color(theme.bg).getHSL({}).l < 0.5 ? 0.45 : 0.75).getHexString();
 const lookOf = inputs => (inputs && inputs.night ? NIGHT : DAY);
-const words = (look, plan, old) => ({
+const words = (look, plan, old, height) => ({
   stat: s => `${plural(s.towers, "building")} · ${s.fresh} new this week · tallest: ${s.tallest}`,
-  plain: `Picture your notes as a town. A tall building is a note everything else leans on. Lit windows mean it was edited or named lately; a ${look.stale.word} building has been left alone for a long time. The streets are laid out like ${plan.like}.`,
-  about: `Each topic is a district and each note a building in the topic's colour. Height is how much the vault leans on it: links in, mentions in daily notes, how much runs through it and recent mentions. Lit windows mean a recent edit or a recent mention; ${look.stale.word} is stale. A crane stands on a note written this week, a ${look.beacon.name} beacon is an open task, the pale hall with a flag is the topic's map, a stall on the street is a note in no topic, and the three tallest buildings carry a gold spire and their names.`,
-  legend: [{ color: null, text: "tall building = a note many others link to" }, { color: look.windows, text: "lit windows = edited or named in a daily note lately" }, { color: look.stale.color, text: `${look.stale.word} = ${old}` }, { color: CRANE, text: "crane = new this week" }, { color: look.beacon.color, text: `${look.beacon.name} beacon = an open task` }, { color: HALL, text: "hall = the topic's map" }],
+  plain: `Picture your notes as a town. A tall building is ${height.tall}. Lit windows mean it was edited or named lately; a ${look.stale.word} building has been left alone for a long time. The streets are laid out like ${plan.like}.`,
+  about: `Each topic is a district and each note a building in the topic's colour. Height is ${height.about}; the pole beside the town marks the biggest and a quarter of it. Lit windows mean a recent edit or a recent mention; ${look.stale.word} is stale. A crane stands on a note written this week, a ${look.beacon.name} beacon is an open task, the pale hall with a flag is the topic's map, a stall on the street is a note in no topic, and the three tallest buildings carry a gold spire and their names.`,
+  legend: [{ color: null, text: `tall building = ${height.tall}` }, { color: look.windows, text: "lit windows = edited or named in a daily note lately" }, { color: look.stale.color, text: `${look.stale.word} = ${old}` }, { color: CRANE, text: "crane = new this week" }, { color: look.beacon.color, text: `${look.beacon.name} beacon = an open task` }, { color: HALL, text: "hall = the topic's map" }],
 });
 export const city = {
   id: "city", name: "City", goal: "See which notes others rely on, and which of those have gone quiet.", hint: "Notes as buildings: tall = relied on, lit = recent, grey or dark = stale; town halls are maps",
   time: true, rise: true, home: { yaw: 0.45, pitch: 0.56, dist: 58, min: 12, max: 140 }, stage: inputs => ({ ...lookOf(inputs).stage, whole: true }),   // every building is a note: none is a stray the camera may leave out
   actions: ["graph", "look"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
-    const look = lookOf(inputs), plan = planOf(inputs.plan), next = PLANS[(PLANS.indexOf(plan) + 1) % PLANS.length], text = words(look, plan, staleWords(data));
-    const L = cityLayout(data, { plan: plan.id }), T = L.towers, own = T.filter(t => t.kind !== "stall");
+    const look = lookOf(inputs), plan = planOf(inputs.plan), next = PLANS[(PLANS.indexOf(plan) + 1) % PLANS.length], tall = heightOf(inputs.height), taller = HEIGHTS[(HEIGHTS.indexOf(tall) + 1) % HEIGHTS.length], text = words(look, plan, staleWords(data), tall);
+    const L = cityLayout(data, { plan: plan.id, height: tall.id }), T = L.towers, own = T.filter(t => t.kind !== "stall");
     if (own.length < 3) {
       const stat = () => plural(T.length, "note");
       frame.stat(stat());
@@ -387,6 +404,9 @@ export const city = {
     const pines = stand(pointAt, new ConeGeometry(0.26, 0.62, 8), solid(), 0.54, ["#3f7f52", "#4f8f5b", "#356b48"]);
     const rounds = stand(roundAt, new IcosahedronGeometry(0.27, 1), solid(), 0.47, ["#6da34d", "#82b366", "#5c9448"]);
     const tallest = T.filter(t => t.kind === "tower").sort((a, b) => b.h - a.h)[0] || null;
+    // the scale: a pole beside the town with a mark at the biggest value and at a quarter of it
+    const poleX = L.bounds.x[0] - 1.2, poleZ = (L.bounds.z[0] + L.bounds.z[1]) / 2, [most] = L.scale.ticks;
+    boxes([[poleX, most.h / 2, poleZ, 0.08, most.h, 0.08, theme.fg, 0], ...L.scale.ticks.map(k => [poleX, k.h, poleZ, 0.7, 0.08, 0.08, theme.fg, 0])]).userData.backdrop = true;
 
     let selected = inputs.selected && byId.has(inputs.selected) ? inputs.selected : null, hovered = null, only = null;
     const focus = () => hovered || selected, lit = new Set(), showing = t => (only == null || t.d === only || t.d < 0) && (!focus() || lit.has(t.n.id));
@@ -424,6 +444,7 @@ export const city = {
       arcs.geometry.setAttribute("position", new Float32BufferAttribute(pts, 3)); arcs.visible = pts.length > 0;
       tag(arcs, f ? [...(nb.get(f) || [])].map(id => [f, id]) : [], 24);   // twelve pieces an arc
       const labels = L.districts.map((d, i) => ({ d, i })).filter(x => only == null || only === x.i).map(({ d }) => ({ text: clip(d.name, 28) + (d.moc ? "" : " · no map"), at: d.nameAt, color: districtInk(theme.palette[d.cluster % theme.palette.length], theme), dy: 12 }));
+      for (const k of L.scale.ticks) labels.push({ text: k.text, at: [poleX, k.h, poleZ], dy: -10, stack: true });
       if (L.market && only == null) labels.push({ text: `No topic · ${plural(L.market.notes, "note")}`, at: [L.market.x, 0, L.market.z + L.market.deep / 2], dy: 12 });
       if (!f) for (const t of marked.filter(t => only == null || t.d === only)) labels.unshift({ note: t.n.id, text: clip(name(t), 28), at: [t.x, t.h + crownOf(t) + SPIRE + 0.4, t.z], strong: true, stack: true, color: mix(CRANE, theme.fg, darkTheme ? 0.55 : 0.75).getStyle(), dy: -8, run: () => open(t.n.id), title: `Open ${name(t)}` });
       if (f) { const t = byId.get(f); labels.unshift({ note: f, text: clip(name(t), 34), at: [t.x, t.h, t.z], strong: true, dy: -18, run: () => open(f), title: `Open ${name(t)}` }); }
@@ -436,17 +457,18 @@ export const city = {
     const worst = L.districts.map((_, i) => [darkIn(i).length, i]).sort((a, b) => b[0] - a[0])[0], stalls = T.filter(t => t.kind === "stall"), staleTall = [...dark].sort((a, b) => b.h - a.h)[0];
     const insights = [];
     if (worst && worst[0]) insights.push({ text: `${L.districts[worst[1]].name} is the darkest district: ${plural(worst[0], "stale note")}. Open the tallest and decide whether it is still true.`, label: "Show district", run: () => goTo(worst[1]) });
-    if (staleTall && staleTall.h > 3) insights.push({ text: `${name(staleTall)} stands tall yet has gone dark: other notes lean on it and it has not been edited in ${staleTall.n.age} days.`, label: "Open note", run: () => open(staleTall.n.id) });
-    if (tasks.length) insights.push({ text: `${plural(tasks.length, "building")} with a ${look.beacon.name} beacon: an open task. The tallest is the one the most notes wait on.`, label: "Open note", run: () => open([...tasks].sort((a, b) => b.h - a.h)[0].n.id) });
+    if (staleTall && staleTall.h > 3 && (tall.id === "reliance" || tall.id === "links")) insights.push({ text: `${name(staleTall)} stands tall yet has gone dark: other notes lean on it and it has not been edited in ${staleTall.n.age} days.`, label: "Open note", run: () => open(staleTall.n.id) });
+    if (tasks.length) insights.push({ text: `${plural(tasks.length, "building")} with a ${look.beacon.name} beacon: an open task. ${tall.id === "reliance" || tall.id === "links" ? "The tallest is the one the most notes wait on." : "Open the tallest first."}`, label: "Open note", run: () => open([...tasks].sort((a, b) => b.h - a.h)[0].n.id) });
     if (stalls.length) insights.push({ text: `${plural(stalls.length, "note")} stand as stalls on the street, in no topic. Link each to a topic's notes and it gets a building.`, label: "Open note", run: () => open(stalls[0].n.id) });
-    if (tallest) insights.unshift({ text: `${name(tallest)} is the tallest building: ${plural(tallest.n.inlinks || 0, "note")} link to it.`, label: "Show tallest", run: () => show(tallest.n.id) });
+    if (tallest) insights.unshift({ text: `${name(tallest)} is the tallest building: ${tall.text ? tall.text(tall.value(tallest.n)) : `${plural(tallest.n.inlinks || 0, "note")} link to it`}.`, label: "Show tallest", run: () => show(tallest.n.id) });
     if (cranes.length) insights.push({ text: `${plural(cranes.length, "building")} went up this week, each with a crane. The newest is ${name(cranes[0])}: link it to the notes it belongs with.`, label: "Open note", run: () => open(cranes[0].n.id) });
     const noMap = L.districts.filter(d => !d.moc);
     if (noMap.length) insights.push({ text: `${plural(noMap.length, "district")} have no town hall: the topic has no map note. The biggest is ${noMap[0].name}.`, label: "Show district", run: () => goTo(L.districts.indexOf(noMap[0])) });
     frame.explain({ plain: text.plain, about: text.about, legend: text.legend, insights });
     frame.controls({ lines: ["Pick a building to see what it links to"], buttons: [
-      { label: look.night ? "Day" : "Night", title: look.night ? "Show the city by day" : "Show the city at night", run: () => onAction("look", { night: !look.night, plan: plan.id }) },
-      { label: `Plan: ${plan.name}`, title: "Show the next city plan", run: () => onAction("look", { night: look.night, plan: next.id }) },
+      { label: look.night ? "Day" : "Night", title: look.night ? "Show the city by day" : "Show the city at night", run: () => onAction("look", { night: !look.night, plan: plan.id, height: tall.id }) },
+      { label: `Plan: ${plan.name}`, title: "Show the next city plan", run: () => onAction("look", { night: look.night, plan: next.id, height: tall.id }) },
+      { label: `Height: ${tall.name}`, title: "Change what a building's height shows", run: () => onAction("look", { night: look.night, plan: plan.id, height: taller.id }) },
     ] });
     paint();
     // where a car is after `t` seconds: along its street, a little to its side, heading the way it goes

@@ -192,7 +192,7 @@ const BREAKS = [
   { what: "lobe names that meet are dropped", file: "src/scenes/neural.js", from: "({ stack: true, to: heart(l),", to: "({ to: heart(l),", test: "test_neuralview.js" },
   { what: "a note of any age carries the City's crane", file: "src/scenes/city.js", from: "bornAt(t) >= week)", to: "bornAt(t) >= 0)", test: "test_city.js" },
   { what: "the City has no cranes", file: "src/scenes/city.js", from: "const cranes = L.fresh.map(id => byId.get(id)),", to: "const cranes = [],", test: "test_city.js" },
-  { what: "the City's Night button asks the host for nothing", file: "src/scenes/city.js", from: "run: () => onAction(\"look\", { night: !look.night, plan: plan.id })", to: "run: () => {}", test: "test_city.js" },
+  { what: "the City's Night button asks the host for nothing", file: "src/scenes/city.js", from: "run: () => onAction(\"look\", { night: !look.night, plan: plan.id, height: tall.id })", to: "run: () => {}", test: "test_city.js" },
   { what: "a saved Cyberpunk view opens City by day", file: "src/index.js", from: 'inputs: { night: true } }', to: "inputs: {} }", test: "test_city.js" },
   { what: "the Subway puts every line on one level", file: "src/scenes/subway.js", from: "const y = (kept.length - 1 - i) * gap", to: "const y = 0", test: "test_subway.js" },
   { what: "the Subway leaves a far-off line off the screen", file: "src/scenes/subway.js", from: "ambient: 0.5, whole: true", to: "ambient: 0.5", test: "test_subway.js" },

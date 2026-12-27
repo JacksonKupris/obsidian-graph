@@ -53,6 +53,11 @@ const D = "window.vaultGraph._debug", A = `${D}.scenes().city.api`;
     await tab.ev(`${D}.setView("2d")`); await sleep(600); await tab.ev(`${D}.setView("city")`); await sleep(1600);
     ok((await plan()).id === seen[1], "leaving and coming back keeps the plan");
     await press("Show the city by day"); await sleep(1800);
+    // the height choice is kept with the view, like the plan
+    ok(await press("Change what a building's height shows"), "a Height button is on the view"); await sleep(1800);
+    ok(!!await tab.waitFor(`(window.__saved && window.__saved.view.cityHeight) === "links"`, 15000), "the height choice is saved");
+    await tab.ev(`${D}.setView("2d")`); await sleep(600); await tab.ev(`${D}.setView("city")`); await sleep(1600);
+    ok(await tab.ev(`${A}.handle().api.layout().scale.id`) === "links", "leaving and coming back keeps the height");
     await tab.ev(`${D}.setView("2d"); window.vaultGraph.setView("cyberpunk")`); await sleep(2200);
     const linked = await state();
     ok(linked.view === "city" && linked.night === true, `a link to Cyberpunk opens City at night: ${JSON.stringify(linked)}`);
