@@ -15,6 +15,7 @@
   function libHide() {
     if (!LIBV.host || LIBV.host.hidden) return;
     LIBV.host.hidden = true; root.classList.remove("has-lib"); cv.style.visibility = ""; LIBV.key = null;   // the library's canvas stays mounted: the next visit starts where this one stopped
+    if (sceneStat.text === LIBV.said) setSceneStat("");   // the count line stops quoting a picture that is gone
     renderLegend(); renderToday(); syncViewHelp();   // all three follow the picture on screen
   }
   // A view whose 3D is a scene from the graphs library (deep: { view, inputs() }): 3D lays that scene over the canvas, where a
@@ -117,7 +118,8 @@
     LIBV.again = false;
     // the bar takes the place of the view's own buttons and hint, and its count that of the stat line, which speaks of today
     LIBV.host.classList.toggle("is-lapse", !!replay);
-    setSceneStat(replay ? "" : LIBV.handle.stat());
+    LIBV.said = replay ? "" : LIBV.handle.stat();
+    setSceneStat(LIBV.said);
     if (arrived) { renderLegend(); renderToday(); syncViewHelp(); }   // all three follow the library's picture once it is up
   }
   // brings a note to the middle of the part of the picture no panel covers; false when the view doesn't show it

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Neural: the standard 3D look is the graphs library's brain, built from the notes showing; every other look, 2D, a focus and a
+// Neural: in 3D the picture is the graphs library's brain, built from the notes showing; notes picked out light in it. 2D and a
 // time-lapse are the plugin's own drawing, and going back brings the library's brain back.
 //   node tests/test_neural_library.js        exit 0 = pass
 const { sleep, checks, finish, openPage } = require("./kit"), env = require("./env");
@@ -27,9 +27,19 @@ const D = "window.vaultGraph._debug";
     await tab.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }); await sleep(600);
     const was = await tab.ev(`(document.querySelector(".vg-status") || {}).textContent || ""`);
     check(/lobe topic/.test(was), `the count line reads the library's brain: "${was}"`);
-    // picking notes out shows the plugin's own drawing, and clearing the pick brings the library's back
-    await tab.ev(`(${D}.st.multi = new Set(${D}.active().slice(0, 3).map(n => n.id)), ${D}.drawNow(), 1)`); await is("plugin", "notes picked");
-    await tab.ev(`(${D}.st.multi = null, ${D}.drawNow(), 1)`); await is("library", "pick cleared");
+    // notes picked out stay in the library's brain, lit: several picked, a traced path, a highlight and an overlay
+    const lit = () => tab.ev(`(s => s && s.slice().sort())(${D}.library().handle().api.lit())`), three = await tab.ev(`${D}.active().filter(n => !n.person && !n.ghost && !n.moc).slice(0, 3).map(n => n.id).sort()`);
+    const after = async (set, want, when) => { await tab.ev(`(${set}, ${D}.drawNow(), 1)`); await is("library", when); const got = await lit(); check(JSON.stringify(got) === JSON.stringify(want), `${when}: lit ${JSON.stringify(got)}, wanted ${JSON.stringify(want)}`); };
+    const ids3 = JSON.stringify(three);
+    await after(`${D}.st.multi = new Set(${ids3})`, three, "notes picked");
+    await after(`${D}.st.multi = null`, null, "pick cleared");
+    await after(`${D}.st.path = { ids: ${ids3}, set: new Set(${ids3}) }`, three, "a path traced");
+    await after(`${D}.st.path = null, ${D}.st.highlight = new Set(${ids3})`, three, "a list highlighted");
+    await after(`${D}.st.highlight = null`, null, "highlight cleared");
+    const on = await tab.ev(`(k => (${D}.st.overlays.add(k), ${D}.drawNow(), k))("orphans")`); await is("library", "an overlay on");
+    const orphans = await tab.ev(`${D}.active().filter(n => !n.person && !n.ghost && !n.moc && n.inlinks === 0).map(n => n.id).sort()`), shown = await lit();
+    check(orphans.length > 0 && !!shown && orphans.every(id => shown.includes(id)) && shown.length < (await tab.ev(`${D}.active().length`)), `the ${on} overlay lights its notes: ${JSON.stringify(shown)}, orphans ${JSON.stringify(orphans)}`);
+    await after(`${D}.st.overlays.clear()`, null, "overlay off");
     await press('[data-dim="2d"]'); await is("plugin", "2D");
     await press('[data-dim="3d"]'); await is("library", "3D again");
     // colouring notes by recent mentions keeps the library's brain, which takes the same colours

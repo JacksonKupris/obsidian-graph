@@ -500,6 +500,8 @@ function mountVaultGraph(root, DATA, opts) {
     return st.colorBy === "cluster" ? colorOf(n.cluster) : heat(n[st.colorBy] || 0);
   }
   const overlayHit = n => st.overlays.size > 0 && [...st.overlays].some(k => OVERLAYS[k].test(n));
+  // what a list or an overlay picks out, when nothing more particular is
+  const marked = () => st.highlight || (st.overlays.size ? new Set(active.filter(overlayHit).map(n => n.id)) : null);
   const lit = () => {
     if (st.path) return st.path.set;
     if (st.hover) return new Set([st.hover, ...nb[st.hover], ...(peopleOf[st.hover] || [])]);
@@ -509,9 +511,7 @@ function mountVaultGraph(root, DATA, opts) {
     if (st.selected && st.view === "foodweb" && mapCache.foodweb && !special(byId[st.selected])) return new Set([st.selected, ...dependents(st.selected)]);   // everything that relies on it
     if (st.selected) return new Set([st.selected, ...nb[st.selected], ...(peopleOf[st.selected] || []),
       ...links.filter(l => (l.kind === "person" || l.kind === "wanted") && (l.s.id === st.selected || l.t.id === st.selected)).map(l => l.s.id === st.selected ? l.t.id : l.s.id)]);
-    if (st.highlight) return st.highlight;
-    if (st.overlays.size) return new Set(active.filter(overlayHit).map(n => n.id));
-    return null;
+    return marked();
   };
 
   // ---------------------------------------------------------------- physics (d3-force semantics, O(n²) repulsion)
@@ -607,6 +607,8 @@ function mountVaultGraph(root, DATA, opts) {
   // coloured by something other than topic, the library's brain takes the graph's colours and says what they mean
   const brainTint = () => st.colorBy === "cluster" ? {} : { tint: Object.fromEntries(active.map(n => [n.id, heat(n[st.colorBy] || 0)])),
     tintKey: [{ color: heat(0), text: "not named in daily notes" }, { color: heat(1e-9), text: "named in daily notes" }, { color: heat(maxColor), text: `named most, last ${DATA.recent_days} days` }] };
+  // the notes the brain lights apart from the one picked (it lights that and its links itself): the same rule as lit()
+  const brainLit = () => { const set = st.path ? st.path.set : st.multi || (st.selected ? null : marked()); return set ? [...set] : null; };
   // which notes, links and shuffle that brain is made of
   let brainOf = null;
   const brainKey = () => { const seed = layoutSeed(); if (!brainOf || brainOf.links !== visLinks || brainOf.seed !== seed) brainOf = { links: visLinks, seed, key: hash(active.map(n => n.id).join("|") + visLinks.map(l => l.kind === "link" ? l.s.id + ">" + l.t.id : "").join("|")) + ":" + seed }; return brainOf.key; };
