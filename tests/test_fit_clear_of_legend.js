@@ -10,7 +10,7 @@ const { fails, ok: check } = checks(), D = "window.vaultGraph._debug";
     try {
       await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false });
       check(await tab.waitFor(`window.vaultGraph && ${D} ? 1 : 0`, 30000), "the graph must mount");
-      for (const view of ["subway", "2d"]) {
+      for (const view of ["weather", "2d"]) {
         await tab.ev(`${D}.openView("${view}")`); await sleep(3500);
         const r = await tab.ev(`(() => { const l = document.querySelector(".vg-legend-key").getBoundingClientRect(), c = document.querySelector(".vg-root canvas").getBoundingClientRect();
           const under = ${ids}.filter(id => { const p = ${D}.screen(id); if (!p) return false; const x = p.x + c.left, y = p.y + c.top; return x > l.left && x < l.right && y > l.top - 4 && y < l.bottom; });

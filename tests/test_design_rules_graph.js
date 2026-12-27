@@ -17,7 +17,7 @@ const ANYWHERE = ["no-sideways-scroll", "touch-target", "readable-text", "named-
     for (const [w, mobile] of [[390, true], [820, false], [1500, false]]) {
       await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: 900, deviceScaleFactor: 1, mobile });
       await noTour(tab);
-      for (const view of ["2d", "3d", "subway", "city"]) {
+      for (const view of ["2d", "3d", "weather", "city"]) {
         await tab.ev(`window.vaultGraph._debug.setView(${JSON.stringify(view)})`); await sleep(view === "city" ? 2200 : 900);
         for (const r of rules) { const bad = await tab.ev(r.js); if (bad.length > r.max) check(false, `${r.id} on ${view} ${w}px: ${bad.slice(0, 4).join(", ")}`); }
       }

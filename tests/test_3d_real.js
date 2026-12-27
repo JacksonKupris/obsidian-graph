@@ -7,7 +7,7 @@ const fs = require("fs"), path = require("path");
 const { sleep, checks, finish, openPage } = require("./kit");
 const env = require("./env");
 const SHOTS = process.argv.includes("--shots") && process.argv[process.argv.indexOf("--shots") + 1];
-const VIEWS = ["foodweb", "subway", "weather"];
+const VIEWS = ["foodweb", "weather"];
 (async () => {
   const tab = await openPage({ html: env.page(), width: 1200, height: 800 });
   const { fails, ok } = checks();
@@ -33,13 +33,6 @@ const VIEWS = ["foodweb", "subway", "weather"];
       const deep = await shown();
       ok(deep.lib && deep.view === v && !deep.flat, `${v}: 3D shows a real 3D scene ${JSON.stringify(deep)}`);
       if (!deep.lib) continue;
-      // the Subway's 3D is the flat map given depth: the same stations, each line on a level of its own
-      if (v === "subway") {
-        const got = await tab.ev(`(() => { const L = ${handle}.api.layout(); return { levels: new Set(L.lines.map(l => l.y)).size, lines: L.lines.length, names: L.lines.every(l => l.name && l.name !== "—"), stations: L.stations.map(s => s.id) }; })()`);
-        ok(got.lines > 1 && got.levels === got.lines && got.names, `subway: each named line has its own level (${got.levels} levels, ${got.lines} lines)`);
-        const drawn = new Set(flatNotes), lost = got.stations.filter(id => !drawn.has(id));
-        ok(got.stations.length > 3 && !lost.length, `subway: its stations are the flat map's (${got.stations.length}, ${lost.length} not on the flat map)`);
-      }
       if (v === "weather") {
         const got = await tab.ev(`(() => { const L = ${handle}.api.layout(), flat = ${D}.scenes().weather && L.topics.length, st = L.topics.map(t => t.state); return { flat, clouds: L.clouds.length, busy: st.filter(s => s === "busy" || s === "storm").length, storms: st.filter(s => s === "storm").length, rain: ${handle}.api.rain(), notes: L.notes.map(n => n.id), names: L.topics.every(t => t.name && t.name !== "—") }; })()`);
         ok(got.flat > 1 && got.names && got.clouds === got.busy && (got.rain > 0) === (got.storms > 0), `weather: clouds over the busy topics, rain only in a storm ${JSON.stringify({ ...got, notes: got.notes.length })}`);
@@ -89,5 +82,5 @@ const VIEWS = ["foodweb", "subway", "weather"];
     ok(!errs.length, "page errors: " + errs.join("; "));
   } catch (e) { fails.push(e.stack || e.message); }
   await tab.close();
-  finish(fails, "Food web and Subway are really 3D: a drag turns them, 2D is the flat picture", "real 3D views");
+  finish(fails, "Food web and Weather are really 3D: a drag turns them, 2D is the flat picture", "real 3D views");
 })();

@@ -8,7 +8,7 @@ const { fails, ok: check } = checks();
   try {
     if (!await tab.waitFor(`window.vaultGraph && window.vaultGraph._debug ? 1 : 0`, 30000)) throw new Error("the graph didn't mount");
     await tab.ev(`document.querySelectorAll(".vg-tour").forEach(e => e.remove())`);
-    for (const view of ["2d", "3d", "neural", "cosmos", "subway"]) {
+    for (const view of ["2d", "3d", "neural", "cosmos", "weather"]) {
       await tab.ev(`window.vaultGraph._debug.openView(${JSON.stringify(view)})`); await sleep(900);
       const r = await tab.ev(`(() => { const out = [], c = document.createElement("canvas").getContext("2d");
         for (const s of document.querySelectorAll(".vg-sels select")) {

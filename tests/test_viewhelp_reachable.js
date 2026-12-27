@@ -10,7 +10,7 @@ const env = require("./env");
     assert.ok(await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000), "the graph must mount");
     await tab.ev(`document.querySelectorAll(".vg-tour, .vg-tour-card").forEach(x => x.remove())`);
     let checked = 0;
-    for (const view of ["3d", "neural", "subway", "weather"]) {
+    for (const view of ["3d", "neural", "weather"]) {
       await tab.ev(`window.vaultGraph._debug.openView(${JSON.stringify(view)})`); await sleep(1200);
       const r = await tab.ev(`(() => { const b = document.querySelector(".vg-viewhelp"); if (!b || b.hidden) return null; const q = b.getBoundingClientRect();
         const e = document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2); return { onButton: !!e && (e === b || b.contains(e)), hit: e && (e.className || e.tagName) }; })()`);

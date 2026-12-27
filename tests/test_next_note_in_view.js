@@ -7,7 +7,7 @@ const { fails, ok: check } = checks(), D = "window.vaultGraph._debug";
   try {
     await tab.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 800, deviceScaleFactor: 1, mobile: true });
     check(await tab.waitFor(`window.vaultGraph && ${D} ? 1 : 0`, 30000), "the graph must mount");
-    for (const view of ["2d", "subway"]) {
+    for (const view of ["2d", "weather"]) {
       await tab.ev(`${D}.openView("${view}")`); await sleep(3000);
       await tab.ev(`${D}.select(${JSON.stringify(data.nodes.find(n => !n.ghost && n.cluster >= 0).id)})`); await sleep(400);
       let looked = 0;

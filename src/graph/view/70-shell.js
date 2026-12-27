@@ -706,7 +706,6 @@
         stars() { if (!starry) return null; draw(performance.now()); return { ...starry.field.info(), hidden: starry.host.hidden }; },
       },
       drawNow() { if (!W) return null; const t0 = performance.now(); draw(performance.now()); dirty = false; return performance.now() - t0; },   // tests: a frame now, its ms
-      subwayStations: () => [...((mapCache.subway && mapCache.subway.stations.keys()) || [])].filter(id => P.get(id)).map(id => ({ id, r: P.get(id).r })),
       ringMarks: () => ringMarks,
       lobeSpots: () => lobeSpots.map(s => s.slice()),
       ringBadges: () => ringBadges.map(b => ({ ids: b.ids, x: b.x, y: b.y, r: b.r, reasons: b.reasons })),

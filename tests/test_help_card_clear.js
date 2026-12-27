@@ -9,7 +9,7 @@ const env = require("./env");
     assert.ok(await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000), "the graph must mount");
     await tab.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 780, deviceScaleFactor: 1, mobile: true });
     let seen = 0;
-    for (const view of ["neural", "3d", "2d", "subway"]) {
+    for (const view of ["neural", "3d", "2d", "weather"]) {
       await tab.ev(`window.vaultGraph._debug.openView(${JSON.stringify(view)})`); await sleep(1200);
       const r = await tab.ev(`(() => { const b = document.querySelector(".vg-viewhelp"); if (!b || b.hidden) return null; b.click(); const c = document.querySelector(".vg-viewcard"); if (!c || c.hidden) return { noCard: true };
         const q = s => { const e = document.querySelector(s); if (!e || e.hidden || getComputedStyle(e).display === "none") return null; const x = e.getBoundingClientRect(); return x.height ? x : null; };

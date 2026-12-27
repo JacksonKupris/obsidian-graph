@@ -699,12 +699,9 @@
 .vg-s-task .vg-s-task-cancel { flex: none; font-size: var(--font-ui-smaller); padding: 0 var(--ds-space-3); height: auto; }
 .vg-s-open { margin-top: var(--ds-space-4); }
 
-/* map views: subway, terrain, city */
+/* map views: terrain, city */
 .vg-lg-attn, .vg-lg-attn-name::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: var(--ds-r-pill); border: 2px solid var(--ring, var(--vg-warn)); box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring, var(--vg-warn)) 45%, transparent); }
-.vg-lg-stn { display: inline-block; width: 9px; height: 9px; border-radius: var(--ds-r-pill); background: #fff; border: 2px solid #2563eb; }
-.vg-lg-stn.is-x { border-color: #111; width: 11px; height: 11px; }
 /* the city is always a night scene: keep the floating labels readable over it */
-.vg-root[data-map="subway"] .vg-legend { background: color-mix(in srgb, var(--vg-panel) 88%, transparent); }
 
 /* phones and narrow panes */
 @container vg (max-width: 760px) {

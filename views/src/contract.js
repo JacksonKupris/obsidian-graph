@@ -22,8 +22,6 @@ export const SCAN_SHAPE = { guide: "string", where: "string", notes: "array" };
 // inputs.web (Food web): the plugin's VGScience.webForViews. level[i] is the trophic height of ids[i]; edges are [from, to] indexes into ids
 // (from links to, so rests on, to); stats are the web's figures.
 export const WEB_SHAPE = { ids: "array", level: "array", edges: "array", stats: "object" };
-// inputs.subway (Subway): the host's flat map. lines name their stops in track order; every stop has a station with its place seen from above.
-export const SUBWAY_SHAPE = { lines: "array", stations: "array" };
 // inputs.weather (Weather): how busy each topic is against its usual, as air pressure over the host's flat map. field.at holds the pressure
 // row by row (w a row, h rows, cell apart, from x0 y0), iso its contour lines, wind a coarser grid of [u, v] pairs. All in the map's units.
 export const WEATHER_SHAPE = { topics: "array", fronts: "array", field: "object", iso: "array", wind: "object", notes: "array" };
@@ -114,16 +112,6 @@ export function checkInputs(view, data, inputs) {
     const known = new Set(w.topics.map(t => t.c)), lost = w.fronts.filter(f => !known.has(f.a) || !known.has(f.b)).length;
     if (lost) out.push(`${lost} fronts of inputs.weather name a topic that is not in its topics`);
     if (noneOf(data, w.notes.map(n => n.id))) out.push("inputs.weather names no note that is in data.nodes: it is from other data");
-  }
-  if (view === "subway") {
-    if (typeOf(inp.subway) !== "object") return out.concat(`inputs.subway should be object, is ${typeOf(inp.subway)}`);
-    part(out, "inputs.subway", inp.subway, SUBWAY_SHAPE);
-    if (typeOf(inp.subway.lines) !== "array" || typeOf(inp.subway.stations) !== "array") return out;
-    if (inp.subway.lines.some(l => typeof l.name !== "string" || !Array.isArray(l.stops))) return out.concat("inputs.subway.lines[] should be { c: number, name: string, stops: array }");
-    const at = new Set(inp.subway.stations.filter(s => typeof s.x === "number" && typeof s.y === "number").map(s => s.id));
-    const lost = inp.subway.lines.flatMap(l => l.stops).filter(id => !at.has(id)).length;
-    if (lost) out.push(`${lost} stops of inputs.subway have no station with an x and a y`);
-    if (noneOf(data, inp.subway.stations.map(s => s.id))) out.push("inputs.subway has no station that is in data.nodes: it is from other data");
   }
   if (view === "cas9" && inp.scan != null) {
     if (typeOf(inp.scan) !== "object") return [`inputs.scan should be object, is ${typeOf(inp.scan)}`];
