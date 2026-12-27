@@ -27,6 +27,7 @@ const STEPS = 6;   // pieces in a tract's curve
 const SLOW = 25, MOST = 600, FLASH = 17;   // pulses run 25 times slower than in a brain, this many at once; a cell glows 17 ms (0.4 s as shown) after firing
 const THICK = 400, WIDE = [0.08, 0.6];   // the busiest links are drawn as thick as the pulses they carry (world units)
 const ARMS = 10, ARMED = 24, CLOSE = 28;   // close up (this many pixels a unit) the nearest notes show an arm for each link
+const NAMED = 8, ALL_NAMES_AT = 1.5;   // topics named at first, and how much closer than the opening view names them all
 const DEPTHS = [0.35, 0.5, 0.65, 0.8];   // how far in a slice goes, as a share of the brain from the side facing the viewer
 const SIDES = [["side", "side"], ["bottom", "top"], ["back", "front"]];   // the names of the two ends of x, y and z
 const INHIBITORY = "#6bb8ff";   // a pulse that quietens; one that excites has its sender's topic colour
@@ -175,6 +176,7 @@ export const neural = {
     }
     const armColour = () => { if (!arms) return; const some = lit(); arms.paint(({ note }) => (off(note) ? null : note === selected ? theme.fg : col.set(tint(note))), ({ note }) => (some && !some.has(note) ? 0.25 : 1)); };
     function reach() {
+      if (close !== stage.zoom() >= ALL_NAMES_AT) { close = !close; paint(); }
       const cam = stage.camera, from = cam.matrixWorldInverse.elements.join() + stage.canvas.clientHeight + (plane ? plane.side + ":" + plane.at : "") + ":" + selected;
       if (from === seenFrom) return; seenFrom = from;
       const far = stage.canvas.clientHeight / (2 * Math.tan((cam.fov * Math.PI) / 360)) / CLOSE, v = new Vector3();
@@ -185,6 +187,7 @@ export const neural = {
       arms = strips.length ? add(ribbons(strips, { near: far })) : null;
       if (arms) { own(arms, strips.map(s => ids[s.note]), arms.userData.per); armColour(); }
     }
+    let close = false;   // near enough to name every topic
     let selected = index.has(inputs.selected) ? index.get(inputs.selected) : null, hovered = null, topic = null;
     const some_of = list => (list ? new Set(list.filter(id => index.has(id)).map(id => index.get(id))) : null);
     let picked = some_of(inputs.lit);
@@ -196,7 +199,7 @@ export const neural = {
       if (f != null) return `${name(f)} · ${plural(degree[f], "link")}`;
       const l = lobes.find(x => x.cluster === topic);
       if (slice) return `Cut from the ${SIDES[slice.axis][slice.sign > 0 ? 1 : 0]} · ${ids.filter((id, i) => !outer(i) && !off(i)).length} of ${plural(drawn(), "note")} showing`;
-      return l ? `${l.name} · ${LOBES[l.lobe]} lobe · ${plural(l.members.length, "note")}` : `${drawn() < all ? `${drawn()} of ` : ""}${plural(all, "note")} · ${plural(links.length, "link")} · ${plural(lobes.length, "lobe topic")}`;
+      return l ? `${l.name} · ${LOBES[l.lobe]} lobe · ${plural(l.members.length, "note")}` : `${drawn() < all ? `${drawn()} of ` : ""}${plural(all, "note")} · ${plural(links.filter(([a, b]) => !gone(ids[a]) && !gone(ids[b])).length, "link")} · ${plural(lobes.filter(x => !x.members.every(i => gone(ids[i]))).length, "lobe topic")}`;
     };
     function colour() {
       const f = hovered != null ? hovered : selected, some = lit();
@@ -224,8 +227,11 @@ export const neural = {
       cords.paint((strip, i) => { const { a, b } = busy[i], on = !some || (f != null ? a === f || b === f : some.has(a) && some.has(b)); return off(a) || off(b) ? null : col.set(tint(a)).multiplyScalar(on ? 0.8 : 0.05); });
       armColour(); flesh.open(opening());
       cells.instanceMatrix.needsUpdate = true; wires.attributes.color.needsUpdate = true;
+      // clean to start: the biggest topics (and a picked one); closer in, every one. Counts are of the notes there are now
+      const here = lobes.map(l => ({ l, n: l.members.filter(i => !gone(ids[i])).length })).filter(x => x.n && !x.l.members.every(off)).sort((a, b) => b.n - a.n);
+      const told = close ? here : here.filter((x, k) => k < NAMED || x.l.cluster === topic);
       const labels = f != null ? [{ note: ids[f], text: clip(name(f), 34), at: pos[f], strong: true, dy: -18, run: () => open(f), title: `Open ${name(f)}` }]
-        : lobes.filter(l => !l.members.every(off)).map(l => ({ stack: true, to: heart(l), text: `${clip(l.name, 24)} · ${l.members.length}`, at: l.at, strong: l.cluster === topic, color: B.tint ? theme.fg : pal[l.cluster % pal.length], run: () => pick(l.cluster), title: `Show only ${l.name}` }));
+        : told.map(({ l, n }) => ({ stack: true, to: heart(l), text: `${clip(l.name, 24)} · ${n}`, at: l.at, strong: l.cluster === topic, color: B.tint ? theme.fg : pal[l.cluster % pal.length], run: () => pick(l.cluster), title: `Show only ${l.name}` }));
       frame.labels(labels); frame.stat(stat());
       play(now);
     }
