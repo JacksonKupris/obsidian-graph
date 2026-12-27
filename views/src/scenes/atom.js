@@ -140,14 +140,16 @@ export const atom = {
     if (!L.centre) return tooFew(frame, onAction, plural(data.nodes.length, "note"), ["The Atom needs notes that link to one another.", "No written links yet."]);
     const name = id => L.own.get(id).name, colour = id => theme.palette[(L.own.get(id).cluster || 0) % theme.palette.length], back = [];
     const phone = !!globalThis.matchMedia?.("(pointer: coarse)").matches, per = phone ? SPECKS / 2 : SPECKS;
-    const stat = () => `${name(L.centre)} · ${plural(L.protons, "link")} in · ${L.neutrons} out · ${L.shells.map(s => s.all).join(", ")} notes one, two and three links away`;
+    // the line at the top, the lit note included: what the screen shows and what stat() answers are one
+    const stat = () => { const e = L.electrons[lit]; return e ? `${tied()} · lit: ${name(e.id)}, a ${e.n}${"spdf"[e.l]} cloud` : tied(); };
+    const tied = () => `${name(L.centre)} · ${plural(L.protons, "link")} in · ${L.neutrons} out · ${L.shells.map(s => s.all).join(", ")} notes one, two and three links away`;
     const show = () => cloud.material.uniforms.shown.value.set(...[1, 2, 3].map(k => (!only || only === k ? 1 : 0.08)));
     const shownOf = () => L.electrons.map((e, i) => i).filter(i => !only || L.electrons[i].shell === only - 1);
     // light one note's cloud and say whose it is
     function light(i) {
-      lit = i; const e = L.electrons[i]; if (!e) return;
+      lit = i; if (!L.electrons[i]) return;
       cloud.material.uniforms.lit.value = i;
-      frame.stat(`${stat()} · lit: ${name(e.id)}, a ${e.n}${"spdf"[e.l]} cloud`);
+      frame.stat(stat());
     }
     // from: where the new nucleus was, as an electron; it comes to the middle from there
     function draw(from = null) {
@@ -176,8 +178,8 @@ export const atom = {
       const labels = [{ text: clip(name(L.centre), 34), at: flat ? [0, 0, -L.nucleusR] : [0, L.nucleusR, 0], strong: true, dy: -18, run: () => onOpen(L.centre), title: `Open ${name(L.centre)}` }];
       L.shells.forEach((s, k) => { if (s.ids.length) labels.push({ text: `${AWAY[k]} (${s.ids.length < s.all ? `${s.ids.length} of ${s.all}` : s.all})`, at: L.gaps[k][0], spots: L.gaps[k], from: [0, 0, 0], color: theme.muted }); });
       for (const e of L.electrons.filter(e => e.shell === 0).slice(0, flat ? SHELLS[0] : 4)) labels.push({ note: e.id, text: clip(name(e.id), 32), at: e.at, dy: -16, run: () => pick(e.id), title: `Open ${name(e.id)}` });
-      frame.labels(labels, L.electrons); frame.stat(stat());
-      held = null; since = null; if (shownOf().length) light(shownOf()[0]);
+      frame.labels(labels, L.electrons);
+      held = null; since = null; lit = 0; frame.stat(stat()); if (shownOf().length) light(shownOf()[0]);
       const loose = L.unreached[0], out = [];
       out.push({ text: `${L.within} of ${plural(L.linked - 1, "other linked note")} are within three links of ${name(L.centre)}.${L.far.d > 3 ? ` The farthest, ${name(L.far.id)}, is ${L.far.d} links away.` : ""}`, ...(L.far.d > 3 ? { label: "Open farthest", run: () => pick(L.far.id) } : {}) });
       if (L.shells[0].all === 1) out.push({ text: `One link holds ${name(L.centre)} to the rest of the vault. A second link from a related note keeps it reachable if that one goes.`, label: "Open its neighbour", run: () => pick(L.shells[0].ids[0]) });
