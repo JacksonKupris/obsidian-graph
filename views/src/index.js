@@ -20,7 +20,6 @@ import { city } from "./scenes/city.js";
 import { clock } from "./scenes/clock.js";
 import { foodweb } from "./scenes/foodweb.js";
 import { neural } from "./scenes/neural.js";
-import { subway } from "./scenes/subway.js";
 import { weather } from "./scenes/weather.js";
 import { atom } from "./scenes/atom.js";
 import { station } from "./scenes/station.js";
@@ -28,13 +27,13 @@ import { reactor } from "./scenes/reactor.js";
 import { cosmos } from "./scenes/cosmos.js";
 import { blackhole } from "./scenes/blackhole.js";
 
-const SCENES = { neural, cas9, genome, cones, loadpaths, modes, slime, clock, foodweb, subway, weather, city, atom, station, reactor, cosmos, blackhole };
+const SCENES = { neural, cas9, genome, cones, loadpaths, modes, slime, clock, foodweb, weather, city, atom, station, reactor, cosmos, blackhole };
 // time: its notes can be left out one by one (hide), so a host can play the vault growing in it
 export const VIEWS = Object.values(SCENES).map(s => ({ id: s.id, name: s.name, goal: s.goal, hint: s.hint, actions: s.actions || [], under: (s.home.minPitch || 0) < 0, time: !!s.time }));
 
 // Views merged into another one: a host's saved choice or a link to the old id opens the replacement, with the inputs that
 // make it look as the old one did. What the host passes wins.
-export const RETIRED = { cyberpunk: { view: "city", inputs: { night: true } }, radar: { view: "clock", inputs: {} }, courtyard: { view: "city", inputs: {} } };
+export const RETIRED = { cyberpunk: { view: "city", inputs: { night: true } }, radar: { view: "clock", inputs: {} }, courtyard: { view: "city", inputs: {} }, subway: { view: "city", inputs: { night: true } } };
 
 export function mountViews(el, { view = "city", data, inputs, onOpen, onAction, onTilt, theme, motion = false } = {}) {
   const old = RETIRED[view];

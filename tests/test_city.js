@@ -67,10 +67,11 @@ const D = "window.vaultGraph._debug", A = `${D}.scenes().city.api`;
     const errs = await tab.ev("window.__errs");
     ok(!errs.length, "page errors: " + errs.join("; "));
     await tab.close();
-    for (const [what, view, night_] of [["a saved Cyberpunk view opens City at night", { view: "cyberpunk" }, true], ["a saved night City opens at night", { view: "city", cityNight: true }, true], ["a saved City opens by day", { view: "city" }, false], ["a saved Courtyard view opens the City", { view: "courtyard" }, false]]) {
+    for (const [what, view, night_] of [["a saved Cyberpunk view opens City at night", { view: "cyberpunk" }, true], ["a saved night City opens at night", { view: "city", cityNight: true }, true], ["a saved City opens by day", { view: "city" }, false], ["a saved Courtyard view opens the City", { view: "courtyard" }, false], ["a saved Subway view opens the night City", { view: "subway" }, true]]) {
       tab = await openPage({ html: env.pageSaved(view) }); await ready();
       const got = await state();
       ok(await tab.ev(`!${D}.views().includes("courtyard") && !${D}.scenes().courtyard`), "Courtyard is not a view of its own");
+      ok(await tab.ev(`!${D}.views().includes("subway") && !${D}.scenes().subway`), "Subway is not a view of its own");
       ok(got.view === "city" && got.night === night_, `${what}: ${JSON.stringify(got)}`);
       await tab.close();
     }

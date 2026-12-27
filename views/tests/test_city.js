@@ -275,6 +275,9 @@ try {
     same(`${p.name}: the opening view holds every building`, (await lit()).offscreen, 0);
   }
 
+  same("a saved Subway view opens City", await page.mount("subway", undefined, fresh), null);
+  same("at night, where the lit streets are", await ev(`[${V}.view, ${A}.night()]`), ["city", true]);
+  same("Subway is not offered as a view of its own", await ev(`VaultGraphViews.VIEWS.some(v => v.id === "subway")`), false);
   same("a saved Cyberpunk view opens City", await page.mount("cyberpunk", undefined, fresh), null);
   same("at night", await ev(`[${V}.view, ${A}.night()]`), ["city", true]);
   same("Cyberpunk is not offered as a view of its own", await ev(`VaultGraphViews.VIEWS.some(v => v.id === "cyberpunk")`), false);

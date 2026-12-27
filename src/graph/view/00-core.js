@@ -93,7 +93,6 @@ function mountVaultGraph(root, DATA, opts) {
     orbit: '<circle cx="12" cy="12" r="3"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-25 12 12)"/><circle cx="20" cy="8" r="1.3" fill="currentColor"/>',
     play: '<path d="M7 4v16l13-8Z"/>',
     stop: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
-    subway: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 21l-2-4M15 21l2-4"/><circle cx="9" cy="14" r=".8" fill="currentColor"/><circle cx="15" cy="14" r=".8" fill="currentColor"/>',
     mountain: '<path d="m2 20 7-12 4 6 3-4 6 10Z"/><path d="m7.5 10.5 1.5 1.5 1.5-1"/>',
     cloud: '<path d="M7 18a4 4 0 1 1 .6-7.96A6 6 0 0 1 19 11a3.5 3.5 0 0 1-.5 7Z"/><path d="m11 20-1 2M15 20l-1 2"/>',
     anchor: '<circle cx="12" cy="5" r="2"/><path d="M12 7v14M5 12H3a9 9 0 0 0 18 0h-2M8 10h8"/>',

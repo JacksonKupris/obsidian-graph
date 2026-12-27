@@ -30,12 +30,12 @@ const { checks, openPage, finish } = require("./kit"), env = require("./env"), {
       return JSON.stringify(out);
     })()`));
     const say = r => `${r.v} (${r.dim})`;
-    check("the views were all looked at", rows.length > 30 && ["2d", "3d", "neural", "cosmos", "subway", "weather", "foodweb", "city", "slime"].every(v => rows.some(r => r.v === v)), true);
+    check("the views were all looked at", rows.length > 30 && ["2d", "3d", "neural", "cosmos", "weather", "foodweb", "city", "slime"].every(v => rows.some(r => r.v === v)), true);
     check("the button and the Tools menu agree", rows.filter(r => r.button !== r.menu).map(say), []);
     check("offered, and nothing moved", rows.filter(r => r.button && !r.moved).map(say), []);
     check("offered, with no way back", rows.filter(r => r.button && !r.reset).map(say), []);
     check("offered in a view that sets its own places", rows.filter(r => r.button && r.own).map(say), []);
-    check("not offered where the plugin places the notes", ["2d", "3d", "neural", "cosmos", "subway", "weather"].filter(v => rows.some(r => r.v === v && !r.button)), []);
+    check("not offered where the plugin places the notes", ["2d", "3d", "neural", "cosmos", "weather"].filter(v => rows.some(r => r.v === v && !r.button)), []);
     check("the food web: flat only", rows.filter(r => r.v === "foodweb").map(r => [r.dim, r.button]), [["2d", true], ["3d", false]]);
   } finally { await tab.close(); }
   finish(fails, "Randomize is offered where it moves something, and nowhere else");

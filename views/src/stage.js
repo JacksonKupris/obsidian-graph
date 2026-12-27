@@ -93,7 +93,7 @@ export function makeStage(el, t, { fog = [40, 120], light = "fixed", ambient = 0
   const eye = new Vector3(); let from = null, along = 1;   // framed(): the framing it is leaving, and how far it has come
   // a backdrop (the sky, the ground under a city: userData.backdrop) is not what the scene holds: it is never framed or measured
   const holds = () => { let n = 0; scene.traverse(o => { if ((o.isMesh || o.isLine || o.isPoints) && !o.userData.backdrop) n += 1 + (o.isInstancedMesh ? o.count : 0) + (o.geometry && o.geometry.attributes.position ? o.geometry.attributes.position.count : 0); }); return n; };
-  // whole: a scene where nothing is a stray (every Subway line is read) is framed to hold all of it
+  // whole: a scene where nothing is a stray (all of it is read) is framed to hold all of it
   const low = whole ? 0 : 0.02, high = whole ? 1 : 0.98;
   const mid = v => { v.sort((p, q) => p - q); const n = v.length; return (v[Math.floor(n * low)] + v[Math.min(n - 1, Math.floor(n * high))]) / 2; };
   // a point for each instance and the eight corners of each other mesh, line or cloud: what fit() and extent() measure
