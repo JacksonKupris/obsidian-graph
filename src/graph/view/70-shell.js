@@ -578,7 +578,7 @@
     try {
       opts.store.save({
         v: 1, layouts, layoutSeeds, layoutBackup,
-        view: { view: st.view, three: st.three, angles: st.angles, cityNight: st.cityNight, cityPlan: st.cityPlan, sizeBy: st.sizeBy, colorBy: st.colorBy, gaps: st.gaps, preset: st.preset, tab: st.tab,
+        view: { view: st.view, three: st.three, angles: st.angles, cityNight: st.cityNight, cityPlan: st.cityPlan, cityHeight: st.cityHeight, sizeBy: st.sizeBy, colorBy: st.colorBy, gaps: st.gaps, preset: st.preset, tab: st.tab,
                 cohesion: st.cohesion, layers: st.layers, recent: st.recent, panel: root.classList.contains("vg-side-hidden") ? "closed" : "open", hiddenClusters: [...st.hiddenClusters] },
         saved: savedViews, review, cosmos: cos, toured: tourSeen,
       });
@@ -597,6 +597,7 @@
     const v = saved.view || {};
     st.cityNight = !!v.cityNight;
     st.cityPlan = typeof v.cityPlan === "string" ? v.cityPlan : "";
+    st.cityHeight = typeof v.cityHeight === "string" ? v.cityHeight : "";
     const kept = nowView(v.view), view = kept && canvasView(kept) ? kept : v.three ? "3d" : "2d";   // a saved view since removed opens the map
     if (view !== "2d" && view !== "cosmos" && !SCENES[view]) { st.three = true; cv.style.cursor = "grab"; }
     if (v.angles && typeof v.angles === "object") st.angles = { ...v.angles };

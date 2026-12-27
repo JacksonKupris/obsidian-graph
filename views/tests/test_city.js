@@ -82,6 +82,20 @@ for (const p of PLANS) placed(`${p.name}, a big town`, cityLayout(few, { now: NO
 same("with every note in a topic there is no market", cityLayout({ ...data, nodes: nodes.filter(n => n.id !== "none") }, { now: NOW }).market, null);
 same("the three tallest buildings are the landmarks, tallest first", L.landmarks, L.towers.filter(t => t.kind === "tower").sort((a, b) => b.h - a.h || (a.n.id < b.n.id ? -1 : 1)).slice(0, 3).map(t => t.n.id));
 
+// "Height shows": the person picks what a building's height means; the buildings stay where they are, and a scale says how much
+const tall = { ...data, nodes: nodes.map(n => ({ ...n, words: { a: 1000, b: 4000 }[n.id] || n.words, inlinks: { a: 8, b: 2, c: 0 }[n.id] ?? n.inlinks, age: n.id === "old" ? 400 : n.age })) };
+const shown = height => cityLayout(tall, { now: NOW, height }), towersOf = l => l.towers.filter(t => t.kind === "tower");
+const tallestIn = l => towersOf(l).sort((a, b) => b.h - a.h)[0].n.id;
+same("height shows reliance unless asked otherwise", [cityLayout(tall, { now: NOW }).scale.id, shown("nonsense").scale.id], ["reliance", "reliance"]);
+same("each choice makes its own note the tallest", ["links", "words", "age"].map(h => tallestIn(shown(h))), ["a", "b", "old"]);
+same("picking a height moves no building", towersOf(shown("words")).map(t => [t.n.id, t.x, t.z]), towersOf(shown("reliance")).map(t => [t.n.id, t.x, t.z]));
+for (const [height, low] of [["words", "a"], ["links", "b"]]) {
+  const l = shown(height), [top, quarter] = l.scale.ticks, h = id => l.towers.find(t => t.n.id === id).h;
+  same(height + ": the tallest building reaches the top of the scale", h(tallestIn(l)), top.h);
+  same(height + ": a building with a quarter as much stands at the quarter mark", h(low), quarter.h);
+}
+same("the scale reads in the thing counted", [shown("words").scale.ticks.map(t => t.text), shown("links").scale.ticks.map(t => t.text)], [["4000 words", "1000 words"], ["8 links in", "2 links in"]]);
+
 const page = await openDev();
 if (!page) { done(); skip(NAME); }
 const { ev } = page, V = "window.__views", A = `${V}.api`;
@@ -172,16 +186,16 @@ try {
   const counts = () => ev(`[${A}.night(), ${A}.towers(), ${A}.halls(), ${A}.cranes()]`);
   same("by day it says so", await counts(), [false, towers, halls, cranes]);
   ok(await page.press("Show the city at night"), "a Night button is offered");
-  same("which asks the host for the night look, in the same plan", await ev("[window.__actions, window.__actionDetail]"), [["look"], { night: true, plan: PLANS[0].id }]);
+  same("which asks the host for the night look, in the same plan", await ev("[window.__actions, window.__actionDetail]"), [["look"], { night: true, plan: PLANS[0].id, height: "reliance" }]);
   await ev(`${A}.hold()`); await page.drawn();
   same("the host mounts the night city: the same buildings, halls and cranes", await counts(), [true, towers, halls, cranes]);
   ok(await page.press("Show the city by day"), "and a Day button leads back");
-  same("which asks for the day look", await ev("window.__actionDetail"), { night: false, plan: PLANS[0].id });
+  same("which asks for the day look", await ev("window.__actionDetail"), { night: false, plan: PLANS[0].id, height: "reliance" });
   // the plan: one button steps through the real towns; the host keeps the choice, as with day and night
   same("the Plan button names the plan in use", await ev(`[...document.querySelectorAll("button")].map(b => b.textContent).filter(t => t.startsWith("Plan:"))`), [`Plan: ${PLANS[0].name}`]);
   for (const p of [...PLANS.slice(1), PLANS[0]]) {
     ok(await page.press(`Show the next city plan`), `the next plan can be asked for (${p.name})`);
-    same(`${p.name}: the host is asked to keep it, day staying day`, await ev("window.__actionDetail"), { night: false, plan: p.id });
+    same(`${p.name}: the host is asked to keep it, day staying day`, await ev("window.__actionDetail"), { night: false, plan: p.id, height: "reliance" });
     await ev(`${A}.hold()`); await page.drawn();
     const drawn = await lit(), here = await ev(`[${A}.layout().plan, ${A}.towers(), ${A}.halls(), ${A}.cranes(), ${A}.layout().town.water.length > 0, ${A}.layout().town.monument.length]`);
     same(`${p.name}: the same buildings, halls and cranes stand in it`, here.slice(0, 4), [p.id, towers, halls, cranes]);
@@ -194,6 +208,26 @@ try {
   ok(await page.press("Insights") || await page.press("How the notes relate to this view and how to improve them"), "the insights open on a plan");
   ok((await ev("document.body.innerText")).includes(PLANS[0].like), "and say which real town the plan follows");
   ok(await page.press("Close the insights"), "and close");
+
+  // the Height button steps through the choices, asks the host to keep each, and the scale on the picture follows
+  const heightButton = () => ev(`[...document.querySelectorAll("button")].map(b => b.textContent).filter(t => t.startsWith("Height:"))`);
+  same("the Height button names what height means now", await heightButton(), ["Height: Reliance"]);
+  ok((await ev("document.body.innerText")).includes("most relied on"), "the scale is on the picture");
+  ok(await page.press("Change what a building's height shows"), "the height can be changed");
+  same("the host is asked to keep the choice", await ev("window.__actionDetail"), { night: false, plan: PLANS[0].id, height: "links" });
+  await ev(`${A}.hold()`); await page.drawn();
+  same("the button says the new choice", await heightButton(), ["Height: Links in"]);
+  ok(/\d+ links in/.test(await ev("document.body.innerText")), "and the scale counts links");
+  await page.shot("city-height-links");
+
+  // on a phone both marks of the scale are there to read, not hidden behind a district's name
+  await page.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+  same("City mounts at phone width", await page.mount("city", undefined, fresh), null);
+  await ev(`${A}.hold()`); await page.drawn();
+  const read = () => ev(`${A}.layout().scale.ticks.map(k => k.text).filter(t => !document.body.innerText.includes(t))`);
+  same("both marks of the scale are on the picture at phone width", await read(), []);
+  await page.shot("city-phone");
+  await page.send("Emulation.clearDeviceMetricsOverride", {});
 
   // the size of a real vault: many topics, a few huge, and notes in none
   const vault = [95, 68, 60, 48, 40, 36, 32, 30, 28, 22, 20, 18, 16, 12, 10, 6, 3];

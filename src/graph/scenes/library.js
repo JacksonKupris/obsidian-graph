@@ -42,12 +42,12 @@
     today: libToday, api: libApi(),
   });
 
-  // City: the library's town, by day or as a neon city at night (st.cityNight and st.cityPlan, kept with the view; its own buttons ask for the
-  // other look or the next town plan). The old Cyberpunk view is this one at night (VaultGraphViews.RETIRED).
+  // City: the library's town, by day or as a neon city at night (st.cityNight, st.cityPlan and st.cityHeight, kept with the view; its own buttons ask
+  // for the other look, the next town plan or what height shows). The old Cyberpunk view is this one at night (VaultGraphViews.RETIRED).
   scene("city", {
     name: "City", icon: "city", menu: "see", space: true, lib: true,
     layout: () => ({ pos: new Map(), bounds: [] }),
-    draw: () => libDraw("city", "city", () => ({ night: st.cityNight, plan: st.cityPlan })),
+    draw: () => libDraw("city", "city", () => ({ night: st.cityNight, plan: st.cityPlan, height: st.cityHeight })),
     today: libToday, api: libApi(),
   });
 
