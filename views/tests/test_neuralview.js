@@ -39,6 +39,12 @@ try {
   { const empty = (await page.grid()).find(p => !p.key); await page.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: empty.x, y: empty.y }); await page.drawn(); }
   { await ev(`${V}.update({ selected: ${JSON.stringify(ids[0])} })`); await page.drawn();
     ok((await ev(`${A}.lit()`)).includes(ids[0]), "the host's selection is lit"); await page.shot("neural-note"); }
+  // what the host picks out (a path, a multi-selection, an overlay) is what is lit, ahead of its one selected note; a lobe's name still picks a lobe
+  { const two = ids.slice(1, 3).sort(), now = async () => ((await ev(`${A}.lit()`)) || []).slice().sort();
+    await ev(`${V}.update({ lit: ${JSON.stringify(two)} })`); await page.drawn();
+    same("the notes the host picks out are lit", await now(), two);
+    await ev(`${V}.update({ lit: [] })`); await page.drawn(); same("an empty pick lights nothing", await now(), []);
+    await ev(`${V}.update({ lit: null })`); await page.drawn(); ok((await now()).includes(ids[0]), "with the pick gone the selection is lit again"); }
   // pulses: the host's recorded loop, drawn where each one is on its tract at that moment
   { await page.mount("neural"); await page.drawn();
     const busy = await ev(`${A}.play(1500)`);

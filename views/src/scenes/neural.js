@@ -5,7 +5,7 @@
 //   inputs.brain  the host's anatomy, in units of the brain's front-to-back half length, y downward: { ids, at: [[x, y, z]],
 //                 captions: [{ cluster, lobe 0..3, at }], surface: grids for models/tissue.js, spikes: a loop of pulses (contract.js),
 //                 tint: { id: colour } and tintKey: [{ color, text }] when the host colours notes by something other than topic }
-//   inputs.selected the host's selected note · onOpen(id) a note
+//   inputs.selected the host's selected note · inputs.lit ids the host picks out (a path, a multi-selection), lit ahead of it · onOpen(id) a note
 import { SphereGeometry, BufferGeometry, BufferAttribute, LineSegments, LineBasicMaterial, Matrix4, Vector3, Color, AdditiveBlending, MeshBasicMaterial } from "three";
 import { copies, scrap, sparks } from "../models/parts.js";
 import { tissue } from "../models/tissue.js";
@@ -185,7 +185,10 @@ export const neural = {
       if (arms) { own(arms, strips.map(s => ids[s.note]), arms.userData.per); armColour(); }
     }
     let selected = index.has(inputs.selected) ? index.get(inputs.selected) : null, hovered = null, topic = null;
-    const lit = () => { const f = hovered != null ? hovered : selected; if (f != null) return new Set([f, ...near[f]]); return topic == null ? null : new Set(lobes.find(l => l.cluster === topic).members); };
+    const some_of = list => (list ? new Set(list.filter(id => index.has(id)).map(id => index.get(id))) : null);
+    let picked = some_of(inputs.lit);
+    // lit: a note pointed at or picked, with what it links to; else a picked lobe; else what the host picks out
+    const lit = () => { const f = hovered != null ? hovered : picked ? null : selected; if (f != null) return new Set([f, ...near[f]]); return topic == null ? picked : new Set(lobes.find(l => l.cluster === topic).members); };
     const all = data.nodes.filter(n => !special(n)).length, drawn = ids.filter((id, i) => !outer(i)).length;   // a note, as the plugin counts them: not a person, a map or a note to write
     const stat = () => {
       const f = hovered != null ? hovered : selected;
@@ -243,7 +246,11 @@ export const neural = {
       keep: () => skin.concat(pos, lobes.map(l => l.at)),
       click(k) { if (k.kind === "note") open(index.get(k.id)); },
       hover(k) { const h = k && k.kind === "note" ? index.get(k.id) : null; if (h !== hovered) { hovered = h; paint(); } },
-      update(next) { if ("selected" in next) { selected = index.has(next.selected) ? index.get(next.selected) : null; topic = null; chose(); paint(); } },
+      update(next) {
+        if ("lit" in next) { picked = some_of(next.lit); topic = null; }
+        if ("selected" in next) { selected = index.has(next.selected) ? index.get(next.selected) : null; topic = null; chose(); }
+        if ("lit" in next || "selected" in next) paint();
+      },
       stat,
       today: () => null,
       api: { play: ms => { const found = play(ms); invalidate(); return found; }, loop: () => loop, live: () => live.map(s => s.at), skin: () => skin, ids: () => ids.slice(), links: () => links.length, lobes: () => lobes.map(l => ({ cluster: l.cluster, name: l.name, notes: l.members.length })), pick, topic: () => topic, selected: () => (selected == null ? null : ids[selected]), lit: () => { const s = lit(); return s ? [...s].map(i => ids[i]) : null; }, at: id => pos[index.get(id)],
