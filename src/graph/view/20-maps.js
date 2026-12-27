@@ -185,7 +185,7 @@
   const isGame = () => !!(SCENES[st.view] && SCENES[st.view].game);
   // why real 3D can't run here, in the words the button says (null: it can). Views drawn with WebGL ask; nothing fakes it.
   const why3D = (v = st.view) => { const d = SCENES[v] || {}; if (!d.deep) return null;
-    return GL.ok() ? null : "3D needs WebGL, which isn't available here"; };
+    return hasWebGL() ? null : "3D needs WebGL, which isn't available here"; };
   // A scene in real space (space: true): its layout gives each note [x, y, z], it draws through proj(), and it opens in 3D
   // with the graph's own camera (drag turns it, the wheel zooms, fit frames it). 2D is the same shape seen from above.
   const SPACE_HOME = { yaw: 0.6, pitch: -0.35 };

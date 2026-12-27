@@ -160,7 +160,7 @@
   }
   function drawView(now) {
     const night = starsOn();
-    showStars(night); GL.show(!night && glOn());
+    showStars(night);
     if (!libShown()) libHide();   // a library view's canvas lies over this one: put it away when another view is drawn
     // "How to read this" belongs to the plugin's drawing: it follows which picture is up, even if the library's never arrived
     if (libShown() !== helpUnderLib) syncViewHelp();

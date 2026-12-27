@@ -843,7 +843,7 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
 .vg-root .vg-sugg.is-on { background: color-mix(in srgb, var(--vg-accent) 10%, transparent); }
 
 /* the WebGL layer, under the 2D canvas: it takes no pointer events, since clicks go through the same hit test as ever */
-.vg-gl { position: absolute; inset: 0; display: block; pointer-events: none; } .vg-gl[hidden] { display: none; }
+
 .vg-stars { position: absolute; inset: 0; pointer-events: none; } .vg-stars canvas { display: block; } .vg-stars[hidden] { display: none; }
 .vg-sci-verdict { margin: var(--ds-space-4) 0 var(--ds-space-5); padding: var(--ds-space-4) var(--ds-space-5); border-left: 2px solid var(--vg-accent); background: var(--vg-raised); border-radius: var(--vg-r-sm); font-size: var(--vg-fs-sm); line-height: 1.45; }
 /* how to read a view: a button over the picture and the card it opens, in every view with real results */
