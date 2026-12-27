@@ -3,7 +3,7 @@
 // turned), from a saved state that opens in 3D, and in a small pane that opens straight into it. A saved layout that
 // already has depth is left exactly where it was.
 //   node tests/test_3d_depth.js [--vault [dir]]        exit 0 = pass
-const { sleep, checks, finish, openPage } = require("./kit");
+const { sleep, checks, finish, openPage, settled } = require("./kit");
 const env = require("./env");
 const D = "window.vaultGraph._debug";
 // depth against the narrower of width and height, each taken over the middle 90% of notes so strays don't count
@@ -13,10 +13,7 @@ const MIN = 0.55;
 (async () => {
   const { fails, ok } = checks();
   let tab = await openPage({ html: env.page() });
-  const settle = async () => {
-    for (let i = 0; i < 150; i++) { await sleep(200); if (await tab.ev(`${D}.alpha() <= 0.005`)) return; }
-    fails.push("the layout never stopped moving");
-  };
+  const settle = async () => { if (!await settled(tab)) fails.push("the layout never stopped moving"); };
   const mounted = async () => {
     if (!await tab.waitFor(`window.vaultGraph && ${D} ? 1 : 0`, 30000)) throw new Error("the graph didn't mount");
     await tab.ev(`document.querySelectorAll('.vg-tour').forEach(x => x.remove())`);

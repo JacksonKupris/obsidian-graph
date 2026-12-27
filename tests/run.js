@@ -83,6 +83,7 @@ const steps = [
   ["test_every_tap_target.js", [path.join(__dirname, "test_every_tap_target.js"), ...env.args]],
   ["test_monkey.js", [path.join(__dirname, "test_monkey.js"), ...env.args]],
   ["test_escape_dialog.js", [path.join(__dirname, "test_escape_dialog.js"), ...env.args]],
+  ["test_settled.js", [path.join(__dirname, "test_settled.js")]],
   ["test_tour_toast.js", [path.join(__dirname, "test_tour_toast.js"), ...env.args]],
   ["test_lens_leaves_game.js", [path.join(__dirname, "test_lens_leaves_game.js"), ...env.args]],
   ["test_design.js", [path.join(__dirname, "test_design.js"), ...env.args]],

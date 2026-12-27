@@ -107,4 +107,16 @@ const ownBrain = async (tab, D = "window.vaultGraph._debug") => {
   await tab.ev(`(document.querySelector("[data-dim='2d']").click(), ${D}.drawNow(), 1)`);
 };
 
-module.exports = { ownBrain, openKey, noTour, steady, noteOn, sleep, checks, finish, openPage, tools, a11yAudit, contrast, FLEXOKI, shotMatches };
+// Waits for the graph's layout to stop moving. A slow machine settles slowly (frames drive it), so it gives up only when
+// the movement stops dying down, not after a fixed time. Returns false when it is stuck.
+async function settled(tab, { every = 200, patience = 150, most = 1500 } = {}) {
+  for (let i = 0, still = 0, least = Infinity; i < most && still < patience; i++) {
+    await sleep(every);
+    const a = await tab.ev("window.vaultGraph._debug.alpha()");
+    if (a <= 0.005) return true;
+    if (a < least) { least = a; still = 0; } else still++;
+  }
+  return false;
+}
+
+module.exports = { settled, ownBrain, openKey, noTour, steady, noteOn, sleep, checks, finish, openPage, tools, a11yAudit, contrast, FLEXOKI, shotMatches };
