@@ -177,7 +177,7 @@ export function runScene(el, def, o) {
     home() { forget(); orbit.home(); },
     zoom(by) { orbit.zoom(by); },
     nudge(dx, dy) { orbit.nudge(dx, dy); },
-    api: { hold: () => play.hold(), ...scene.api },
+    api: { hold: yes => play.hold(yes), ...scene.api },
     pace,
     // the view's clock: play.state() is what to give play.set() after mounting it again; play.hold(true) pauses it
     play,

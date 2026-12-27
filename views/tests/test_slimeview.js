@@ -30,8 +30,11 @@ try {
   const start = await ev(`${A}.widths()`);
   ok(start.every(w => Math.abs(w - 1) < 1e-6), "at the start every tube has the same width");
   ok(/^\d+ of \d+ links used · between \d+ main notes · step 0 of \d+$/.test(await text(".vgv-stat")), `the stat line: ${await text(".vgv-stat")}`);
+  // the mould grows out from the main notes: at the start no vein has left them, later they have
+  ok((await ev(`${A}.extents()`)).every(u => u === 0), "at the start the mould is only on its main notes");
+  same("and carries no grains", (await ev(`${A}.grains()`)).reduce((s, x) => s + x, 0), 0);
   const feelers = () => ev(`${A}.feelers()`);
-  ok(await feelers() > ids.length, `while it searches the mould puts out feelers (${await feelers()})`);
+  ok(await feelers() >= hubs.length * 3, `while it searches the mould puts out feelers (${await feelers()})`);
   await page.shot("slime-start");
   // a vein is as thick as the solver says at every step, not only at the end
   for (const step of [0, 3, 9, await ev(`${A}.steps()`)]) {
@@ -48,6 +51,13 @@ try {
   const peak = Math.max(...end), carried = end.filter(w => w / peak >= 0.1).length;
   ok(carried >= 1 && carried < end.length, `some links carry on and some fade (${carried} of ${end.length})`);
   same("and the stat line counts them", await ev(`${A}.carrying()`), carried);
+  { const g = await ev(`${A}.grains()`), u = await ev(`${A}.extents()`), total = g.reduce((s, x) => s + x, 0), busiest = end.indexOf(peak);
+    ok(u.every(x => x === 1), "at the end every vein has grown the whole way");
+    ok(total >= 5000 && g.every((x, i) => Math.abs(x - total * end[i] / end.reduce((s, w) => s + w, 0)) <= 1), `thousands of grains, each vein holding its share of the flow (${total}, ${g[busiest]} on the busiest)`);
+    await ev(`${A}.hold(false)`); await wait(100);
+    const at = await ev(`${A}.grainAt(0)`); await wait(300);
+    ok(JSON.stringify(at) !== JSON.stringify(await ev(`${A}.grainAt(0)`)), "the grains stream along the veins");
+    await ev(`${A}.hold()`); }
   same("the feelers are gone once it has settled, so none is taken for a link", await feelers(), 0);
   { const p = await page.pixels(); ok(p.burnt / (p.w * p.h) < 0.003, `the finished mould has no burnt-out white (${(p.burnt / (p.w * p.h) * 100).toFixed(2)}%)`); }
   await page.shot("slime-end");
