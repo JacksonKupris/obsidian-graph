@@ -27,6 +27,7 @@ const GLIDE = 0.55, FADE = 5, STILL = 0.05;   // seconds a move takes; how fast 
 const ease = u => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(2 - 2 * u, 3) / 2);
 const KEYS = ["yaw", "pitch", "dist", "x", "y", "z"];
 export function makeOrbit(stage, { yaw = 0.6, pitch = 0.3, dist = 48, min = 15, max = 110, minPitch = 0.3, maxPitch = 1.4, pan = false, onChange, onClick, onHover, onGrab, onto, calm = () => true, clock = () => performance.now() }) {
+  let nearest = min, lowest;   // the closest and lowest the camera may come: lower while it stands at a place (stand)
   minPitch = Math.min(minPitch, pitch); maxPitch = Math.max(maxPitch, pitch);   // a view can always be turned back to how it opened
   // x, y, z: how far the point looked at is from the middle of the scene, as a share of the opening distance
   const cv = stage.canvas, s = { yaw, pitch, dist, x: 0, y: 0, z: 0 }, down = new Map();
@@ -45,7 +46,8 @@ export function makeOrbit(stage, { yaw = 0.6, pitch = 0.3, dist = 48, min = 15, 
   // the point looked at stays within what the scene holds (stage.half), or REACH when the stage doesn't say; one already further
   // out is only not let any further
   const REACH = 0.9, reach = (axis, v) => { const h = stage.half && stage.half(), most = Math.max(h ? h[axis] / dist + (axis === "y" ? 0 : 0.1) : REACH, Math.abs(s[axis])); return Math.max(-most, Math.min(most, v)); };
-  const clamp = d => Math.max(min, Math.min(max, d)), level = p => Math.max(minPitch, Math.min(maxPitch, p));
+  lowest = minPitch;
+  const clamp = d => Math.max(nearest, Math.min(max, d)), level = p => Math.max(lowest, Math.min(maxPitch, p));
   // how far one pixel is at the point looked at, as a share of the distance the camera stands from it
   const pixel = () => (2 * Math.tan(25 * Math.PI / 180)) / (cv.clientHeight || 300);
   // moves the point looked at by (dx, dy) pixels as seen on screen, each `by` long: across the ground on a flat picture, in
@@ -175,6 +177,15 @@ export function makeOrbit(stage, { yaw = 0.6, pitch = 0.3, dist = 48, min = 15, 
       slide(by.x, by.y);
       const { x, y, z, dist: d } = s; Object.assign(s, was); this.go({ x, y, z, dist: d });
     },
+    // stands close to a place, closer and lower than a drag or a zoom may go: looking at `at` from `far` away (stage units),
+    // `pitch` below 0 to look up. unstand(was) goes back to a view taken by now() and puts the bounds back.
+    stand(at, yaw, pitch, far) {
+      halt(); lifted = true;
+      const p = stage.place(at), d = stage.place([far, 0, 0], true).x;
+      nearest = Math.min(min, d); lowest = Math.min(minPitch, pitch);
+      this.go({ yaw, pitch, dist: d, x: p.x / dist, y: p.y / dist, z: p.z / dist });
+    },
+    unstand(was, opened) { nearest = min; lowest = minPitch; if (was) this.go(was, opened); },
     // what it looks at moved by this much (stage units): it goes with it
     carry(dx, dy, dz) { const b = stage.place([dx, dy, dz], true); for (const k of trip ? [s, trip.from, trip.to] : [s]) { k.x += b.x / dist; if (lifted) k.y += b.y / dist; k.z += b.z / dist; } },
     // back to how it opened, in the mode it is in

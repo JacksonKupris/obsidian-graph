@@ -189,7 +189,7 @@ export const city = {
   id: "city", name: "City", goal: "See which notes others rely on, and which of those have gone quiet.", hint: "Notes as buildings: tall = relied on, lit = recent, grey or dark = stale; town halls are maps",
   time: true, rise: true, home: { yaw: 0.45, pitch: 0.56, dist: 58, min: 12, max: 140 }, stage: inputs => ({ ...lookOf(inputs).stage, whole: true }),   // every building is a note: none is a stray the camera may leave out
   actions: ["graph", "look"],
-  build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
+  build({ stage, frame, orbit, data, inputs, onOpen, onAction, theme, invalidate }) {
     const look = lookOf(inputs), plan = planOf(inputs.plan), next = PLANS[(PLANS.indexOf(plan) + 1) % PLANS.length], tall = heightOf(inputs.height), taller = HEIGHTS[(HEIGHTS.indexOf(tall) + 1) % HEIGHTS.length], text = words(look, plan, staleWords(data), tall);
     const L = cityLayout(data, { plan: plan.id, height: tall.id }), T = L.towers, own = T.filter(t => t.kind !== "stall");
     if (own.length < 3) {
@@ -417,7 +417,40 @@ export const city = {
       if (f) return `${name(f)} · ${plural(f.n.inlinks || 0, "link")} in · ${f.level === 0 ? "dark" : f.level === 2 ? "busy" : "dim"}${f.n.tasks ? ` · ${plural(f.n.tasks, "open task")}` : ""}`;
       return text.stat({ towers: T.filter(t => t.kind === "tower").length, dark: dark.length, districts: L.districts.length, fresh: L.fresh.length, tallest: tallest ? clip(name(tallest), 22) : "" });
     };
+    // street level: the camera stands before the picked building's door, at a person's height, as far out as the street is clear
+    let walk = null, shownControls = null;   // walk: { id, was, opened } while in the street, was: the view it left
+    // a tree in front of the door would fill the picture: those on the line from the camera to the building are left out meanwhile
+    const clearTrees = sight => {
+      for (const [mesh, list, high] of [[trunks, treeAt, 0.15], [pines, pointAt, 0.54], [rounds, roundAt, 0.47]]) {
+        list.forEach(([x, z, k], i) => mesh.setMatrixAt(i, sight && offLine(sight, x, z) < 0.75 ? m4.makeScale(0, 0, 0) : m4.makeScale(k, k, k).setPosition(x, high * k, z)));
+        mesh.instanceMatrix.needsUpdate = true;
+      }
+    };
+    const standThere = () => {
+      const t = byId.get(walk.id), out = [Math.sin(t.a), Math.cos(t.a)], clear = d => !ground.built(t.x + out[0] * d, t.z + out[1] * d, 0.15);
+      let d = t.w / 2 + 0.7; while (d < t.w / 2 + 3.4 && clear(d + 0.3)) d += 0.2;
+      const eye = 0.5, up = Math.min(Math.max(t.h * 0.25, eye), 1.3), far = Math.hypot(d, up - eye);
+      clearTrees([[t.x + out[0] * d, t.z + out[1] * d], [t.x, t.z]]);
+      orbit.stand([t.x, up, t.z], t.a, Math.asin((eye - up) / far), far);
+    };
+    const enter = id => { walk = { id, was: walk ? walk.was : orbit.now(), opened: walk ? walk.opened : !orbit.turned }; selected = id; paint(); standThere(); invalidate(); };
+    const leave = (move = true) => {
+      if (!walk) return false;
+      const { was, opened } = walk; walk = null; clearTrees(null); orbit.unstand(move ? was : null, opened); paint(); invalidate(); return true;
+    };
+    function controls() {
+      const key = JSON.stringify([walk && walk.id, selected]);
+      if (key === shownControls) return;
+      shownControls = key;
+      frame.controls({ lines: ["Pick a building to see what it links to"], buttons: [
+        ...(walk ? [{ label: "Back", title: "Back to the view over the town", run: () => leave() }] : selected ? [{ label: "Street level", title: "Stand in the street in front of this building", run: () => enter(selected) }] : []),
+        { label: look.night ? "Day" : "Night", title: look.night ? "Show the city by day" : "Show the city at night", run: () => onAction("look", { night: !look.night, plan: plan.id, height: tall.id }) },
+        { label: `Plan: ${plan.name}`, title: "Show the next city plan", run: () => onAction("look", { night: look.night, plan: next.id, height: tall.id }) },
+        { label: `Height: ${tall.name}`, title: "Change what a building's height shows", run: () => onAction("look", { night: look.night, plan: plan.id, height: taller.id }) },
+      ] });
+    }
     function paint() {
+      controls();
       const f = focus(); lit.clear(); if (f) { lit.add(f); for (const id of nb.get(f) || []) lit.add(id); }
       for (const p of parts) {
         const c = p.geo.getAttribute("color"); let at = 0;
@@ -443,17 +476,17 @@ export const city = {
       }
       arcs.geometry.setAttribute("position", new Float32BufferAttribute(pts, 3)); arcs.visible = pts.length > 0;
       tag(arcs, f ? [...(nb.get(f) || [])].map(id => [f, id]) : [], 24);   // twelve pieces an arc
-      const labels = L.districts.map((d, i) => ({ d, i })).filter(x => only == null || only === x.i).map(({ d }) => ({ text: clip(d.name, 28) + (d.moc ? "" : " · no map"), at: d.nameAt, color: districtInk(theme.palette[d.cluster % theme.palette.length], theme), dy: 12 }));
-      for (const k of L.scale.ticks) labels.push({ text: k.text, at: [poleX, k.h, poleZ], dy: -10, stack: true });
-      if (L.market && only == null) labels.push({ text: `No topic · ${plural(L.market.notes, "note")}`, at: [L.market.x, 0, L.market.z + L.market.deep / 2], dy: 12 });
-      if (!f) for (const t of marked.filter(t => only == null || t.d === only)) labels.unshift({ note: t.n.id, text: clip(name(t), 28), at: [t.x, t.h + crownOf(t) + SPIRE + 0.4, t.z], strong: true, stack: true, color: mix(CRANE, theme.fg, darkTheme ? 0.55 : 0.75).getStyle(), dy: -8, run: () => open(t.n.id), title: `Open ${name(t)}` });
+      const labels = walk ? [] : L.districts.map((d, i) => ({ d, i })).filter(x => only == null || only === x.i).map(({ d }) => ({ text: clip(d.name, 28) + (d.moc ? "" : " · no map"), at: d.nameAt, color: districtInk(theme.palette[d.cluster % theme.palette.length], theme), dy: 12 }));
+      if (!walk) for (const k of L.scale.ticks) labels.push({ text: k.text, at: [poleX, k.h, poleZ], dy: -10, stack: true });
+      if (L.market && only == null && !walk) labels.push({ text: `No topic · ${plural(L.market.notes, "note")}`, at: [L.market.x, 0, L.market.z + L.market.deep / 2], dy: 12 });
+      if (!f && !walk) for (const t of marked.filter(t => only == null || t.d === only)) labels.unshift({ note: t.n.id, text: clip(name(t), 28), at: [t.x, t.h + crownOf(t) + SPIRE + 0.4, t.z], strong: true, stack: true, color: mix(CRANE, theme.fg, darkTheme ? 0.55 : 0.75).getStyle(), dy: -8, run: () => open(t.n.id), title: `Open ${name(t)}` });
       if (f) { const t = byId.get(f); labels.unshift({ note: f, text: clip(name(t), 34), at: [t.x, t.h, t.z], strong: true, dy: -18, run: () => open(f), title: `Open ${name(t)}` }); }
       frame.labels(labels); frame.stat(stat());
       frame.chip(only == null ? null : `District: ${clip(L.districts[only].name, 24)}`, () => { only = null; paint(); invalidate(); });
     }
-    function open(id) { selected = id; paint(); invalidate(); onOpen(id); }
-    const show = id => { only = null; selected = id; paint(); invalidate(); };
-    const goTo = d => { only = d; selected = null; paint(); invalidate(); };
+    function open(id) { if (walk) enter(id); else { selected = id; paint(); invalidate(); } onOpen(id); }
+    const show = id => { leave(); only = null; selected = id; paint(); invalidate(); };
+    const goTo = d => { leave(); only = d; selected = null; paint(); invalidate(); };
     const worst = L.districts.map((_, i) => [darkIn(i).length, i]).sort((a, b) => b[0] - a[0])[0], stalls = T.filter(t => t.kind === "stall"), staleTall = [...dark].sort((a, b) => b.h - a.h)[0];
     const insights = [];
     if (worst && worst[0]) insights.push({ text: `${L.districts[worst[1]].name} is the darkest district: ${plural(worst[0], "stale note")}. Open the tallest and decide whether it is still true.`, label: "Show district", run: () => goTo(worst[1]) });
@@ -465,11 +498,6 @@ export const city = {
     const noMap = L.districts.filter(d => !d.moc);
     if (noMap.length) insights.push({ text: `${plural(noMap.length, "district")} have no town hall: the topic has no map note. The biggest is ${noMap[0].name}.`, label: "Show district", run: () => goTo(L.districts.indexOf(noMap[0])) });
     frame.explain({ plain: text.plain, about: text.about, legend: text.legend, insights });
-    frame.controls({ lines: ["Pick a building to see what it links to"], buttons: [
-      { label: look.night ? "Day" : "Night", title: look.night ? "Show the city by day" : "Show the city at night", run: () => onAction("look", { night: !look.night, plan: plan.id, height: tall.id }) },
-      { label: `Plan: ${plan.name}`, title: "Show the next city plan", run: () => onAction("look", { night: look.night, plan: next.id, height: tall.id }) },
-      { label: `Height: ${tall.name}`, title: "Change what a building's height shows", run: () => onAction("look", { night: look.night, plan: plan.id, height: taller.id }) },
-    ] });
     paint();
     // where a car is after `t` seconds: along its street, a little to its side, heading the way it goes
     const carAt = (c, t) => {
@@ -490,7 +518,14 @@ export const city = {
       targets: () => T.filter(t => only == null || t.d === only || t.d < 0).map(t => ({ at: [t.x, t.h / 2, t.z], seen: [[t.x, t.h, t.z]], r: Math.max(t.w * 0.7, Math.min(t.h * 0.3, 1.5)), key: { kind: "note", id: t.n.id, tip: `${name(t)}${t.level === 0 ? " · dark" : ""}${t.n.tasks ? ` · ${plural(t.n.tasks, "open task")}` : ""}` } })),
       click(k) { if (k.kind === "note") open(k.id); },
       hover(k) { const h = k && k.kind === "note" ? k.id : null; if (h !== hovered) { hovered = h; paint(); } },
-      update(next) { if ("selected" in next) { selected = next.selected && byId.has(next.selected) ? next.selected : null; paint(); } },
+      update(next) {
+        if (!("selected" in next)) return;
+        const id = next.selected && byId.has(next.selected) ? next.selected : null;
+        if (walk && !id) leave();
+        else if (walk && id !== walk.id) enter(id);
+        selected = id; paint();
+      },
+      leave, walking: () => (walk ? walk.id : null), reframed() { if (walk) standThere(); },
       // beacons blink and cars drive; paused, they are where they were and the beacons are lit
       tick(t, dt) { beacons.visible = !dt || Math.sin(t * 4) > -0.3; if (dt) drive(t); },
       stat,
@@ -503,7 +538,15 @@ export const city = {
           for (let v = 0; v < at.count; v += 4) { const t = p.list[Math.floor(v / 16)]; if (((at.getX(v) + at.getX(v + 1)) / 2 - t.x) * n.getX(v) + ((at.getZ(v) + at.getZ(v + 1)) / 2 - t.z) * n.getZ(v) <= 0) inward++; }
         }
         return { spires: spires.count, awnings: awnings.count, kerbs: kerbs.count, kerbTints: new Set(kerbAt.map(k => kerbColour(k[5]).getHexString())).size, cars: cars.length, carsOffRoad: cars.filter(c => !onRoad(carAt(c, 0))).length, bare: [...pads.map(p => ["pavements", p]), ...[["greens", greens], ["water", water]].filter(([, o]) => o), ["market", street], ["roads", roads], ["roofs", roofs], ["crowns", crowns], ["halls", gables]].filter(([, o]) => !o.material.userData.surface).map(([n]) => n), windowSheet: { size: parts[0].mesh.material.map.image.width, blocky: parts[0].mesh.material.map.magFilter === NearestFilter }, land: land.counts, market: L.market ? { red: +street.material.color.r.toFixed(3), blue: +street.material.color.b.toFixed(3) } : null, doors: doors.count, doorsInside: doorAt.filter(([x, , z], i) => { const t = doored[i]; return (x - t.x) * Math.sin(t.a) + (z - t.z) * Math.cos(t.a) <= t.w / 2; }).length, parapets: rims.count / 4, tanks: tanks.count, parked: parked.length, trunks: trunks.count, roundTrees: rounds.count, trees: pines.count + rounds.count, treesInside: treeAt.filter(([x, z]) => ground.built(x, z)).length, treesOnRoad: treeAt.filter(([x, z]) => L.town.roads.some(r => offLine(r.pts, x, z) < r.w / 2)).length, parkedInside: parked.filter(c => ground.built(c.x, c.z)).length, water: L.town.water.length && water ? water.geometry.getAttribute("position").count : 0, monument: monument.count, gables: gables.count, offscreen: T.filter(t => [0, t.h].some(y => { size.set(t.x, y, t.z).project(stage.camera); return Math.abs(size.x) > 1 || Math.abs(size.y) > 1; })).length, flat: solids.filter(o => !o.material.isMeshStandardMaterial).map(o => o.material.type), inward, glow: parts[0].mesh.material.emissiveIntensity, feet: feet.count, roads: roads.count, shadows: stage.renderer.shadowMap.enabled, casting: parts.every(p => p.mesh.castShadow), sun: look.stage.sun };
-      }, night: () => look.night, back: () => stage.camera.position.distanceTo(stage.centre), sky: () => (glow ? { hour, glow, stars: night && darkTheme } : null), layout: () => L, selected: () => selected, district: () => (only == null ? null : L.districts[only].cluster), towers: () => T.filter(t => t.kind === "tower").length, stalls: () => stalls.length, dark: () => dark.length, halls: () => halls.length, cranes: () => cranes.length, tallest: () => (tallest ? tallest.n.id : null) },
+      }, night: () => look.night, walking: () => (walk ? walk.id : null), eye: () => stage.camera.position.toArray(), trees: () => {
+        const e = stage.camera.position, t = walk && byId.get(walk.id), at = new Matrix4(); let cleared = 0, inTheWay = 0;
+        for (const [mesh, list] of [[trunks, treeAt], [pines, pointAt], [rounds, roundAt]]) list.forEach(([x, z], i) => {
+          mesh.getMatrixAt(i, at);
+          if (!at.elements[0] && !at.elements[5]) cleared++;
+          else if (t && offLine([[e.x, e.z], [t.x, t.z]], x, z) < 0.6) inTheWay++;
+        });
+        return { cleared, inTheWay };
+      }, back: () => stage.camera.position.distanceTo(stage.centre), sky: () => (glow ? { hour, glow, stars: night && darkTheme } : null), layout: () => L, selected: () => selected, district: () => (only == null ? null : L.districts[only].cluster), towers: () => T.filter(t => t.kind === "tower").length, stalls: () => stalls.length, dark: () => dark.length, halls: () => halls.length, cranes: () => cranes.length, tallest: () => (tallest ? tallest.n.id : null) },
       dispose() { for (const o of [feet, ...parts.map(p => p.mesh)]) for (const sheet of [o.material.map, o.material.emissiveMap, o.material.roughnessMap]) if (sheet) sheet.dispose(); },
     };
   },
