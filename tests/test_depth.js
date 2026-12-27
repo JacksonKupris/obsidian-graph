@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The 3D layer and the science lenses in a real browser: a nearer thing really hides a farther one whatever order they're drawn in,
+// 3D and the science lenses in a real browser:
 // the camera flies, clicks land on what's drawn, Neural's flat picture explains itself, and each lens opens with real content.
 //   node tests/test_depth.js [--vault [dir]] [--shots dir]        exit 0 = pass; --shots saves what it checked as pictures
 const { checks, openPage, ownBrain, tools } = require("./kit");
@@ -17,11 +17,11 @@ const fs = require("fs"), path = require("path"), sleep = ms => new Promise(r =>
     await tab.send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(1000);
     const D = "window.vaultGraph._debug"; await tab.ev(`document.querySelectorAll(".vg-tour").forEach(x => x.remove())`);
     const hasGl = await tab.ev(`typeof WebGL2RenderingContext !== "undefined" && !!document.createElement("canvas").getContext("webgl2")`);
-    // the Graph, flat and 3D, is drawn by the library's star field; the plugin's own GL layer is for the brain
+    // the Graph, flat and 3D, is drawn by the library's star field; the plugin has no WebGL layer of its own
     for (const view of ["2d", "3d"]) {
       await tab.ev(`${D}.setView("${view}")`); await sleep(view === "3d" ? 2500 : 1200); await tab.ev(`${D}.drawNow()`);
       await shot(view);
-      check(await tab.ev(`(() => { const g = document.querySelector(".vg-gl"); return !g || g.hidden; })()`), view + ": the brain's canvas shows over the graph");
+      check(await tab.ev(`(() => { const g = document.querySelector(".vg-gl"); return !g || g.hidden; })()`), view + ": an old canvas shows over the graph");
       if (hasGl) { const s = await tab.ev(`${D}.gl.stars()`); check(s && !s.hidden && s.stars > 20 && s.links > 20, view + ": the star field should be showing the notes and links: " + JSON.stringify(s)); }
     }
     // a saved picture is what is on screen: the sky and its stars, not the names on a see-through sheet
@@ -39,12 +39,11 @@ const fs = require("fs"), path = require("path"), sleep = ms => new Promise(r =>
     await tab.ev(`${D}.setView("neural")`); await sleep(600);
     check(await tab.ev(`(() => { const h = document.querySelector(".vg-stars"); return !h || h.hidden; })()`), "the star field stays over the brain");
     await tab.ev(`${D}.setView("neural")`); await sleep(1500); await tab.ev(`${D}.drawNow()`);
-    if (!hasGl) { check(!process.env.CI, "GitHub's browser should have WebGL2 through SwiftShader, or none of this is tested there"); console.log("  (WebGL2 not available: the 3D layer wasn't tested)"); }
+    if (!hasGl) { check(!process.env.CI, "GitHub's browser should have WebGL2 through SwiftShader, or none of this is tested there"); console.log("  (WebGL2 not available: the 3D views weren't tested)"); }
     else {
-      // the point of a depth buffer: drawn far-then-near and near-then-far, the near one is what shows
-      const order = await tab.ev(`${D}.gl.depthCheck()`); check(order.nearLast[0] > order.nearLast[2] + 80, `near drawn last should show (red): ${order.nearLast}`); check(order.nearFirst[0] > order.nearFirst[2] + 80, `near drawn first should still show, the far one hidden behind it (red): ${order.nearFirst}`);
-      // a sphere is lit: bright towards the light, darker away from it, not a flat disc
-      const shade = await tab.ev(`${D}.gl.shadeCheck()`); check(shade.lit > shade.away + 40, `a sphere should be lit from one side: ${JSON.stringify(shade)}`);
+      // the plugin's own WebGL drawing is gone: the star field draws the graph, and nothing else holds a WebGL canvas
+      await tab.ev(`${D}.setView("3d"); ${D}.gl.noStars()`); await sleep(600); await tab.ev(`${D}.drawNow()`);
+      check(await tab.ev(`!document.querySelector(".vg-gl")`), "the plugin's old WebGL canvas is still being made");
       await tab.ev(`${D}.setView("3d")`); await sleep(1500); await tab.ev(`${D}.drawNow()`);
       // the camera flies: a note nearer the camera grows and shifts more than a far one; zoom scale alone would change both alike
       const fly = await tab.ev(`(() => { const a = ${D}.active(), P = ${D}.P, cam = ${D}.cam; const seen = a.map(n => [n.id, P.get(n.id)]).filter(x => x[1]).sort((x, y) => x[1].depth - y[1].depth), near = seen[0], far = seen[seen.length - 1], s0 = [near[1].s, far[1].s]; cam.d = 300; ${D}.drawNow(); const s1 = [P.get(near[0]).s, P.get(far[0]).s]; cam.d = 0; ${D}.drawNow(); return { near: s1[0] / s0[0], far: s1[1] / s0[1] }; })()`);
@@ -78,7 +77,7 @@ const fs = require("fs"), path = require("path"), sleep = ms => new Promise(r =>
     await shot("foodweb");
     check(web.up > web.down * 3, `a note should mostly sit above what it links to: ${JSON.stringify(web)}`);
     // closing a view gives its WebGL context back: browsers allow only about 16, and the plugin's self-test opens a view every run
-    if (hasGl) check(await tab.ev(`(() => { const root = document.createElement("div"); root.style.cssText = "position:absolute;width:900px;height:600px;left:-2000px"; document.body.appendChild(root); const before = document.querySelectorAll(".vg-gl").length, h = mountVaultGraph(root, structuredClone(DATA), { alwaysOn: true }); h.setView("neural"); h._debug.drawNow(); const made = root.querySelectorAll(".vg-gl").length; h.destroy(); root.remove(); return made >= 0 && document.querySelectorAll(".vg-gl").length === before; })()`), "a closed view should release its WebGL canvas");
+    if (hasGl) check(await tab.ev(`(async () => { const root = document.createElement("div"); root.style.cssText = "position:absolute;width:900px;height:600px;left:-2000px"; document.body.appendChild(root); const before = document.querySelectorAll(".vg-stars").length, h = mountVaultGraph(root, structuredClone(DATA), { alwaysOn: true }); h.setView("3d"); await new Promise(r => setTimeout(r, 600)); h._debug.drawNow(); const made = root.querySelectorAll(".vg-stars").length; h.destroy(); root.remove(); return made === 1 && document.querySelectorAll(".vg-stars").length === before; })()`), "a closed view should release its WebGL canvas");
     // a view from the library comes back too, on a new canvas
     if (hasGl) {
       await tab.ev(`${D}.setView("city")`); const live = `[...document.querySelectorAll(".vg-lib canvas")].filter(c => { const g = c.getContext("webgl2"); return g && !g.isContextLost(); }).length`;
@@ -88,7 +87,7 @@ const fs = require("fs"), path = require("path"), sleep = ms => new Promise(r =>
       check(await tab.waitFor(live, 10000), "the City should come back on its own after its 3D is taken away");
     }
     // the browser can give a lost context back after the view has closed: nothing may rebuild then
-    if (hasGl) { const late = await tab.ev(`(() => { const root = document.createElement("div"); root.style.cssText = "position:absolute;width:900px;height:600px;left:-2000px"; document.body.appendChild(root); const h = mountVaultGraph(root, structuredClone(DATA), { alwaysOn: true }); h.setView("neural"); h._debug.drawNow(); const c = root.querySelector(".vg-gl"); if (!c) return "no canvas"; const errors = [], hear = e => { errors.push(e.message); e.preventDefault(); }; window.addEventListener("error", hear); h.destroy(); c.dispatchEvent(new Event("webglcontextrestored")); window.removeEventListener("error", hear); root.remove(); return errors.join("; "); })()`); check(late === "", `a context given back after the view closed should be ignored: ${late}`); }
+    if (hasGl) { const late = await tab.ev(`(async () => { const root = document.createElement("div"); root.style.cssText = "position:absolute;width:900px;height:600px;left:-2000px"; document.body.appendChild(root); const h = mountVaultGraph(root, structuredClone(DATA), { alwaysOn: true }); h.setView("3d"); await new Promise(r => setTimeout(r, 600)); h._debug.drawNow(); const c = root.querySelector(".vg-stars canvas"); if (!c) return "no canvas"; const errors = [], hear = e => { errors.push(e.message); e.preventDefault(); }; window.addEventListener("error", hear); h.destroy(); c.dispatchEvent(new Event("webglcontextrestored")); window.removeEventListener("error", hear); root.remove(); return errors.join("; "); })()`); check(late === "", `a context given back after the view closed should be ignored: ${late}`); }
     // the lenses, each with what makes it that lens; Work in progress computes after opening
     await tab.ev(`${D}.setView("2d")`); await sleep(300);
     for (const [k, words] of [["attention", ["topics last week", "How to read this", "Hill numbers"]], ["flowlens", ["open now", "Little's law"]], ["stale", ["note-years", "note-years owed"]]]) {
@@ -103,7 +102,7 @@ const fs = require("fs"), path = require("path"), sleep = ms => new Promise(r =>
         for (const key of keyed) { const got = await tab.ev(`(() => { const t = document.querySelector('.vg-lens-body .ds-card[data-card="${key}"]'); t.click(); const p = document.querySelector('.vg-lens-body .ds-detail'); const rows = p ? p.querySelectorAll('.vg-sugg, .ds-row, .vg-item, .ds-rows').length : 0; t.click(); return rows; })()`); check(got > 0, `${k}: the '${key}' tile opens no rows`); } }
     }
     await tab.ev(`document.querySelector(".vg-lens-close").click()`);
-    console.log(fails.length ? "FAIL - 3D and science lenses:\n  " + fails.join("\n  ") : `ok - depth: ${hasGl ? "occlusion, lighting, flying, the flat brain's help card" : "no WebGL here"}; the science lenses open with real content`);
+    console.log(fails.length ? "FAIL - 3D and science lenses:\n  " + fails.join("\n  ") : `ok - depth: ${hasGl ? "flying, the flat brain's help card" : "no WebGL here"}; the science lenses open with real content`);
   } finally { await tab.close(); }
   process.exit(fails.length ? 1 : 0);
 })().catch(e => { console.log("FAIL - " + (e && e.message || e)); process.exit(1); });

@@ -8,9 +8,10 @@
   // mounts it again where it is: the same angle, and the picked note in the middle
   function libAgain() { LIBV.turn = LIBV.handle.keep(); LIBV.again = true; libDrop(); }
   // The browser took the view's 3D away. It usually gives it back; when it hasn't, the view is mounted again on a new canvas.
+  const LOST_WAIT = 2000;   // ms to wait for a lost context to be given back
   function libLost(e) {
     const was = LIBV.handle;
-    setTimeout(() => { if (destroyed || LIBV.handle !== was || !e.target.getContext("webgl2").isContextLost()) return; libAgain(); dirty = true; kick(); }, GL.RETRY);
+    setTimeout(() => { if (destroyed || LIBV.handle !== was || !e.target.getContext("webgl2").isContextLost()) return; libAgain(); dirty = true; kick(); }, LOST_WAIT);
   }
   function libHide() {
     if (!LIBV.host || LIBV.host.hidden) return;
@@ -21,7 +22,7 @@
   // A view whose 3D is a scene from the graphs library (deep: { view, inputs() }): 3D lays that scene over the canvas, where a
   // drag turns it. 2D is the plugin's own flat picture.
   // when(): what it needs of the moment; the plugin's own 3D is drawn otherwise (Neural's other looks, a traced path, a time-lapse).
-  const deepOf = (v = st.view) => { const d = VIEWS[v]; return d && d.deep && (d.deep.when ? d.deep.when() : st.angles[v] === "tilt3d") && GL.ok() ? d.deep : null; };
+  const deepOf = (v = st.view) => { const d = VIEWS[v]; return d && d.deep && (d.deep.when ? d.deep.when() : st.angles[v] === "tilt3d") && hasWebGL() ? d.deep : null; };
   const libShown = () => !!((SCENES[st.view] && SCENES[st.view].lib) || deepOf());   // the picture on screen is the library's
   // Can this view play a time-lapse? The plugin's own can, by drawing fewer notes; a library view says so itself (VIEWS' time).
   const canTime = (v = st.view) => { const d = SCENES[v], deep = deepOf(v), own = deep ? deep.view : d && (d.lib === true ? v : d.lib);   // lib names the picture where its key differs from the tab's
