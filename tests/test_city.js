@@ -76,6 +76,17 @@ const D = "window.vaultGraph._debug", A = `${D}.scenes().city.api`;
     }
     tab = await openPage({ html: env.pageSaved({ view: "city", cityPlan: planKept }) }); await ready();
     ok(await tab.ev(`${A}.handle().api.layout().plan`) === planKept, "a saved plan opens with the City");
+    // Escape leaves the street before it closes the note: one press back over the town with the note still picked, the next closes it
+    const picked = await tab.ev(`${A}.handle().api.tallest()`);
+    await tab.ev(`${D}.select(${JSON.stringify(picked)})`); await sleep(900);
+    const inStreet = () => tab.ev(`[${A}.handle().api.walking(), ${D}.st.selected]`);
+    ok(await press("Stand in the street in front of this building"), "the picked building offers its street"); await sleep(900);
+    ok(JSON.stringify(await inStreet()) === JSON.stringify([picked, picked]), `the camera is in its street: ${JSON.stringify(await inStreet())}`);
+    const esc = () => tab.ev(`document.querySelector(".vg-lib").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
+    await esc(); await sleep(600);
+    ok(JSON.stringify(await inStreet()) === JSON.stringify([null, picked]), `the first Escape leaves the street and keeps the note: ${JSON.stringify(await inStreet())}`);
+    await esc(); await sleep(600);
+    ok((await inStreet())[1] == null, `the next closes the note: ${JSON.stringify(await inStreet())}`);
     await tab.close();
     // a canvas view with no rate of its own holds 20 frames a second on a phone
     tab = await cdp.open({ html: env.pageWith("mobile: true,") });

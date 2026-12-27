@@ -2,7 +2,7 @@
 // The 2D and 3D graphs keep their own layout: Cosmos lets go of the notes when you leave it, positions are saved with the
 // people and unwritten-note layers on, topics come apart, and a settling layout is not drawn at every screen refresh.
 //   node tests/test_layout_kept.js [--vault [dir]]        exit 0 = pass
-const { sleep, checks, finish, openPage } = require("./kit");
+const { sleep, checks, finish, openPage, settled } = require("./kit");
 const env = require("./env");
 const D = "window.vaultGraph._debug";
 // share of notes whose nearest topic centre is their own topic's
@@ -13,10 +13,7 @@ const OWN = `(() => { const a = ${D}.active().filter(n => n.cluster >= 0), c = {
 (async () => {
   const { fails, ok } = checks();
   const tab = await openPage({ html: env.page() });
-  const settle = async () => {
-    for (let i = 0; i < 150; i++) { await sleep(200); if (await tab.ev(`${D}.alpha() <= 0.005`)) return; }
-    fails.push("the layout never stopped moving");
-  };
+  const settle = async () => { if (!await settled(tab)) fails.push("the layout never stopped moving"); };
   try {
     if (!await tab.waitFor(`window.vaultGraph && ${D} ? 1 : 0`, 30000)) throw new Error("the graph didn't mount");
     await tab.ev(`document.querySelectorAll('.vg-tour').forEach(x => x.remove()); document.hasFocus = () => true`);

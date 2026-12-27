@@ -227,7 +227,43 @@ try {
   const read = () => ev(`${A}.layout().scale.ticks.map(k => k.text).filter(t => !document.body.innerText.includes(t))`);
   same("both marks of the scale are on the picture at phone width", await read(), []);
   await page.shot("city-phone");
+  await ev(`${V}.update({ selected: ${A}.tallest() })`); await page.drawn();
+  ok(await page.press("Stand in the street in front of this building"), "the street is offered at phone width");
+  await new Promise(r => setTimeout(r, 1200)); await page.drawn();
+  ok(await ev(`!!${A}.walking()`), "and the camera goes down to it");
+  await page.shot("city-street-phone");
+  await ev(`${V}.leave()`);
   await page.send("Emulation.clearDeviceMetricsOverride", {});
+
+  // street level: from a picked building down to the street before its door, and Back to exactly the view that was left
+  same("City mounts again for the street", await page.mount("city", undefined, fresh), null);
+  await ev(`${A}.hold()`); await page.drawn();
+  const rest = async () => { let was = ""; for (let i = 0; i < 60; i++) { await new Promise(r => setTimeout(r, 120)); const now = JSON.stringify(await ev(`${V}.turn()`)); if (now === was) break; was = now; } return JSON.parse(was); };
+  const buttons = () => ev(`[...document.querySelectorAll("button")].filter(b => b.offsetParent).map(b => b.textContent)`);
+  ok(!(await buttons()).includes("Street level"), "with no building picked there is no street to go to");
+  const picked = await ev(`${A}.tallest()`);
+  await ev(`${V}.update({ selected: "${picked}" })`); await page.drawn();
+  const left = await rest();
+  ok(await page.press("Stand in the street in front of this building"), "a picked building offers its street");
+  await rest(); await page.drawn();
+  const stands = () => ev(`(() => { const L = ${A}.layout(), e = ${A}.eye(), t = L.towers.find(t => t.n.id === ${A}.walking()); if (!t) return null;
+    const inside = L.towers.some(o => Math.hypot(e[0] - o.x, e[2] - o.z) < o.w / 2);
+    return { id: t.n.id, low: e[1] > 0.15 && e[1] < 1, near: Math.hypot(e[0] - t.x, e[2] - t.z) < 5, inside, front: (e[0] - t.x) * Math.sin(t.a) + (e[2] - t.z) * Math.cos(t.a) > t.w / 2 }; })()`);
+  same("the camera stands low in the clear street before that building's door", await stands(), { id: picked, low: true, near: true, inside: false, front: true });
+  await page.shot("city-street");
+  same("no tree stands between the camera and the door", await ev(`${A}.trees()`).then(t => [t.inTheWay, t.cleared > 0 || t.cleared === 0]), [0, true]);
+  ok((await buttons()).includes("Back") && !(await buttons()).includes("Street level"), "Back takes the button's place");
+  const other = await ev(`${A}.layout().towers.find(t => t.kind === "tower" && t.n.id !== "${picked}").n.id`);
+  await ev(`${V}.update({ selected: "${other}" })`); await rest(); await page.drawn();
+  same("picking another building walks to its street", await stands(), { id: other, low: true, near: true, inside: false, front: true });
+  ok(await page.press("Back to the view over the town"), "Back can be pressed");
+  const back = await rest(), off = k => Math.abs(back[k] - left[k]);
+  ok(["yaw", "pitch", "dist", "x", "y", "z"].every(k => off(k) < 0.01), `Back returns to the view that was left: ${JSON.stringify(left)} and ${JSON.stringify(back)}`);
+  same("and nobody is in the street", await ev(`${A}.walking()`), null);
+  same("and every tree is back", (await ev(`${A}.trees()`)).cleared, 0);
+  ok(await page.press("Stand in the street in front of this building"), "down again");
+  await rest();
+  same("a host's Back (Escape, a phone's gesture) leaves the street first", [await ev(`${V}.leave()`), await ev(`${A}.walking()`), await ev(`${V}.leave()`)], [true, null, false]);
 
   // the size of a real vault: many topics, a few huge, and notes in none
   const vault = [95, 68, 60, 48, 40, 36, 32, 30, 28, 22, 20, 18, 16, 12, 10, 6, 3];

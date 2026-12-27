@@ -127,4 +127,5 @@
   // brings a note to the middle of the part of the picture no panel covers; false when the view doesn't show it
   function libFocus(id) { const v = visibleCentre(); return LIBV.handle.focus(id, v.x !== W / 2 || v.y !== H / 2 ? v : null); }
   const libToday = () => (LIBV.handle && LIBV.key === st.view ? LIBV.handle.today() : null);
+  const libLeave = () => !!(LIBV.handle && LIBV.key === st.view && !LIBV.host.hidden && LIBV.handle.leave());   // steps out of a place the camera stands in (City's street)
   const libApi = () => ({ handle: () => LIBV.handle, host: () => LIBV.host, hidden: () => !LIBV.host || LIBV.host.hidden, drop: libDrop });

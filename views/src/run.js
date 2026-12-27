@@ -68,8 +68,10 @@ export function runScene(el, def, o) {
   const placeOf = id => things().find(k => k.key.kind === "note" && k.key.id === id);
   const follow = () => { const k = seat && placeOf(seat.id); if (!k) return; const [a, b] = [k.at, seat.at]; if (a.some((v, i) => v !== b[i])) { orbit.carry(a[0] - b[0], a[1] - b[1], a[2] - b[2]); seat.at = [...a]; } };
   const forget = () => { seat = before = null; };
-  const tiltTo = on => { forget(); leaving = stage.framing(); orbit.tilt(on); if (scene.relabel) scene.relabel(); refit(); };
-  const settle = () => { if (stage.changed() || crowded()) refit(); stage.framed(leaving, leaving ? orbit.along : 1); if (orbit.along === 1) leaving = null; orbit.apply(); if (scene.frame) scene.frame(); ring(); frame.place(stage, veil.hides); };
+  // a scene that can stand the camera somewhere in it (the City's street) says so with leave(): steps back out, false when not in it
+  const leave = move => !!(scene.leave && scene.leave(move));
+  const tiltTo = on => { leave(false); forget(); leaving = stage.framing(); orbit.tilt(on); if (scene.relabel) scene.relabel(); refit(); };
+  const settle = () => { if (stage.changed() || crowded()) { refit(); if (scene.reframed) scene.reframed(); } stage.framed(leaving, leaving ? orbit.along : 1); if (orbit.along === 1) leaving = null; orbit.apply(); if (scene.frame) scene.frame(); ring(); frame.place(stage, veil.hides); };
   const draw = () => {
     if (moving) { const { t, dt, real } = play.step(); if (scene.tick) scene.tick(t, dt); follow();
       // a move from one place to another is finished at once when nobody is looking: no more frames will follow this one
@@ -164,17 +166,19 @@ export function runScene(el, def, o) {
     // a panel covers part of the picture (else its middle). back() returns to the view before the first focus; false when there is none.
     focus(id, spot) {
       const k = placeOf(id); if (!k) return false;
+      if (scene.walking && scene.walking()) return true;   // the scene takes the camera there itself
       if (seat && seat.id === id) return true;
       if (!before) before = { at: orbit.now(), opened: !orbit.turned };
       seat = { id, at: [...k.at] }; const mid = stage.aim(); orbit.to(k.at, spot ? { x: spot.x - mid.x, y: spot.y - mid.y } : undefined); return true;
     },
     where(id) { const k = placeOf(id); settle(); return k ? project(stage, k.at) : null; },   // where on the canvas a note is, null when it isn't shown
-    back() { if (!before) return false; const b = before; forget(); orbit.go(b.at, b.opened); return true; },
+    leave: () => leave(true),
+    back() { const stepped = leave(true); if (!before) return stepped; const b = before; forget(); orbit.go(b.at, b.opened); return true; },
     // for a host that mounts the view again (another shape of pane, another look): what to give turn() so it carries on, the view
     // back() would return to; null while it is as it opened
     keep: () => (before ? (before.opened ? null : before.at) : orbit.turned ? orbit.ends() : null),
     // the view as it opened; one step closer (above 1) or further; one press of an arrow (right and down are 1)
-    home() { forget(); orbit.home(); },
+    home() { leave(false); forget(); orbit.home(); },
     zoom(by) { orbit.zoom(by); },
     nudge(dx, dy) { orbit.nudge(dx, dy); },
     api: { hold: yes => play.hold(yes), ...scene.api },
