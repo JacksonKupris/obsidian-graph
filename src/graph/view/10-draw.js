@@ -412,20 +412,15 @@
     ctx.restore();
   }
   function drawNeural(now) {
-    const dpr = screenDpr(), gl3 = glOn();
+    const dpr = screenDpr();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (gl3) ctx.clearRect(0, 0, W, H); else {
     // deep-space backdrop with a vignette
     const bgG = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.75);
     bgG.addColorStop(0, "#081a33"); bgG.addColorStop(1, "#01040b");
     ctx.fillStyle = bgG; ctx.fillRect(0, 0, W, H);
-    }
     project();
     const R = rot(), litSet = lit(), fd = st.focusDist, font = css("--vg-font"), hudCol = "#38bdf8";
-    let order;
-    if (gl3) { order = drawBrainGL(now, litSet, fd); ctx.globalCompositeOperation = "lighter"; drawWaveLinks(now, visLinks, l => { const b = [0, 0, 0]; tractBend(l.s, l.t, b); return proj(b[0], b[1], b[2], R); }, fillOf); for (const n of order) { const p = P.get(n.id); if (p.r) waveFlash(n, p, p.r, fillOf, now); } ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; }
-    else {
-    // wireframe "globe": faint meridians and parallels of the cortex shell
+        // wireframe "globe": faint meridians and parallels of the cortex shell
     ctx.globalAlpha = 0.07; ctx.strokeStyle = hudCol; ctx.lineWidth = 1;
     const shellPt = (lat, lon) => proj(Math.cos(lat) * Math.cos(lon) * BRAIN_R * 1.18, Math.sin(lat) * BRAIN_R * 0.86, Math.cos(lat) * Math.sin(lon) * BRAIN_R * 0.98, R);
     for (let m = 0; m < 12; m++) {
@@ -471,7 +466,7 @@
     drawPulses(now, visLinks, visSet, litSet, ctl, fillOf);
     drawWaveLinks(now, visLinks, ctl, fillOf);
     // nodes: glowing cores with halos
-    order = active.filter(n => P.has(n.id)).sort((a, b) => P.get(b.id).depth - P.get(a.id).depth);
+    const order = active.filter(n => P.has(n.id)).sort((a, b) => P.get(b.id).depth - P.get(a.id).depth);
     for (const n of order) {
       const p = P.get(n.id), rel = Math.pow(p.s / cam.k, 1.3);
       const r = Math.max(1.4, worldRadius(n) * 0.7 * Math.pow(cam.k, 0.8) * rel);
@@ -498,7 +493,6 @@
       p.r = r; p.a = a;
     }
     ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
-    }
     drawReticle(now, hudCol);
     if (st.path) drawPath(hudCol);
     labelRects = []; lobeSpots = []; placeRings();   // before the lobe captions and note names

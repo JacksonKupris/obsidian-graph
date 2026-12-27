@@ -21,9 +21,11 @@ const { fails, that } = checks();
     that("in front again, it moves as before", await rate() > 6);
     // the flat map, settling: pictures drawn over the first second and a half, then whether it comes to rest
     await tab.ev('window.vaultGraph._debug.setView("2d")'); await sleep(8000);
-    const settling = async front => { await tab.ev(`window.__front = ${front}; window.__drawn = 0; window.vaultGraph._debug.reheat()`); await sleep(1500); return tab.ev("window.__drawn"); };
-    const seen = await settling(true);
-    that("in front, a settling map is drawn as it moves", seen > 9, seen + " pictures");
+    const settling = async front => { await tab.ev(`window.__front = ${front}; window.__drawn = 0; window.__ticks = 0; window.vaultGraph._debug.reheat()`); await sleep(1500); return tab.ev("window.__drawn"); };
+    // against the frames the browser offered, not a fixed number: a slow machine offers few, and a slowed map draws few of many
+    await tab.ev('(() => { window.__ticks = 0; const t = () => { window.__ticks++; requestAnimationFrame(t); }; requestAnimationFrame(t); })()');
+    const seen = await settling(true), offered = await tab.ev("window.__ticks");
+    that("in front, a settling map is drawn as it moves", seen >= 3 && seen > offered / 5, seen + " pictures of " + offered);
     await sleep(8000);
     const unseen = await settling(false);
     that("behind another program, a settling map is drawn at most 3 times a second", unseen >= 1 && unseen <= 6, unseen + " pictures");

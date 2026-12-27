@@ -24,13 +24,14 @@
   const deepOf = (v = st.view) => { const d = VIEWS[v]; return d && d.deep && (d.deep.when ? d.deep.when() : st.angles[v] === "tilt3d") && GL.ok() ? d.deep : null; };
   const libShown = () => !!((SCENES[st.view] && SCENES[st.view].lib) || deepOf());   // the picture on screen is the library's
   // Can this view play a time-lapse? The plugin's own can, by drawing fewer notes; a library view says so itself (VIEWS' time).
-  const canTime = (v = st.view) => { const d = SCENES[v], deep = deepOf(v), own = deep ? !deep.when && deep.view : d && (d.lib === true ? v : d.lib);   // lib names the picture where its key differs from the tab's
+  const canTime = (v = st.view) => { const d = SCENES[v], deep = deepOf(v), own = deep ? deep.view : d && (d.lib === true ? v : d.lib);   // lib names the picture where its key differs from the tab's
     return !(d && d.game) && (!own || VaultGraphViews.VIEWS.some(x => x.id === own && x.time)); };
   // what a library view leaves out at this point of the time-lapse: the notes not shown yet, and the journal days after its date
   const notYet = () => { const s = DATA.strand, day = st.timeAt || "";
     return [...nodes.filter(n => !replay.shown.has(n.id)).map(n => n.id), ...(s && s.paths ? s.paths.filter((p, i) => s.days[i] > day && !byId[p]) : [])]; };
   // a view mounted part way through a time-lapse is built from the whole vault, like any other, and then leaves notes out
   const ofNow = inputs => (!replay ? inputs() : asToday(() => {
+    if (!(SCENES[st.view] || {}).layout) return inputs();   // nothing to lay out again (Neural's places are kept)
     const was = mapCache[st.view];
     try { mapCache[st.view] = SCENES[st.view].layout(geography()); return inputs(); }
     finally { mapCache[st.view] = was; }
@@ -105,7 +106,7 @@
     const want = st.layers.attention ? attentionOf() : null;
     if (want !== LIBV.marked) { LIBV.marked = want; LIBV.handle.mark(want, "needs attention", libProblem); }
     // a picture that is another one each week (Weather) is worked out again when the time-lapse reaches the next
-    if (live && live() !== LIBV.live) { LIBV.live = live(); LIBV.handle.update(inputs()); }
+    if (live && live() !== LIBV.live) { LIBV.live = live(); LIBV.handle.update((SCENES[st.view] || {}).layout ? inputs() : ofNow(inputs)); }
     // a time-lapse leaves out what wasn't there yet; the point in time is the count of notes shown so far
     const past = replay && replay.k < replay.order.length ? replay.k : null;
     if (past !== LIBV.past) { LIBV.past = past; LIBV.handle.hide(past === null ? null : notYet()); }

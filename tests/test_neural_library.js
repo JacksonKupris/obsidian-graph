@@ -40,6 +40,16 @@ const D = "window.vaultGraph._debug";
     const orphans = await tab.ev(`${D}.active().filter(n => !n.person && !n.ghost && !n.moc && n.inlinks === 0).map(n => n.id).sort()`), shown = await lit();
     check(orphans.length > 0 && !!shown && orphans.every(id => shown.includes(id)) && shown.length < (await tab.ev(`${D}.active().length`)), `the ${on} overlay lights its notes: ${JSON.stringify(shown)}, orphans ${JSON.stringify(orphans)}`);
     await after(`${D}.st.overlays.clear()`, null, "overlay off");
+    // a time-lapse plays in the library's brain: the same picture, leaving out the notes not there yet
+    { const drawn = () => tab.ev(`(m => (m ? [+m[1], +m[2]] : null))(${D}.library().handle().stat().match(/^([0-9]+) of ([0-9]+) notes/))`), to = v => tab.ev(`(r => { r.value = ${v}; r.dispatchEvent(new Event("input", { bubbles: true })); ${D}.drawNow(); return 1; })(document.querySelector(".vg-timebar input"))`);
+      const all = await drawn();
+      await tab.ev(`(window.__brain = ${D}.library().handle(), document.querySelector(".vg-maptime").click(), 1)`); await sleep(300);
+      await tab.ev(`(document.querySelector(".vg-time-play").click(), 1)`); await to("Math.floor(r.max / 3)"); await sleep(300);
+      await is("library", "part way through a time-lapse");
+      const part = await drawn(); check(!!all && !!part && part[0] < all[0], "part way through, notes are left out: " + JSON.stringify({ all, part }) + " | " + await tab.ev(`${D}.library().handle().stat() + " | value " + document.querySelector(".vg-timebar input").value + "/" + document.querySelector(".vg-timebar input").max + " | shown " + ${D}.library().handle().api.shown().length + " | built " + (window.__brain === ${D}.library().handle())`));
+      check(await tab.ev(`window.__brain === ${D}.library().handle()`), "the brain is not built again at each step");
+      await to("r.max"); await sleep(300); const back = await drawn(); check(JSON.stringify(back) === JSON.stringify(all), "at the end every note is back: " + JSON.stringify({ all, back }));
+      await tab.ev(`(document.querySelector(".vg-time-close").click(), ${D}.drawNow(), 1)`); await sleep(300); await is("library", "time-lapse closed"); }
     await press('[data-dim="2d"]'); await is("plugin", "2D");
     await press('[data-dim="3d"]'); await is("library", "3D again");
     // colouring notes by recent mentions keeps the library's brain, which takes the same colours

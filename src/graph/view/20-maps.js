@@ -31,11 +31,13 @@
   // What a view is for, in one sentence, is written once, in the library: the menu says it (hint), the picture says it under its
   // count, and a flat map, which has no such line, says it when first opened.
   const goalOf = key => { const v = [...VaultGraphViews.VIEWS, ...VaultGraphViews.FLAT_VIEWS].find(x => x.id === key); return v ? v.goal : ""; };
-  // Neural's 3D is the library's brain, in the colours picked, with the notes picked out lit in it. A time-lapse is the plugin's own
-  // drawing, and so are 2D and a page without WebGL.
+  let brainMade = null;
+  // Neural's 3D is the library's brain, in the colours picked, with the notes picked out lit in it; a time-lapse plays in it too. 2D and
+  // a page without WebGL are the plugin's own drawing.
   view("neural", { kind: "graph", name: "Neural", icon: "brain", menu: "see", hint: goalOf("neural"), today: gapToday,
-    deep: { view: "neural", inputs: () => ({ brain: { ...brainShown(), ...brainTint() }, lit: brainLit() }), made: () => brainKey() + ":" + st.colorBy,
-      live: () => JSON.stringify(brainLit()), when: () => st.angles.neural !== "flat" && !opts.compact && !replay } });
+    deep: { view: "neural", inputs: () => ({ brain: { ...brainShown(), ...brainTint() }, lit: brainLit() }), // a time-lapse leaves notes out of the brain that is up (hide); it is not built again at each step
+      made: () => (replay && brainMade ? brainMade : (brainMade = brainKey() + ":" + st.colorBy)),
+      live: () => JSON.stringify(brainLit()), when: () => st.angles.neural !== "flat" && !opts.compact } });
   view("cosmos", { kind: "graph", name: "Cosmos", icon: "orbit", menu: "see", hint: "Maps become stars; place planets and fly between them",
     space: true, flatFirst: true, home: { yaw: 0.5, pitch: -0.75 }, fit: n => !n.ghost && !n.isolated });
   // ---------------------------------------------------------------- scene registry
