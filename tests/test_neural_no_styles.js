@@ -17,7 +17,9 @@ const D = "window.vaultGraph._debug";
         check(await tab.ev(`!document.querySelector("${sel}")`), `${picture}: ${sel} is still on the page`);
     }
     const card = await tab.ev(`(() => { document.querySelector(".vg-viewhelp").click(); return document.querySelector(".vg-viewcard").textContent; })()`);
-    check(/Simulated flashes/.test(card), "How to read this still says the flashes are simulated: " + card.slice(0, 120));
+    check(!/flashes/i.test(card), "the flat picture has no flashes, so How to read this must not describe them: " + card.slice(0, 120));
+    await tab.ev(`(document.querySelector("[data-dim='3d']").click(), 1)`); await sleep(900);
+    check(/model of nerve cells/.test(await tab.ev(`document.querySelector(".vg-wrap, body").textContent`)), "the brain still says its pulses come from a model");
   } finally { await tab.close(); }
   finish(fails, "Neural has one look, with nothing drawn over it");
 })().catch(e => { console.error(e); process.exit(1); });

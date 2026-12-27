@@ -32,7 +32,7 @@ const SIDES = [["side", "side"], ["bottom", "top"], ["back", "front"]];   // the
 const INHIBITORY = "#6bb8ff";   // a pulse that quietens; one that excites has its sender's topic colour
 
 export const neural = {
-  id: "neural", name: "Neural", goal: "See which topics talk to each other, and which notes join them.", hint: "Your vault as a brain: topics are lobes, links are its wiring",
+  id: "neural", name: "Neural", time: true, goal: "See which topics talk to each other, and which notes join them.", hint: "Your vault as a brain: topics are lobes, links are its wiring",
   home: { yaw: 1.15, pitch: 0.28, dist: 62, min: 14, max: 140 }, night: true, stage: { fog: [80, 220], ambient: 0.9, lit: true, sun: 2, toSun: [20, 30, 25], whole: true },
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
     const B = inputs.brain, byId = new Map(data.nodes.map(n => [n.id, n])), importance = importanceOf(data.nodes);
@@ -129,7 +129,8 @@ export const neural = {
     // the slice: { axis, sign, step }, and the plane it makes. It stops short of the picked note, so that is never cut away
     let slice = null, plane = null;
     const ends = [0, 1, 2].map(k => (skin.length ? skin : pos).reduce(([lo, hi], p) => [Math.min(lo, p[k]), Math.max(hi, p[k])], [Infinity, -Infinity]));
-    const beyond = p => !!plane && p[0] * plane.side[0] + p[1] * plane.side[1] + p[2] * plane.side[2] > plane.at, off = i => beyond(pos[i]);
+    let gone = () => false;   // notes the host leaves out for now (a time-lapse)
+    const beyond = p => !!plane && p[0] * plane.side[0] + p[1] * plane.side[1] + p[2] * plane.side[2] > plane.at, off = i => beyond(pos[i]) || gone(ids[i]);
     function carve() {
       plane = null;
       if (slice) {
@@ -189,13 +190,13 @@ export const neural = {
     let picked = some_of(inputs.lit);
     // lit: a note pointed at or picked, with what it links to; else a picked lobe; else what the host picks out
     const lit = () => { const f = hovered != null ? hovered : picked ? null : selected; if (f != null) return new Set([f, ...near[f]]); return topic == null ? picked : new Set(lobes.find(l => l.cluster === topic).members); };
-    const all = data.nodes.filter(n => !special(n)).length, drawn = ids.filter((id, i) => !outer(i)).length;   // a note, as the plugin counts them: not a person, a map or a note to write
+    const all = data.nodes.filter(n => !special(n)).length, drawn = () => ids.filter((id, i) => !outer(i) && !gone(id)).length;   // a note, as the plugin counts them: not a person, a map or a note to write
     const stat = () => {
       const f = hovered != null ? hovered : selected;
       if (f != null) return `${name(f)} · ${plural(degree[f], "link")}`;
       const l = lobes.find(x => x.cluster === topic);
-      if (slice) return `Cut from the ${SIDES[slice.axis][slice.sign > 0 ? 1 : 0]} · ${ids.filter((id, i) => !outer(i) && !off(i)).length} of ${plural(drawn, "note")} showing`;
-      return l ? `${l.name} · ${LOBES[l.lobe]} lobe · ${plural(l.members.length, "note")}` : `${drawn < all ? `${drawn} of ` : ""}${plural(all, "note")} · ${plural(links.length, "link")} · ${plural(lobes.length, "lobe topic")}`;
+      if (slice) return `Cut from the ${SIDES[slice.axis][slice.sign > 0 ? 1 : 0]} · ${ids.filter((id, i) => !outer(i) && !off(i)).length} of ${plural(drawn(), "note")} showing`;
+      return l ? `${l.name} · ${LOBES[l.lobe]} lobe · ${plural(l.members.length, "note")}` : `${drawn() < all ? `${drawn()} of ` : ""}${plural(all, "note")} · ${plural(links.length, "link")} · ${plural(lobes.length, "lobe topic")}`;
     };
     function colour() {
       const f = hovered != null ? hovered : selected, some = lit();
@@ -246,6 +247,7 @@ export const neural = {
       keep: () => skin.concat(pos, lobes.map(l => l.at)),
       click(k) { if (k.kind === "note") open(index.get(k.id)); },
       hover(k) { const h = k && k.kind === "note" ? index.get(k.id) : null; if (h !== hovered) { hovered = h; paint(); } },
+      hide(hides) { gone = hides; paint(); },
       update(next) {
         if ("lit" in next) { picked = some_of(next.lit); topic = null; }
         if ("selected" in next) { selected = index.has(next.selected) ? index.get(next.selected) : null; topic = null; chose(); }

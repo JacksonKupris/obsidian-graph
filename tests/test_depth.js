@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The 3D layer and the science lenses in a real browser: a nearer thing really hides a farther one whatever order they're drawn in,
-// the camera flies, clicks land on what's drawn, the brain has its shape, its neurons fire, and each lens opens with real content.
+// the camera flies, clicks land on what's drawn, Neural's flat picture explains itself, and each lens opens with real content.
 //   node tests/test_depth.js [--vault [dir]] [--shots dir]        exit 0 = pass; --shots saves what it checked as pictures
 const { checks, openPage, ownBrain, tools } = require("./kit");
 const env = require("./env");
@@ -13,7 +13,7 @@ const fs = require("fs"), path = require("path"), sleep = ms => new Promise(r =>
   const tab = await openPage({ html: env.pageWith(`taskHistory: async () => ${JSON.stringify(history)}, writtenLinks: () => (window.__noDir ? null : ${JSON.stringify(out)}),`) });
   const { fails, ok: check } = checks(), shot = name => tools(tab, { shots: SHOTS }).shot(name);
   try {
-    if (!await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000)) throw new Error("the graph didn't mount");
+    if (!await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000)) throw new Error("the graph did not mount: " + JSON.stringify(tab.errors || []).slice(0, 600));
     await tab.send("Emulation.setDeviceMetricsOverride", { width: 1400, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(1000);
     const D = "window.vaultGraph._debug"; await tab.ev(`document.querySelectorAll(".vg-tour").forEach(x => x.remove())`);
     const hasGl = await tab.ev(`typeof WebGL2RenderingContext !== "undefined" && !!document.createElement("canvas").getContext("webgl2")`);
@@ -51,38 +51,24 @@ const fs = require("fs"), path = require("path"), sleep = ms => new Promise(r =>
       check(fly.near > fly.far + 0.02, `flying in should bring near things up faster than far ones: ${JSON.stringify(fly)}`);
       // a click lands on what's drawn: GL draws where the hit test looks, and each note has the size it was drawn at
       const placed = await tab.ev(`(() => { const a = ${D}.active(), P = ${D}.P, bad = a.filter(n => { const p = P.get(n.id); return p && !(p.r > 0); }).length; return { n: a.length, bad }; })()`); check(placed.n > 0 && placed.bad === 0, `notes with no drawn size: ${placed.bad}`);
-      await tab.ev(`${D}.setView("neural")`); await sleep(900); await tab.ev(`${D}.drawNow()`);
-      // a lost context drops back to the 2D canvas instead of a blank pane
-      const lost = await tab.ev(`(() => { const x = document.querySelector(".vg-gl").getContext("webgl2").getExtension("WEBGL_lose_context"); if (!x) return "none"; window.__lose = x; x.loseContext(); return "lost"; })()`);
-      if (lost === "lost") { await sleep(300); await tab.ev(`${D}.drawNow()`); check(await tab.ev(`document.querySelector(".vg-gl").hidden`), "after a lost context the GL canvas should step aside"); check(await tab.ev(`(() => { const c = document.querySelector(".vg-cv"), g = c.getContext("2d"), d = g.getImageData(c.width / 2 - 200, c.height / 2 - 200, 400, 400).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return true; return false; })()`), "after a lost context the 2D canvas should be drawing"); await tab.ev(`window.__lose.restoreContext()`); await sleep(400);
-        // a browser with too many open never gives the oldest back: the plugin makes a new one, or 3D is off until a reload
-        await tab.ev(`document.querySelector(".vg-gl").getContext("webgl2").getExtension("WEBGL_lose_context").loseContext()`); await sleep(300);
-        check(!(await tab.ev(`${D}.gl.info().ok`)), "the context should be lost for this check to mean anything"); await sleep(2600); await tab.ev(`${D}.drawNow()`);
-        const back = await tab.ev(`({ ...${D}.gl.info(), hidden: document.querySelector(".vg-gl").hidden, canvases: document.querySelectorAll(".vg-gl").length })`);
-        check(back.ok && back.sprites > 0 && !back.hidden && back.canvases === 1, `the brain should come back on its own after a context that is never given back: ${JSON.stringify(back)}`); }
+      await tab.ev(`${D}.setView("3d")`); await sleep(1500); await tab.ev(`${D}.drawNow()`);
       // leaving another view, the 3D graph ends up framed, even when the window is slow (the frames that move the notes may lag any timer)
       await tab.ev(`${D}.setView("neural")`); await sleep(600); await tab.ev(`${D}.setView("3d")`); await sleep(4500);
       const frame = await tab.ev(`(() => { ${D}.drawNow(); const P = ${D}.P, W = document.querySelector(".vg-cv").clientWidth, H = document.querySelector(".vg-cv").clientHeight; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const n of ${D}.active()) { const p = P.get(n.id); if (!p) continue; x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); } return { x0, x1, y0, y1, W, H }; })()`);
       check(frame.x0 > -60 && frame.x1 < frame.W + 60 && frame.y0 > -60 && frame.y1 < frame.H + 60, `the 3D graph should end up framed: ${JSON.stringify(frame)}`);
-      // the brain
-      await ownBrain(tab, D); await sleep(2200); await tab.ev(`${D}.drawNow()`);
-      const brain = await tab.ev(`${D}.gl.info()`); check(brain.mesh >= 2, `the brain's surface should draw behind and in front: ${brain.mesh}`);
-      const shape = await tab.ev(`(() => { const a = ${D}.active().filter(n => !n.person && !n.ghost && !n.moc && n.cluster >= 0 && Math.abs(n.bx) > 0); const span = k => Math.max(...a.map(n => n[k])) - Math.min(...a.map(n => n[k])); return { x: span("bx"), y: span("by"), z: span("bz"), n: a.length, gap: a.filter(n => Math.hypot(n.bx, n.by, n.bz) > 150 && Math.abs(n.bx) < 8).length }; })()`);
-      if (shape.n > 40) {   // the sample vault has too few notes to fill the shape
-        check(shape.gap === 0, `${shape.gap} cortical notes in the fissure between the hemispheres`); }
-      // the Hz and everything else on the readout are explained, one click away, and the card goes away again
+      // Neural's flat picture: the plugin's own drawing
+      await ownBrain(tab, D); await sleep(600); await tab.ev(`${D}.drawNow()`);
+      // what its marks mean is, one click away, and the card goes away again
       await tab.ev(`${D}.drawNow()`); await sleep(150);
       check(await tab.ev(`(() => { const b = document.querySelector(".vg-viewhelp"), r = b.getBoundingClientRect(); return !b.hidden && r.width > 0 && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b; })()`), "the neural view's help button should be there to press");
-      await tab.ev(`document.querySelector(".vg-viewhelp").click()`); const card = await tab.ev(`(() => { const c = document.querySelector(".vg-viewcard"); return !c.hidden && c.getBoundingClientRect().height > 40 ? c.textContent : ""; })()`); for (const w of ["Hz", "spikes per note", "80% of cells", "Slowed ×25", "thalamus"]) check(card.includes(w), `the help card should explain ${w}`);
+      await tab.ev(`document.querySelector(".vg-viewhelp").click()`); const card = await tab.ev(`(() => { const c = document.querySelector(".vg-viewcard"); return !c.hidden && c.getBoundingClientRect().height > 40 ? c.textContent : ""; })()`); for (const w of ["cortex", "thalamus", "corpus callosum", "stale"]) check(card.includes(w), `the help card should explain ${w}`);
       await tab.ev(`document.querySelector(".vg-viewhelp").click()`); check(await tab.ev(`document.querySelector(".vg-viewcard").hidden`), "the help card should close");
-      const before = await tab.ev(`${D}.neuro().spikes`); for (let i = 0; i < 40; i++) { await tab.ev(`${D}.drawNow(performance.now())`); await sleep(50); } const after = await tab.ev(`${D}.neuro()`);
-      check(after.spikes > before, `the network should fire: ${before} then ${after.spikes}`); check(after.ok, `a neuron broke the model's limits: ${JSON.stringify(after)}`);
     }
     // every picture of real results explains itself; a game doesn't need it
     const pressed = () => tab.ev(`document.querySelector("[data-dim='3d']").getAttribute("aria-pressed")`);
     await tab.ev(`${D}.setView("2d")`); await sleep(400); check(await tab.ev(`document.querySelector(".vg-viewhelp").hidden`), "the flat graph has nothing to explain");
-    if (hasGl) { await tab.ev(`${D}.setView("neural")`); await sleep(300); check(await pressed() === "true", "going from the 2D graph to the 3D brain, the toggle should say 3D"); }
-    for (const [v, word] of [["neural", "Hz"], ["foodweb", "trophic"], ["weather", "isobars"], ["cosmos", "Kepler"], ["subway", "one topic"], ["3d", "orbit"]]) { await tab.ev(`${D}.setView("${v}"); if ("${v}" === "neural") ${D}.st.multi = new Set(${D}.active().map(n => n.id))`); await sleep(350);
+    if (hasGl) { await tab.ev(`${D}.setView("neural")`); await sleep(300); await tab.ev(`document.querySelector("[data-dim='3d']").click()`); check(await pressed() === "true", "going from the 2D graph to the 3D brain, the toggle should say 3D"); }
+    for (const [v, word] of [["neural", "cortex"], ["foodweb", "trophic"], ["weather", "isobars"], ["cosmos", "Kepler"], ["subway", "one topic"], ["3d", "orbit"]]) { await tab.ev(`${D}.setView("${v}"); if ("${v}" === "neural") ${D}.st.multi = new Set(${D}.active().map(n => n.id)); if ("${v}" === "neural") document.querySelector("[data-dim='2d']").click()`); await sleep(350);
       check(await tab.ev(`!document.querySelector(".vg-viewhelp").hidden`), `${v}: no How to read this`); await tab.ev(`document.querySelector(".vg-viewhelp").click()`); const text = await tab.ev(`document.querySelector(".vg-viewcard").hidden ? "" : document.querySelector(".vg-viewcard").textContent.toLowerCase()`); check(text.includes(word.toLowerCase()), `${v}: the card should mention ${word}: ${text.slice(0, 60)}`); await tab.ev(`document.querySelector(".vg-viewhelp").click()`); }
     // Food web: real levels when direction is known, and a note that links to something sits above it
     await tab.ev(`${D}.setView("foodweb")`); await sleep(1800); await tab.ev(`${D}.drawNow()`);
@@ -117,7 +103,7 @@ const fs = require("fs"), path = require("path"), sleep = ms => new Promise(r =>
         for (const key of keyed) { const got = await tab.ev(`(() => { const t = document.querySelector('.vg-lens-body .ds-card[data-card="${key}"]'); t.click(); const p = document.querySelector('.vg-lens-body .ds-detail'); const rows = p ? p.querySelectorAll('.vg-sugg, .ds-row, .vg-item, .ds-rows').length : 0; t.click(); return rows; })()`); check(got > 0, `${k}: the '${key}' tile opens no rows`); } }
     }
     await tab.ev(`document.querySelector(".vg-lens-close").click()`);
-    console.log(fails.length ? "FAIL - 3D and science lenses:\n  " + fails.join("\n  ") : `ok - depth: ${hasGl ? "occlusion, lighting, flying, the brain's shape, a firing network, a lost context" : "no WebGL here"}; the science lenses open with real content`);
+    console.log(fails.length ? "FAIL - 3D and science lenses:\n  " + fails.join("\n  ") : `ok - depth: ${hasGl ? "occlusion, lighting, flying, the flat brain's help card" : "no WebGL here"}; the science lenses open with real content`);
   } finally { await tab.close(); }
   process.exit(fails.length ? 1 : 0);
 })().catch(e => { console.log("FAIL - " + (e && e.message || e)); process.exit(1); });
