@@ -162,6 +162,8 @@
     const night = starsOn();
     showStars(night); GL.show(!night && glOn());
     if (!libShown()) libHide();   // a library view's canvas lies over this one: put it away when another view is drawn
+    // "How to read this" belongs to the plugin's drawing: it follows which picture is up, even if the library's never arrived
+    if (libShown() !== helpUnderLib) syncViewHelp();
     const deep = deepOf();
     if (deep) { P.clear(); return libDraw(st.view, deep.view, deep.inputs, false, deep.live, deep.made); }
     if (neural()) return drawNeural(now);
@@ -415,13 +417,11 @@
     if (gl3) ctx.clearRect(0, 0, W, H); else {
     // deep-space backdrop with a vignette
     const bgG = ctx.createRadialGradient(W / 2, H / 2, 0, W / 2, H / 2, Math.max(W, H) * 0.75);
-    if (st.vision === "nv") { bgG.addColorStop(0, "#03140a"); bgG.addColorStop(1, "#000502"); }
-    else if (st.vision === "thermal") { bgG.addColorStop(0, "#0b0820"); bgG.addColorStop(1, "#020108"); }
-    else { bgG.addColorStop(0, "#081a33"); bgG.addColorStop(1, "#01040b"); }
+    bgG.addColorStop(0, "#081a33"); bgG.addColorStop(1, "#01040b");
     ctx.fillStyle = bgG; ctx.fillRect(0, 0, W, H);
     }
     project();
-    const R = rot(), litSet = lit(), fd = st.focusDist, font = css("--vg-font"), hudCol = st.vision === "nv" ? "#4ade80" : "#38bdf8";
+    const R = rot(), litSet = lit(), fd = st.focusDist, font = css("--vg-font"), hudCol = "#38bdf8";
     let order;
     if (gl3) { order = drawBrainGL(now, litSet, fd); ctx.globalCompositeOperation = "lighter"; drawWaveLinks(now, visLinks, l => { const b = [0, 0, 0]; tractBend(l.s, l.t, b); return proj(b[0], b[1], b[2], R); }, fillOf); for (const n of order) { const p = P.get(n.id); if (p.r) waveFlash(n, p, p.r, fillOf, now); } ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1; }
     else {
@@ -445,7 +445,7 @@
       const q = onCortex(d), p = proj(q[0], q[1], q[2], R);
       if (!p) continue;
       const rad = BRAIN_R * (0.18 + 0.22 * Math.sqrt(g.notes / 110)) * p.s, back = Math.max(0.25, Math.min(1, 0.7 - p.depth / 500));
-      const halo = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad), col = st.vision === "std" ? neonOf(+c) : hudCol;
+      const halo = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad), col = neonOf(+c);
       halo.addColorStop(0, rgba(col, 0.05 + 0.3 * g.act)); halo.addColorStop(1, rgba(col, 0));
       ctx.globalAlpha = back * (litSet ? 0.4 : 1); ctx.fillStyle = halo; ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, 2 * Math.PI); ctx.fill();
     }
@@ -523,7 +523,7 @@
         const x = Math.min(W - w / 2 - 6, Math.max(w / 2 + 6, p.x)), y = Math.min(H - h + 6, Math.max(56, p.y));
         const dy = [0, -h - 6, h + 6].find(d => freeSpot(x - w / 2 - 4, y + d - 9, w + 8, h)); if (dy == null) continue;
         const back = Math.max(0.2, Math.min(1, 0.6 - p.depth / 400)), quiet = hs ? 0.45 + 0.55 * Math.min(1, hs.act * 2.5) : 1;
-        const col = st.vision === "std" ? neonOf(+c) : hudCol;
+        const col = neonOf(+c);
         ctx.globalAlpha = (litSet && !g.lit ? 0.18 : 0.9) * back * quiet; ctx.fillStyle = col; ctx.fillText(name, x, y + dy);
         if (sub) { ctx.font = small; ctx.globalAlpha *= 0.75; ctx.fillText(sub, x, y + dy + 13); ctx.font = big; }
         if (back > 0.3) lobeSpots.push([x - w / 2 - 4, y + dy - 9, w + 8, h, +c]);

@@ -407,7 +407,6 @@
     root.classList.toggle("is-cosmos", view === "cosmos");
     if (view !== "cosmos" && st.paused) setPaused(false);
     if (view !== "cosmos") { stopPlacing(); if (st.body) { st.body = null; $(".vg-inspector").hidden = true; root.classList.remove("has-inspector"); } }
-    root.dataset.vision = view === "neural" ? st.vision : "";
     root.classList.toggle("is-map", !!SCENES[view]); root.dataset.map = SCENES[view] ? view : "";
     if (SCENES[view]) {
       const turn = enterSpace(view);   // flat and face-on, unless the scene is in real space
@@ -444,15 +443,10 @@
         toast("Notes circle the star they link to. Add a star from the bar below to gather its notes");
       }
     }
-    rebuild(false); renderLegend(); renderHud(); persistSoon(); renderToday();
+    rebuild(false); renderLegend(); persistSoon(); renderToday();
     if (triage && view !== "clock") stopTriage();
     if (opts.onViewChange) opts.onViewChange(view);
   }
-  $$(".vg-visbtn").forEach(b => b.onclick = () => {
-    st.vision = b.dataset.vision; root.dataset.vision = st.vision;
-    $$(".vg-visbtn").forEach(x => x.setAttribute("aria-pressed", x === b));
-    renderLegend(); syncViewHelp(); renderHud(); dirty = true; kick(); persistSoon();
-  });
   function setLayer(k, on, silent) {
     st.layers[k] = on; const cb = $(`.vg-l-${k}`); if (cb) cb.checked = on;
     if (!silent) { rebuild(true); persistSoon(); }
@@ -584,7 +578,7 @@
     try {
       opts.store.save({
         v: 1, layouts, layoutSeeds, layoutBackup,
-        view: { view: st.view, three: st.three, angles: st.angles, cityNight: st.cityNight, cityPlan: st.cityPlan, vision: st.vision, sizeBy: st.sizeBy, colorBy: st.colorBy, gaps: st.gaps, preset: st.preset, tab: st.tab,
+        view: { view: st.view, three: st.three, angles: st.angles, cityNight: st.cityNight, cityPlan: st.cityPlan, sizeBy: st.sizeBy, colorBy: st.colorBy, gaps: st.gaps, preset: st.preset, tab: st.tab,
                 cohesion: st.cohesion, layers: st.layers, recent: st.recent, panel: root.classList.contains("vg-side-hidden") ? "closed" : "open", hiddenClusters: [...st.hiddenClusters] },
         saved: savedViews, review, cosmos: cos, toured: tourSeen,
       });
@@ -606,7 +600,6 @@
     const kept = nowView(v.view), view = kept && canvasView(kept) ? kept : v.three ? "3d" : "2d";   // a saved view since removed opens the map
     if (view !== "2d" && view !== "cosmos" && !SCENES[view]) { st.three = true; cv.style.cursor = "grab"; }
     if (v.angles && typeof v.angles === "object") st.angles = { ...v.angles };
-    if (v.vision) { st.vision = v.vision; $$(".vg-visbtn").forEach(x => x.setAttribute("aria-pressed", x.dataset.vision === v.vision)); }
     if (v.sizeBy && $(`.vg-size option[value="${v.sizeBy}"]:not([disabled])`)) { st.sizeBy = v.sizeBy; $(".vg-size").value = v.sizeBy; }
     if (v.colorBy && $(`.vg-color option[value="${v.colorBy}"]:not([disabled])`)) { st.colorBy = v.colorBy; $(".vg-color").value = v.colorBy; }
     if (v.gaps === false) { st.gaps = false; $(".vg-gaps").checked = false; }
@@ -626,7 +619,7 @@
     st.view = view;
     if (SCENES[view] || isSpace(view)) Object.assign(cam, enterSpace(view));   // after the layout: Cosmos keeps a flat one, in 3D too
     syncMapsBtn(view); syncLayoutBtns();
-    if (view === "neural") { root.classList.add("is-neural"); root.dataset.vision = st.vision; }
+    if (view === "neural") { root.classList.add("is-neural"); }
     if (view === "cosmos") root.classList.add("is-cosmos");
     // the same markers setView sets: map-only controls (time bar, floors, legend) key off them
     root.classList.toggle("is-map", !!SCENES[view]); root.dataset.map = SCENES[view] ? view : "";
@@ -640,7 +633,7 @@
   const seeded = () => { try { const s = opts.layoutSeed && opts.layoutSeed(); if (!s) return false; Object.assign(layouts["2d"], s["2d"] || {}); Object.assign(layouts["3d"], s["3d"] || {}); return applyLayout(); } catch (e) { return false; } };
   // Panes that don't save their own state can still open straight into a view (no 2D layout first, then a switch)
   const iv = !opts.store && opts.initialView && nowView(opts.initialView);
-  if (iv === "neural") { st.view = "neural"; st.three = true; root.classList.add("is-neural"); root.dataset.vision = st.vision; }
+  if (iv === "neural") { st.view = "neural"; st.three = true; root.classList.add("is-neural"); }
   else if (iv && SCENES[iv]) { st.view = iv; Object.assign(cam, enterSpace(iv)); root.classList.add("is-map"); root.dataset.map = iv; }
   else if (iv === "3d") { st.view = "3d"; st.three = true; cv.style.cursor = "grab"; }
   if (iv) syncMapsBtn(st.view); else syncSelects();

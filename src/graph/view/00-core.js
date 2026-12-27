@@ -265,8 +265,6 @@ function mountVaultGraph(root, DATA, opts) {
     <main class="vg-canvas">
       <span class="vg-sr vg-cv-name" id="vg-cv-label-${vgId}"></span>
       <canvas class="vg-cv" role="img" tabindex="0" aria-labelledby="vg-cv-label-${vgId}"></canvas>
-      <div class="vg-hud" aria-hidden="true"><i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
-        <div class="vg-hud-title"></div><div class="vg-hud-tele"></div><div class="vg-scan"></div></div>
       <button class="vg-viewhelp" hidden aria-expanded="false">How to read this</button>
       <div class="vg-viewcard" hidden role="note"></div>
       <div class="vg-lasso" hidden></div>
@@ -320,9 +318,6 @@ function mountVaultGraph(root, DATA, opts) {
       </div>
       <div class="vg-focusbar" hidden></div>
       <div class="vg-focusbar vg-pathbar" hidden></div>
-      <div class="vg-vision" role="group" aria-label="Screen style" title="Screen style: standard, night vision, thermal or old screen">
-        <button class="vg-visbtn" data-vision="std" aria-pressed="true" title="Standard colours">STD</button><button class="vg-visbtn" data-vision="nv" aria-pressed="false" title="Night vision: green on dark">NV</button><button class="vg-visbtn" data-vision="thermal" aria-pressed="false" title="Thermal: where your daily notes are active">THERMAL</button><button class="vg-visbtn" data-vision="crt" aria-pressed="false" title="Old screen: scan lines">CRT</button>
-      </div>
       <section class="vg-lens" hidden aria-label="View"><header class="vg-lens-h"><b class="vg-lens-title"></b><span class="vg-muted vg-lens-sub"></span>
         <button class="vg-ibtn vg-lens-close" aria-label="Close" title="Close (Esc)">${icon("close")}</button></header><div class="vg-lens-body"></div></section>
       <div class="vg-picker-scrim" hidden></div>
@@ -417,7 +412,7 @@ function mountVaultGraph(root, DATA, opts) {
 
   // ---------------------------------------------------------------- state
   const st = {
-    gaps: true, leaves: false, isolated: false, three: false, angles: {}, cityNight: false, cityPlan: "", view: "2d", vision: "std", sizeBy: "bc", colorBy: "cluster",
+    gaps: true, leaves: false, isolated: false, three: false, angles: {}, cityNight: false, cityPlan: "", view: "2d", sizeBy: "bc", colorBy: "cluster",
     hidden: new Set(), hiddenClusters: new Set(), overlays: new Set(), focus: null, focusDepth: 1, focusDist: null,
     selected: null, hover: null, highlight: null, highlightLabel: null, preset: "explore", tab: "insights", path: null,
     cohesion: true, layers: { wanted: false, people: false, tasks: false, mocs: true, attention: true }, multi: null, lasso: false, quietFocus: false,
@@ -474,7 +469,7 @@ function mountVaultGraph(root, DATA, opts) {
     if (neural() && !(replay && replay.playing)) brainLayout(false);
     if (mapView() && !(replay && replay.playing)) { if (morph) layoutDue = true; else applyMapLayout(false); }   // mid-transition: when it lands
     if (isCosmos()) cosmosCapture();
-    renderLegend(); renderStatus(); renderHud();
+    renderLegend(); renderStatus();
     dirty = true; kick();
   }
   // Replay: notes appear in the order they were first written, like Obsidian's own graph animation.
@@ -497,20 +492,11 @@ function mountVaultGraph(root, DATA, opts) {
     const c = t < 0.5 ? mix(HEAT[0], HEAT[1], t * 2) : mix(HEAT[1], HEAT[2], (t - 0.5) * 2);
     return `rgb(${c.join(",")})`;
   };
-  const THERMAL = [[30, 27, 75], [88, 28, 135], [190, 24, 93], [239, 68, 68], [251, 191, 36], [254, 249, 195]];
-  const thermal = v => {   // FLIR-style: cold indigo -> hot white, by recent daily mentions
-    const t = Math.min(1, Math.log1p(v) / Math.log1p(maxRecent)) * (THERMAL.length - 1), i = Math.min(THERMAL.length - 2, Math.floor(t)), u = t - i;
-    return `rgb(${THERMAL[i].map((x, j) => Math.round(x + (THERMAL[i + 1][j] - x) * u)).join(",")})`;
-  };
   function fillOf(n) {
     if (n.person) return css("--vg-person");
     if (n.ghost) return css("--vg-muted");
     if (n.moc && !neural()) return colorOf(n.cluster);
-    if (neural()) {
-      if (st.vision === "thermal") return thermal(n.recent || 0);
-      if (st.vision === "nv") { const g = Math.round(110 + 145 * Math.sqrt(metric(n) / maxMetric)); return `rgb(${Math.round(g * 0.35)},${g},${Math.round(g * 0.45)})`; }
-      return st.colorBy === "cluster" ? neonOf(n.cluster) : heat(n[st.colorBy] || 0);
-    }
+    if (neural()) return st.colorBy === "cluster" ? neonOf(n.cluster) : heat(n[st.colorBy] || 0);
     return st.colorBy === "cluster" ? colorOf(n.cluster) : heat(n[st.colorBy] || 0);
   }
   const overlayHit = n => st.overlays.size > 0 && [...st.overlays].some(k => OVERLAYS[k].test(n));

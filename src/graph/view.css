@@ -375,46 +375,15 @@
 
 /* ---------- compact (local-graph side pane) ---------- */
 .is-compact .vg-side, .is-compact .vg-searchbtn, .is-compact .vg-lassobtn, .is-compact .vg-toggle,
-.is-compact .vg-legend, .is-compact .vg-status, .is-compact .vg-inspector, .is-compact .vg-focusbar, .is-compact .vg-vision { display: none !important; }
+.is-compact .vg-legend, .is-compact .vg-status, .is-compact .vg-inspector, .is-compact .vg-focusbar { display: none !important; }
 .is-compact .vg-app { grid-template-columns: minmax(0, 1fr) !important; }
 .is-compact .vg-compact-only { display: inline-flex; }
 .is-compact .vg-toolbar { top: 6px; left: 6px; right: 6px; }
 
-/* ---------- neural view: HUD over a dark field ---------- */
-.vg-hud, .vg-vision { display: none; }
-.vg-root.has-lib .vg-hud { display: none; }   /* the library's picture has its own heading */
+/* ---------- neural view: a dark field ---------- */
 .is-neural .vg-canvas { background: var(--vg-hud-night); }
-.is-neural .vg-hud { display: block; position: absolute; inset: 0; z-index: 1; pointer-events: none; color: var(--vg-hud);
-  font: 500 var(--ds-fs-xs)/1.6 var(--vg-mono); letter-spacing: .08em; }
-.is-neural[data-vision="nv"] { --vg-hud: var(--vg-hud-go); }
-.is-neural[data-vision="thermal"] { --vg-hud: var(--vg-hud-gold); }
-.is-neural[data-vision="crt"] { --vg-hud: var(--vg-hud-sky); }
-.vg-hud .c { position: absolute; width: 22px; height: 22px; border: 0 solid var(--vg-hud); opacity: .7; }
-.vg-hud .tl { top: var(--vg-under-bar); left: 10px; border-top-width: 1.5px; border-left-width: 1.5px; }
-.vg-hud .tr { top: var(--vg-under-bar); right: 10px; border-top-width: 1.5px; border-right-width: 1.5px; }
-.vg-hud .bl { bottom: 10px; left: 10px; border-bottom-width: 1.5px; border-left-width: 1.5px; }
-.vg-hud .br { bottom: 10px; right: 10px; border-bottom-width: 1.5px; border-right-width: 1.5px; }
-.vg-hud-title, .vg-hud-tele { position: absolute; display: flex; flex-direction: column; text-shadow: 0 0 8px color-mix(in srgb, var(--vg-hud) 60%, transparent); }
-.vg-hud-title { top: 60px; left: 22px; padding: var(--ds-space-3) var(--ds-space-4); margin: calc(-1 * var(--ds-space-3)) 0 0 calc(-1 * var(--ds-space-4)); border-radius: var(--ds-r-2xs); background: color-mix(in srgb, var(--vg-hud-night) 72%, transparent); } .vg-hud-title b { font-weight: 700; letter-spacing: .18em; }
-.vg-hud-title span, .vg-hud-tele span { opacity: .72; }
-.vg-hud-tele { bottom: 22px; left: 22px; max-width: min(420px, 70%); padding: var(--ds-space-4) var(--ds-space-5); border: 1px solid color-mix(in srgb, var(--vg-hud) 35%, transparent);
-  background: rgba(2, 8, 20, .55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); border-radius: var(--ds-r-2xs); }
-.vg-hud-tele b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.vg-scan { position: absolute; inset: 0; opacity: .5;
-  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 3px),
-              linear-gradient(transparent 0, color-mix(in srgb, var(--vg-hud) 7%, transparent) 50%, transparent 100%);
-  background-size: 100% 100%, 100% 220px; background-repeat: repeat, no-repeat; animation: vg-sweep 7s linear infinite; }
-@keyframes vg-sweep { from { background-position: 0 0, 0 -220px; } to { background-position: 0 0, 0 calc(100% + 220px); } }
-.is-neural[data-vision="crt"] .vg-cv { filter: contrast(1.15) saturate(1.2); }
-.is-neural[data-vision="crt"] .vg-scan { opacity: 1; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .35) 0 1px, transparent 1px 3px),
-  radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, .55) 100%); background-size: auto; animation: vg-flicker 4s steps(2) infinite; }
-@keyframes vg-flicker { 50% { opacity: .93; } }
-.is-neural[data-vision="nv"] .vg-cv { filter: saturate(1.1) brightness(1.08); }
-.is-neural .vg-vision { display: flex; position: absolute; right: 10px; bottom: 10px; z-index: 3; gap: var(--ds-space-1); padding: var(--ds-space-1);
-  border: 1px solid color-mix(in srgb, var(--vg-hud) 40%, transparent); background: rgba(2, 8, 20, .6); border-radius: var(--ds-r-2xs); backdrop-filter: blur(6px); }
-.vg-root .vg-visbtn { padding: var(--ds-space-2) var(--ds-space-4); font: 600 var(--ds-fs-2xs)/1.4 var(--vg-mono); letter-spacing: .1em; color: color-mix(in srgb, var(--vg-hud) 75%, #fff); border-radius: var(--ds-r-2xs); }
-.vg-root .vg-visbtn:hover { background: color-mix(in srgb, var(--vg-hud) 15%, transparent); }
-.vg-root .vg-visbtn[aria-pressed="true"] { background: var(--vg-hud); color: var(--vg-hud-night); }
+
+
 /* glass chrome in neural mode */
 .vg-root.is-neural .vg-toolbar > .vg-ibtn, .is-neural .vg-seg, .vg-root.is-neural .vg-searchbtn, .is-neural .vg-status, .is-neural .vg-focusbar {
   background: rgba(4, 14, 32, .62); border-color: color-mix(in srgb, var(--vg-hud) 32%, transparent); color: var(--vg-hud-text);
@@ -424,7 +393,7 @@
 .vg-root.is-neural .vg-segbtn { color: #9cc9ee; }
 .vg-root.is-neural .vg-segbtn[aria-pressed="true"] { background: var(--vg-hud); color: var(--vg-hud-night); }
 .vg-root .vg-segbtn { display: inline-flex; align-items: center; gap: var(--ds-space-3); }
-.vg-lg-grad.is-thermal { background: linear-gradient(90deg, #1e1b4b, #581c87, #be185d, #ef4444, var(--vg-hud-gold), #fef9c3); }
+
 .is-neural .vg-cv { animation: vg-boot .9s var(--ds-ease); }
 @keyframes vg-boot { from { opacity: 0; filter: blur(6px) brightness(1.8); } }
 
@@ -436,7 +405,7 @@
 .vg-root.is-mobile .vg-item { padding: var(--ds-space-4) var(--ds-space-4); }
 .vg-root.is-mobile .vg-btn { padding: var(--ds-space-4) var(--ds-space-5); }
 .vg-root.is-mobile .vg-btn-sm { padding: var(--ds-space-3) var(--ds-space-4); }
-.vg-root.is-mobile .vg-visbtn { padding: var(--ds-space-4) var(--ds-space-4); }
+
 .is-mobile .vg-switch { padding: var(--ds-space-4) var(--ds-space-1); }
 .is-mobile .vg-tip { display: none; }
 /* every control a thumb can hit, at least --vg-tap on a phone (polish_loop.js reads the same token to check) */
@@ -445,7 +414,7 @@
 .vg-root.is-mobile { --ds-fs-2xs: 12px; --ds-fs-xs: 12px; --vg-fs-xs: 12px; }
 .vg-root small { font-size: var(--ds-fs-xs); }
 /* the floor on a desktop: the row buttons and chips the lenses draw (audit:views reads the same 24px) */
-.vg-root :is(.vg-mx-name, .vg-tl-label, .vg-rv-chip, .vg-visbtn) { min-height: var(--vg-hit-min); }
+.vg-root :is(.vg-mx-name, .vg-tl-label, .vg-rv-chip) { min-height: var(--vg-hit-min); }
 /* every slider is 36 px tall on a phone, and a checkbox's label is its tap area */
 .vg-root.is-mobile input[type=range] { min-height: 36px; }
 .vg-root.is-mobile label:has(> input[type=checkbox]) { min-height: 36px; display: inline-flex; align-items: center; }
@@ -454,9 +423,9 @@
 /* the library scenes draw tappable labels 24 px tall: the tap area grows to 40 px, the look stays */
 .vg-root.is-mobile .vgv-labels button { position: relative; }
 .vg-root.is-mobile .vgv-labels button::after { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: 40px; transform: translateY(-50%); }
-.vg-root.is-mobile :is(.vg-btn, .vg-btn-sm, .vg-mx-cell, .vg-mx-name, .vg-tl-label, .vg-rv-chip, .vg-autobtn, .vg-dockbtn, .vg-visbtn, .vg-chip) { min-height: var(--vg-tap); }
+.vg-root.is-mobile :is(.vg-btn, .vg-btn-sm, .vg-mx-cell, .vg-mx-name, .vg-tl-label, .vg-rv-chip, .vg-autobtn, .vg-dockbtn, .vg-chip) { min-height: var(--vg-tap); }
 .vg-root.is-mobile :is(.vg-ibtn, .vg-tab, .vg-searchbtn) { min-width: var(--vg-tap); min-height: var(--vg-tap); }
-.vg-root.is-mobile :is(.vg-viewhelp, .vg-visbtn, .vg-side .vg-input, .vg-mx-cell) { min-width: var(--vg-tap); min-height: var(--vg-tap); }
+.vg-root.is-mobile :is(.vg-viewhelp, .vg-side .vg-input, .vg-mx-cell) { min-width: var(--vg-tap); min-height: var(--vg-tap); }
 .vg-root.is-mobile .vg-linkbtn { display: inline-flex; align-items: center; min-height: var(--vg-tap); }   /* a link-style button in a sentence */
 .vg-root.is-mobile .vg-autobtn, .vg-root.is-mobile .vg-dockbtn, .vg-root.is-mobile .vg-btn-sm { min-width: var(--vg-tap); }
 .vg-dock > * { flex-shrink: 0; }
@@ -471,10 +440,8 @@
   .vg-inspector { padding-bottom: max(var(--ds-space-7), env(safe-area-inset-bottom)); transition: height var(--ds-base) var(--ds-ease); }
   .vg-side { padding-bottom: env(safe-area-inset-bottom); }
   .vg-root .vg-segbtn { padding: 0 var(--ds-space-4); }
-  .is-neural .vg-hud-title { display: none; }
-  .is-neural .vg-hud-tele { bottom: 52px; left: 12px; max-width: calc(100% - 24px); }
-  .is-neural.has-inspector .vg-hud-tele, .is-neural.has-inspector .vg-vision { display: none; }
-  .is-neural .vg-hud-tele.is-idle, .is-neural .vg-status { display: none; }
+
+  .is-neural .vg-status { display: none; }
   .vg-focusbar, .vg-pathbar { left: 10px; right: 10px; transform: none; max-width: none; }
   .vg-fb-depth .vg-range { width: 56px; }
 }
@@ -485,19 +452,18 @@
   .vg-fb-depth > .vg-muted { display: none; }
 }
 .vg-sw-t { display: flex; gap: var(--ds-space-3); align-items: center; }
-.is-neural .vg-canvas:has(.vg-focusbar:not([hidden])) .vg-hud-title { top: var(--vg-under-today); }
+
 .vg-badge.is-live { background: color-mix(in srgb, var(--vg-ok) 16%, transparent); color: var(--vg-ok); }
 
 /* room for a floating status bar (Obsidian desktop: the plugin sets --vg-bottom) */
-.vg-legend, .is-neural .vg-vision { bottom: calc(10px + var(--vg-bottom, 0px)); }
-.vg-hud .bl, .vg-hud .br { bottom: calc(10px + var(--vg-bottom, 0px)); }
-.vg-hud-tele { bottom: calc(22px + var(--vg-bottom, 0px)); }
+.vg-legend { bottom: calc(10px + var(--vg-bottom, 0px)); }
+
 .vg-toasts { bottom: max(calc(48px + var(--vg-bottom, 0px)), var(--vg-toast-lift, 0px)); }   /* above any button row (toast() measures it) */
 .is-neural .vg-status { bottom: calc(48px + var(--vg-bottom, 0px)); }
 .vg-inspector, .vg-panels { padding-bottom: calc(var(--ds-space-7) + var(--vg-bottom, 0px)); }
 @container vg (max-width: 760px) {
   .vg-legend { bottom: calc(42px + var(--vg-bottom, 0px)); }
-  .is-neural .vg-hud-tele { bottom: calc(52px + var(--vg-bottom, 0px)); }
+
 }
 
 /* maps of content */
@@ -655,7 +621,6 @@
 }
 .is-compact [data-view="cosmos"], .is-compact .vg-dock, .is-compact .vg-lens { display: none !important; }
 
-
 /* phones: compact dock, collapsed missions above it */
 @container vg (max-width: 520px) {
   .vg-root .vg-dockbtn { min-width: 40px; padding: var(--ds-space-2) var(--ds-space-3); }
@@ -700,7 +665,6 @@
 .vg-root .vg-time-play { color: var(--vg-hud-gold-soft); width: 24px; justify-content: center; }
 .vg-ins-h .vg-taskload { margin-left: auto; text-transform: none; letter-spacing: 0; }
 .is-ship .vg-cv { cursor: crosshair !important; }
-
 
 /* game layer */
 
@@ -860,7 +824,7 @@
 
 /* Dungeon: the game takes the whole pane while it is being played; the graph's controls come back on pause */
 .vg-root[data-map="dungeon"] .vg-cv { cursor: crosshair; }
-.vg-root.is-playing .vg-toast, .vg-root.is-playing .vg-side, .vg-root.is-playing .vg-toolbar, .vg-root.is-playing .vg-today, .vg-root.is-playing .vg-legend, .vg-root.is-playing .vg-status, .vg-root.is-playing .vg-hud, .vg-root.is-playing .vg-inspector { display: none !important; }
+.vg-root.is-playing .vg-toast, .vg-root.is-playing .vg-side, .vg-root.is-playing .vg-toolbar, .vg-root.is-playing .vg-today, .vg-root.is-playing .vg-legend, .vg-root.is-playing .vg-status, .vg-root.is-playing .vg-inspector { display: none !important; }
 .vg-root.is-playing .vg-cv { cursor: none; }
 body:has(.vg-root.is-playing) .status-bar { display: none; }
 .vg-root.is-playing .vg-app { grid-template-columns: minmax(0, 1fr) !important; }
@@ -961,15 +925,11 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
 .vg-root :is(.vg-st, .vg-sci-chart) text { font-size: var(--chart-fs, var(--ds-fs-xs)); }
 /* narrow pane: the status line sits under the How to read this button instead of running beneath it */
 @container (max-width: 760px) { .vg-root:has(.vg-viewhelp:not([hidden])) .vg-status { top: calc(var(--vg-under-today) + var(--vg-tap) + 6px); } }
-/* neural: the header block sits under the Biggest gap strip, not behind it */
-.vg-root:has(.vg-today:not([hidden])) .vg-hud-title { top: calc(var(--vg-under-today) + 8px); }
 @container (min-width: 761px) { .vg-root.is-neural:has(.vg-today:not([hidden])) .vg-viewhelp:not([hidden]) { top: calc(var(--vg-under-today) + 96px); } .vg-root.is-neural:has(.vg-today:not([hidden])) .vg-viewcard:not([hidden]) { top: calc(var(--vg-under-today) + 130px); max-height: calc(100% - var(--vg-under-today) - 190px); } }
 /* neural: the status line sits at the bottom edge; the Biggest gap strip rules that set its top stretched it over the whole right side */
 .vg-root.is-neural:has(.vg-today:not([hidden])) .vg-status { top: auto; }
 @container vg (max-width: 1599px) { .vg-root.is-neural:has(.vg-today:not([hidden])) .vg-status { top: auto; } }
 /* neural: the status line sits where toasts do, so toasts stack above it */
 .is-neural .vg-toasts { bottom: max(calc(90px + var(--vg-bottom, 0px)), var(--vg-toast-lift, 0px)); }
-/* Neural under the library's picture: its count is at the bottom, so the heading needs no room for it, and on a narrow pane the
-   look buttons go above the library's own row of buttons */
+/* Neural under the library's picture: its count is at the bottom, so the heading needs no room for it */
 .vg-root.is-neural .vg-lib { --vg-under-status: var(--ds-space-4); }
-@container vg (max-width: 959px) { .vg-root.is-neural.has-lib .vg-vision { bottom: calc(var(--vg-lib-row, 40px) + 26px + var(--vg-bottom, 0px)); } }

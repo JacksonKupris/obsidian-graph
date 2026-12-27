@@ -92,7 +92,6 @@
         lastNeural = now; dirty = true;
       }
       more = true;
-      if ((st.selected || (st.three && glOn())) && dirty && (now | 0) % 6 === 0) renderHud();
     }
     if (dirty && W) { const t0 = performance.now(); draw(now); drawMs = drawMs * 0.9 + (performance.now() - t0) * 0.1; dirty = false; }
     if (refitOnSettle && alpha < 0.05 && W && !morph) { const p = refitOnSettle; refitOnSettle = null; if (!cam.userMoved) { fit(p, 400); more = true; } }
@@ -592,8 +591,7 @@
       return;
     }
     const sizeWord = { bc: "biggest = most connecting, joins other notes", recent: "biggest = named most in daily notes" }[st.sizeBy];
-    const colour = neural() && st.vision === "thermal" ? `<span class="vg-lg-item"><span class="vg-lg-grad is-thermal"></span>activity · ${DATA.recent_days}d</span>`
-      : st.colorBy === "cluster" ? `<span class="vg-lg-item"><span class="vg-lg-dots">${(neural() ? NEON : PALETTE).slice(0, 5).map(c => `<i style="background:${c}"></i>`).join("")}</span>colour = topic</span>`
+    const colour = st.colorBy === "cluster" ? `<span class="vg-lg-item"><span class="vg-lg-dots">${(neural() ? NEON : PALETTE).slice(0, 5).map(c => `<i style="background:${c}"></i>`).join("")}</span>colour = topic</span>`
       : `<span class="vg-lg-item"><span class="vg-lg-grad"></span>brighter = named more in daily notes, last 30 days</span>`;
     $(".vg-legend").innerHTML = `<span class="vg-lg-item"><span class="vg-lg-size"><i></i><i></i></span>${sizeWord}</span>${colour}` +
       `<span class="vg-lg-item"><i class="vg-lg-line"></i>line = link</span>` +
@@ -639,20 +637,6 @@
     if (html === statusWas) return;   // a screen reader announces this line, so it is written only when its words change
     $(".vg-status").innerHTML = statusWas = html;
     const clr = $(".vg-status [data-clear]"); if (clr) clr.onclick = () => dismissHighlight();
-  }
-  function renderHud() {
-    if (!neural()) return;
-    const n = st.selected && byId[st.selected];
-    $(".vg-hud-title").innerHTML = `<b>VAULT // NEURAL MAP</b><span>${esc(DATA.vault || "").toUpperCase()} · ${esc(DATA.date)} · ${st.vision.toUpperCase()}</span>` +
-      `<span>NOTES ${VGRules.noteCounts(active).notes} · LINKS ${visLinks.filter(l => l.kind === "link").length} · TOPICS ${DATA.clusters.length} · MAPS ${VGRules.noteCounts(active).maps}${(b => b ? " · BRIDGES " + b : "")(nodes.filter(n => n.bridge).length)}</span>` + (st.three && glOn() ? `<span>FLASHES ARE SIMULATED · BUSIER FOR RECENT NOTES</span>` : "");
-    const p = n && P.get(n.id);
-    $(".vg-hud-tele").innerHTML = n ? `<b>TARGET ▸ ${esc(n.name.toUpperCase())}</b>` +
-      `<span>LOBE ${esc(clusterName(n.cluster).toUpperCase())}</span>` +
-      `<span>RANK ${rankText(n.id).toUpperCase()} · LINKS ${nb[n.id].size} · MENTIONS ${n.mentions}</span>` +
-      `<span>ACTIVITY ${"█".repeat(Math.min(10, Math.round(10 * (n.recent || 0) / maxRecent)))}${"░".repeat(10 - Math.min(10, Math.round(10 * (n.recent || 0) / maxRecent)))}</span>` +
-      (p ? `<span>XYZ ${Math.round(n.x)} ${Math.round(n.y)} ${Math.round(n.z)}</span>` : "")
-      : MOBILE ? `<span>NOTHING SELECTED · TAP A NOTE</span><span>DRAG TO ORBIT · PINCH TO ZOOM</span>` : `<span>NOTHING SELECTED · CLICK A NOTE</span><span>DRAG TO ORBIT · SCROLL TO ZOOM</span>`;
-    $(".vg-hud-tele").classList.toggle("is-idle", !n);
   }
   // undo (optional): an Undo button on the toast, which then stays up longer
   // a message never covers a button: it sits above the lowest button row showing (a scene's controls, the Cosmos dock). A view just
