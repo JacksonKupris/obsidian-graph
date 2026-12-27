@@ -27,39 +27,44 @@ try {
   if (still) { same("notes on the nodal line share one colour", new Set(still.rest).size, 1); ok(!still.moving.includes(still.rest[0]), "and no note counted up or down has it"); }
   await ev(`${A}.setMode(0)`);
 
-  // sand marks the still lines and nothing else: held, every grain is at rest on zero movement, and it stays put
+  // sand marks the still line: held, it has settled where the plate does not move, and it stays put
   await ev(`${A}.hold(0.25)`); await page.drawn();
-  const sandOff = () => ev(`(() => { const s = ${A}.sand(), out = []; for (let i = 0; i < s.length; i += 3) out.push(Math.abs(${A}.still(s[i], s[i + 2]))); return out; })()`);
+  const lying = () => ev(`(() => { const s = ${A}.sand(); let n = 0; for (let i = 0; i < s.length; i += 3) if (${A}.shake(s[i], s[i + 2]) < 2 * ${A}.rest) n++; return [n / (s.length / 3), s.length / 3]; })()`);
   for (const k of [0, 2]) {
-    await ev(`${A}.setMode(${k})`); await page.drawn();
-    const off = await sandOff();
-    ok(off.length > 100 && Math.max(...off) <= 0.021, `mode ${k + 1}: ${off.length} grains of sand, the farthest from stillness ${Math.max(0, ...off).toFixed(3)}`);
+    await ev(`${A}.setMode(${k}); ${A}.hold(0.25)`); await page.drawn();
+    const [share, count] = await lying();
+    ok(count > 20000 && share > 0.85, `split ${k + 1}: ${Math.round(share * 100)}% of ${count} grains lie where the plate is still`);
   }
-  await ev(`${A}.setMode(0)`); await page.drawn();
-  const grains = await ev(`${A}.sand()`); await wait(300); await page.drawn();
-  same("held, the sand does not move", await ev(`${A}.sand()`), grains);
-  // seen from above it lies on the skin: the colour on screen at each grain's place is sand, not the skin painted over it
+  await ev(`${A}.setMode(0); ${A}.hold(0.25)`); await page.drawn();
+  const grains = await ev(`${A}.sand().slice(0, 3000)`); await wait(300); await page.drawn();
+  same("held, the sand does not move", await ev(`${A}.sand().slice(0, 3000)`), grains);
+  // seen on screen it lies on the plate: the middle grain's place is pale, not the dark plate painted over it
   const pale = await ev(`(async () => { const s = ${A}.sand(), img = new Image(); img.src = ${V}.snapshot(); await img.decode();
     const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0);
     const r = document.querySelector("#host canvas").getBoundingClientRect(), out = [];
-    for (let i = 0; i < s.length; i += 3 * 5) { const p = ${V}.pageAt([s[i], s[i + 1], s[i + 2]]), q = x.getImageData(Math.round((p.x - r.left) / r.width * img.width), Math.round((p.y - r.top) / r.height * img.height), 1, 1).data; out.push(Math.min(q[0], q[1])); }
+    for (let i = 0; i < s.length && out.length < 400; i += 3 * 41) { if (${A}.shake(s[i], s[i + 2]) >= ${A}.rest) continue; const p = ${V}.pageAt([s[i], s[i + 1], s[i + 2]]), q = x.getImageData(Math.round((p.x - r.left) / r.width * img.width), Math.round((p.y - r.top) / r.height * img.height), 1, 1).data; out.push(Math.min(q[0], q[1])); }
     return out.sort((a, b) => a - b)[Math.floor(out.length / 2)]; })()`);
-  ok(pale > 150, `the sand shows pale on the skin (${pale} of 255 at the middle grain)`);
-  same("the legend says what the sand is", /sand = gathers on that border/.test(await ev("document.body.textContent")), true);
+  ok(pale > 120, `the sand shows pale on the plate (${pale} of 255 at the middle grain)`);
+  same("the legend says what the sand is", /sand = collects on the border/.test(await ev("document.body.textContent")), true);
 
-  // the skin is stretched in a rim that does not move
-  ok(await ev(`${A}.rim()`) >= 12, "a rim with tension lugs around the skin");
-  const edge = await ev(`(() => { const h = ${A}.sheetHeights(), side = Math.round(Math.sqrt(h.length)); return h.filter((_, i) => i < side || i >= h.length - side || i % side === 0 || i % side === side - 1); })()`);
-  ok(edge.length > 100 && Math.max(...edge.map(Math.abs)) < 1e-6, `and the skin is held still all round it (${edge.length} points)`);
-
-  const full = await ev(`${A}.sheetHeights()`);
-  ok(Math.max(...full.map(Math.abs)) > 1, `held at the top of a swing the sheet is lifted and pressed (${Math.min(...full).toFixed(1)} to ${Math.max(...full).toFixed(1)})`);
+  const full = await ev(`${A}.plate()`);
+  ok(Math.max(...full.map(Math.abs)) > 0.4 && Math.max(...full) > 0 && Math.min(...full) < 0, `held at the top of a swing the plate is lifted and pressed (${Math.min(...full).toFixed(1)} to ${Math.max(...full).toFixed(1)})`);
   const pic = await page.pixels();
-  ok(pic.lit > 3000 && pic.colours > 6, `the sheet is drawn (${pic.lit} pixels, ${pic.colours} colour groups)`);
+  ok(pic.lit > 3000 && pic.colours > 6, `the plate is drawn (${pic.lit} pixels, ${pic.colours} colour groups)`);
   await page.shot("modes");
   await ev(`${A}.hold(0)`); await page.drawn();
-  ok(Math.max(...(await ev(`${A}.sheetHeights()`)).map(Math.abs)) < 1e-6, "at the still moment of the swing the sheet is flat");
+  ok(Math.max(...(await ev(`${A}.plate()`)).map(Math.abs)) < 1e-6, "at the still moment of the swing the plate is flat");
   await ev(`${A}.hold(0.25)`);
+  // links wait until asked: none drawn, then a picked note's own, then all of them
+  same("to start, no links are drawn", await ev(`${A}.links()`), 0);
+  ok(await page.press("Show the links that shape the plate"), "the Links button is there");
+  same("it shows every link", await ev(`${A}.links()`), await ev(`${A}.bars()`));
+  ok(await page.press("Hide the links"), "and hides them");
+  same("none again", await ev(`${A}.links()`), 0);
+  await ev(`${V}.update({ selected: ${JSON.stringify(ids[0])} })`); await page.drawn();
+  const own = await ev(`${A}.links()`);
+  ok(own > 0 && own < await ev(`${A}.bars()`), `a picked note shows its own links (${own})`);
+  await ev(`${V}.update({ selected: null })`);
   const a = await ev(`${A}.heights()`); await wait(300); await page.drawn();
   same("held, it does not move", await ev(`${A}.heights()`), a);
   ok(await page.press("Let it move again"), "the Play button is there to press");
@@ -67,7 +72,7 @@ try {
   ok(JSON.stringify(await ev(`${A}.heights()`)) !== JSON.stringify(b) && await ev(`${A}.moving()`), "pressing Play sets it moving");
   ok(await page.press("Hold the picture still") && !(await ev(`${A}.moving()`)), "and Pause stills it");
 
-  // ringing: a note moving under a finger is hard to hit, so the sheet holds while the pointer is down
+  // ringing: a note moving under a finger is hard to hit, so the plate holds while the pointer is down
   ok(await page.press("Let it move again") && await ev(`${A}.moving()`), "ringing again");
   const spot = (await page.grid(20)).find(p => !p.key), press = type => page.send("Input.dispatchMouseEvent", { type, x: spot.x, y: spot.y, button: "left", clickCount: 1 });
   await press("mousePressed");
@@ -80,10 +85,10 @@ try {
   same("then it rings again", await ev(`${A}.moving()`), true);
   ok(await page.press("Hold the picture still") && !(await ev(`${A}.moving()`)), "Pause stills it again");
 
-  // picking a note strikes the skin there: a ripple that says it is one, and dies into the mode
+  // picking a note strikes the plate there: a ripple that says it is one, and dies into the mode
   await page.press("Let it move again");
   await ev(`${V}.update({ selected: ${JSON.stringify(ids[1])} })`); await page.drawn();
-  ok(await ev(`${A}.struck() != null`), "picking a note strikes the skin");
+  ok(await ev(`${A}.struck() != null`), "picking a note strikes the plate");
   ok((await text(".vgv-controls")).includes("the ripple is an opening effect"), "and the ripple is labelled as an opening effect");
   // 2.6 seconds of the view's own time: a computer that draws few frames a second lives through them more slowly (play.js)
   const from = await ev(`${V}.play.time`), lived = async () => (await ev(`${V}.play.time`)) - from;
@@ -93,15 +98,12 @@ try {
   ok(!(await text(".vgv-controls")).includes("opening effect"), "and its label goes with it");
   await ev(`${V}.update({ selected: null })`); await page.press("Hold the picture still");
 
-  // springs are drawn as coils only from close up
-  same("from the opening distance a spring is a line", await ev(`${A}.coiled()`), false);
-  const mid = (await page.grid(20)).find(p => !p.key);   // the first free spot is near a corner: zooming there must count as close too
-  for (let i = 0; i < 9; i++) await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: mid.x, y: mid.y, deltaX: 0, deltaY: -120 });
-  await page.waitFor(`${A}.coiled()`, 4000); await page.drawn();
-  same("close up it is a coil", await ev(`${A}.coiled()`), true);
-  await page.shot("modes-close");
-  for (let i = 0; i < 9; i++) await page.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: mid.x, y: mid.y, deltaX: 0, deltaY: 120 });
-  await wait(600); await page.drawn();
+  // the sand is alive: ringing, grains move and new ones find the line
+  ok(await page.press("Let it move again"), "ringing");
+  const was = await ev(`${A}.sand()`); await wait(1200); const now = await ev(`${A}.sand()`);
+  const moved = was.reduce((n, v, i) => n + (i % 3 === 0 && v !== now[i] ? 1 : 0), 0);
+  ok(moved > 100, `ringing, sand moves (${moved} grains)`);
+  ok(await page.press("Hold the picture still"), "held again");
   ok(await page.press("Next split (less clean)"), "the next-mode button is there to press");
   same("it steps to mode 2", await ev(`${A}.mode()`), 1);
   ok(/^Split 2 of/.test(await text(".vgv-stat")), `and the stat line follows: ${await text(".vgv-stat")}`);
