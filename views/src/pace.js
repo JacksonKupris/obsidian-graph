@@ -1,4 +1,4 @@
-// When a view may draw, and how often: one rule for every view (run.js's 3D scenes and the flat courtyard).
+// When a view may draw, and how often: one rule for every view (run.js's 3D scenes).
 //   out of sight (hidden, taken off the page, scrolled away, window minimised)  nothing is drawn
 //   in sight, but another program has the keyboard                              only when something changed
 //   in use                                                                      FPS while it moves

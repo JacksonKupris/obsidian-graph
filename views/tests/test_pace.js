@@ -1,7 +1,6 @@
 // What a moving view costs while nobody is using it (pace.js), counted in real pictures drawn: at most 30 a second in use, 10 after
 // a minute with no input, none hidden, off screen or with another program in front, and it carries on when it is looked at again.
-// Slime mould moves as other scenes do; Modes asks for its own next frame. The flat courtyard is held to the same in
-// tests/test_courtyard_scene.js, which has its data.
+// Slime mould moves as other scenes do; Modes asks for its own next frame.
 //   node tests/test_pace.js
 import { checks, openDev, skip } from "./kit.js";
 

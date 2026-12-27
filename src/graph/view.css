@@ -868,7 +868,7 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
 .vg-root:not(.is-triaging):not(.has-lens):has(.vg-today:not([hidden])) .vg-lib .vgv-frame { top: var(--vg-under-today) !important; }
 .vg-lib .vgv-stat { display: none !important; }
 /* the status pill sits at the frame's top right, at most 45% wide: the view's key stops before it. Where that would squeeze the key
-   (a narrow pane), and for a view that says what it shows in a line (the courtyard), the key starts under the pill instead */
+   (a narrow pane) the key starts under the pill instead */
 .vg-lib .vgv-legend { max-width: calc(55% - 24px); }
 .vg-lib .vgv-head:has(> .vgv-line:not(:empty)) { top: var(--vg-under-status) !important; }
 @container vg (max-width: 1179px) { .vg-lib .vgv-head { top: var(--vg-under-status) !important; } .vg-lib .vgv-legend { max-width: none; } }

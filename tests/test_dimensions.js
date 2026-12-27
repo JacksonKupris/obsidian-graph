@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 2D and 3D are one control in every view: the same switch in the same place, the same key, and in 3D a real click still
 // lands on the note under the pointer. Time-lapse runs the same way in 2D and 3D. A retired view in a saved state or a
-// link opens the map instead of a blank page; the game and flat pictures (the courtyard) have no switch.
+// link opens the map instead of a blank page; the games have no switch.
 //   node tests/test_dimensions.js [--vault [dir]]        exit 0 = pass
 const { sleep, checks, finish, openPage } = require("./kit");
 const env = require("./env");
@@ -21,7 +21,7 @@ const NO_TIME = ["cas9", "clock", "modes"];
     for (const v of views) {
       await tab.ev(`document.querySelectorAll('.vg-tour').forEach(x => x.remove()); ${D}.setView(${JSON.stringify(v)})`); await sleep(v === "2d" || v === "3d" ? 500 : 1100); await tab.ev(`${D}.drawNow()`);
       const shows = await tab.ev(`!${q(".vg-dimseg")}.hidden && !!${q(".vg-dimseg")}.offsetParent`);
-      const kind = await tab.ev(`(s => s.game ? "a game" : s.flat ? "a flat picture" : "")(${D}.scenes()[${JSON.stringify(v)}] || {})`);
+      const kind = await tab.ev(`(s => s.game ? "a game" : "")(${D}.scenes()[${JSON.stringify(v)}] || {})`);
       if (kind) { if (shows) out.push(`${v}: ${kind} has no 2D/3D switch`); continue; }
       if (!shows) { out.push(`${v}: no 2D/3D switch`); continue; }
       const first = await pressed(), other = first === "3d" ? "2d" : "3d";

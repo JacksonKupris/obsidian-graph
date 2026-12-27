@@ -95,7 +95,6 @@ const steps = [
   ["test_inbox_settled.js", [path.join(__dirname, "test_inbox_settled.js"), ...env.args]],
   ["test_dates_one_format.js", [path.join(__dirname, "test_dates_one_format.js"), ...env.args]],
   ["test_map_why_checkable.js", [path.join(__dirname, "test_map_why_checkable.js"), ...env.args]],
-  ["test_people_first_names.js", [path.join(__dirname, "test_people_first_names.js"), ...env.args]],
   ["test_palettes.js", [path.join(__dirname, "test_palettes.js"), ...env.args]],
   ["test_palette_editor.js", [path.join(__dirname, "test_palette_editor.js"), ...env.args]],
   ["test_palette_suggest.js", [path.join(__dirname, "test_palette_suggest.js"), ...env.args]],

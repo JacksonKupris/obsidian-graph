@@ -840,23 +840,6 @@ const VGRules = (() => {
   // project); a link to the project still does. Work with no project of its own goes by the area it names (hq.thread_areas: the longest phrase wins, so "Odoo
   // console" isn't the Dispatch Console). Biggest thread first; closed projects aren't where open work goes.
   const areaOfText = (text, areas = H.thread_areas || {}) => { let best = null, len = 0; for (const [area, list] of Object.entries(areas)) for (const p of list) if (p.length > len && new RegExp(`\\b${VGShared.escapeRegex(p)}s?\\b`, "i").test(text)) { best = area; len = p.length; } return best; };
-  const PEOPLE_KINDS = new Set(["task", "plan", "carried", "approval", "review"]);   // your work; a suggestion or a backlog line that names someone isn't
-  function hqPeople(data, list) {
-    const ambiguous = new Set(((R.hq && R.hq.people_ambiguous) || []).map(s => s.toLowerCase()));
-    const esc = VGShared.escapeRegex, byId = new Map((data.nodes || []).map(n => [n.id, n])), end = e => (e && e.id) || e, linked = new Map();
-    // the notes a person is linked from (the graph's person links), the ones you come back to most first
-    for (const l of data.links || []) { if (l.kind !== "person") continue; const p = end(l.source), t = byId.get(end(l.target)); if (!t) continue; if (!linked.has(p)) linked.set(p, []); linked.get(p).push(t); }
-    const notesOf = id => (linked.get(id) || []).slice().sort((a, b) => (b.recent || 0) - (a.recent || 0) || (b.mentions || 0) - (a.mentions || 0) || a.name.localeCompare(b.name)).map(t => ({ id: t.id, name: t.name }));
-    const folks = (data.nodes || []).filter(n => n.person), firstOf = n => n.name.split(/\s+/)[0].toLowerCase(), firstCount = new Map();
-    for (const n of folks) firstCount.set(firstOf(n), (firstCount.get(firstOf(n)) || 0) + 1);
-    // a first name alone ("with Ana") names someone only when no one else shares it and it isn't on the ambiguous list
-    const nameRx = n => { const ok = s => s.length > 2 && !ambiguous.has(s.toLowerCase()), first = n.name.split(/\s+/)[0], alts = []; if (ok(n.name)) alts.push(esc(n.name)); if (first !== n.name && ok(first) && firstCount.get(firstOf(n)) === 1) alts.push(esc(first)); return alts.length ? new RegExp(`\\b(?:${alts.join("|")})\\b`) : null; };
-    return folks.map(n => { const plain = nameRx(n), link = `[[${n.name}`;
-      const items = list.filter(it => { if (!PEOPLE_KINDS.has(it.kind)) return false; const t = `${it.text || ""} ${it.title || ""}`; return t.includes(link) || (plain && plain.test(t)); });
-      const decisions = ((data.hq && data.hq.decisions) || []).filter(d => (d.by || "").includes(n.name)).slice(0, 3);
-      return { id: n.id, name: n.name, items, decisions, notes: notesOf(n.id), mentions: n.mentions || 0, recent: n.recent || 0 }; })
-      .sort((a, b) => b.items.length - a.items.length || b.recent - a.recent || b.mentions - a.mentions || b.notes.length - a.notes.length || a.name.localeCompare(b.name));
-  }
   // More / Less like this: each reaction moves that kind of item up or down the list, by a small and capped amount, so one
   // kind can't bury everything. Upkeep suggestions can also be hidden outright; your own work can't.
   const REACTION_CAP = 3;
@@ -1260,7 +1243,7 @@ const VGRules = (() => {
   // The view manifest, first phase: how big a thing each view is about, so a view knows its zoom-in and zoom-out neighbours.
   // One table for every view (a library copy, "x-lib", takes its source's scale). tests/test_view_scale.js fails for a view with no entry.
   const SCALES = ["character", "line", "note", "folder", "system", "vault", "time"];
-  const VIEW_SCALES = { "2d": "vault", "3d": "vault", neural: "system", cosmos: "vault", cosmos3d: "vault", subway: "system", weather: "time", clock: "time", foodweb: "note", cas9: "note", city: "vault", courtyard: "system", atom: "note", station: "system", reactor: "time", blackhole: "time", dungeon: "folder", genome: "vault",
+  const VIEW_SCALES = { "2d": "vault", "3d": "vault", neural: "system", cosmos: "vault", cosmos3d: "vault", subway: "system", weather: "time", clock: "time", foodweb: "note", cas9: "note", city: "vault", atom: "note", station: "system", reactor: "time", blackhole: "time", dungeon: "folder", genome: "vault",
     cones: "note", loadpaths: "note", slime: "vault", modes: "vault", survivors: "time", triage: "note", wikirace: "note",
     "lens:flowlens": "time", "lens:stale": "note", "lens:dupes": "note", "lens:write": "note", "lens:matrix": "vault", "lens:attention": "note", "lens:guide": "vault" };
   const viewScale = key => VIEW_SCALES[String(key).replace(/-lib$/, "")] || null;
@@ -1373,7 +1356,7 @@ const VGRules = (() => {
   }
   // how many attention marks a pane of this size can hold and still be read: about one per 200 x 200 px, between 10 and 28
   const ringBudget = (w, h) => Math.max(10, Math.min(28, Math.round(w * h / 40000)));
-  return { nextVisit, sinceVisit, isPersonal, isPersonalItem, isRoutine, cancelLine, recentNotes, todayPicks, dueOf, highPriority, isChecklist, noRefsValue, settleRefs, pathScore, sectionWords, whenWords, jobWords, ringClusters, ringBudget, errorIsElsewhere, ENGINE_PARTS, engineOwns, applyEngineNotes, applyEngineTopics, mocNode, hqJournalDate, hqStandupDate, twoWayDrop, taskEdit, noteTaskEdits, areaOfText, inDaily, formatPattern, formatDate, wayUp, unmentioned, createdFromLine, bareLinkLine, LINK_KINDS, linkKindOf, forStandup, workNews, taskRowsOf, writtenLinks, whyWords, hqPutOff, taskWords, noteCounts, LINK_WORDS, journalOf, statusWords, codeNameWords, focusKeys, hqFocusItems, doneToday, addTaskLine, addProjectTask, hqPeople, reactionNudge, canHideKind, nameDate, bornDate, HQ: H, PROJECT_TYPES, STATUS_CHOICES: H.status_choices || [], projectType, projectStatusTag, withStatusTag, tagsOf, openTaskLines, closeMark, TASK_LINE, taskLine, completionStamp, hasCompletion, stampsDone, addWorkLine, reportRows, plainRow, stripAnsi, taskField, plainTask, inlineField, frontOf, tasksIn, itemsUnder, scopeSummary, scopeEstimate, hqJournalDate, dailyNotePath, canonicalDailyPath, canonicalJournalPath, canonicalJournal, hqKind, hqGather, hqJobs, hqProjects, fuzzyScore, todayGroup, TODAY_GROUP, statusGroup,
+  return { nextVisit, sinceVisit, isPersonal, isPersonalItem, isRoutine, cancelLine, recentNotes, todayPicks, dueOf, highPriority, isChecklist, noRefsValue, settleRefs, pathScore, sectionWords, whenWords, jobWords, ringClusters, ringBudget, errorIsElsewhere, ENGINE_PARTS, engineOwns, applyEngineNotes, applyEngineTopics, mocNode, hqJournalDate, hqStandupDate, twoWayDrop, taskEdit, noteTaskEdits, areaOfText, inDaily, formatPattern, formatDate, wayUp, unmentioned, createdFromLine, bareLinkLine, LINK_KINDS, linkKindOf, forStandup, workNews, taskRowsOf, writtenLinks, whyWords, hqPutOff, taskWords, noteCounts, LINK_WORDS, journalOf, statusWords, codeNameWords, focusKeys, hqFocusItems, doneToday, addTaskLine, addProjectTask, reactionNudge, canHideKind, nameDate, bornDate, HQ: H, PROJECT_TYPES, STATUS_CHOICES: H.status_choices || [], projectType, projectStatusTag, withStatusTag, tagsOf, openTaskLines, closeMark, TASK_LINE, taskLine, completionStamp, hasCompletion, stampsDone, addWorkLine, reportRows, plainRow, stripAnsi, taskField, plainTask, inlineField, frontOf, tasksIn, itemsUnder, scopeSummary, scopeEstimate, hqJournalDate, dailyNotePath, canonicalDailyPath, canonicalJournalPath, canonicalJournal, hqKind, hqGather, hqJobs, hqProjects, fuzzyScore, todayGroup, TODAY_GROUP, statusGroup,
     RULES: R, NEXT_NOTE, WELL_LINKED, nextView, SCALES, VIEW_SCALES, viewScale, folders: R.folders, files: R.files, mergeShared, sharedSnapshot, GUIDE_LOG_KEEP, ledgerAdd, applyLedgers, ledgerDismissed, ledgerMoves, movedPath, followMoves, ledgerMoved, followLedgers, triageFrom, triageDeck, triagePoints, FOE_KINDS, foeStats, foeKind, wikiraceRoute, wikiraceScore, hqNextStep, hqNextOf, reportTitle, parseDay, linkedByName, isRecord, isStale, localDay, today, safeName, stem, pairKey, dismissKey, onMap, mapForCluster, isMapCandidate, isHubName, isHub, noteKind, SUGGESTION_KINDS, isSuggestion, isPrivate, claims, mentionNames, trophicLevels, joinsWhenLinked,
     recallWords, recallChunks, recallNoteDate, recallTimeRange, recallNearTarget, recallSearch, todayList, todayPick, TODAY_KINDS, questDone, missionValid, graph };
   }
