@@ -200,18 +200,18 @@ export const neural = {
     function colour() {
       const f = hovered != null ? hovered : selected, some = lit();
       ids.forEach((id, i) => {
-        col.set(i === f ? theme.fg : tint(i)); if (some && !some.has(i)) col.multiplyScalar(0.22);
+        const back = some && !some.has(i); col.set(i === f ? theme.fg : tint(i)); if (back) col.multiplyScalar(0.12);
         if (glow.has(i)) col.lerp(white, 0.75);
         if (outer(i) && i !== f) col.multiplyScalar(0.55);
         auraHues.setXYZ(i, ...(outer(i) || off(i) ? [0, 0, 0] : [col.r, col.g, col.b]));
-        col.lerp(white, 0.2); cells.setColorAt(i, col);
+        col.lerp(white, back ? 0 : 0.2); cells.setColorAt(i, col);   // whitening a note that stands back would turn it grey and bright
       });
       cells.instanceColor.needsUpdate = auraHues.needsUpdate = true;
     }
     function paint() {
       const f = hovered != null ? hovered : selected, some = lit();
       ids.forEach((id, i) => {
-        const r = off(i) ? 0 : size(i) * CORE * (i === f ? 1.6 : 1);
+        const r = off(i) ? 0 : size(i) * CORE * (i === f ? 1.6 : some && !some.has(i) ? 0.55 : 1);
         cells.setMatrixAt(i, m.makeScale(r, r, r).setPosition(...pos[i]));
       });
       colour();
@@ -257,6 +257,7 @@ export const neural = {
         cut: () => plane && { side: plane.side, at: plane.at }, shown: () => ids.filter((id, i) => !off(i)), opening, tracts: () => busy.map(l => ({ pulses: l.pulses, width: l.width })),
         tissue: () => ({ points: flesh.owner.length, owner: Array.from({ length: flesh.owner.length }, (_, i) => (flesh.owner[i] < 0 ? null : ids[inner[flesh.owner[i]]])), at: flesh.geometry.attributes.position.array }), heat: id => heat[index.get(id)], patch: id => flesh.patch(inner.indexOf(index.get(id))),
         armParts: id => branches(ids.indexOf(id)).map(({ points, width }) => ({ points, width })), armsDrawn: () => (arms ? arms.geometry.attributes.position.count / arms.userData.per : 0),
+        look: id => { const i = index.get(id), at = new Matrix4(), c = new Color(); cells.getMatrixAt(i, at); cells.getColorAt(i, c); return { r: at.getMaxScaleOnAxis(), light: c.r + c.g + c.b }; },   // how big and bright a note is drawn
         arms: () => Object.fromEntries(armed.map(i => [ids[i], Math.min(ARMS, near[i].size)])) },
       dispose() {},
     };
