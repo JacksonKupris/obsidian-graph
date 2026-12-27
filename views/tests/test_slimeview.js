@@ -111,12 +111,32 @@ try {
   const rows = async () => ev(`[...document.querySelectorAll(".vgv-insights > div")].map(r => ({ text: r.firstChild.textContent, buttons: [...r.querySelectorAll("button")].map(b => b.textContent) })).filter(r => r.buttons[0] === "Add link" || /^No (link|more)/.test(r.text))`);
   const found = await rows();
   ok(found.length >= 1, `Simulate lists a result (${found.length} rows)`);
-  same("each row's link is laid over the mould", (await ev(`${A}.offers()`)).length, found.length);
+  same("each row's link is laid over the mould", (await ev(`${A}.offers()`)).length, found.filter(r => r.buttons[0] === "Add link").length);
   await ev(`window.__opened = null; [...document.querySelectorAll(".vgv-insights button")].find(b => b.textContent === "Show").click()`); await wait(1200); await page.drawn();
   same("Show points at the link in the dish and opens no note", [await ev(`${A}.shown()`), await ev("window.__opened")], [0, null]);
   await page.shot("slime-shown");
   ok(!(await ev(`(() => { const c = document.querySelector(".vgv-insights"); return c && c.offsetParent !== null && c.offsetHeight > 0; })()`)), "the card is out of the way of the link");
   ok(await ev(`[...document.querySelectorAll("button")].some(b => /^Add a link between /.test(b.title) && b.textContent === "Add this link")`), "and the link itself offers to be added");
+  // trying a link regrows the mould with it, so what would change is seen before anything is added
+  const differs = (a, b) => a.filter((w, i) => Math.abs(w - b[i]) > 0.001).length;
+  { const tried = await ev(`${A}.widths()`), said = await text(".vgv-stat"), pct = /get (\d+)% shorter/.exec(found[0].text);
+    ok(differs(tried, fin) > 0, `with the link tried the mould has grown differently (${differs(tried, fin)} links changed)`);
+    ok(/^With 1 new link: routes between your main notes get \d+% shorter · \d+ links used, \d+ now$/.test(said) && pct && said.includes(`get ${pct[1]}% shorter`), `the stat line compares it, with the row's own figure: ${said}`); }
+  ok(await page.press("Put the mould back as your links are now"), "Back to now is there to press");
+  same("and the mould is as it was", [differs(await ev(`${A}.widths()`), fin), await ev(`${A}.shown()`)], [0, null]);
+  // with motion on, the change is played: part way there, then there
+  { await page.press("Find links that would shorten the routes between your main notes, and test each against random links"); await ev(`${A}.hold(false)`);
+    await ev(`[...document.querySelectorAll(".vgv-insights button")].find(b => b.textContent === "Show").click()`); await wait(500);
+    const mid = await ev(`${A}.widths()`); await wait(3000); const done = await ev(`${A}.widths()`);
+    ok(differs(mid, fin) > 0 && differs(mid, done) > 0, `the mould grows into the change over time (${differs(mid, fin)} links under way, ${differs(mid, done)} not there yet)`);
+    await ev(`${A}.hold()`); await page.press("Put the mould back as your links are now"); }
+  await page.press("Find links that would shorten the routes between your main notes, and test each against random links");
+  { const all = (await ev(`[...document.querySelectorAll(".vgv-insights > div")].map(r => ({ text: r.firstChild.textContent }))`)).find(r => /^All \d+ links together: /.test(r.text));
+    ok(!!all, "the links can be tried all together");
+    await ev(`[...document.querySelectorAll(".vgv-insights button")].find(b => b.textContent === "Try all").click()`); await page.drawn();
+    const said = await text(".vgv-stat"), pct = t => +(/get (\d+)% shorter/.exec(t) || [0, 0])[1];
+    ok(await ev(`${A}.shown()`) === "all" && /^With \d+ new links: /.test(said) && pct(said) >= Math.max(...found.map(r => pct(r.text))), `all together is at least as good as the best one: ${said}`);
+    await page.press("Put the mould back as your links are now"); }
   await page.press("Find links that would shorten the routes between your main notes, and test each against random links");
   const first = found[0];
   ok(first.buttons[0] === "Add link" && found.length >= 2, `the sample vault has links worth adding, so Add and Decline are really pressed (${found.length} rows)`);
@@ -127,7 +147,7 @@ try {
     await ev(`[...document.querySelectorAll(".vgv-insights button")].find(b => b.textContent === "Decline").click()`);
     same("Decline tells the host which link", await ev("[window.__actions.slice(), Object.keys(window.__actionDetail || {})]"), [["decline-link"], ["from", "to"]]);
     const left = await rows();
-    ok(left.length === found.length - 1 || (found.length === 1 && /^No more links/.test(left[0].text)), `the declined row is gone and the next is first (${left.length} left)`);
+    ok(!left.some(r => r.text === first.text) && left[0].text === found[1].text && left.length >= found.length - 1, `the declined row is gone and the next best is first (${left.length} rows)`);
     // the host keeps what was declined and hands it back (inputs.declined): after a reload the row stays gone
     const dec = await ev("window.__actionDetail");
     same("the host is told which link", Object.keys(dec).sort(), ["from", "to"]);
@@ -136,7 +156,7 @@ try {
     const again = await rows();
     ok(again.length === left.length && again.every((r, i) => r.text === left[i].text), `a declined link stays gone when the view is mounted again (${again.length} rows)`);
     await ev(`window.__views.update({ declined: [] })`);
-    ok((await rows()).length === found.length, "and comes back when the host forgets it");
+    same("and comes back when the host forgets it", (await rows()).map(r => r.text), found.map(r => r.text));
     await page.mount("slime");
     await page.press("Find links that would shorten the routes between your main notes, and test each against random links");
     const left2 = await rows();
