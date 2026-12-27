@@ -4,7 +4,8 @@
 // hall with a flag is the topic's map, and notes in no topic are stalls in the market at the front. Cars are a district's
 // activity. The streets are laid out like a real town's (townplans.js), one plan of several. Pick a building: its links arc to the buildings it joins and everything else dims.
 //   data.nodes[]   cluster, inlinks, mentions, bc, recent, words, age, tasks, isolated, moc, born ("2026-11-10": the crane)
-//   data.links     the links drawn as arcs from the picked building (every kind but a wanted one)
+//   data.links     the links drawn as arcs from the picked building (every kind but a wanted one), and counted between topics
+//                  for the lit streets (streets.js)
 //   inputs.selected  the host's selected note · inputs.night  true for the night look · inputs.hour  the hour the day sky shows
 //   inputs.plan  the town plan's id (PLANS in townplans.js; the first when missing or unknown)
 //   inputs.height  what a building's height shows (HEIGHTS' ids; the first when missing or unknown)
@@ -19,6 +20,7 @@ import { sparks } from "../models/parts.js";
 import { surface } from "../surfaces.js";
 import { landscape } from "../terrain.js";
 import { tag } from "../veil.js";
+import { crossings, streetGraph } from "../streets.js";
 
 export { PITCH };
 // how a note's tower is lit: 0 dark (stale), 1 dim, 2 busy
@@ -170,7 +172,7 @@ const NIGHT = {
   stage: { fog: [55, 170], ambient: 0.55, lit: true, sun: 0.45, around: 0.25, glow: { strength: 0.55, radius: 0.55, threshold: 0.62 } },
   shine: 1.1, road: "#15151f", paint: "#4b4b66", green: "#1f3d33", water: "#1b3358", land: { dim: 0.85, light: 0.85 }, cobble: "#3b4264", door: "#b98a45",
   sheet: { wall: "#2a2a36", pane: "#3a3a4a", lit: ["#22d3ee", "#f472b6", "#facc15", "#a5f3fc"] },
-  windows: "#22d3ee", stale: { color: NIGHT_STALE, word: "dark" }, beacon: { color: "#fb7185", name: "pink" }, stall: "#facc15", arc: "#22d3ee", lamp: "#ff9be0", glow: "#e0f2fe",
+  routes: true, windows: "#22d3ee", stale: { color: NIGHT_STALE, word: "dark" }, beacon: { color: "#fb7185", name: "pink" }, stall: "#facc15", arc: "#22d3ee", lamp: "#ff9be0", glow: "#e0f2fe",
   wall: (c, level) => mix(c, "#ffffff", level === 0 ? 0.55 : 0.3).multiplyScalar(level === 0 ? 0.5 : 1),
   cars: ["#fb7185", "#e0f2fe"],
   // at night each district is edged in its colour, so the town still reads from above
@@ -182,7 +184,7 @@ const lookOf = inputs => (inputs && inputs.night ? NIGHT : DAY);
 const words = (look, plan, old, height) => ({
   stat: s => `${plural(s.towers, "building")} · ${s.fresh} new this week · tallest: ${s.tallest}`,
   plain: `Picture your notes as a town. A tall building is ${height.tall}. Lit windows mean it was edited or named lately; a ${look.stale.word} building has been left alone for a long time. The streets are laid out like ${plan.like}.`,
-  about: `Each topic is a district and each note a building in the topic's colour. Height is ${height.about}; the pole beside the town marks the biggest and a quarter of it. Lit windows mean a recent edit or a recent mention; ${look.stale.word} is stale. A crane stands on a note written this week, a ${look.beacon.name} beacon is an open task, the pale hall with a flag is the topic's map, a stall on the street is a note in no topic, and the three tallest buildings carry a gold spire and their names.`,
+  about: `Each topic is a district and each note a building in the topic's colour. Height is ${height.about}; the pole beside the town marks the biggest and a quarter of it. Lit windows mean a recent edit or a recent mention; ${look.stale.word} is stale. A lit street runs between two topics whose notes link to each other (all of them at night, one you ask for by day): wider for more links, in one topic's colour and then the other's, from the note on each side that has the most of them. Maps and notes in no topic are not counted. A crane stands on a note written this week, a ${look.beacon.name} beacon is an open task, the pale hall with a flag is the topic's map, a stall on the street is a note in no topic, and the three tallest buildings carry a gold spire and their names.`,
   legend: [{ color: null, text: `tall building = ${height.tall}` }, { color: look.windows, text: "lit windows = edited or named in a daily note lately" }, { color: look.stale.color, text: `${look.stale.word} = ${old}` }, { color: CRANE, text: "crane = new this week" }, { color: look.beacon.color, text: `${look.beacon.name} beacon = an open task` }, { color: HALL, text: "hall = the topic's map" }],
 });
 export const city = {
@@ -408,8 +410,43 @@ export const city = {
     const poleX = L.bounds.x[0] - 1.2, poleZ = (L.bounds.z[0] + L.bounds.z[1]) / 2, [most] = L.scale.ticks;
     boxes([[poleX, most.h / 2, poleZ, 0.08, most.h, 0.08, theme.fg, 0], ...L.scale.ticks.map(k => [poleX, k.h, poleZ, 0.7, 0.08, 0.08, theme.fg, 0])]).userData.backdrop = true;
 
-    let selected = inputs.selected && byId.has(inputs.selected) ? inputs.selected : null, hovered = null, only = null;
-    const focus = () => hovered || selected, lit = new Set(), showing = t => (only == null || t.d === only || t.d < 0) && (!focus() || lit.has(t.n.id));
+    // lit streets: the topics whose notes link to each other, each pair joined along the town's own streets
+    const pairs = crossings(data.links, id => { const t = byId.get(id); return t && t.kind === "tower" ? t.d : null; }), graph = pairs.length ? streetGraph(L.town.roads) : null;
+    const busiest = pairs.length ? pairs[0].n : 1;
+    const routes = pairs.map(p => {
+      const [from, to] = p.ends.map(id => byId.get(id)), path = [[from.x, from.z], ...graph.path([from.x, from.z], [to.x, to.z]), [to.x, to.z]];
+      return { ...p, path, way: along(path), wide: 0.14 + 0.36 * Math.sqrt(p.n / busiest) };
+    });
+    const pieces = routes.flatMap((r, i) => {
+      let gone = 0;
+      return r.path.slice(1).map((q, k) => {
+        const [u, v] = r.path[k], half = gone + Math.hypot(q[0] - u, q[1] - v) / 2; gone = half * 2 - gone;
+        return { i, at: strip(r.path[k], q, r.wide, r.wide * 0.6), side: half < r.way.length / 2 ? r.a : r.b };
+      });
+    });
+    const trail = add(new InstancedMesh(new BoxGeometry(1, 0.02, 1), stage.material("light", "#ffffff"), Math.max(pieces.length, 1)));
+    trail.count = pieces.length; trail.frustumCulled = false; trail.userData.backdrop = true;
+    let selected = inputs.selected && byId.has(inputs.selected) ? inputs.selected : null, hovered = null, only = null, route = null, over = null;
+    const routeShown = i => (route != null ? i === route : !!look.routes && (only == null || routes[i].a === only || routes[i].b === only));
+    // the one pointed at, else those of the picked building's district, else all
+    const routeBright = i => (over != null ? i === over : !focus() || [routes[i].a, routes[i].b].includes(byId.get(focus()).d));
+    const pairName = r => `${clip(L.districts[r.a].name, 22)} and ${clip(L.districts[r.b].name, 22)}`;
+    // the dots travel the streets on show, more of them the more links; hidden ones wait under the ground
+    const riders = routes.flatMap((r, i) => { const dots = 1 + Math.round((4 * r.n) / busiest); return Array.from({ length: dots }, (_, k) => ({ i, at: (k / dots) * r.way.length })); });
+    const riderAt = (c, t) => { if (!routeShown(c.i)) return [0, -5, 0]; const p = routes[c.i].way.at((c.at + t * 1.4) % routes[c.i].way.length); return [p.x, 0.24, p.z]; };
+    let ride = null;
+    if (riders.length) { ride = sparks(riders.length, (i, t) => riderAt(riders[i], t), { size: 4.5, color: "#ffffff", opacity: 0.95 }); ride.object.userData.backdrop = true; add(ride.object); }
+    const paintRoutes = () => {
+      pieces.forEach((p, k) => {
+        const [x, z, long, wide, a] = p.at, on = routeShown(p.i);
+        trail.setMatrixAt(k, place(x, 0.135 + p.i * 0.004, z, on ? long : 0, on ? 1 : 0, on ? wide : 0, a));
+        trail.setColorAt(k, mix(hue(p.side), "#ffffff", 0.2).multiplyScalar(routeBright(p.i) ? 0.95 : 0.14));
+      });
+      trail.instanceMatrix.needsUpdate = true; if (trail.instanceColor) trail.instanceColor.needsUpdate = true;
+      if (ride) ride.tick(clock);
+    };
+    let clock = 0;
+    const focus = () => hovered || selected, lit = new Set(), showing = t => (only == null || t.d === only || t.d < 0) && (route == null || t.d === routes[route].a || t.d === routes[route].b) && (!focus() || lit.has(t.n.id));
     const dark = T.filter(t => t.kind === "tower" && t.level === 0), darkIn = d => dark.filter(t => t.d === d);
     const stat = () => {
       const f = focus() && byId.get(focus());
@@ -451,6 +488,7 @@ export const city = {
     }
     function paint() {
       controls();
+      paintRoutes();
       const f = focus(); lit.clear(); if (f) { lit.add(f); for (const id of nb.get(f) || []) lit.add(id); }
       for (const p of parts) {
         const c = p.geo.getAttribute("color"); let at = 0;
@@ -479,14 +517,16 @@ export const city = {
       const labels = walk ? [] : L.districts.map((d, i) => ({ d, i })).filter(x => only == null || only === x.i).map(({ d }) => ({ text: clip(d.name, 28) + (d.moc ? "" : " · no map"), at: d.nameAt, color: districtInk(theme.palette[d.cluster % theme.palette.length], theme), dy: 12 }));
       if (!walk) for (const k of L.scale.ticks) labels.push({ text: k.text, at: [poleX, k.h, poleZ], dy: -10, stack: true });
       if (L.market && only == null && !walk) labels.push({ text: `No topic · ${plural(L.market.notes, "note")}`, at: [L.market.x, 0, L.market.z + L.market.deep / 2], dy: 12 });
-      if (!f && !walk) for (const t of marked.filter(t => only == null || t.d === only)) labels.unshift({ note: t.n.id, text: clip(name(t), 28), at: [t.x, t.h + crownOf(t) + SPIRE + 0.4, t.z], strong: true, stack: true, color: mix(CRANE, theme.fg, darkTheme ? 0.55 : 0.75).getStyle(), dy: -8, run: () => open(t.n.id), title: `Open ${name(t)}` });
+      if (route != null && !f && !walk) for (const id of routes[route].ends) { const t = byId.get(id); labels.unshift({ note: id, text: clip(name(t), 28), at: [t.x, t.h + crownOf(t), t.z], strong: true, stack: true, dy: -18, run: () => open(id), title: `Open ${name(t)}` }); }
+      if (!f && !walk && route == null) for (const t of marked.filter(t => only == null || t.d === only)) labels.unshift({ note: t.n.id, text: clip(name(t), 28), at: [t.x, t.h + crownOf(t) + SPIRE + 0.4, t.z], strong: true, stack: true, color: mix(CRANE, theme.fg, darkTheme ? 0.55 : 0.75).getStyle(), dy: -8, run: () => open(t.n.id), title: `Open ${name(t)}` });
       if (f) { const t = byId.get(f); labels.unshift({ note: f, text: clip(name(t), 34), at: [t.x, t.h, t.z], strong: true, dy: -18, run: () => open(f), title: `Open ${name(t)}` }); }
       frame.labels(labels); frame.stat(stat());
-      frame.chip(only == null ? null : `District: ${clip(L.districts[only].name, 24)}`, () => { only = null; paint(); invalidate(); });
+      frame.chip(route != null ? `Street: ${pairName(routes[route])}` : only != null ? `District: ${clip(L.districts[only].name, 24)}` : null, () => { route = only = null; paint(); invalidate(); });
     }
-    function open(id) { if (walk) enter(id); else { selected = id; paint(); invalidate(); } onOpen(id); }
-    const show = id => { leave(); only = null; selected = id; paint(); invalidate(); };
-    const goTo = d => { leave(); only = d; selected = null; paint(); invalidate(); };
+    function open(id) { route = null; if (walk) enter(id); else { selected = id; paint(); invalidate(); } onOpen(id); }
+    const show = id => { leave(); only = route = null; selected = id; paint(); invalidate(); };
+    const goTo = d => { leave(); only = d; route = selected = null; paint(); invalidate(); };
+    const showStreet = i => { leave(); route = route === i ? null : i; only = selected = hovered = null; paint(); invalidate(); };
     const worst = L.districts.map((_, i) => [darkIn(i).length, i]).sort((a, b) => b[0] - a[0])[0], stalls = T.filter(t => t.kind === "stall"), staleTall = [...dark].sort((a, b) => b.h - a.h)[0];
     const insights = [];
     if (worst && worst[0]) insights.push({ text: `${L.districts[worst[1]].name} is the darkest district: ${plural(worst[0], "stale note")}. Open the tallest and decide whether it is still true.`, label: "Show district", run: () => goTo(worst[1]) });
@@ -497,7 +537,9 @@ export const city = {
     if (cranes.length) insights.push({ text: `${plural(cranes.length, "building")} went up this week, each with a crane. The newest is ${name(cranes[0])}: link it to the notes it belongs with.`, label: "Open note", run: () => open(cranes[0].n.id) });
     const noMap = L.districts.filter(d => !d.moc);
     if (noMap.length) insights.push({ text: `${plural(noMap.length, "district")} have no town hall: the topic has no map note. The biggest is ${noMap[0].name}.`, label: "Show district", run: () => goTo(L.districts.indexOf(noMap[0])) });
-    frame.explain({ plain: text.plain, about: text.about, legend: text.legend, insights });
+    if (routes.length) insights.push({ text: `${pairName(routes[0])} are the two topics most joined: ${plural(routes[0].n, "link")}, the most of them through ${clip(name(byId.get(routes[0].ends[0])), 28)} and ${clip(name(byId.get(routes[0].ends[1])), 28)}.`, label: "Show street", run: () => showStreet(0) });
+    const legend = routes.length && look.routes ? [...text.legend, { color: hue(routes[0].a), text: "lit street = links between two topics, wider for more" }] : text.legend;
+    frame.explain({ plain: text.plain, about: text.about, legend, insights });
     paint();
     // where a car is after `t` seconds: along its street, a little to its side, heading the way it goes
     const carAt = (c, t) => {
@@ -515,19 +557,20 @@ export const city = {
     };
     drive(0);
     return {
-      targets: () => T.filter(t => only == null || t.d === only || t.d < 0).map(t => ({ at: [t.x, t.h / 2, t.z], seen: [[t.x, t.h, t.z]], r: Math.max(t.w * 0.7, Math.min(t.h * 0.3, 1.5)), key: { kind: "note", id: t.n.id, tip: `${name(t)}${t.level === 0 ? " · dark" : ""}${t.n.tasks ? ` · ${plural(t.n.tasks, "open task")}` : ""}` } })),
-      click(k) { if (k.kind === "note") open(k.id); },
-      hover(k) { const h = k && k.kind === "note" ? k.id : null; if (h !== hovered) { hovered = h; paint(); } },
+      targets: () => [...routes.flatMap((r, i) => (walk || !routeShown(i) ? [] : r.path.filter((_, k) => k % 4 === 2).map(([x, z]) => ({ at: [x, 0.15, z], r: 0.45, key: { kind: "route", i, tip: `${pairName(r)} · ${plural(r.n, "link")}` } })))), ...T.filter(t => only == null || t.d === only || t.d < 0).map(t => ({ at: [t.x, t.h / 2, t.z], seen: [[t.x, t.h, t.z]], r: Math.max(t.w * 0.7, Math.min(t.h * 0.3, 1.5)), key: { kind: "note", id: t.n.id, tip: `${name(t)}${t.level === 0 ? " · dark" : ""}${t.n.tasks ? ` · ${plural(t.n.tasks, "open task")}` : ""}` } }))],
+      click(k) { if (k.kind === "note") open(k.id); else if (k.kind === "route") showStreet(k.i); },
+      hover(k) { const h = k && k.kind === "note" ? k.id : null, o = k && k.kind === "route" ? k.i : null; if (h !== hovered || o !== over) { hovered = h; over = o; paint(); } },
       update(next) {
         if (!("selected" in next)) return;
         const id = next.selected && byId.has(next.selected) ? next.selected : null;
         if (walk && !id) leave();
         else if (walk && id !== walk.id) enter(id);
+        if (id) route = null;
         selected = id; paint();
       },
       leave, walking: () => (walk ? walk.id : null), reframed() { if (walk) standThere(); },
       // beacons blink and cars drive; paused, they are where they were and the beacons are lit
-      tick(t, dt) { beacons.visible = !dt || Math.sin(t * 4) > -0.3; if (dt) drive(t); },
+      tick(t, dt) { beacons.visible = !dt || Math.sin(t * 4) > -0.3; if (dt) { drive(t); clock = t; if (ride) ride.tick(t); } },
       stat,
       today: () => (worst && worst[0] ? { text: `Darkest district: ${L.districts[worst[1]].name} · ${plural(worst[0], "stale note")}`, label: "Go there", run: () => goTo(worst[1]) } : null),
       api: { surfaces: () => {
@@ -538,7 +581,7 @@ export const city = {
           for (let v = 0; v < at.count; v += 4) { const t = p.list[Math.floor(v / 16)]; if (((at.getX(v) + at.getX(v + 1)) / 2 - t.x) * n.getX(v) + ((at.getZ(v) + at.getZ(v + 1)) / 2 - t.z) * n.getZ(v) <= 0) inward++; }
         }
         return { spires: spires.count, awnings: awnings.count, kerbs: kerbs.count, kerbTints: new Set(kerbAt.map(k => kerbColour(k[5]).getHexString())).size, cars: cars.length, carsOffRoad: cars.filter(c => !onRoad(carAt(c, 0))).length, bare: [...pads.map(p => ["pavements", p]), ...[["greens", greens], ["water", water]].filter(([, o]) => o), ["market", street], ["roads", roads], ["roofs", roofs], ["crowns", crowns], ["halls", gables]].filter(([, o]) => !o.material.userData.surface).map(([n]) => n), windowSheet: { size: parts[0].mesh.material.map.image.width, blocky: parts[0].mesh.material.map.magFilter === NearestFilter }, land: land.counts, market: L.market ? { red: +street.material.color.r.toFixed(3), blue: +street.material.color.b.toFixed(3) } : null, doors: doors.count, doorsInside: doorAt.filter(([x, , z], i) => { const t = doored[i]; return (x - t.x) * Math.sin(t.a) + (z - t.z) * Math.cos(t.a) <= t.w / 2; }).length, parapets: rims.count / 4, tanks: tanks.count, parked: parked.length, trunks: trunks.count, roundTrees: rounds.count, trees: pines.count + rounds.count, treesInside: treeAt.filter(([x, z]) => ground.built(x, z)).length, treesOnRoad: treeAt.filter(([x, z]) => L.town.roads.some(r => offLine(r.pts, x, z) < r.w / 2)).length, parkedInside: parked.filter(c => ground.built(c.x, c.z)).length, water: L.town.water.length && water ? water.geometry.getAttribute("position").count : 0, monument: monument.count, gables: gables.count, offscreen: T.filter(t => [0, t.h].some(y => { size.set(t.x, y, t.z).project(stage.camera); return Math.abs(size.x) > 1 || Math.abs(size.y) > 1; })).length, flat: solids.filter(o => !o.material.isMeshStandardMaterial).map(o => o.material.type), inward, glow: parts[0].mesh.material.emissiveIntensity, feet: feet.count, roads: roads.count, shadows: stage.renderer.shadowMap.enabled, casting: parts.every(p => p.mesh.castShadow), sun: look.stage.sun };
-      }, night: () => look.night, walking: () => (walk ? walk.id : null), eye: () => stage.camera.position.toArray(), trees: () => {
+      }, night: () => look.night, walking: () => (walk ? walk.id : null), streets: () => routes.map((r, i) => ({ a: r.a, b: r.b, n: r.n, ends: r.ends, shown: routeShown(i), bright: routeShown(i) && routeBright(i), length: r.way.length })), eye: () => stage.camera.position.toArray(), trees: () => {
         const e = stage.camera.position, t = walk && byId.get(walk.id), at = new Matrix4(); let cleared = 0, inTheWay = 0;
         for (const [mesh, list] of [[trunks, treeAt], [pines, pointAt], [rounds, roundAt]]) list.forEach(([x, z], i) => {
           mesh.getMatrixAt(i, at);
