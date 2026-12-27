@@ -43,6 +43,11 @@ try {
   { const two = ids.slice(1, 3).sort(), now = async () => ((await ev(`${A}.lit()`)) || []).slice().sort();
     await ev(`${V}.update({ lit: ${JSON.stringify(two)} })`); await page.drawn();
     same("the notes the host picks out are lit", await now(), two);
+    // the rest stand back far enough to tell apart: under half the size they are at rest, and under a quarter of the light
+    { const rest = ids.find(id => !two.includes(id) && id !== ids[0]), look = () => ev(`${A}.look(${JSON.stringify(rest)})`), dim = await look();
+      await ev(`${V}.update({ lit: null, selected: null })`); await page.drawn(); const bare = await look();
+      ok(dim.r < bare.r * 0.7 && dim.light < bare.light * 0.3, `a note not picked stands back: ${JSON.stringify({ dim, bare })}`);
+      await ev(`${V}.update({ selected: ${JSON.stringify(ids[0])}, lit: ${JSON.stringify(two)} })`); await page.drawn(); }
     await ev(`${V}.update({ lit: [] })`); await page.drawn(); same("an empty pick lights nothing", await now(), []);
     await ev(`${V}.update({ lit: null })`); await page.drawn(); ok((await now()).includes(ids[0]), "with the pick gone the selection is lit again"); }
   // pulses: the host's recorded loop, drawn where each one is on its tract at that moment
