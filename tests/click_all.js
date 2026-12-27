@@ -32,7 +32,7 @@ const doc = () => window.__VG_SCOPE__ || document, root = () => doc().querySelec
 const H = () => window.vaultGraph, D = () => window.vaultGraph._debug;
 
 // what a control is, for "one of each kind": its tag, classes and which action it names (not the note it's on)
-const KEYS = ["act", "r", "view", "tab", "floor", "el", "all", "c", "depth", "vision", "auto", "theme", "ppanel", "relens"];
+const KEYS = ["act", "r", "view", "tab", "floor", "el", "all", "c", "depth", "auto", "theme", "ppanel", "relens"];
 const sigOf = el => [el.tagName.toLowerCase(), [...el.classList].filter(c => !/^is-/.test(c)).sort().join("."),
   Object.keys(el.dataset).sort().join(","), KEYS.map(k => el.dataset[k] || "").join("|"), el.getAttribute("aria-label") && !Object.keys(el.dataset).length && !el.closest(".vg-sugg, .vg-st-row, .vg-pb-card, .vg-item") ? el.getAttribute("aria-label").slice(0, 24) : ""].join("#");
 // checkVisibility: content in a closed <details> still reports a box, though nothing is drawn there

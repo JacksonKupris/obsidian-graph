@@ -19,12 +19,8 @@ const LENS_FLOOR = ".vg-mx-name, .vg-tl-label, .vg-rv-chip";
       const small = r.filter(x => x.h < 24);
       assert.strictEqual(small.length, 0, `${key}: controls under 24 px: ` + JSON.stringify(small.slice(0, 4)));
     }
-    await tab.ev(`window.vaultGraph._debug.setView("neural")`); await sleep(900);
-    const vis = await tab.ev(`[...document.querySelectorAll(".vg-visbtn")].filter(e => e.getBoundingClientRect().width > 0).map(e => Math.round(e.getBoundingClientRect().height))`);
-    assert.ok(vis.length > 0, "the neural style buttons must be on the page");
-    assert.ok(vis.every(h => h >= 24), "neural style buttons under 24 px: " + vis);
     assert.ok(seen > 10, "the lenses must have drawn controls to measure (saw " + seen + ")");
-    console.log(`ok - lens row buttons and neural style buttons are 24 px or taller (${seen} lens controls measured)`);
+    console.log(`ok - lens row buttons are 24 px or taller (${seen} lens controls measured)`);
   } finally { try { await tab.close(); } catch (e) { /* page already gone */ } }
   process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

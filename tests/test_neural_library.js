@@ -16,23 +16,20 @@ const D = "window.vaultGraph._debug";
     await sleep(1500);
     await tab.ev(`${D}.openView("neural")`);
     await is("library", "opened");
-    check(await tab.ev(`getComputedStyle(document.querySelector(".vg-hud")).display`) === "none", "the plugin's heading is put away under the library's");
-    // the look buttons stand clear of the library's own, and its heading follows the strip with no empty band, at both sizes
+    // the library's heading follows the strip with no empty band, at both sizes
     for (const [w, h] of [[1280, 800], [820, 700], [360, 740]]) {
       await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(1500);
       const at = await tab.ev(`(() => { const box = e => { const q = e.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom }; }, one = q => box(document.querySelector(q));
-        return { looks: one(".vg-vision"), strip: one(".vg-today"), line: one(".vg-lib .vgv-line"), own: [...document.querySelectorAll(".vg-lib .vgv-controls button")].map(box).filter(b => b.r > b.l) }; })()`);
-      check(at.own.length > 0 && at.looks.r > at.looks.l, `${w}px: both sets of buttons are up (${at.own.length})`);
-      check(at.own.every(b => b.r <= at.looks.l || b.l >= at.looks.r || b.b <= at.looks.t || b.t >= at.looks.b), `${w}px: the look buttons cover the library's: ${JSON.stringify(at)}`);
+        return { strip: one(".vg-today"), line: one(".vg-lib .vgv-line"), own: [...document.querySelectorAll(".vg-lib .vgv-controls button")].map(box).filter(b => b.r > b.l) }; })()`);
+      check(at.own.length > 0, `${w}px: the library's buttons are up (${at.own.length})`);
       const gap = at.line.t - at.strip.b; check(gap >= 0 && gap <= 30, `${w}px: ${Math.round(gap)}px between the strip and the heading`);
     }
     await tab.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }); await sleep(600);
     const was = await tab.ev(`(document.querySelector(".vg-status") || {}).textContent || ""`);
     check(/lobe topic/.test(was), `the count line reads the library's brain: "${was}"`);
-    for (const v of ["nv", "thermal", "crt"]) {
-      await press(`.vg-visbtn[data-vision="${v}"]`); await is("plugin", `look ${v}`);
-      await press(`.vg-visbtn[data-vision="std"]`); await is("library", `back from ${v}`);
-    }
+    // picking notes out shows the plugin's own drawing, and clearing the pick brings the library's back
+    await tab.ev(`(${D}.st.multi = new Set(${D}.active().slice(0, 3).map(n => n.id)), ${D}.drawNow(), 1)`); await is("plugin", "notes picked");
+    await tab.ev(`(${D}.st.multi = null, ${D}.drawNow(), 1)`); await is("library", "pick cleared");
     await press('[data-dim="2d"]'); await is("plugin", "2D");
     await press('[data-dim="3d"]'); await is("library", "3D again");
     // colouring notes by recent mentions keeps the library's brain, which takes the same colours

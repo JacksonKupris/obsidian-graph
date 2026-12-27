@@ -61,7 +61,7 @@
   // ---------------------------------------------------------------- saved views
   let savedViews = [];
   function snapshotView(name) {
-    return { name, view: st.view, vision: st.vision, sizeBy: st.sizeBy, colorBy: st.colorBy, gaps: st.gaps, preset: st.preset,
+    return { name, view: st.view, sizeBy: st.sizeBy, colorBy: st.colorBy, gaps: st.gaps, preset: st.preset,
       layers: { ...st.layers }, hiddenClusters: [...st.hiddenClusters], overlays: [...st.overlays], isolated: st.isolated,
       focus: st.focus, focusDepth: st.focusDepth, cam: Object.fromEntries(TWEEN_KEYS.map(k => [k, Math.round(cam[k] * 1000) / 1000])),
       // saved in Cosmos, a view keeps its whole sky: the bodies and the Orbits, Trails... switches
@@ -75,7 +75,6 @@
     $(".vg-size").value = st.sizeBy; $(".vg-color").value = st.colorBy; $(".vg-gaps").checked = st.gaps; $(".vg-isolated").checked = st.isolated;
     Object.entries(v.layers || {}).forEach(([k, on]) => k in st.layers && setLayer(k, on, true));
     st.hiddenClusters = new Set(v.hiddenClusters || []); st.overlays = new Set(v.overlays || []);
-    if (v.vision) { st.vision = v.vision; root.dataset.vision = neural() ? v.vision : ""; $$(".vg-visbtn").forEach(x => x.setAttribute("aria-pressed", x.dataset.vision === v.vision)); }
     renderOverlays(); overlayList(); renderClusters($(".vg-cfilter").value); rebuild(true);
     if (v.focus && byId[v.focus]) enterFocus(v.focus, v.focusDepth);
     else setTimeout(() => animateTo(v.cam, 900), neural() ? 1500 : 300);
@@ -83,9 +82,9 @@
   }
   function renderSaved() {
     const box = $(".vg-saved");
-    box.innerHTML = savedViews.length ? savedViews.map((v, i) => `<div class="vg-savedrow">${VGParts.item({ attrs: `data-sv="${i}"`, title: `<b>${esc(v.name)}</b>`, sub: `${esc(v.view.toUpperCase())}${v.view === "neural" ? " · " + esc(v.vision) : ""}${v.focus && byId[v.focus] ? " · focus " + esc(byId[v.focus].name) : ""}${v.hiddenClusters.length ? ` · ${v.hiddenClusters.length} hidden` : ""}` })}
+    box.innerHTML = savedViews.length ? savedViews.map((v, i) => `<div class="vg-savedrow">${VGParts.item({ attrs: `data-sv="${i}"`, title: `<b>${esc(v.name)}</b>`, sub: `${esc(v.view.toUpperCase())}${v.focus && byId[v.focus] ? " · focus " + esc(byId[v.focus].name) : ""}${v.hiddenClusters.length ? ` · ${v.hiddenClusters.length} hidden` : ""}` })}
       <button class="vg-ibtn" data-svdel="${i}" aria-label="Delete ${esc(v.name)}" title="Delete">${icon("close", 14)}</button></div>`).join("")
-      : `<div class="vg-muted vg-lead">Bookmark the camera, view and filters you're looking at — e.g. “AWS lobe, thermal”.</div>`;
+      : `<div class="vg-muted vg-lead">Bookmark the camera, view and filters you're looking at — e.g. “AWS notes, up close”.</div>`;
     box.querySelectorAll("[data-sv]").forEach(b => b.onclick = () => applySaved(savedViews[+b.dataset.sv]));
     box.querySelectorAll("[data-svdel]").forEach(b => b.onclick = () => { savedViews.splice(+b.dataset.svdel, 1); renderSaved(); persistSoon(); });
   }
@@ -273,7 +272,6 @@
     if (id) st.body = null;
     if (id) st.multi = null;
     const box = $(".vg-inspector");
-    renderHud();
     if (!id || opts.compact) { if (!st.multi) { box.hidden = true; box.dataset.id = ""; root.classList.remove("has-inspector"); } return; }
     const n = byId[id];
     box.hidden = false; root.classList.add("has-inspector");

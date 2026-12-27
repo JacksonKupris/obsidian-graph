@@ -35,7 +35,7 @@
   // and a time-lapse are the plugin's own drawing, and so are 2D and a page without WebGL.
   view("neural", { kind: "graph", name: "Neural", icon: "brain", menu: "see", hint: goalOf("neural"), today: gapToday,
     deep: { view: "neural", inputs: () => ({ brain: { ...brainShown(), ...brainTint() } }), made: () => brainKey() + ":" + st.colorBy,
-      when: () => st.angles.neural !== "flat" && st.vision === "std" && !opts.compact && !replay && !st.path && !st.highlight && !st.multi && !st.overlays.size && !st.focus } });
+      when: () => st.angles.neural !== "flat" && !opts.compact && !replay && !st.path && !st.highlight && !st.multi && !st.overlays.size && !st.focus } });
   view("cosmos", { kind: "graph", name: "Cosmos", icon: "orbit", menu: "see", hint: "Maps become stars; place planets and fly between them",
     space: true, flatFirst: true, home: { yaw: 0.5, pitch: -0.75 }, fit: n => !n.ghost && !n.isolated });
   // ---------------------------------------------------------------- scene registry

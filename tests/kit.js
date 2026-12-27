@@ -101,4 +101,7 @@ async function shotMatches(tab, name, b64, { approve = false, allowed = 0.001 } 
 // the colour key and the attention rings wait behind the Key button: a test that needs either presses it
 const openKey = async tab => { await tab.ev(`(() => { const r = document.querySelector(".vg-root"); if (!r.classList.contains("legend-open")) r.querySelector(".vg-legend-key").click(); })()`); await sleep(400); };
 
-module.exports = { openKey, noTour, steady, noteOn, sleep, checks, finish, openPage, tools, a11yAudit, contrast, FLEXOKI, shotMatches };
+// Neural's own drawing, not the library's brain: what shows while notes are picked out. Every note picked, so none is dimmed.
+const ownBrain = (tab, D = "window.vaultGraph._debug") => tab.ev(`(${D}.openView("neural"), ${D}.st.multi = new Set(${D}.active().map(n => n.id)), ${D}.drawNow(), 1)`);
+
+module.exports = { ownBrain, openKey, noTour, steady, noteOn, sleep, checks, finish, openPage, tools, a11yAudit, contrast, FLEXOKI, shotMatches };
