@@ -257,7 +257,7 @@ const BREAKS = [
   { what: "the stalls pile on one another", file: "src/scenes/city.js", from: "const STALL = 1.7;", to: "const STALL = 0.4;", test: "test_city.js" },
   { what: "City's tallest buildings go unnamed", file: "src/scenes/city.js", from: "if (!f) for (const t of marked", to: "if (!f) for (const t of []", test: "test_city.js" },
   { what: "the night town has no lit kerbs", file: "src/scenes/city.js", from: "kerb: 0.85, tint: 0.7,", to: "kerb: 0, tint: 0.7,", test: "test_city.js" },
-  { what: "a landmark name that clashes is dropped", file: "src/frame.js", from: "l.stack && r && tries < 3", to: "false", test: "test_city.js" },
+  { what: "a landmark name that clashes is dropped", file: "src/frame.js", from: "l.stack && r && tries < pinned.length", to: "false", test: "test_city.js" },
   { what: "a hub cut off by the note limit is left alone in the dish", file: "src/network.js", from: "if (!more.length) break;", to: "break;", test: "test_physarum.js" },
   { what: "the mould is left in a knot in the middle of the dish", file: "src/physarum.js", from: "spread(springLayout(ids, bars), { reach: DISH })", to: "springLayout(ids, bars)", test: "test_physarum.js" },
   { what: "a vein's thickness ignores its flow", file: "src/scenes/slime.js", from: "r = thick(w), [a, b]", to: "r = thick(0.3), [a, b]", test: "test_slimeview.js" },
