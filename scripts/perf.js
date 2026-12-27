@@ -11,6 +11,7 @@
 // Needs what look.js needs (scripts/lib/obsidian.js). It switches your open graph between views and puts it back.
 const fs = require("fs");
 const { obsidian, TAB, sleep } = require("./lib/obsidian.js");
+const { verdict } = require("./lib/perf-verdict.js");
 
 // share of one processor core a view may use: at rest, with Obsidian in the background, and once left
 const BUDGET = { idle: 35, background: 5, left: 5 };
@@ -75,11 +76,11 @@ try {
   ev(UNPATCH);
   ev(`(()=>{${TAB}if(window.__perfWas)d.saved.apply(window.__perfWas);delete window.__perfWas;return 1})()`);
 }
-const over = rows.flatMap(r => Object.keys(BUDGET).filter(k => r[k].busy > BUDGET[k]).map(k => `${r.key}: ${k} ${r[k].busy}% (budget ${BUDGET[k]}%)`));
 const table = [`Graphics: ${gpu}`, "", "Busy = share of one processor core. Sorted by the heaviest at rest.", "",
   "| View | Arriving | fps | ms a frame | Seconds to rest | At rest | fps | Background | Left |", "|---|---|---|---|---|---|---|---|---|",
   ...[...rows].sort((a, b) => b.idle.busy - a.idle.busy).map(r => `| ${r.key} | ${r.arriving.busy}% | ${r.arriving.fps} | ${r.arriving.frame} | ${r.settle} | ${r.idle.busy}% | ${r.idle.fps} | ${r.background.busy}% | ${r.left.busy}% |`)].join("\n");
-console.log("\n" + table);
-if (out) fs.writeFileSync(out, table + "\n");
-console.log(over.length ? `\nOver budget:\n  ${over.join("\n  ")}` : "\nEvery view is within budget.");
-process.exit(gate && over.length ? 1 : 0);
+const said = verdict(rows, keys, BUDGET);
+if (rows.length) console.log("\n" + table);
+if (out && rows.length) fs.writeFileSync(out, table + "\n");
+console.log("\n" + said.text);
+process.exit(said.failed || (gate && said.over) ? 1 : 0);

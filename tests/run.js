@@ -183,6 +183,7 @@ const steps = [
   ["test_graph_a11y.js", [path.join(__dirname, "test_graph_a11y.js"), ...env.args]],
   ["test_cosmos_phone.js", [path.join(__dirname, "test_cosmos_phone.js"), ...env.args]],
   ["test_save_binary.js", [path.join(__dirname, "test_save_binary.js")]],
+  ["test_perf.js", [path.join(__dirname, "test_perf.js")]],
   ["test_hq_plugin.js", [path.join(__dirname, "test_hq_plugin.js"), ...env.args]],
   ["test_other_vault.js", [path.join(__dirname, "test_other_vault.js")]],
   ["test_lens_load.js", [path.join(__dirname, "test_lens_load.js"), ...env.args]],
