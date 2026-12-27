@@ -14,9 +14,11 @@ const { fails, ok: check } = checks(), D = "window.vaultGraph._debug";
         await tab.ev(`${D}.openView("${view}")`); await sleep(3500);
         const r = await tab.ev(`(() => { const l = document.querySelector(".vg-legend-key").getBoundingClientRect(), c = document.querySelector(".vg-root canvas").getBoundingClientRect();
           const under = ${ids}.filter(id => { const p = ${D}.screen(id); if (!p) return false; const x = p.x + c.left, y = p.y + c.top; return x > l.left && x < l.right && y > l.top - 4 && y < l.bottom; });
-          return { shown: l.height > 0 && !document.querySelector(".vg-legend").getBoundingClientRect().height, under: under.length }; })()`);
+          const low = ${ids}.filter(id => { const p = ${D}.screen(id); return p && p.y + c.top > l.top - 4; }).length;
+          return { low, shown: l.height > 0 && !document.querySelector(".vg-legend").getBoundingClientRect().height, under: under.length }; })()`);
         check(r.shown, `${w}px ${view}: the Key button is there and the legend waits behind it`);
         check(r.under === 0, `${w}px ${view}: ${r.under} notes under the Key button`);
+        check(r.low === 0, `${w}px ${view}: ${r.low} notes in the Key button's row, where another day's layout puts them under it`);
       }
     } catch (e) { fails.push(e.message); }
     await tab.close();
