@@ -5,10 +5,11 @@
 //   inputs.selected the host's selected note · onOpen(id) a note · onAction("graph")
 //   Simulate: onAction("add-link", { from, to }) and onAction("decline-link", { from, to }), note ids; nothing is written by the view
 // The maths is physarum.js; this only draws it.
-import { InstancedMesh, SphereGeometry, CircleGeometry, Mesh, Matrix4, Color, Vector3 } from "three";
+import { InstancedMesh, BufferGeometry, BufferAttribute, Points, PointsMaterial, SphereGeometry, CircleGeometry, Mesh, Matrix4, Color, Vector3 } from "three";
 import { slimeInsights } from "../insights.js";
 import { plural, clip } from "../text.js";
 import { vaultSlime, DISH } from "../physarum.js";
+import { hops, share as spread3, extent } from "../protoplasm.js";
 import { hash } from "../notes.js";
 import { simulate } from "../simulate.js";
 import { surface } from "../surfaces.js";
@@ -17,6 +18,7 @@ import { tag } from "../veil.js";
 
 export const FRAMES_PER_SECOND = 8, CARRY = 0.1;
 const REACH = 0.9;   // seconds an offered link takes to grow across
+const GRAINS = 9000, GRAIN = "#ffeb93", SPREAD = 0.45;   // SPREAD: the share of the growth it takes to reach every note
 // a vein's radius for the flow it carries, as a share of the most: flow goes with the cube of the radius (Murray's law), as measured in
 // this mould, 2.53 to 3.29 (Akita and others, 2017, doi 10.1088/1361-6463/50/2/024001). Never too thin to see
 export const thick = share => Math.max(0.045, 0.375 * Math.cbrt(Math.min(1, share)));
@@ -36,6 +38,7 @@ export const slime = {
       return { targets: () => [], click() {}, update() {}, stat, today: () => null, api: { empty: true } };
     }
     const byId = new Map(data.nodes.map(x => [x.id, x])), name = i => byId.get(S.ids[i]).name, at = new Map(S.ids.map((id, i) => [id, i]));
+    const hop = hops(S.ids.length, S.bars, S.hubs), OUT = Math.max(...hop) + 1;
     const FOOD = "main notes";   // what the mould is fed at, in words
     const hub = new Set(S.hubs), peak = Math.max(...S.D, 1e-12), add = o => { stage.scene.add(o); return o; };
     const place = i => S.pos[i], scenery = o => { o.userData.backdrop = true; return add(o); };
@@ -61,6 +64,14 @@ export const slime = {
     const OFFERS = 5, offers = veins(OFFERS, skin(NEW)); offers.mesh.count = 0;
     for (const v of [tubes, feel, offers]) add(v.mesh);
     for (const o of [tubes.mesh, beads, flakes, fans, offers.mesh]) o.castShadow = o.receiveShadow = true;
+    // the grains in its fluid: each vein holds its share of them by the flow it carries
+    const spot = new Float32Array(GRAINS * 3), grit = new BufferGeometry(); grit.setAttribute("position", new BufferAttribute(spot, 3)); grit.setDrawRange(0, 0);
+    const speck = new PointsMaterial({ color: GRAIN, size: 0.13, transparent: true, opacity: 0.8, depthWrite: false });
+    speck.onBeforeCompile = shader => { shader.fragmentShader = shader.fragmentShader.replace("#include <clipping_planes_fragment>", "#include <clipping_planes_fragment>\n  if (length(gl_PointCoord - 0.5) > 0.5) discard;"); };
+    const specks = scenery(new Points(grit, speck)); specks.frustumCulled = false;
+    const phase = Float32Array.from({ length: GRAINS }, (_, k) => (k * 0.6180339887) % 1), aside = Float32Array.from({ length: GRAINS }, (_, k) => ((k * 0.7548776662) % 1) * 2 - 1);
+    const path = S.bars.map(() => null);   // each vein as last drawn: { a, b, r }
+    let held = S.bars.map(() => 0), clock = 0;
     const barOf = e => S.bars[e].map(i => S.ids[i]);
     tag(tubes.mesh, S.bars.map((_, e) => barOf(e))).frustumCulled = tag(beads, S.ids).frustumCulled = tag(flakes, S.hubs.map(i => S.ids[i])).frustumCulled = tag(fans, S.hubs.map(i => S.ids[i])).frustumCulled = false;
     tag(feel.mesh, Array.from({ length: n * FEEL }, (_, k) => S.ids[Math.floor(k / FEEL)]));
@@ -102,6 +113,27 @@ export const slime = {
       frame.labels(out);
     }
     function finish() { t = T; growing = false; refresh(); invalidate(); }
+    const front = () => Math.min(1, t / (T * SPREAD)) * OUT;
+    const grown = e => { const [i, j] = S.bars[e]; return extent(front(), Math.min(hop[i], hop[j]), Math.max(hop[i], hop[j])); };
+    // the point v of the way along a vein from a to b, the bend the graphics card gives it included
+    function along(e, a, b, v) {
+      const dx = b[0] - a[0], dz = b[2] - a[2], flat = Math.hypot(dx, dz) || 1, { bend, seed } = wander[e], by = bend * Math.sin(Math.PI * v) * (1 + 0.55 * Math.sin(5 * v + seed));
+      return [a[0] + dx * v - dz / flat * by, a[1] + (b[1] - a[1]) * v, a[2] + dz * v + dx / flat * by];
+    }
+    // the fluid rushes one way and back again, as a real mould's does, farther where more flows
+    function stream() {
+      let k = 0;
+      held.forEach((count, e) => {
+        if (!count) return;
+        const { a, b, r } = path[e], dx = b[0] - a[0], dz = b[2] - a[2], flat = Math.hypot(dx, dz) || 1;
+        const rush = (0.7 + 1.8 * Math.min(1, share(e))) * Math.sin(clock * 1.3 - hop[S.bars[e][0]] * 0.8) / Math.max(0.5, flat);
+        for (let c = 0; c < count; c++, k++) {
+          const v = (((phase[k] + rush) % 1) + 1) % 1, p = along(e, a, b, v), side = aside[k] * r * 0.8;
+          spot[k * 3] = p[0] - dz / flat * side; spot[k * 3 + 1] = p[1] + r * (1.25 - 0.4 * Math.abs(aside[k])); spot[k * 3 + 2] = p[2] + dx / flat * side;
+        }
+      });
+      grit.setDrawRange(0, k); grit.attributes.position.needsUpdate = true;
+    }
     function refresh() { current = widths(); shape(); labels(); controls(); frame.stat(stat()); }
     const spread = (i, w) => FAN[0] + (FAN[1] - FAN[0]) * Math.cbrt(Math.min(1, w));
     function shape() {
@@ -110,27 +142,34 @@ export const slime = {
       S.bars.forEach(([i, j], e) => {
         const w = Math.min(1, share(e)), r = thick(w), [a, b] = high[i] <= high[j] ? [i, j] : [j, i], mine = link === e || (f != null && (i === f || j === f));
         for (const k of [i, j]) { girth[k] = Math.max(girth[k], r); busiest[k] = Math.max(busiest[k], w); }
-        tubes.set(e, lift(a), lift(b), r, { bend: wander[e].bend, seed: wander[e].seed, flow: w >= CARRY ? Math.min(1, 0.35 + w) : 0 });
+        // it grows from the end nearer the food
+        const u = grown(e), tip = (from, to) => [0, 1, 2].map(x => lift(from)[x] + (lift(to)[x] - lift(from)[x]) * u);
+        const [p, q] = hop[a] <= hop[b] ? [lift(a), tip(a, b)] : [tip(b, a), lift(b)];
+        path[e] = { a: p, b: q, r };
+        tubes.set(e, p, q, r, { bend: wander[e].bend, seed: wander[e].seed, flow: w >= CARRY ? Math.min(1, 0.35 + w) : 0 });
         col.copy(dry).lerp(live, w >= CARRY ? Math.min(1, 0.45 + Math.sqrt(w)) : w / CARRY * 0.35); if (mine) col.lerp(ink, 0.45); tubes.mesh.setColorAt(e, col);
       });
       tubes.done();
+      held = spread3(GRAINS, S.bars.map((_, e) => (grown(e) > 0 ? current[e] : 0)));
+      stream();
       for (let i = 0; i < n; i++) {   // where veins meet, the mould pools: as thick as the thickest of them, and under a flake it spreads round it
         const [x, y, z] = lift(i), on = i === f, r = Math.max(hub.has(i) ? 0.5 : 0.3, girth[i] * 1.45) * (on ? 1.4 : 1), wide = hub.has(i) ? 1.5 : 1;
-        m.makeScale(r * wide, r * (hub.has(i) ? 0.45 : 0.8), r * wide).setPosition(x, y, z); beads.setMatrixAt(i, m);
+        const there = hop[i] <= front() ? 1 : 1e-4;
+        m.makeScale(r * wide * there, r * (hub.has(i) ? 0.45 : 0.8) * there, r * wide * there).setPosition(x, y, z); beads.setMatrixAt(i, m);
         col.copy(dry).lerp(live, busiest[i] >= CARRY ? Math.min(1, 0.5 + Math.sqrt(busiest[i])) : 0.3); if (on) col.copy(ink); beads.setColorAt(i, col);
       }
       S.hubs.forEach((i, k) => {
         const [x, y, z] = lift(i), r = size(i) * (i === f ? 1.3 : 1);
         m.makeRotationY(own[i].turn).scale(one3.set(r, r, r)).setPosition(x, y + Math.max(0.24, girth[i] * 1.2), z); flakes.setMatrixAt(k, m);
         flakes.setColorAt(k, i === f ? ink : oat);
-        const wide = spread(i, busiest[i]);
+        const wide = spread(i, busiest[i]) * (0.35 + 0.65 * Math.min(1, front()));
         m.makeRotationY(own[i].turn).scale(one3.set(wide, 0.55, wide)).setPosition(x, 0.02, z); fans.setMatrixAt(k, m);
         col.copy(dry).lerp(live, busiest[i] >= CARRY ? Math.min(1, 0.5 + Math.sqrt(busiest[i])) : 0.3); fans.setColorAt(k, col);
       });
       const search = Math.max(0, 1 - t / T) ** 1.5;
       for (let i = 0; i < n; i++) for (let k = 0; k < FEEL; k++) {
         const a = own[i].turn + k * 2.1 + own[i].seed * k, long = search * (1.1 + ((own[i].seed * 10 + k * 3) % 5) / 3), [x, y, z] = lift(i);
-        feel.set(i * FEEL + k, [x, y * 0.6, z], [x + Math.cos(a) * long, 0.05, z + Math.sin(a) * long], search < 0.02 ? 1e-5 : 0.09 * (0.5 + search / 2), { bend: long * 0.2 * (k - 1), seed: own[i].seed + k });
+        feel.set(i * FEEL + k, [x, y * 0.6, z], [x + Math.cos(a) * long, 0.05, z + Math.sin(a) * long], search < 0.02 || hop[i] > front() ? 1e-5 : 0.09 * (0.5 + search / 2), { bend: long * 0.2 * (k - 1), seed: own[i].seed + k });
       }
       feel.done(); feel.mesh.visible = search >= 0.02;
       const rows = offered(); offers.mesh.count = Math.min(OFFERS, rows.length);
@@ -151,8 +190,7 @@ export const slime = {
     }), ...S.ids.map((id, i) => ({ at: lift(i), r: size(i) * 1.3, key: { kind: "note", id, tip: `${name(i)}${hub.has(i) ? " · hub" : ""}` } }))];
     // where vein e is at u (0 to 1) along it, the bend that the graphics card gives it included
     function bent(e, A, B, u) {
-      const [P, Q, v] = A[1] <= B[1] ? [A, B, u] : [B, A, 1 - u], dx = Q[0] - P[0], dz = Q[2] - P[2], flat = Math.hypot(dx, dz) || 1, { bend, seed } = wander[e], by = bend * Math.sin(Math.PI * v) * (1 + 0.55 * Math.sin(5 * v + seed));
-      return [P[0] + dx * v - dz / flat * by, P[1] + (Q[1] - P[1]) * v, P[2] + dz * v + dx / flat * by];
+      return A[1] <= B[1] ? along(e, A, B, u) : along(e, B, A, 1 - u);
     }
     const I = slimeInsights({ n, bars: S.bars, kept: S.kept, hubs: S.hubs, order: S.ids.map((_, i) => i) }, name);
     // Simulate: the greedy loop (simulate.js) on this view's own notes. Each row is one link, tested against random links; it leaves
@@ -181,6 +219,7 @@ export const slime = {
     const LEGEND = [{ color: LIVE, text: "yellow line = a link your notes rely on, thicker = more", means: "A yellow line is a link on a short way between your main notes. The thicker it is, the more those ways use it." },
       { color: DRY, text: "faint line = a link little used", means: "A faint line is a link that is rarely the short way anywhere." },
       { color: OAT, text: "pale spot = a main note, many link to it", means: "A pale flake is a main note: one many others link to." },
+      { color: GRAIN, text: "moving specks = the mould's fluid, more where a link carries more", means: "The specks are the fluid inside the mould. It rushes one way and back again, and a link that carries more holds more of it." },
       { color: NEW, text: "green line = a link worth adding", means: "A green line is a link you do not have yet. Simulate looks for ones that would shorten the way." }];
     explain();
     refresh();
@@ -193,9 +232,10 @@ export const slime = {
       tick(now, dt) {
         for (const v of [tubes, feel, offers]) v.time.value = now;
         if (!dt) return;
+        clock = now;
         const reaching = shown != null && reach < 1;
         if (reaching) reach = Math.min(1, reach + dt / REACH);
-        if (growing && t < T) { t = Math.min(T, t + dt * FRAMES_PER_SECOND); if (t >= T) { growing = false; refresh(); return; } current = widths(); frame.stat(stat()); } else if (!reaching) return;
+        if (growing && t < T) { t = Math.min(T, t + dt * FRAMES_PER_SECOND); if (t >= T) { growing = false; refresh(); return; } current = widths(); frame.stat(stat()); } else if (!reaching) { stream(); return; }
         shape();
       },
       stat,
@@ -204,9 +244,11 @@ export const slime = {
         ids: () => S.ids, rim: () => rim, hubs: () => S.hubs.map(i => S.ids[i]), step: () => t, steps: () => T, playing: () => play.running && growing && t < T, widths: () => Array.from(current), final: () => Array.from(S.D),
         setStep(v) { t = Math.max(0, Math.min(T, v)); growing = false; refresh(); invalidate(); }, selected: () => (selected == null ? null : S.ids[selected]),
         carrying: () => carrying(current), links: () => S.bars.length, hubAt: () => S.hubs.map(lift), link: () => link, offers: () => offered().map(r => [r.from, r.to]), shown: () => shown,
+        extents: () => S.bars.map((_, e) => grown(e)), grains: () => held.slice(), grainAt: k => Array.from(spot.slice(k * 3, k * 3 + 3)),
         girths: () => { const e = new Matrix4(), a = new Vector3(); return S.bars.map((_, k) => { tubes.mesh.getMatrixAt(k, e); return a.setFromMatrixColumn(e, 0).length(); }); }, fans: () => { const e = new Matrix4(), a = new Vector3(); return S.hubs.map((_, k) => { fans.getMatrixAt(k, e); return a.setFromMatrixColumn(e, 0).length(); }); }, feelers: () => (feel.mesh.visible ? feel.mesh.count : 0),
       },
-      dispose() { for (const v of [tubes, feel, offers]) { stage.scene.remove(v.mesh); v.dispose(); } for (const o of [beads, flakes, fans]) { o.material.dispose(); o.geometry.dispose(); o.dispose(); } },
+      dispose() { for (const v of [tubes, feel, offers]) { stage.scene.remove(v.mesh); v.dispose(); }
+      stage.scene.remove(specks); grit.dispose(); speck.dispose(); for (const o of [beads, flakes, fans]) { o.material.dispose(); o.geometry.dispose(); o.dispose(); } },
     };
   },
 };
