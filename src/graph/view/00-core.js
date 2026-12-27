@@ -618,6 +618,9 @@ function mountVaultGraph(root, DATA, opts) {
   // the brain as the graphs library draws it: the notes and links showing, at the places brainLayout gave them
   const brainShown = () => VGScience.brainForViews({ notes: active, special, at: n => [n.bx, n.by, n.bz].map(v => v / BRAIN_SIZE), lobes: neuralLobes, centre: lobeDir, topics: DATA.clusters,
     links: visLinks.filter(l => l.kind === "link").map(l => [l.s.id, l.t.id]), rate: n => VGScience.neuroRate(activity(n)) });
+  // coloured by something other than topic, the library's brain takes the graph's colours and says what they mean
+  const brainTint = () => st.colorBy === "cluster" ? {} : { tint: Object.fromEntries(active.map(n => [n.id, heat(n[st.colorBy] || 0)])),
+    tintKey: [{ color: heat(0), text: "not named in daily notes" }, { color: heat(1e-9), text: "named in daily notes" }, { color: heat(maxColor), text: `named most, last ${DATA.recent_days} days` }] };
   // which notes, links and shuffle that brain is made of
   let brainOf = null;
   const brainKey = () => { const seed = layoutSeed(); if (!brainOf || brainOf.links !== visLinks || brainOf.seed !== seed) brainOf = { links: visLinks, seed, key: hash(active.map(n => n.id).join("|") + visLinks.map(l => l.kind === "link" ? l.s.id + ">" + l.t.id : "").join("|")) + ":" + seed }; return brainOf.key; };
