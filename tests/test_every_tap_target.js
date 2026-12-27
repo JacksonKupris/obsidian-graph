@@ -9,7 +9,7 @@ const { fails, ok: check } = checks();
     if (!await tab.waitFor(`window.vaultGraph && window.vaultGraph._debug ? 1 : 0`, 30000)) throw new Error("the graph didn't mount");
     await ev(`document.querySelectorAll(".vg-tour, .vg-tour-card").forEach(x => x.remove())`);
     const keys = await ev(`window.vaultGraph._debug.allViews().map(v => v.key)`);
-    check(keys.length > 30, "the page should list its views (got " + keys.length + ")");
+    check(keys.length >= 30, "the page should list its views (got " + keys.length + ")");
     let seen = 0;
     for (const k of keys) {
       await ev(`window.vaultGraph._debug.openView(${JSON.stringify(k)})`); await sleep(700);

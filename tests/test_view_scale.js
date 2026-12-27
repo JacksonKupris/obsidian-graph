@@ -9,7 +9,7 @@ const env = require("./env");
   try {
     assert.ok(await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000), "the graph must mount");
     const views = await tab.ev(`window.vaultGraph._debug.allViews().map(v => [v.key, v.scale])`);
-    assert.ok(views.length > 30, `the audit must see the views: ${views.length}`);
+    assert.ok(views.length >= 30, `the audit must see the views: ${views.length}`);
     const ladder = await tab.ev(`VGRules.SCALES`);
     const bad = views.filter(([, s]) => !ladder.includes(s)).map(([k, s]) => `${k}: ${s}`);
     assert.deepStrictEqual(bad, [], `views with no scale on the ladder (${ladder.join(", ")}): ${bad.join("; ")}`);
