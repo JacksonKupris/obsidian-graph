@@ -304,6 +304,46 @@ try {
   same("two notes mount", await page.mount("city", undefined, { ...all, nodes: all.nodes.slice(0, 2), links: [] }), null);
   ok((await text(".vgv-controls")).includes("City needs notes in topics, linked to one another."), "with too few notes it says what it needs");
   ok(await page.press("Open the graph"), "and offers the graph");
+  // lit streets: the topics whose notes link to each other, on a vault where the answer is counted by hand
+  const L2 = (source, target) => ({ source, target, kind: "link" });
+  const linked = { ...data, nodes: [0, 1, 2].flatMap(c => Array.from({ length: 8 }, (_, i) => N(`r${c}-${i}`, { cluster: c, inlinks: i % 4 }))), clusters: [0, 1, 2].map(c => ({ id: c, name: `Topic ${c}`, label: `Topic ${c}`, size: 8 })),
+    // topics 0 and 1: three links (r0-1 and r1-2 carry most) · 0 and 2: two · 1 and 2: one, too few for a street
+    links: [L2("r0-1", "r1-2"), L2("r0-1", "r1-3"), L2("r0-4", "r1-2"), L2("r0-5", "r2-0"), L2("r2-0", "r0-6"), L2("r1-7", "r2-7"), L2("r0-2", "r0-3")] };
+  const streets = () => ev(`${A}.streets()`), counted = list => list.map(r => [r.n, r.ends, r.shown, r.length > 1]);
+  same("a linked town mounts at night", await page.mount("city", { night: true, quality: "full" }, linked), null);
+  await ev(`${A}.hold()`); await page.drawn();
+  same("a lit street joins each pair of topics with two links or more, from the note with most of them", counted(await streets()), [[3, ["r0-1", "r1-2"], true, true], [2, ["r0-5", "r2-0"], true, true]]);
+  ok((await text(".vgv-legend")).includes("lit street = links between two topics"), "the legend says what a lit street is");
+  await page.shot("city-routes-night");
+  const route = await page.find("route");
+  ok(!!route, "a lit street is on screen to click");
+  if (route) {
+    await ev("window.__opened = null"); await page.click(route); await page.drawn();
+    const lit2 = (await streets()).filter(r => r.shown);
+    same("a click on a street picks it and opens no note", [lit2.length, await ev("window.__opened")], [1, null]);
+    ok((await ev("document.body.innerText")).includes("Street: "), "its name is on a chip");
+    const ends = lit2[0].ends, seen2 = await ev("document.body.innerText");
+    same("the note at each end is named", ends.filter(n => !seen2.includes(n)), []);
+    await page.shot("city-route-picked");
+    ok(await page.press("✕") || await ev(`(() => { const b = [...document.querySelectorAll("button")].find(b => b.textContent.startsWith("Street: ")); if (b) b.click(); return !!b; })()`), "and the chip can be cleared");
+    await page.drawn();
+    same("after which every street is lit again", (await streets()).map(r => r.shown), [true, true]);
+  }
+  await ev(`${V}.update({ selected: "r2-0" })`); await page.drawn();
+  same("picking a building leaves its topic's streets bright and dims the rest", (await streets()).map(r => r.bright), [false, true]);
+  same("the same town by day", await page.mount("city", undefined, linked), null);
+  await ev(`${A}.hold()`); await page.drawn();
+  same("by day no street is lit until one is asked for", (await streets()).map(r => r.shown), [false, false]);
+  ok(await page.press("Insights") || await page.press("How the notes relate to this view and how to improve them"), "the insights open");
+  ok((await ev("document.body.innerText")).includes("Topic 0 and Topic 1 are the two topics most joined: 3 links"), "the insight names the two most joined topics and the count");
+  ok(await page.press("Show street"), "and offers their street");
+  await page.drawn();
+  same("which lights that one alone", (await streets()).map(r => r.shown), [true, false]);
+  await page.shot("city-route-day");
+  same("a town with no links between topics has no streets to light", await page.mount("city", { night: true }, { ...linked, links: [L2("r0-2", "r0-3")] }), null);
+  await ev(`${A}.hold()`); await page.drawn();
+  same("and says nothing about them", [(await streets()).length, (await text(".vgv-legend")).includes("lit street")], [0, false]);
+
   same("no errors in the page", await page.errors(), []);
 } catch (e) { ok(false, `the test itself failed: ${e.message}`); }
 finally { await page.close(); }
