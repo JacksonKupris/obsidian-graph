@@ -340,7 +340,7 @@ const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the openin
             if (!sides.some(([a, b]) => { x = Math.max(6, Math.min(W - w - 6, a)); y = fits(b); return clear(); })) [x, y] = was;
           }
           // a label that must be read (stack) moves below what it would cover, rather than going
-          for (let tries = 0, r = hit(); l.stack && r && tries < 3; tries++, r = hit()) y = r[1] + r[3] + 2;
+          for (let tries = 0, r = hit(); l.stack && r && tries < pinned.length; tries++, r = hit()) y = r[1] + r[3] + 2;
           // judged on the whole pixels it is drawn at
           x = Math.round(x); y = Math.round(y);
           // a note's name goes while something solid stands before what it names; the picked one (strong) and one that must be read stay

@@ -173,6 +173,10 @@ try {
     // (some are then past the edge of the picture, so the ones made are counted, not the ones in sight)
     same("closer in, every topic has its name", await ev(`document.querySelectorAll('.vgv-frame button[title^="Show only "]').length`), all.length);
     await page.shot("neural-names"); }
+  // names that would cover each other move down; none of the eight goes, even with every topic in one place
+  { const one = twelve.brain.at[0];
+    await page.mount("neural", { brain: { ...twelve.brain, captions: twelve.brain.captions.map(c => ({ ...c, at: one })) } }, twelve.data); await page.drawn();
+    same("eight names at one point are all shown", await ev(`[...document.querySelectorAll('.vgv-frame button[title^="Show only "]')].filter(b => b.offsetWidth).length`), 8); }
   // during a time-lapse the names and the line at the top count what has arrived
   { await wide(); await page.drawn(); const ids = await ev(`${A}.ids()`), before = await text(".vgv-stat");
     await ev(`${V}.hide(${JSON.stringify(ids.filter((_, i) => i % 2))})`); await page.drawn();
