@@ -589,8 +589,9 @@
 @container vg (max-width: 760px) { .vg-toolhist { display: none; } } .is-mobile .vg-toolhist { display: none; }
 .vg-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* for screen readers: Obsidian shows any aria-label as a hover tooltip */
 .vg-savedrow { display: flex; align-items: flex-start; gap: var(--ds-space-1); }
-.vg-savedform { display: flex; gap: var(--ds-space-3); }
-.vg-savedform .vg-input { flex: 1; min-width: 0; }
+.vg-savedform, .vg-filterform { display: flex; gap: var(--ds-space-3); }
+.vg-savedform .vg-input, .vg-filterform .vg-input { flex: 1; min-width: 0; }
+.vg-filterform { margin-top: var(--ds-space-3); }
 
 /* ---------- cosmos ---------- */
 .vg-dock { display: none; }
@@ -935,5 +936,5 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
 @container vg (max-width: 760px) { .vg-shownbtn { display: none; } .vg-root.vg-filtering .vg-toolbar .vg-toolsel { color: var(--interactive-accent); } }
 .vg-root.vg-filtering.is-mobile .vg-toolbar .vg-toolsel { color: var(--interactive-accent); }
 
-.vg-leaves { display: flex; flex-wrap: wrap; gap: var(--ds-space-1) var(--ds-space-4); border: 0; padding: 0; margin: var(--ds-space-2) 0; }
-.vg-leaves label { display: inline-flex; align-items: center; gap: var(--ds-space-2); min-height: 32px; cursor: pointer; }
+.vg-leavebox { display: flex; flex-wrap: wrap; gap: var(--ds-space-1) var(--ds-space-4); border: 0; padding: 0; margin: var(--ds-space-2) 0; }
+.vg-leavebox label { display: inline-flex; align-items: center; gap: var(--ds-space-2); min-height: 32px; cursor: pointer; }
