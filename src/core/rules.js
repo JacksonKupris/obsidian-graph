@@ -28,19 +28,20 @@ const VGRules = (() => {
   const isStale = (n, days = R.stale_days) => !!n && !isRecord(n) && n.age > days;
 
   // "Shown notes": one filter for every view, written like the vault's own graph search. Words match a note's name or path;
-  // tag:, folder: and topic: name what a note belongs to; a leading - leaves those out. Notes named in `out` are hidden one
+  // tag:, folder: and topic: name what a note belongs to, is: the kind of thing it is; a leading - leaves those out. Notes named in `out` are hidden one
   // by one. Anything left out must match none; what is asked for must match one of each kind named.
   function shownBy(filter, topicName) {
     const want = {}, drop = [], out = new Set((filter && filter.out) || []), lower = s => String(s || "").toLowerCase();
-    for (const [, not, kind, quoted, bare] of String((filter && filter.q) || "").matchAll(/(-?)(tag:|folder:|topic:)?(?:"([^"]*)"?|([^\s"]+))/g)) {
+    for (const [, not, kind, quoted, bare] of String((filter && filter.q) || "").matchAll(/(-?)(tag:|folder:|topic:|is:)?(?:"([^"]*)"?|([^\s"]+))/g)) {
       const value = lower(quoted !== undefined ? quoted : bare).replace(/^#/, "");
       // half typed ("-", "tag:") asks for nothing yet
-      if (!value || (quoted === undefined && /^(-|(tag|folder|topic):)$/.test(value))) continue;
+      if (!value || (quoted === undefined && /^(-|(tag|folder|topic|is):)$/.test(value))) continue;
       const k = lower(kind).slice(0, -1) || "word", term = { k, value };
       if (not) drop.push(term); else (want[k] || (want[k] = [])).push(term);
     }
     const under = (s, v) => s === v || s.startsWith(v + "/");
-    const is = (n, { k, value }) => k === "tag" ? (n.tags || []).some(t => under(lower(t), value)) : k === "folder" ? under(lower(n.folder), value)
+    const KINDS = { unlinked: "isolated", map: "moc", person: "person", unwritten: "ghost" };
+    const is = (n, { k, value }) => k === "is" ? !!n[KINDS[value]] : k === "tag" ? (n.tags || []).some(t => under(lower(t), value)) : k === "folder" ? under(lower(n.folder), value)
       : k === "topic" ? lower(topicName && topicName(n)).includes(value) : lower(n.name).includes(value) || lower(n.id).includes(value);
     const kinds = Object.values(want);
     return n => !out.has(n.id) && !drop.some(t => is(n, t)) && kinds.every(ts => ts.some(t => is(n, t)));

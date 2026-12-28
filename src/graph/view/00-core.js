@@ -330,6 +330,7 @@ function mountVaultGraph(root, DATA, opts) {
         <section class="vg-ppanel" data-ppanel="shown" hidden>
           <p class="vg-muted vg-lead">Words, tag:, folder: or topic:. Start with - to leave out.</p>
           <input type="search" class="vg-input vg-filter" aria-label="Shown notes" placeholder="-folder:Daily tag:project/kiosk" autocomplete="off" spellcheck="false">
+          <fieldset class="vg-leaves"><legend class="vg-muted">Leave out</legend>${[["unlinked", "Unlinked notes"], ["map", "Maps"], ["person", "People"], ["unwritten", "Notes to write"]].map(([k, label]) => `<label><input type="checkbox" class="vg-leave" data-is="${k}"> ${label}</label>`).join("")}</fieldset>
           <div class="vg-shown"><span class="vg-shown-count vg-muted" role="status"></span> <button type="button" class="vg-btn vg-shown-all" hidden>Show all</button></div>
         </section>
         <section class="vg-ppanel" data-ppanel="health" hidden>
@@ -437,6 +438,8 @@ function mountVaultGraph(root, DATA, opts) {
     filterKey = JSON.stringify(st.filter);
   }
   const passes = n => shownRule(n) && !st.hiddenClusters.has(n.cluster);
+  // a topic gap is between two topics that both still have a note shown
+  const shownGaps = () => { const t = new Set(nodes.filter(passes).map(n => n.cluster)); return (DATA.gaps || []).filter(g => t.has(g.a) && t.has(g.b)); };
   const filteredOut = () => nodes.filter(n => !passes(n)).map(n => n.id);
   const baseVisible = n => !st.hidden.has(n.id) && passes(n) && (st.isolated || !n.isolated || isCosmos())
     && !(st.leaves && leafOf[n.id]) && (!n.person || st.layers.people) && (!n.ghost || st.layers.wanted || isCosmos()) && (!n.moc || st.layers.mocs) && (!replay || replay.shown.has(n.id));

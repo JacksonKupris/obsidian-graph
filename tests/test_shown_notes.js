@@ -20,6 +20,11 @@ const VGRules = new Function(require("../build").rulesSource(env.rules) + "; ret
   is("tag:#project", "Printer Fix,Server"); is("-tag:type", "A,Server"); is("topic:kio", "Printer Fix"); is("printer", "Printer Fix");
   is("folder:daily folder:systems/kiosk", "A,Printer Fix"); is("folder:systems tag:project/kiosk-server", "Server"); is("- tag: -", "A,Server".replace("A,Server", "A,Printer Fix,Server"));
   is("", "A,Server", ["Systems/Kiosk/Printer Fix.md"]);
+  // the kinds of thing a picture can hold: -is: leaves them out, is: keeps only them
+  const kinds = [{ id: "n", name: "n" }, { id: "u", name: "u", isolated: true }, { id: "m", name: "m", moc: true }, { id: "p", name: "p", person: true }, { id: "w", name: "w", ghost: true }];
+  const left = q => kinds.filter(VGRules.shownBy({ q, out: [] })).map(n => n.id).join("");
+  for (const [q, want] of [["-is:unlinked", "nmpw"], ["-is:map", "nupw"], ["-is:person", "numw"], ["-is:unwritten", "nump"], ["-is:map -is:person", "nuw"], ["is:map", "m"], ["is:", "numpw"]])
+    that("query " + q, left(q) === want, left(q));
 }
 (async () => {
   const phone = await openPage({ html: env.pageWith("mobile: true,", env.data()), mobile: true });
@@ -42,11 +47,37 @@ const VGRules = new Function(require("../build").rulesSource(env.rules) + "; ret
     that("some notes to leave out, and some to keep", out.length > 0 && out.length < await tab.ev(`${D}.nodes.length`), folder + " " + out.length);
     const fixes = () => tab.ev(`${D}.attention().map(a => a.id)`);
     const fixedOut = (await fixes()).filter(id => out.includes(id)).length;
+    // the "show only" switches count and list what is shown
     await type(`-folder:"${folder}"`);
+    const sw = await tab.ev(`(() => { const gone = new Set(${JSON.stringify(out)}), out = []; for (const cb of document.querySelectorAll("[data-ov]")) { cb.click(); const count = +cb.closest("label").querySelector(".vg-count").textContent, rows = [...document.querySelectorAll(".vg-ovlist [data-id]")].map(e => e.dataset.id); out.push({ k: cb.dataset.ov, count, rows: rows.length, hidden: rows.filter(id => gone.has(id)).length }); cb.click(); } return out; })()`);
+    that("there are switches with notes", sw.some(s => s.rows > 0), JSON.stringify(sw));
+    that("no switch lists a hidden note", sw.every(s => !s.hidden), JSON.stringify(sw));
+    that("each switch counts what it lists", sw.every(s => s.count === s.rows || s.count > 200), JSON.stringify(sw));
     that('"N to fix" counts none of them', !(await fixes()).some(id => out.includes(id)), fixedOut + " counted before");
     const said = await tab.ev(`(${q(".vg-shown-count")} || {}).textContent || ""`);
     that("the count says how many are hidden", said.includes(String(out.length)), said);
     const OUT = JSON.stringify(out);
+    // the side panel counts and lists what is shown
+    const panel = () => tab.ev(`(() => { const p = document.querySelector('[data-panel="insights"]'); return { linked: +((p.querySelector('[data-stat="all"]') || {}).textContent || "").match(/[0-9]+/), rows: [...p.querySelectorAll("[data-id]")].map(e => e.dataset.id), gaps: [...p.querySelectorAll(".vg-gap")].map(e => [+e.dataset.a, +e.dataset.b]), banner: (document.querySelector(".vg-today-text") || {}).textContent || "" }; })()`);
+    const linkedShown = await tab.ev(`(() => { const gone = new Set(${OUT}); return ${D}.nodes.filter(n => !gone.has(n.id) && !n.ghost && !n.person && !n.moc && !n.isolated).length; })()`);
+    let p = await panel();
+    that("the panel counts the linked notes shown", p.linked === linkedShown, p.linked + " for " + linkedShown);
+    that("the panel lists no hidden note", !p.rows.some(id => out.includes(id)), p.rows.filter(id => out.includes(id)).join(", "));
+    await type("");
+    p = await panel();
+    that("there is a topic gap to hide", p.gaps.length > 0);
+    if (p.gaps.length) {
+      const c = p.gaps[0][0], name = await tab.ev(`(${D}.nodes, document.querySelector('.vg-cl-main[data-c="${c}"] b').textContent)`);
+      await type(`-topic:"${name}"`);
+      p = await panel();
+      that("no gap with a hidden topic is listed", !p.gaps.some(g => g.includes(c)), name);
+      that("the banner names no hidden topic", !p.banner.includes(name), p.banner);
+      const pairs = await tab.ev(`(() => { const g = document.querySelector('[data-panel="insights"] [data-stat="gaps"]'); g.click(); return new Promise(r => setTimeout(() => r({ rows: document.querySelectorAll(".vg-mx .vg-mx-name").length, named: [...document.querySelectorAll(".vg-mx .vg-mx-name")].some(b => +b.dataset.cl === ${c}) }), 700)); })()`);
+      that("Topic pairs opens with topics", pairs.rows > 0, String(pairs.rows));
+      that("Topic pairs leaves out a hidden topic", !pairs.named, name);
+      await tab.ev(`${D}.setView("2d")`); await sleep(500);
+    }
+    await type(`-folder:"${folder}"`);
     for (const view of await tab.ev(`${D}.views()`)) {
       await tab.ev(`${D}.setView(${JSON.stringify(view)})`); await sleep(900);
       const drawn = await tab.ev(`(${D}.drawNow(), ${OUT}.filter(id => (${D}.P.get(id) || {}).a > 0.15))`);
@@ -71,6 +102,18 @@ const VGRules = new Function(require("../build").rulesSource(env.rules) + "; ret
     await sleep(600);
     that("the hidden note is not drawn", !(await shown()).includes(one), one);
     await tab.ev(`(${q(".vg-shown-all")} || { click() {} }).click()`); await sleep(900);
+    // the same by ticking, for anyone who doesn't type
+    for (const [kind, test] of [["unlinked", "n.isolated"], ["map", "n.moc"], ["person", "n.person"], ["unwritten", "n.ghost"]]) {
+      const gone = await tab.ev(`${D}.nodes.filter(n => ${test}).map(n => n.id)`);
+      const box = `document.querySelector('.vg-leave[data-is="${kind}"]')`;
+      if (!gone.length || !await tab.ev(`!!${box}`)) { that("a tick that leaves out " + kind, false, gone.length + " notes of that kind"); continue; }
+      await tab.ev(`${box}.click()`); await sleep(700);
+      that("ticking " + kind + " writes it in the box", await tab.ev(`${q(".vg-filter")}.value === "-is:${kind}"`));
+      const still = await shown();
+      that("ticking " + kind + " leaves them out", !still.some(id => gone.includes(id)), still.filter(id => gone.includes(id)).join(", "));
+      await tab.ev(`${box}.click()`); await sleep(500);
+      that("unticking " + kind + " empties the box", await tab.ev(`${q(".vg-filter")}.value === ""`));
+    }
     that("Show all empties the box", await tab.ev(`(${q(".vg-filter")} || {}).value === ""`));
     that("Show all brings them back", (await shown()).includes(one) && (await fixes()).filter(id => out.includes(id)).length === fixedOut);
     await type(`-folder:"${folder}"`);

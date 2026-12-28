@@ -30,13 +30,13 @@
   const wordFor = (n, one, many) => plural(n, one, many).replace(/^\S+ /, "");   // the word alone, for when the number sits apart from it
   let changeGo = {};   // what each row of the card opens, by its key
   function renderChanges() {
-    const c = DATA.changes || {}, mine = VGRules.sinceVisit(nodes, visit.before), has = id => byId[id];
+    const c = DATA.changes || {}, mine = VGRules.sinceVisit(nodes, visit.before), has = id => !!byId[id] && passes(byId[id]);
     changeGo = {};
     const row = (key, title, sub, go) => { changeGo[key] = go; return VGParts.item({ cls: "vg-chrow", attrs: `data-ch="${key}"`, title: esc(title), sub: esc(sub) }); };
     const firstOf = (names, n) => names.slice(0, n).join(", ") + (names.length > n ? ` and ${names.length - n} more` : "");
     const notesRow = (key, ids, one, many) => ids.length ? row(key, plural(ids.length, one, many), firstOf(ids.map(id => byId[id].name), 3), () => pickMany(ids)) : "";
     const seen = visit.before ? VGParts.section({ title: `Since you last opened this · ${VGShared.shortDate(visit.before)}`, body:
-      (notesRow("made", mine.made.map(n => n.id), "new note", "new notes") + notesRow("edited", mine.edited.map(n => n.id), "note changed", "notes changed")) || `<div class="vg-empty">No notes added or changed.</div>` }) : "";
+      (notesRow("made", mine.made.map(n => n.id).filter(has), "new note", "new notes") + notesRow("edited", mine.edited.map(n => n.id).filter(has), "note changed", "notes changed")) || `<div class="vg-empty">No notes added or changed.</div>` }) : "";
     const pairs = (key, list, one, many) => { const ps = (list || []).map(p => p.split("|")); return ps.length ? row(key, plural(ps.length, one, many), firstOf(ps.map(p => p.map(id => has(id) ? byId[id].name : VGShared.nameOf(id)).join(" ↔ ")), 2), () => pickMany([...new Set(ps.flat())].filter(has))) : ""; };
     const gaps = (key, n, one, many) => n ? row(key, plural(n, one, many), "topics that barely link", () => openLens("matrix")) : "";
     const topics = c.new_clusters || [], d = c.linked_delta || 0;
@@ -98,13 +98,14 @@
   // Maps: how well each MOC covers the topics it maps; topics with no map
   function renderMaps() {
     if (!mocs.length) return "";
-    const rows = mocs.map(m => {
+    const here = id => !byId[id] || passes(byId[id]), topics = new Set(nodes.filter(passes).map(n => n.cluster));
+    const rows = mocs.filter(m => here(m.id)).map(m => {
       const size = m.clusters.reduce((s, c) => s + (clusterById[c] ? clusterById[c].size : 0), 0);
-      const miss = m.clusters.reduce((s, c) => s + (m.missing[c] || []).length, 0), pct = size ? Math.round(100 * (size - miss) / size) : 0;
+      const miss = m.clusters.reduce((s, c) => s + (m.missing[c] || []).filter(here).length, 0), pct = size ? Math.round(100 * (size - miss) / size) : 0;
       return { m, size, miss, pct };
     }).sort((a, b) => b.miss - a.miss);
-    const unmapped = DATA.clusters.filter(c => !mocOf[c.id] && c.size >= 6);
-    const mapIds = new Set(mocs.map(m => m.id)), otherMaps = nodes.filter(n => n.moc && !mapIds.has(n.id));   // drawn as hexagons and counted by the pill, but cover no topic
+    const unmapped = DATA.clusters.filter(c => !mocOf[c.id] && c.size >= 6 && topics.has(c.id));
+    const mapIds = new Set(mocs.map(m => m.id)), otherMaps = nodes.filter(n => n.moc && !mapIds.has(n.id) && passes(n));   // drawn as hexagons and counted by the pill, but cover no topic
     return card("Maps", "share of each topic's notes that its map links to · click one to show the notes it leaves out",
       rows.map(({ m, size, miss, pct }) => `${VGParts.item({ cls: "vg-maprow", attrs: `data-moc="${esc(m.id)}"`, lead: `<span class="vg-hex" style="--c:${colorOf(m.clusters[0])}"></span>`, title: `<span><b>${esc(m.title)}</b></span>`, mid: `<span class="vg-bar"><i style="width:${Math.max(3, pct)}%;background:${colorOf(m.clusters[0])}"></i></span>`, sub: `${pct}% of ${size} listed · ${miss ? `${miss} missing` : "complete"}${m.clusters.length > 1 ? ` · ${m.clusters.length} topics` : ""}` })}`).join("") +
       (otherMaps.length ? VGParts.section({ title: "Other maps", count: otherMaps.length, body: sideList(otherMaps.map(n => noteRow(n.id, `lists ${plural(n.outlinks, "note")}, not a topic's map`)), "maps") }) : "") +
@@ -119,25 +120,27 @@
     select(id); st.highlightTied = id;   // one gesture made both, so one Escape undoes both
   }
   function renderInsights() {
-    const { linked, unlinked: iso } = VGRules.noteCounts(nodes);
+    // counted and listed from what is shown, like every view (Shown notes)
+    const shown = nodes.filter(passes), seen = id => !!byId[id] && passes(byId[id]), topics = new Set(shown.map(n => n.cluster)), gaps = shownGaps();
+    const { linked, unlinked: iso } = VGRules.noteCounts(shown);
     // each count is a button that shows what it counts: the whole graph, the topics, the gaps, the unlinked notes
     const stat = (value, label, tone, go, title) => ({ value, label, tone, title, data: { stat: go } });
     const broken = brokenNotes().length;   // what to mend comes first; no tile when nothing is broken
     const html =
       `${VGParts.cards([...(broken ? [stat(broken, broken === 1 ? "note with broken links" : "notes with broken links", "danger", "broken", "List the notes that link to a note that doesn't exist")] : []),
-        stat(linked, "linked notes", "", "all", "Search notes, most connecting first"), stat(DATA.clusters.length, "topics", "", "topics", "List the topics"),
-        stat(DATA.gaps.length, "topic gaps", DATA.gaps.length ? "accent" : "", "gaps", "Open Topic pairs: pairs of topics that barely link"), stat(iso, "unlinked notes", iso > linked * 0.25 ? "warn" : "", "unlinked", "Open a list of the notes with no links")])}` +
+        stat(linked, "linked notes", "", "all", "Search notes, most connecting first"), stat(DATA.clusters.filter(c => topics.has(c.id)).length, "topics", "", "topics", "List the topics"),
+        stat(gaps.length, "topic gaps", gaps.length ? "accent" : "", "gaps", "Open Topic pairs: pairs of topics that barely link"), stat(iso, "unlinked notes", iso > linked * 0.25 ? "warn" : "", "unlinked", "Open a list of the notes with no links")])}` +
       renderChanges() + renderMaps() +
       card("Gaps", (opts.writeNote ? "related topics that barely link · draft a bridge note" : "related topics that barely link") + " · " + VGShared.GAP_RANK,
-        DATA.gaps.length ? sideList(DATA.gaps.slice(0, 30).map(gapRow), "gaps") : `<div class="vg-empty">${VGShared.NO_GAPS}</div>`) +
+        gaps.length ? sideList(gaps.slice(0, 30).map(gapRow), "gaps") : `<div class="vg-empty">${VGShared.NO_GAPS}</div>`) +
       card("Notes that hold topics together", "most routes between topics pass through them",
-        sideList(ranked.slice(0, 30).map(id => noteRow(id, `${rankText(id)} most connecting · ${esc(clusterName(byId[id].cluster))}`)))) +
-      (saidUnlinked.length ? card(VGRules.LINK_WORDS.named, "mentioned in daily notes without a link",
-        sideList(saidUnlinked.slice(0, 30).map(([id, n]) => noteRow(id, `${n} daily notes`)))) : "") +
-      (ghosts.length ? card("Notes to write", "linked from your notes but never created",
-        sideList(ghosts.slice(0, 30).map(g => noteRow(g.id, `linked from ${plural(g.from.length, "note")}`)))) : "") +
-      (coolingHubs.length ? card("Well linked, not mentioned lately", `${VGRules.WELL_LINKED.min} or more notes link to them, but no daily note has mentioned them lately`,
-        sideList(coolingHubs.slice(0, 30).map(n => noteRow(n.id, `${plural(n.inlinks, "note")} ${n.inlinks === 1 ? "links" : "link"} here · not in a daily note for ${DATA.recent_days} days`)))) : "") +
+        sideList(ranked.filter(seen).slice(0, 30).map(id => noteRow(id, `${rankText(id)} most connecting · ${esc(clusterName(byId[id].cluster))}`)))) +
+      (saidUnlinked.some(([id]) => seen(id)) ? card(VGRules.LINK_WORDS.named, "mentioned in daily notes without a link",
+        sideList(saidUnlinked.filter(([id]) => seen(id)).slice(0, 30).map(([id, n]) => noteRow(id, `${n} daily notes`)))) : "") +
+      (ghosts.some(g => seen(g.id)) ? card("Notes to write", "linked from your notes but never created",
+        sideList(ghosts.filter(g => seen(g.id)).slice(0, 30).map(g => noteRow(g.id, `linked from ${plural(g.from.length, "note")}`)))) : "") +
+      (coolingHubs.some(n => seen(n.id)) ? card("Well linked, not mentioned lately", `${VGRules.WELL_LINKED.min} or more notes link to them, but no daily note has mentioned them lately`,
+        sideList(coolingHubs.filter(n => seen(n.id)).slice(0, 30).map(n => noteRow(n.id, `${plural(n.inlinks, "note")} ${n.inlinks === 1 ? "links" : "link"} here · not in a daily note for ${DATA.recent_days} days`)))) : "") +
       `<p class="vg-muted vg-foot">${esc(sourceLine())}</p>`;
     const panel = $('[data-panel="insights"]');
     panel.innerHTML = html;
@@ -177,14 +180,14 @@
     $$(".vg-cl-eye").forEach(e => e.onclick = () => {
       const c = +e.dataset.c;
       if (st.hiddenClusters.has(c)) st.hiddenClusters.delete(c); else st.hiddenClusters.add(c);
-      renderClusters($(".vg-cfilter").value); rebuild(true); persistSoon();
+      renderClusters($(".vg-cfilter").value); renderInsights(); rebuild(true); renderToday(); persistSoon();
     });
   }
   $(".vg-cfilter").oninput = e => renderClusters(e.target.value);
   function renderOverlays() {
     $(".vg-overlays").innerHTML = Object.entries(OVERLAYS).map(([k, o]) =>
       `<label class="vg-switch"><input type="checkbox" data-ov="${k}" ${st.overlays.has(k) ? "checked" : ""}><span class="vg-track" aria-hidden="true"></span>
-       <span><span class="vg-sw-t"><b>${o.label}</b><span class="vg-count">${nodes.filter(o.test).length}</span></span><span class="vg-muted">${o.hint}</span></span></label>`).join("");
+       <span><span class="vg-sw-t"><b>${o.label}</b><span class="vg-count">${nodes.filter(n => passes(n) && o.test(n)).length}</span></span><span class="vg-muted">${o.hint}</span></span></label>`).join("");
     $$("[data-ov]").forEach(cb => cb.onchange = () => {
       if (cb.checked) st.overlays.add(cb.dataset.ov); else st.overlays.delete(cb.dataset.ov);
       st.highlight = null; st.highlightLabel = null; select(null); overlayList(); renderStatus(); dirty = true; kick();
@@ -204,7 +207,7 @@
   function overlayList() {
     const out = $(".vg-ovlist");
     if (!st.overlays.size) { out.innerHTML = ""; return; }
-    const hits = nodes.filter(overlayHit).sort((a, b) => b.broken - a.broken || b.tasks - a.tasks || b.bc - a.bc);
+    const hits = nodes.filter(n => passes(n) && overlayHit(n)).sort((a, b) => b.broken - a.broken || b.tasks - a.tasks || b.bc - a.bc);
     out.innerHTML = VGParts.heading(plural(hits.length, "note")) +
       sideList(hits.slice(0, 200).map(n => noteRow(n.id, [n.broken && st.overlays.has("broken") ? `${n.broken} broken` : "", n.tasks && st.overlays.has("tasks") ? `${n.tasks} open` : "",
         st.overlays.has("stale") && staleFor(n, Q.stale_days) ? `${n.age} days` : "", n.folder].filter(Boolean).map(esc).join(" · "))));
@@ -229,7 +232,7 @@
   // from (the head of the Today list), skipping notes this pass has already shown. It sits in every inspector (note, ghost,
   // person, map), so every view that selects a note through select() has it.
   // The queue: notes with broken links first (the most first), then the Today list's notes, each once
-  const brokenNotes = () => nodes.filter(n => !n.ghost && n.broken > 0).sort((a, b) => b.broken - a.broken).map(n => n.id);
+  const brokenNotes = () => nodes.filter(n => !n.ghost && n.broken > 0 && passes(n)).sort((a, b) => b.broken - a.broken).map(n => n.id);
   function notesToVisit(from) {
     const seen = st.nextSeen || (st.nextSeen = new Set()); if (from) seen.add(from);
     return [...new Set([...brokenNotes(), ...todayItems().flatMap(it => it.ids || [])])].filter(id => byId[id] && !seen.has(id));
