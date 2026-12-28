@@ -48,7 +48,7 @@
     const n = byId[id]; if (!n) return null;
     const c = actionCtx(), list = VGActions.attention(n, c);
     return { why: list.map(p => p.text).join(". "),
-      fixes: list.filter(p => p.fix && p.fix.key !== "open").map(p => ({ label: p.fix.label(n, c), title: p.fix.title(n, c), run: e => VGActions.run(p.fix, n, c, e) })) };
+      fixes: [...new Set(list.map(p => p.fix))].filter(f => f && f.key !== "open").map(f => ({ label: f.label(n, c), title: f.title(n, c), run: e => VGActions.run(f, n, c, e) })) };
   };
   const libTheme = () => ({ bg: css("--vg-bg") || undefined, fg: css("--vg-fg") || undefined, muted: css("--vg-muted") || undefined, accent: css("--vg-accent") || undefined, line: css("--vg-line") || undefined, font: css("--font-interface") || undefined, palette: PALETTE });
   // a note the library names: the shared detail when it is in the graph, the note itself otherwise (a journal day)

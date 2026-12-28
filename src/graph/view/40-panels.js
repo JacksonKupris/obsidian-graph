@@ -377,10 +377,11 @@
     const major = list.filter(p => !p.minor), minor = list.filter(p => p.minor);
     host.querySelector(".vg-ins-h").firstChild.textContent = major.length ? "Needs attention " : "Could add ";
     host.querySelector(".vg-count").textContent = (major.length ? major : minor).length;
+    const offered = new Set();   // two faults can have one remedy: its button shows once
     [...major, ...minor].forEach(p => { if (major.length && p === minor[0]) { const h = document.createElement("div"); h.className = "vg-need-also"; h.textContent = "Could also add"; rows.appendChild(h); }
       const r = document.createElement("div"); r.className = "vg-need"; r.dataset.problem = p.key;
       const t = document.createElement("span"); t.textContent = p.text; r.appendChild(t);
-      if (p.fix) VGActions.render(r, [p.fix], n, c, { btn: "vg-btn vg-btn-sm" });
+      if (p.fix && !offered.has(p.fix) && offered.add(p.fix)) VGActions.render(r, [p.fix], n, c, { btn: "vg-btn vg-btn-sm" });
       rows.appendChild(r); });
   }
   // "⋯" on a note's row in a lens or the Today panel: the same actions as the inspector, in a menu
