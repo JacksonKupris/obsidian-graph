@@ -2,7 +2,7 @@
 // The Heat clock in the plugin is the graphs library's view (its own tests cover the drawing), with Radar merged into it:
 // one menu entry, a saved or linked "radar" opens it, it opens flat and the 2D/3D switch lifts it, a real click on a cell
 // picks its topic, Triage walks the notes with open tasks from the oldest wait with each marked on the Waiting dial and its
-// tasks ready to tick off, and its dials follow the pane's shape.
+// tasks ready to tick off, and its Week / Year / Waiting switch works in a wide and a narrow pane.
 //   node tests/test_clock.js [--vault [dir]] [--shots dir]        exit 0 = pass
 const { sleep, checks, finish, openPage } = require("./kit");
 const fs = require("fs"), path = require("path"), env = require("./env");
@@ -78,11 +78,17 @@ const shotsAt = process.argv.indexOf("--shots"), SHOTS = shotsAt > 0 ? process.a
     check(/^Triage 2 \//.test(second.text) && second.note !== first.note && second.marked === second.note, `Next moves to the next note: ${JSON.stringify(second)}`);
     await tab.ev(`${q(".vg-triage-stop")}.click()`); await sleep(500);
     check(await tab.ev(`${q(".vg-triage")}.hidden && ${D}.st.view === "clock"`), "Stop ends triage and stays on the clock");
-    // the dials are side by side in a wide pane and stacked in a tall one, also when the pane changes while it is open
-    for (const [w, h, stacked] of [[400, 860, true], [1200, 800, false]]) {
+    // one sun at a time: the switch says which, and each choice is pressable at phone width as in a wide pane
+    for (const [w, h] of [[400, 860], [1200, 800]]) {
       await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(1500);
-      const got = await tab.ev(`({ stacked: ${A}.api.vertical(), fits: ${A}.fits() })`);
-      check(got.stacked === stacked && got.fits, `at ${w}x${h}: stacked ${stacked} and fits ${JSON.stringify(got)}`);
+      for (const name of ["Year", "Waiting", "Week"]) {
+        const at = await tab.ev(`(() => { const b = [...${q(".vg-lib")}.querySelectorAll(".vgv-controls button")].find(x => x.textContent === ${JSON.stringify(name)}); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
+        check(!!at, `at ${w}x${h}: a ${name} button`);
+        if (!at) continue;
+        await click(at);
+        const on = await tab.ev(`[...${q(".vg-lib")}.querySelectorAll('.vgv-controls button[aria-pressed="true"]')].map(x => x.textContent)`);
+        check(on.join() === name, `at ${w}x${h}: pressing ${name} shows it (${on})`);
+      }
     }
     check(!(await tab.ev("window.__errs")).length, "page errors: " + (await tab.ev("window.__errs.join('; ')")));
   } catch (e) { fails.push(e.message); }

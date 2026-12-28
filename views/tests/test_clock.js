@@ -3,7 +3,8 @@
 // and back, a drag slides the screen and opens nothing, and with no rhythm it says so.
 //   node tests/test_clock.js [--shots dir]
 import { checks, openDev, skip } from "./kit.js";
-import { clockLayout, cellShape, peakOf, ageSlot, AGES, HOLD_DAYS, MAX_RINGS, RING0, STEP } from "../src/scenes/clock.js";
+import { clockLayout, SUN, peakOf, ageSlot, AGES, HOLD_DAYS, MAX_RINGS, STEP, reachOf } from "../src/scenes/clock.js";
+import { loopShape, loopPoint, strandsOf } from "../src/models/sun.js";
 import { RETIRED } from "../src/index.js";
 
 const NAME = "clock", { ok, same, done } = checks(NAME);
@@ -20,23 +21,25 @@ same("two dials: the week has 7 cells a ring, the year 12", [L.dials.map(d => d.
 same("a dial's busiest slot is the sum of its rings", [L.dials[0].labels[L.dials[0].peak], L.dials[1].labels[L.dials[1].peak]], ["Mon", "Oct"]);
 same("a ring's own busiest weekday and month", [peakOf(L.rings[1], "wd"), peakOf(L.rings[1], "mo")], [0, 9]);
 ok(cell(0, 1, 0).t === 1 && cell(0, 1, 3).t === 0.2 && cell(0, 1, 1).t === 0, "heat is a cell's share of its ring's busiest slot");
-ok(cell(0, 1, 0).h > cell(0, 1, 3).h && cell(0, 1, 3).h > cell(0, 1, 1).h, "a hotter cell is taller, and an empty one nearly flat");
-ok(Math.abs(cell(0, 1, 0).r0 - (RING0 + STEP)) < 1e-9 && L.rOut === RING0 + 2 * STEP, "rings step outwards, the busiest last");
+ok(cell(0, 1, 0).h > cell(0, 1, 3).h && cell(0, 1, 3).h > cell(0, 1, 1).h, "a hotter loop stands taller, and an empty one nearly flat");
+ok(Math.abs(cell(0, 1, 0).r1 - cell(0, 0, 0).r1 - STEP) < 1e-9 && cell(0, 1, 0).r1 === reachOf(1) && L.rOut > reachOf(1), "a topic's loops reach farther than the one inside it, the busiest farthest");
+ok(cell(0, 1, 0).half > cell(0, 0, 0).half && cell(0, 1, 0).half < (cell(0, 1, 0).a1 - cell(0, 1, 0).a0) / 2, "and stand wider, inside their slot");
 same("now: Wednesday, November", [L.now.wd, L.now.mo], [2, 10]);
 ok(Math.abs(L.now.frac.wd - 2.5 / 7) < 1e-9, "the weekday hand is half way through Wednesday at noon");
-ok(clockLayout(data, wed, true).dials[1].centre[0] === 0 && L.dials[1].centre[1] === 0, "the dials sit side by side, or one above the other on a tall screen");
 same("no rhythm and no tasks: no rings", clockLayout({ ...data, rhythm: undefined }).rings, []);
 
-// a cell's shape, on a week cell (a seventh of the dial, the widest step a flat side could show on)
+// a cell's loop
 {
-  const c = cell(0, 1, 0), mid = L.dials[0].centre, { at, top } = cellShape(c, mid), corners = [];
-  for (let i = 0; i < at.length; i += 3) corners.push([at[i] - mid[0], at[i + 1], at[i + 2] - mid[1]]);
+  const c = cell(0, 1, 0), radius = p => Math.hypot(p[0], p[2]), from = loopPoint(c, 0), top = loopPoint(c, 0.5), to = loopPoint(c, 1);
+  ok(Math.abs(radius(from) - SUN) < 1e-9 && Math.abs(radius(to) - SUN) < 1e-9 && from[1] === 0, "a loop starts and ends on the sun's edge");
+  ok(Math.abs(radius(top) - c.r1) < 1e-9 && Math.abs(top[1] - c.h) < 1e-9, "and reaches its topic's distance, as high as its heat, half way round");
   const turn = p => { let a = Math.atan2(p[2], p[0]) - c.a0; while (a < -0.5) a += 2 * Math.PI; while (a > 6) a -= 2 * Math.PI; return a; };
-  const edge = [...new Set(corners.slice(0, top).filter(p => Math.abs(Math.hypot(p[0], p[2]) - c.r1) < 1e-6).map(p => turn(p).toFixed(6)))].map(Number).sort((a, b) => a - b);
-  const widest = Math.max(...edge.slice(1).map((a, i) => a - edge[i]));
-  ok(edge.length > 2 && widest <= (5.01 * Math.PI) / 180, `a cell's outer edge turns at most 5 degrees at a time, so it reads as a curve (got ${((widest * 180) / Math.PI).toFixed(1)})`);
-  ok(edge[0] > 0 && edge[edge.length - 1] < c.a1 - c.a0 && edge[edge.length - 1] - edge[0] > (c.a1 - c.a0) * 0.9, "a cell fills its slot, less a thin gap at each side");
-  ok(top > 0 && corners.slice(0, top).every(p => p[1] === c.h) && corners.slice(top).some(p => p[1] === 0), "the corners listed first are the whole top, and the walls reach the plate");
+  const way = Array.from({ length: 21 }, (_, i) => turn(loopPoint(c, i / 20)));
+  ok(Math.min(...way) > 0 && Math.max(...way) < c.a1 - c.a0, "it stays in its own slot");
+  const hot = loopShape(c, 3), none = loopShape(cell(0, 1, 1), 4);
+  ok(hot.at.length > 0 && hot.along.length === (hot.at.length / 3) * 2 && hot.lineAlong.length === (hot.lines.length / 3) * 2, "a ribbon and strands, each corner with its place along the loop");
+  ok(strandsOf(c) > strandsOf(cell(0, 1, 3)) && strandsOf(cell(0, 1, 1)) === 0 && none.lines.length === 0 && none.at.length === hot.at.length, "more strands where the topic comes up more, none where it never does");
+  ok(SUN > 2 && SUN < reachOf(0), "the sun sits inside the nearest loops");
 }
 
 // the Waiting dial: how long each topic's open tasks have waited (a note counts once, at its oldest task)
@@ -51,7 +54,6 @@ same("a cell counts the notes and tasks of its band", [at(0, 4).v, at(0, 4).task
 ok(at(0, 4).holding && at(2, 3).holding && !at(0, 0).holding && !at(0, 1).holding, "bands past 90 days with notes in them are holding");
 same("a ring lists its task notes, longest waiting first", W.rings[ringOf(0)].tasked.map(n => n.id), ["a", "b"]);
 same("tasks and no rhythm: the Waiting dial alone", clockLayout({ ...work, rhythm: undefined }, wed).dials.map(d => d.key), ["age"]);
-ok(W.dials[0].centre[0] < W.dials[1].centre[0] && W.dials[1].centre[0] < W.dials[2].centre[0] && W.dials[2].centre[0] - W.dials[1].centre[0] >= 2 * W.rOut + 3, "the three dials sit apart in a row");
 const many = { nodes: Array.from({ length: 20 }, (_, i) => N("m" + i, i, { tasks: 1, taskAge: 10 })).concat(N("none", 99, { tasks: 4, taskAge: 10 })), links: [], wanted: [], clusters: Array.from({ length: 20 }, (_, i) => ({ id: i, name: "T" + i })) };
 const M = clockLayout(many, wed);
 same("past the ring limit the rest share one ring, and no task goes missing", [M.rings.length, M.rings[0].name, M.cells.reduce((s, c) => s + (c.tasks || 0), 0)], [MAX_RINGS, "Other topics", 24]);
@@ -61,83 +63,96 @@ const page = await openDev();
 if (!page) { done(); skip(NAME); }
 const { ev } = page, V = "window.__views", A = `${V}.api`;
 const text = sel => ev(`(document.querySelector(${JSON.stringify(sel)}) || {}).innerText || ""`);
+const buttons = () => ev(`[...document.querySelectorAll(".vgv-controls button")].map(b => b.textContent)`);
+const tap = label => ev(`(() => { const b = [...document.querySelectorAll(".vgv-controls button")].find(x => x.textContent === ${JSON.stringify(label)}); if (b) b.click(); return !!b; })()`);
+const settle = async () => { await ev(`new Promise(r => setTimeout(r, 200))`); await page.drawn(); };
+// the colour on screen at the top of every loop of the sun shown, and the sun's own middle
+const readLoops = () => ev(`(async () => { const L = ${A}.layout(), r = document.querySelector("#host canvas").getBoundingClientRect();
+  const read = async () => { const img = new Image(); img.src = ${V}.snapshot(); await img.decode(); const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0);
+    return i => { const p = ${V}.pageAt(${A}.spot(i)); return [...x.getImageData(Math.round((p.x - r.left) / r.width * img.width), Math.round((p.y - r.top) / r.height * img.height), 1, 1).data].slice(0, 3); }; };
+  const full = await read(); ${A}.bare(true); const sky = await read(); ${A}.bare(false);
+  return L.cells.map((k, i) => { if (L.dials[k.dial].key !== ${A}.shown()) return null; const q = full(i), back = sky(i);
+    return { at: k.ring, t: k.v ? k.t : 0, hold: !!k.holding, rgb: q, out: Math.hypot(q[0] - back[0], q[1] - back[1], q[2] - back[2]) }; }).filter(Boolean); })()`);
+const middle = () => ev(`(async () => { const img = new Image(); img.src = ${V}.snapshot(); await img.decode();
+  const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0);
+  const r = document.querySelector("#host canvas").getBoundingClientRect(), p = ${V}.pageAt([0, 0, 0]), q = ${V}.pageAt([3, 0, 0]), w = Math.max(4, Math.round((q.x - p.x) / r.width * img.width));
+  const data = x.getImageData(Math.round((p.x - r.left) / r.width * img.width) - w / 2, Math.round((p.y - r.top) / r.height * img.height) - w / 2, w, w).data;
+  let red = 0, blue = 0, seen = []; for (let i = 0; i < data.length; i += 4) { red += data[i]; blue += data[i + 2]; seen.push(data[i]); } return { red: red / seen.length, blue: blue / seen.length, seen: seen.join(), t: ${A}.boiled() }; })()`);
 try {
   // a fixed time: the hand marks right now, and on the real clock it can cross the very pixel a colour is read from
-  same("Heat clock mounts with the sample graph", await page.mount("clock", { now: "2026-11-11T09:00:00" }), null);
+  same("Heat clock mounts with the sample graph, moving", await page.mount("clock", { now: "2026-11-11T09:00:00" }, undefined, { motion: true }), null);
   await page.drawn();
   same("what it asks of the host", await ev(`VaultGraphViews.VIEWS.find(v => v.id === "clock").actions`), ["graph", "triage"]);
   same("Radar is not a view of its own", await ev(`VaultGraphViews.VIEWS.some(v => v.id === "radar")`), false);
-  ok((await ev(`${A}.rings()`)) >= 2 && (await ev(`${A}.cells()`)) === (await ev(`${A}.rings()`)) * 24, "a ring of cells for each topic on all three dials");
+  ok((await ev(`${A}.rings()`)) >= 2 && (await ev(`${A}.cells()`)) === (await ev(`${A}.rings()`)) * 24, "a loop for each topic in every slot of all three suns");
   const pic = await page.pixels();
-  ok(pic.lit > 2000 && pic.colours > 3, `the dials are drawn (${pic.lit} pixels, ${pic.colours} colour groups)`);
+  ok(pic.lit > 20000 && pic.colours > 3, `the sun and its loops are drawn (${pic.lit} pixels, ${pic.colours} colour groups)`);
   ok(/^\d+ topics? · busiest [A-Z][a-z]{2} · [A-Z][a-z]{2} · \d+ open tasks?$/.test(await text(".vgv-stat")), `the stat line: ${await text(".vgv-stat")}`);
-  ok((await text(".vgv-legend")).includes("now") && (await text(".vgv-legend")).includes("waiting 90+ days"), "the legend names the hand and the red cells");
+  ok((await text(".vgv-legend")).includes("now") && (await text(".vgv-legend")).includes("waiting 90+ days"), "the legend names the hand and the red loops");
   await page.shot("clock");
-  // the dials are framed to the pane, not to a ball around them: their labels need the room
-  const filled = await ev(`(() => { const L = ${A}.layout(), r = document.querySelector("canvas").getBoundingClientRect(), out = L.rOut + 1.6;
-    const xs = L.dials.flatMap(d => [-out, out].map(o => ${V}.pageAt([d.centre[0] + o, 0, d.centre[1]]).x)), ys = L.dials.flatMap(d => [-out, out].map(o => ${V}.pageAt([d.centre[0], 0, d.centre[1] + o]).y));
-    return { w: (Math.max(...xs) - Math.min(...xs)) / r.width, h: (Math.max(...ys) - Math.min(...ys)) / r.height, left: Math.min(...xs) - r.left, right: r.right - Math.max(...xs), top: Math.min(...ys) - r.top, bottom: r.bottom - Math.max(...ys) }; })()`);
-  ok(Math.max(filled.w, filled.h / 0.68) > 0.85, `the dials fill the pane (${filled.w.toFixed(2)} of its width, ${filled.h.toFixed(2)} of its height)`);
-  ok(Math.min(filled.left, filled.right, filled.top, filled.bottom) >= 0, "and none of them is cut off");
+  const first = await middle(); await ev(`new Promise(r => setTimeout(r, 900))`); await page.drawn(); const later = await middle();
+  ok(first.red > 40 && first.red > 2 * first.blue, `the sun is there, orange (red ${first.red.toFixed(0)}, blue ${first.blue.toFixed(0)})`);
+  ok(later.t > first.t && later.seen !== first.seen, `and its surface moves (${first.t.toFixed(1)}s to ${later.t.toFixed(1)}s)`);
+  // the loops and their day names are framed inside the pane
+  const inside = await ev(`(() => { const L = ${A}.layout(), r = document.querySelector("#host canvas").getBoundingClientRect(), out = L.rOut + 1.3;
+    const ps = [[out, 0], [-out, 0], [0, out], [0, -out]].map(([x, z]) => ${V}.pageAt([x, 0, z])), xs = ps.map(p => p.x), ys = ps.map(p => p.y);
+    return { left: Math.min(...xs) - r.left, right: r.right - Math.max(...xs), top: Math.min(...ys) - r.top, bottom: r.bottom - Math.max(...ys), tall: (Math.max(...ys) - Math.min(...ys)) / r.height }; })()`);
+  ok(Math.min(inside.left, inside.right, inside.top, inside.bottom) >= 0 && inside.tall > 0.6, `the sun fills the pane and nothing is cut off: ${JSON.stringify(inside)}`);
 
-  // the light, the enamel and the glass never make one heat read as another: the colour on screen inside a cell, ring by ring.
-  // A tall cell leans away from the middle of the picture, over the near half of the next one, so the far half is read (a quarter of the way out), never the edge between them
-  const heat = await ev(`(async () => { const L = ${A}.layout(), img = new Image(); img.src = ${V}.snapshot(); await img.decode();
-    const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0);
-    const r = document.querySelector("#host canvas").getBoundingClientRect();
-    return L.cells.map(k => { const d = L.dials[k.dial], a = k.a0 + (k.a1 - k.a0) * 0.3, off = q => Math.hypot(q.x - r.left - r.width / 2, q.y - r.top - r.height / 2),
-      p = [0.25, 0.75].map(f => k.r0 + (k.r1 - k.r0) * f).map(rr => ${V}.pageAt([d.centre[0] + Math.cos(a) * rr, k.h, d.centre[1] + Math.sin(a) * rr])).sort((m, n) => off(n) - off(m))[0];
-      const px = Math.round((p.x - r.left) / r.width * img.width), py = Math.round((p.y - r.top) / r.height * img.height), q = x.getImageData(px, py, 1, 1).data, near = x.getImageData(px - 2, py - 2, 5, 5).data;
-      return { at: k.dial + "." + k.ring, t: k.v ? k.t : 0, hold: !!k.holding, rgb: [q[0], q[1], q[2]], near: Math.max(...near.filter((v, i) => i % 4 < 3)) }; }); })()`);
-  const pairs = heat.flatMap((a, i) => heat.slice(i + 1).filter(b => b.at === a.at && b.hold === a.hold && Math.abs(a.t - b.t) >= 0.25).map(b => ({ a, b, gap: Math.hypot(...a.rgb.map((v, n) => v - b.rgb[n])) })));
-  const faint = pairs.filter(p => p.gap < 14);
-  ok(pairs.length > 10 && !faint.length, `heat steps of a ring stay apart on screen (${faint.length} of ${pairs.length} too close: ${JSON.stringify(faint.slice(0, 3))})`);
-  const empties = heat.filter(c => c.t === 0);
-  ok(empties.length > 0 && empties.every(c => Math.max(...c.rgb) < 70), `an empty cell is dark: ${JSON.stringify(empties.filter(c => Math.max(...c.rgb) >= 70).slice(0, 4))} of ${empties.length}`);
-  // two pixels around each point as well: a reading beside an edge changes from one computer to the next
-  ok(empties.every(c => c.near < 70), `no empty cell is read beside an edge: ${JSON.stringify(empties.filter(c => c.near >= 70).slice(0, 4))}`);
-  // the instrument: a rim, a plate, a hub, a dome and its glint on each dial, with marks engraved where they can be read
-  same("each dial has its plate, rim, hub, dome and glint", await ev(`${A}.furniture()`), 15);
-  const wide = await ev(`${A}.engraved()`);
-  ok(wide.length === 3 && wide.every(m => m.shown && m.px >= 3), `marks are engraved on a wide pane: ${JSON.stringify(wide)}`);
+  // the three suns, one at a time, and the glow never makes one heat read as another
+  same("Week, Year and Waiting are offered", (await buttons()).slice(0, 3), ["Week", "Year", "Waiting"]);
+  same("Week is shown first", await ev(`${A}.shown()`), "wd");
+  for (const [label, key, n] of [["Week", "wd", 7], ["Year", "mo", 12], ["Waiting", "age", 5]]) {
+    ok(await tap(label), `${label} is pressed`); await settle();
+    same(`${label} shows its own sun`, await ev(`${A}.shown()`), key);
+    same("and only that one", await ev(`${A}.drawnSuns()`), 1);
+    const loops = await readLoops();
+    same(`with a loop a topic in each of its ${n} places`, loops.length, (await ev(`${A}.rings()`)) * n);
+    const pairs = loops.flatMap((a, i) => loops.slice(i + 1).filter(b => b.at === a.at && b.hold === a.hold && Math.abs(a.t - b.t) >= 0.25).map(b => ({ a, b, gap: Math.hypot(...a.rgb.map((v, m) => v - b.rgb[m])) })));
+    const faint = pairs.filter(p => p.gap < 14);
+    ok(!faint.length, `${label}: heat steps of a topic stay apart on screen (${faint.length} of ${pairs.length} too close: ${JSON.stringify(faint.slice(0, 3))})`);
+    // against the same spot with the loops away, so the sun's own glow doesn't count for or against a loop
+    const empties = loops.filter(c => c.t === 0), lit = loops.filter(c => c.t > 0);
+    ok(lit.length > 0 && lit.every(c => c.out > 38) && empties.every(c => c.out < 38), `${label}: a loop with something in it shows, an empty one doesn't (${JSON.stringify([...empties.filter(c => c.out >= 38), ...lit.filter(c => c.out <= 38)].slice(0, 3))})`);
+    await page.shot(`clock-${key}`);
+  }
+  ok(await tap("Week"), "back to Week"); await settle();
   await page.send("Emulation.setDeviceMetricsOverride", { width: 360, height: 700, deviceScaleFactor: 1, mobile: false }); await ev(`new Promise(r => setTimeout(r, 200))`);
-  await page.mount("clock"); await page.drawn(); await ev(`new Promise(r => setTimeout(r, 200))`); await page.drawn();
-  const narrow = await ev(`${A}.engraved()`);
-  ok(narrow.every(m => m.shown === m.px >= 3), `at 360 px each mark is readable or left off, never smeared: ${JSON.stringify(narrow)}`);
+  await page.mount("clock"); await settle();
   await page.shot("clock-360");
-  await page.send("Emulation.setDeviceMetricsOverride", { width: 150, height: 200, deviceScaleFactor: 1, mobile: false }); await ev(`new Promise(r => setTimeout(r, 200))`);
-  await page.mount("clock"); await page.drawn(); await ev(`new Promise(r => setTimeout(r, 200))`); await page.drawn();
-  const tiny = await ev(`${A}.engraved()`);
-  ok(tiny.every(m => m.px < 3 && !m.shown), `in a thumbnail the marks are left off: ${JSON.stringify(tiny)}`);
   await page.send("Emulation.clearDeviceMetricsOverride"); await ev(`new Promise(r => setTimeout(r, 200))`);
-  await page.mount("clock"); await page.drawn();
+  await page.mount("clock", { now: "2026-11-11T09:00:00" }); await settle();
 
-  // a mention cell (the Waiting dial has its own checks below)
-  const mention = await ev(`(() => { const L = ${A}.layout(); return L.cells.map((c, i) => [L.dials[c.dial].key, i]).filter(x => x[0] !== "age").map(x => x[1]); })()`);
-  const ring = (await page.grid(12)).map(p => p.key && { ...p, ...p.key }).find(k => k && k.kind === "ring" && mention.includes(k.cell));
-  ok(!!ring, "a cell is on screen to click");
+  const ring = (await page.grid(16)).map(p => p.key && { ...p, ...p.key }).find(k => k && k.kind === "ring");
+  ok(!!ring, "a loop is on screen to click");
   if (ring) {
     await page.click(ring);
-    same("a click picks the cell's topic", await ev(`${A}.focus()`), ring.id);
+    same("a click picks the loop's topic", await ev(`${A}.focus()`), ring.id);
     const name = (await ev("window.__DATA")).clusters.filter(c => c.id === ring.id).map(c => c.label || c.name)[0];
-    ok((await text(".vgv-stat")).startsWith(name) && / · \d+ mentions?( |$)/.test(await text(".vgv-stat")), `the stat line names the ring (and the cell the pointer is on): ${await text(".vgv-stat")}`);
+    ok((await text(".vgv-stat")).startsWith(name) && / · \d+ mentions?( |$)/.test(await text(".vgv-stat")), `the stat line names the topic: ${await text(".vgv-stat")}`);
     await page.shot("clock-picked");
     ok(await page.press("Show every topic again"), "there is a Clear button");
     same("Clear shows every topic again", await ev(`${A}.focus()`), null);
     await page.click(ring);
-    await page.click(ring);
-    same("a second click on the same ring clears it", await ev(`${A}.focus()`), null);
+    // picking adds a line of controls and the picture moves to make room, so the loop is pressed where it is now
+    await settle();
+    await page.click(await ev(`${V}.pageAt(${A}.spot(${ring.cell}))`));
+    same("a second click on the same topic clears it", await ev(`${A}.focus()`), null);
     await page.click(ring);
     const openTitle = await ev(`[...document.querySelectorAll(".vgv-frame button")].map(b => b.title).find(t => t.endsWith("most linked note"))`);
-    ok(!!openTitle && await page.press(openTitle), "a picked ring offers its most linked note");
+    ok(!!openTitle && await page.press(openTitle), "a picked topic offers its most linked note");
     ok(!!(await ev("window.__opened")), "which opens that note in the host");
+    await page.press("Show every topic again");
   }
+  ok(await page.press("Mon: show its busiest topic") || await ev(`[...document.querySelectorAll(".vgv-frame *")].some(e => (e.title || "").endsWith("show its busiest topic"))`), "a day's name can be pressed for its busiest topic");
+  await page.press("Show every topic again");
   // a Waiting cell: its notes are offered, one press opens one so its tasks can be ticked off
   const sample = await ev("window.__DATA"), weekly = { ...sample, timeline: { clusters: Object.fromEntries(sample.clusters.map(c => [c.id, [1, 3, 5]])) } };
   await page.mount("clock", undefined, weekly); await page.drawn(); await ev("window.__opened = null; window.__actions.length = 0");
+  await tap("Waiting"); await settle();
   const waiting = await ev(`(() => { const L = ${A}.layout(); return L.cells.map((c, i) => [L.dials[c.dial].key, c.v, i]).filter(x => x[0] === "age" && x[1] > 0).map(x => x[2]); })()`);
   ok(waiting.length > 0, "the sample graph has waiting tasks");
-  const cell = (await page.grid(8)).map(p => p.key && { ...p, ...p.key }).find(k => k && k.kind === "ring" && waiting.includes(k.cell));
+  const cell = (await page.grid(16)).map(p => p.key && { ...p, ...p.key }).find(k => k && k.kind === "ring" && waiting.includes(k.cell));
   ok(!!cell, "a Waiting cell is on screen to click");
   if (cell) {
     await page.click(cell);
@@ -150,6 +165,7 @@ try {
     await page.shot("clock-waiting");
   }
   ok((await text(".vgv-controls")).includes("This week 5 mentions · usual 2.0"), "a picked topic says this week against its usual");
+  await tap("Week"); await settle(); same("going to another sun keeps the topic", await ev(`${A}.shown()`), "wd");
   ok(await page.press("Show every topic again"), "Clear leads back");
   await ev("window.__actions.length = 0");
   const triage = await ev(`(() => { const b = [...document.querySelectorAll(".vgv-controls button")].find(x => x.textContent === "Triage"); if (b) b.click(); return !!b; })()`);
@@ -157,13 +173,14 @@ try {
   // the host's selection (its triage queue steps through notes): the note's ring and cell are marked
   const tasked = await ev(`${A}.layout().rings.flatMap(r => r.tasked.map(n => ({ id: n.id, cluster: r.cluster })))`);
   await ev(`${V}.update({ selected: ${JSON.stringify(tasked[0].id)} })`); await page.drawn();
+  same("the host's note brings up the Waiting sun", await ev(`${A}.shown()`), "age");
   same("the host's note picks its topic", await ev(`[${A}.focus(), ${A}.selected()]`), [tasked[0].cluster, tasked[0].id]);
   await ev(`${V}.update({ selected: null })`);
   same("and the host can clear it", await ev(`[${A}.focus(), ${A}.selected()]`), [null, null]);
 
   await ev("window.__opened = null");
   same("it opens flat", await ev(`${A}.tilted()`), false);
-  ok(await page.press("Tilt into 3D: a cell is as tall as its heat"), "there is a Tilt button");
+  ok(await page.press("Tilt into 3D: a loop stands as tall as its heat"), "there is a Tilt button");
   same("Tilt lifts it into 3D", await ev(`${A}.tilted()`), true);
   await page.drawn(); await page.shot("clock-tilted");
   ok(await page.press("Look straight down again"), "and a Flat button to come back");
@@ -190,21 +207,6 @@ try {
   ok(await page.press("Look straight down again"), "Flat is still offered");
   same("a press of the view's own button is told to the host", await ev("window.__tilts"), [false]);
   same("flat again, the compass is upright and it looks straight down", await ev(`(() => { const t = ${V}.turn(); return [t.yaw, t.pitch]; })()`), [0, 1.5]);
-
-  // a pane that turns from wide to tall (or back) needs the dials stacked the other way: the view says so, and the host mounts it again
-  const shape = async (width, height) => { await page.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false }); await ev(`new Promise(r => setTimeout(r, 200))`); await ev(`${V}.resize()`); await page.drawn(); };
-  await shape(1200, 700); await page.mount("clock");
-  same("mounted wide, the dials sit side by side and fit", await ev(`[${A}.vertical(), ${V}.fits()]`), [false, true]);
-  await shape(390, 800);
-  same("narrowed while open, they no longer fit", await ev(`${V}.fits()`), false);
-  await page.mount("clock");
-  same("mounted again, they are stacked and fit", await ev(`[${A}.vertical(), ${V}.fits()]`), [true, true]);
-  await shape(1200, 700);
-  same("and widened again, they no longer fit", await ev(`${V}.fits()`), false);
-  await page.mount("cas9");
-  await shape(390, 800);
-  same("a view with one arrangement always fits", await ev(`${V}.fits()`), true);
-  await shape(1200, 700);
 
   const all = await ev("window.__DATA");
   same("a vault without a rhythm or tasks mounts", await page.mount("clock", undefined, { ...all, rhythm: {}, nodes: all.nodes.map(n => ({ ...n, tasks: 0 })) }), null);

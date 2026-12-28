@@ -5,6 +5,7 @@
 //   controls({ at, lines, buttons })    the next step. at "bottom" (default) or "centre" (an empty state);
 //                                       lines [text...] first is the main one; buttons [{ label, title, run, off, main }]
 //                                       main: the view's next step, the one filled button (an empty state's first button is one)
+//                                       on: one of a switch's choices that is showing now, ringed and not filled
 //   goal(text)                       what a person can do with this view, in one sentence: first on the card
 //   explain({ legend, plain, about, insights })  what the colours mean (legend [{color, text, shape}], behind the Key button) and a card behind
 //                                       an Insights button: about (how the notes relate to the formula), insights [{ text, label, run, extra: [{ label, title, run }] }]
@@ -82,11 +83,12 @@ export function makeFrame(el, t, { picture = false } = {}) {
 const LEAD_MIN = 12;   // px between a name and what it names before a line joins them
 const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the opening view before they show, and how many at once
   const TAP = 40, LABEL_MIN = 24;
-  function button(parent, { label, title, run, off, main }, style) {
+  function button(parent, { label, title, run, off, main, on }, style) {
     const b = make("button", Object.assign({ pointerEvents: off ? "none" : "auto", cursor: "pointer", minHeight: TAP + "px", height: "auto", minWidth: TAP + "px", width: "auto", padding: "6px 14px", margin: "0",
       borderRadius: "8px", border: `1px solid ${edge}`, background: t.bg, color: t.fg, font: `600 13px ${face}`, boxShadow: "none", opacity: off ? "0.35" : "1", lineHeight: "1.2" }, style || {}), parent);
     b.type = "button"; b.textContent = label; b.disabled = !!off;
     if (main) { b.className = "is-main"; css(b, { background: t.accent, borderColor: t.accent, color: inkOn(t.accent) }); }
+    if (on !== undefined) { b.setAttribute("aria-pressed", String(!!on)); if (on) css(b, { borderColor: t.accent, boxShadow: `inset 0 0 0 1px ${t.accent}` }); }
     if (title) { b.title = title; b.setAttribute("aria-label", title); }
     b.addEventListener("click", e => { e.stopPropagation(); run(); });
     return b;
