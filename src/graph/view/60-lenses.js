@@ -499,8 +499,8 @@
   // What depends on a note: everything above it in the web that links to it, and what links to those, and so on.
   // A keystone is a stale note many others depend on: the notes most worth keeping current.
   let depMemo = null;
-  function dependents(id) {
-    const F = mapCache.foodweb; if (!F) return new Set();
+  function dependents(id, F = mapCache.foodweb) {
+    if (!F) return new Set();
     if (depMemo && depMemo.F === F && depMemo.links === links.length && depMemo.m.has(id)) return depMemo.m.get(id);
     if (!depMemo || depMemo.F !== F || depMemo.links !== links.length) depMemo = { F, links: links.length, m: new Map() };
     const y = i => (F.pos.get(i) || [0, -1e9])[1], seen = new Set([id]), q = [id], sg = directedNotes() ? spreadGraph() : null;
@@ -508,8 +508,8 @@
     while (q.length) { const x = q.shift(); for (const m of users(x)) if (!seen.has(m) && byId[m] && !special(byId[m]) && !byId[m].isolated && y(m) < y(x) - 60) { seen.add(m); q.push(m); } }
     seen.delete(id); depMemo.m.set(id, seen); return seen;
   }
-  const keystones = () => !mapCache.foodweb ? [] : nodes.filter(n => !special(n) && !n.ghost && !n.isolated && staleFor(n, Q.stale_days))
-    .map(n => ({ n, deps: dependents(n.id).size })).filter(x => x.deps >= 3).sort((a, b) => b.deps - a.deps || b.n.age - a.n.age);
+  const keystones = (F = mapCache.foodweb) => !F ? [] : nodes.filter(n => !special(n) && !n.ghost && !n.isolated && staleFor(n, Q.stale_days))
+    .map(n => ({ n, deps: dependents(n.id, F).size })).filter(x => x.deps >= 3).sort((a, b) => b.deps - a.deps || b.n.age - a.n.age);
 
   // ---------------------------------------------------------------- triage: the oldest waiting tasks, one note at a time
   let triage = null;

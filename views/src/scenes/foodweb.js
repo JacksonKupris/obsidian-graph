@@ -7,6 +7,7 @@
 //   data.nodes[]     cluster, inlinks, mentions, bc, recent, age, isolated, moc, person, ghost
 //   inputs.web       { ids, level, edges, stats }: the host's VGScience.webForViews. level[i] is the height of ids[i]; edges are
 //                    [from, to] pairs of indexes into ids (from links to to); stats { mean, maxLevel, incoherence, connectance, links }
+//   inputs.keystones the host's endangered notes, { id: how many depend on it } (optional: worked out here without it)
 //   inputs.selected  the host's selected note
 //   onOpen(id) a note · onAction("graph") when there are too few linked notes to layer
 import { Mesh, CircleGeometry, TorusGeometry, CylinderGeometry, MeshBasicMaterial, ShaderMaterial, BufferGeometry, Float32BufferAttribute, LineSegments, LineBasicMaterial, Matrix4, Color, DoubleSide, AdditiveBlending } from "three";
@@ -19,7 +20,7 @@ import { importanceOf, staleOf, staleWords, special, hash } from "../notes.js";
 import { plural, clip } from "../text.js";
 import { tag } from "../veil.js";
 
-export const GAP = 4, TALL = 1.3, SPREAD = 1.15, RELIED = 4, RED = "#f87171", UP = "#fde047", DOWN = "#22d3ee", LEVEL = "#7dd3fc";
+export const GAP = 4, TALL = 1.3, SPREAD = 1.15, RELIED = 3, RED = "#f87171", UP = "#fde047", DOWN = "#22d3ee", LEVEL = "#7dd3fc";
 export const STEPS = 12, THREADS = 200;   // straight pieces in a link's arc; the most links drawn before a note is picked
 const FLAKES = 420, SHAFTS = 9, DARK = "#04121d";   // the marine snow, the shafts of light, the colour of deep water
 const GOLDEN = 2.399963;
@@ -27,19 +28,29 @@ const GOLDEN = 2.399963;
 // Where everything stands. Pure (no GPU), so tests check it.
 //   notes [{ n, x, y, z, r, level, band, reliedOn, leansOn, endangered }] (y is 0 at level 1 and falls with depth) · bands [count a layer] · wide [radius a layer] · radius (of the widest layer)
 //   up(id) ids of the notes that link to it (what rests on it) · down(id) ids it links to (what it rests on)
-export function webLayout(data, web, tall = TALL) {
+// `told` is the host's list of endangered notes, { id: how many notes depend on it }: the plugin's keystones, so the view and the
+// host never disagree. Without it the same rule is worked out here: stale, and RELIED or more notes depend on it, directly or
+// through others higher up.
+export function webLayout(data, web, tall = TALL, told) {
   const at = new Map(web.ids.map((id, i) => [id, i])), importance = importanceOf(data.nodes), stale = staleOf(data);
   const below = new Map(), above = new Map(), put = (m, k, v) => { if (!m.has(k)) m.set(k, []); m.get(k).push(v); };
   for (const [a, b] of web.edges) { put(below, web.ids[a], web.ids[b]); put(above, web.ids[b], web.ids[a]); }   // a links to b: a rests on b
   const own = data.nodes.filter(n => at.has(n.id) && !special(n) && !n.isolated);
   const bands = Math.max(2, Math.ceil(Math.max(1, ...own.map(n => web.level[at.get(n.id)])))), byBand = Array.from({ length: bands }, () => []);
   for (const n of own) byBand[Math.max(0, Math.min(bands - 1, Math.round(web.level[at.get(n.id)]) - 1))].push(n);
+  // how many notes depend on this one: every note above it that links to it, and what links to those, and so on
+  const dependsOn = id => {
+    const seen = new Set([id]), q = [id];
+    while (q.length) { const x = q.shift(); for (const m of above.get(x) || []) if (!seen.has(m) && web.level[at.get(m)] > web.level[at.get(x)]) { seen.add(m); q.push(m); } }
+    return seen.size - 1;
+  };
   const notes = [];
   byBand.forEach((list, b) => {
     list.sort((x, y) => x.cluster - y.cluster || importance(y) - importance(x));
     list.forEach((n, i) => {
       const lvl = web.level[at.get(n.id)], rad = SPREAD * Math.sqrt(i + 0.5) * 1.5, a = i * GOLDEN, reliedOn = (above.get(n.id) || []).length;
-      notes.push({ n, x: rad * Math.cos(a), z: rad * Math.sin(a), y: 1 - lvl, r: 0.3 + 0.9 * Math.sqrt(Math.max(0, importance(n))), level: lvl, band: b, reliedOn, leansOn: (below.get(n.id) || []).length, endangered: reliedOn >= RELIED && stale(n) });
+      const holds = told && told[n.id] != null ? told[n.id] : dependsOn(n.id), endangered = told ? told[n.id] != null : holds >= RELIED && stale(n);
+      notes.push({ n, x: rad * Math.cos(a), z: rad * Math.sin(a), y: 1 - lvl, r: 0.3 + 0.9 * Math.sqrt(Math.max(0, importance(n))), level: lvl, band: b, reliedOn, leansOn: (below.get(n.id) || []).length, holds, endangered });
     });
   });
   const wide = byBand.map((_, b) => Math.max(2, ...notes.filter(t => t.band === b).map(t => Math.hypot(t.x, t.z) + t.r)) + 1), radius = Math.max(6, ...wide);
@@ -59,7 +70,7 @@ export function arcAt(low, high, u) {
 }
 // The links shown before a note is picked, [low, high] each: what rests on the stale notes, or on the five most relied-on when none is stale.
 export function threadsOf(L) {
-  const byId = new Map(L.notes.map(t => [t.n.id, t])), most = (a, b) => b.reliedOn - a.reliedOn, stale = L.notes.filter(t => t.endangered).sort(most);
+  const byId = new Map(L.notes.map(t => [t.n.id, t])), most = (a, b) => b.reliedOn - a.reliedOn, stale = L.notes.filter(t => t.endangered).sort((a, b) => b.holds - a.holds);
   const from = stale.length ? stale : L.notes.filter(t => t.reliedOn).sort(most).slice(0, 5);
   return { stale: stale.length > 0, links: from.flatMap(t => L.up(t.n.id).filter(id => byId.has(id)).map(id => [t, byId.get(id)])).slice(0, THREADS) };
 }
@@ -95,7 +106,7 @@ export const foodweb = {
   actions: ["graph"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
     const box = stage.canvas.getBoundingClientRect(), upright = box.width ? Math.max(1, Math.min(1.8, box.height / box.width)) : 1;   // a phone held upright has room for a taller stack
-    const L = webLayout(data, inputs.web, TALL * upright), T = L.notes, S = inputs.web.stats, add = o => { stage.scene.add(o); return o; };
+    const L = webLayout(data, inputs.web, TALL * upright, inputs.keystones), T = L.notes, S = inputs.web.stats, add = o => { stage.scene.add(o); return o; };
     if (T.length < 3) {
       const stat = () => plural(T.length, "note");
       frame.stat(stat());
@@ -175,14 +186,14 @@ export const foodweb = {
       frame.labels(labels); frame.stat(stat());
     }
     function open(id) { selected = id; paint(); invalidate(); onOpen(id); }
-    const keystone = [...endangered].sort((a, b) => b.reliedOn - a.reliedOn)[0], base = [...T].filter(t => t.band === 0).sort((a, b) => b.reliedOn - a.reliedOn)[0];
+    const keystone = [...endangered].sort((a, b) => b.holds - a.holds)[0], base = [...T].filter(t => t.band === 0).sort((a, b) => b.reliedOn - a.reliedOn)[0];
     const insights = [];
-    if (keystone) insights.push({ text: `${name(keystone)} holds up ${plural(keystone.reliedOn, "note")} and has not been edited in ${keystone.n.age} days. Open it and decide whether it is still true.`, label: "Open note", run: () => open(keystone.n.id) });
+    if (keystone) insights.push({ text: `${name(keystone)} holds up ${plural(keystone.holds, "note")} and has not been edited in ${keystone.n.age} days. Open it and decide whether it is still true.`, label: "Open note", run: () => open(keystone.n.id) });
     if (base && base.reliedOn) insights.push({ text: `${name(base)} is the most relied-on note near the surface: ${plural(base.reliedOn, "note")} rest on it.`, label: "Open note", run: () => open(base.n.id) });
     frame.explain({
       plain: "Picture the sea. Food is made in the sunlit water at the top and sinks to what lives deeper. The notes everything rests on drift just under the surface; logs and plans that mostly point at other notes live down in the dark. If a note near the surface goes out of date, everything feeding on it below is built on something stale.",
       about: `A note rests on the notes it links to, so each note gets a level: the more links lead down from the surface to it, the deeper it lives. Level is worked out so that every link climbs by about one; incoherence ${S.incoherence.toFixed(2)} is how far the links are from a clean hierarchy (0 is a clean one, 1 shows no direction at all). A red note with a ring round it is one that ${RELIED} or more notes link to and that has not been edited within the vault's stale limit. Notes near the surface are drawn as plankton, an empty husk when stale. Below them a note others rest on is a jellyfish and a note nothing rests on is an anglerfish; what feeds straight on a stale surface note is dimmed. Pick a note: yellow links go to the notes resting on it, blue to the notes it rests on, and the dots run from a note to what rests on it.`,
-      legend: [{ color: "#bae6fd", text: "top = other notes link to it, deep = it links to others" }, { color: RED, text: `red ring = ${staleWords(data)}, and others link to it` }, { color: UP, text: "yellow line = a note that links to the picked one" }, { color: DOWN, text: "blue line = a note the picked one links to" }, { color: threadColour, text: threads.stale ? `thin line = links to a note ${staleWords(data)}` : "thin line = links to one of the five most linked notes" }, ...(T.some(t => t.onStale) ? [{ color: mix(RED, theme.bg, 0.6).getStyle(), text: `dimmed = links to a surface note ${staleWords(data)}` }] : []), { color: theme.muted, text: "plankton = top level, anglerfish = nothing links to it, jellyfish = the rest" }], insights,
+      legend: [{ color: "#bae6fd", text: "top = other notes link to it, deep = it links to others" }, { color: RED, text: `red ring = ${staleWords(data)}, and ${RELIED} or more notes depend on it` }, { color: UP, text: "yellow line = a note that links to the picked one" }, { color: DOWN, text: "blue line = a note the picked one links to" }, { color: threadColour, text: threads.stale ? `thin line = links to a note ${staleWords(data)}` : "thin line = links to one of the five most linked notes" }, ...(T.some(t => t.onStale) ? [{ color: mix(RED, theme.bg, 0.6).getStyle(), text: `dimmed = links to a surface note ${staleWords(data)}` }] : []), { color: theme.muted, text: "plankton = top level, anglerfish = nothing links to it, jellyfish = the rest" }], insights,
     });
     frame.controls({ lines: ["Pick a note to see what rests on it"] });
     paint();
@@ -194,7 +205,7 @@ export const foodweb = {
       update(next) { if ("selected" in next) { selected = next.selected && byId.has(next.selected) ? next.selected : null; paint(); } },
       tick(t) { clock = t; time.value = t; dots.tick(t); snow.tick(t); },
       stat,
-      today: () => (keystone ? { text: `${name(keystone)} is stale and ${plural(keystone.reliedOn, "note")} rest on it`, label: "Open note", run: () => open(keystone.n.id) } : null),
+      today: () => (keystone ? { text: `${name(keystone)} is stale and ${plural(keystone.holds, "note")} ${keystone.holds === 1 ? "depends" : "depend"} on it`, label: "Open note", run: () => open(keystone.n.id) } : null),
       api: { layout: () => L, selected: () => selected, step: by => { clock += by; time.value = clock; dots.tick(clock); snow.tick(clock); invalidate(); }, notes: () => T.length, floors: () => floors.map(m => m && { radius: m.geometry.parameters.radius, opacity: m.material.opacity }),
         sea: () => ({ surface: surfaceY, floor: floorY, flakes: FLAKES, shafts: shafts.length }), snow: () => Array.from(snow.object.geometry.getAttribute("position").array).filter((v, i) => i % 3 === 1),
         drawn: () => ({ plankton: kinds[0].list.length, husks: kinds[1].list.length, jellies: kinds[2].list.length, anglers: kinds[3].list.length, threads: faint.visible ? threads.links.length : 0, stale: threads.stale, links: rods.count / STEPS }),

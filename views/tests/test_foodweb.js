@@ -22,7 +22,15 @@ same("a layer holds the notes of its level", L.bands, [1, 3, 1]);
 same("depth is the level: what everything rests on just under the surface", [by("c").y, by("b").y, by("a").y], [0, -GAP, -2 * GAP]);
 same("what rests on a note is the notes that link to it", [L.up("c").sort(), L.down("a").sort()], [["a", "b", "d", "e"], ["b", "c"]]);
 same("a note counts the notes resting on it", [by("c").reliedOn, by("b").reliedOn, by("a").leansOn], [4, 1, 2]);
-same("only a stale note that four rest on is endangered", L.notes.filter(t => t.endangered).map(t => t.n.id), ["c"]);
+same("a stale note that three or more depend on is endangered", L.notes.filter(t => t.endangered).map(t => [t.n.id, t.holds]), [["c", 4]]);
+{ // one rule with the banner: what depends on a note counts through other notes, and three are enough
+  const chain = { ...web, ids: ["a", "b", "c", "d"], level: [4, 3, 1, 2], edges: [[0, 1], [1, 3], [3, 2]] };
+  const held = webLayout(data, chain).notes.filter(t => t.endangered).map(t => [t.n.id, t.reliedOn, t.holds]);
+  same("a note only one links to still holds up everything above that one", held, [["c", 1, 3]]);
+  const told = webLayout(data, web, undefined, { b: 7 }).notes.filter(t => t.endangered).map(t => [t.n.id, t.holds]);
+  same("the host's own list is the list when it gives one", told, [["b", 7]]);
+}
+same("an old note that fewer than three depend on is not endangered", webLayout({ ...data, nodes: nodes.map(n => (n.id === "b" ? { ...n, age: 400 } : n)) }, web).notes.filter(t => t.endangered).map(t => t.n.id), ["c"]);
 same("a note not stale is not endangered however many rest on it", webLayout({ ...data, nodes: nodes.map(n => (n.id === "c" ? { ...n, age: 3 } : n)) }, web).notes.filter(t => t.endangered).length, 0);
 same("what stands on a stale base note is marked as standing on it", L.notes.filter(t => t.onStale).map(t => t.n.id).sort(), ["a", "b", "d", "e"]);
 same("and nothing is when the base is fresh", webLayout({ ...data, nodes: nodes.map(n => ({ ...n, age: 1 })) }, web).notes.filter(t => t.onStale).length, 0);
@@ -133,17 +141,20 @@ try {
   ok(climb.up > 20 && climb.up > climb.down * 2, `the dots travel from the note rested on to the note resting on it (${climb.up} steps up, ${climb.down} back to the start)`);
 
   // the sample vault has no stale note that four rest on, so age the most relied-on one
-  const all = await ev("window.__DATA");
+  const sample = await ev("window.__DATA"), all = { ...sample, nodes: sample.nodes.map(n => ({ ...n, age: 1 })) };   // every note fresh
+  same("a vault with nothing stale mounts", await page.mount("foodweb", undefined, all), null);
   same("no today strip when nothing endangered", await ev(`${V}.today()`), null);
   same("an old, relied-on note mounts", await page.mount("foodweb", undefined, { ...all, nodes: all.nodes.map(n => (n.id === "03-Resources/Infrastructure/VPN Setup.md" ? { ...n, age: 400 } : n)) }), null);
   ok((await text(".vgv-legend")).includes("dimmed = links to a surface note"), "the key says what a dimmed note is");
   same("a stale note others rest on is an empty husk, and the threads are what rests on it", await ev(`(d => [d.husks, d.stale, d.threads > 0])(${A}.drawn())`), [1, true, true]);
   await page.drawn(); await page.shot("foodweb-stale");
   const today = await ev(`(() => { const t = ${V}.today(); return t && { text: t.text, label: t.label }; })()`);
-  ok(!!today && /is stale and \d+ notes? rest on it$/.test(today.text) && today.label === "Open note", `the today strip offers the stale note others rest on: ${JSON.stringify(today)}`);
+  ok(!!today && /is stale and \d+ notes? depends? on it$/.test(today.text) && today.label === "Open note", `the today strip offers the stale note others rest on: ${JSON.stringify(today)}`);
   await ev(`${V}.today().run()`);
   same("which opens it", [await ev(`${A}.layout().notes.find(t => t.n.id === window.__opened).endangered`)], [true]);
 
+  same("the host's list mounts", await page.mount("foodweb", { web: await ev("window.__WEB"), keystones: { "03-Resources/Infrastructure/VPN Setup.md": 9 } }, all), null);
+  ok((await text(".vgv-stat")).endsWith("1 endangered note"), `the view counts the notes the host named: ${await text(".vgv-stat")}`);
   same("a missing web is named", (await page.mount("foodweb", {})) || "", "vault-graph-views: inputs.web should be object, is undefined");
   same("two notes mount", await page.mount("foodweb", undefined, { ...all, nodes: all.nodes.slice(0, 2), links: [] }), null);
   ok((await text(".vgv-controls")).includes("The Food web needs notes that link to one another."), "with too few notes it says what it needs");
