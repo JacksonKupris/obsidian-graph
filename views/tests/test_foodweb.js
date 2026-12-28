@@ -1,7 +1,8 @@
-// Food web: the layout on a hand-built vault (a known answer), then the real dev page in headless Chrome: spheres are drawn at
-// their levels, a real click opens a note and lights what rests on it, the host's selection is marked, a stale note others rest
+// Food web: the layout on a hand-built vault (a known answer) and the level maths on a published real food web, then the real
+// dev page in headless Chrome: a creature is drawn for each note at its depth, a real click opens a note and lights what rests on it, the host's selection is marked, a stale note others rest
 // on is found and offered, the contract names what is missing, and with too few notes it says what it needs.
 //   node tests/test_foodweb.js [--shots dir]
+import { readFileSync } from "node:fs";
 import { checks, openDev, skip } from "./kit.js";
 import { webLayout, threadsOf, arcAt, GAP } from "../src/scenes/foodweb.js";
 import { check, checkInputs } from "../src/contract.js";
@@ -18,7 +19,7 @@ const web = { ids: ["a", "b", "c", "d", "e"], level: [3, 2, 1, 2, 2], edges: [[0
 const L = webLayout(data, web), by = id => L.notes.find(t => t.n.id === id);
 same("a sphere for every linked note, none for an isolated note or a person", L.notes.map(t => t.n.id).sort(), ["a", "b", "c", "d", "e"]);
 same("a layer holds the notes of its level", L.bands, [1, 3, 1]);
-same("height is the level: the base at the bottom", [by("c").y, by("b").y, by("a").y], [0, GAP, 2 * GAP]);
+same("depth is the level: what everything rests on just under the surface", [by("c").y, by("b").y, by("a").y], [0, -GAP, -2 * GAP]);
 same("what rests on a note is the notes that link to it", [L.up("c").sort(), L.down("a").sort()], [["a", "b", "d", "e"], ["b", "c"]]);
 same("a note counts the notes resting on it", [by("c").reliedOn, by("b").reliedOn, by("a").leansOn], [4, 1, 2]);
 same("only a stale note that four rest on is endangered", L.notes.filter(t => t.endangered).map(t => t.n.id), ["c"]);
@@ -38,8 +39,24 @@ ok(L.notes.every(t => Math.hypot(t.x, t.z) + t.r < L.wide[t.band]) && L.wide[0] 
 // a big vault: the layers are wide, so they stand further apart, or the stack is a flat disc however it is turned
 {
   const ids = Array.from({ length: 600 }, (_, i) => "n" + i), level = ids.map((_, i) => 1 + (i % 4));
-  const big = webLayout({ ...data, nodes: ids.map(id => ({ ...nodes[0], id })) }, { ...web, ids, level, edges: [] }), tall = Math.max(...big.notes.map(t => t.y));
-  ok(tall >= big.radius, `600 notes in 4 levels stand ${tall.toFixed(1)} high on a radius of ${big.radius.toFixed(1)}`);
+  const big = webLayout({ ...data, nodes: ids.map(id => ({ ...nodes[0], id })) }, { ...web, ids, level, edges: [] }), tall = -Math.min(...big.notes.map(t => t.y));
+  ok(tall >= big.radius, `600 notes in 4 levels reach ${tall.toFixed(1)} deep on a radius of ${big.radius.toFixed(1)}`);
+}
+
+// A published real web, so the depths can be held against biology: in Tuesday Lake the algae are what everything else lives
+// on and the fish eat the rest. A species is a note, "eats" is a link.
+{
+  const lake = JSON.parse(readFileSync(new URL("../fixtures/tuesday-lake.json", import.meta.url), "utf8"));
+  const core = f => readFileSync(new URL("../../src/core/" + f, import.meta.url), "utf8");
+  const science = new Function(core("shared.js") + "\n" + core("science.js") + "\nreturn VGScience;")();
+  const adj = lake.names.map(() => []), met = new Set(lake.links.flat());
+  for (const [a, b] of lake.links) adj[a].push(b);
+  const W = science.webForViews({ ids: lake.names, adj, edges: lake.links });
+  const T = webLayout({ ...data, nodes: lake.names.map((id, i) => N(id, { isolated: !met.has(i) })) }, W).notes;
+  const kind = t => lake.kind[lake.names.indexOf(t.n.id)], of = k => T.filter(t => kind(t) === k);
+  same("the lake as published: 56 species and 269 links", [lake.names.length, lake.links.length], [56, 269]);
+  same("its top layer is the algae and nothing else", [of("producer").length > 20 && of("producer").every(t => t.band === 0), T.filter(t => t.band === 0).every(t => kind(t) === "producer")], [true, true]);
+  ok(Math.max(...of("vert.ecto").map(t => t.y)) < Math.min(...of("invertebrate").map(t => t.y)) && of("vert.ecto").length === 3, "the three fish live deeper than every invertebrate");
 }
 
 same("the contract accepts the web", checkInputs("foodweb", data, { web }), []);
@@ -56,17 +73,22 @@ try {
   same("the Food web mounts with the sample web", await page.mount("foodweb"), null);
   await page.drawn();
   same("the view says which it is, and what it asks of the host", await ev(`[${V}.view, VaultGraphViews.VIEWS.find(v => v.id === "foodweb").actions]`), ["foodweb", ["graph"]]);
-  const spheres = await ev(`${A}.notes()`);
-  ok(spheres >= 10, `spheres are built (${spheres})`);
+  const count = await ev(`${A}.notes()`);
+  ok(count >= 10, `creatures are built (${count})`);
   const pic = await page.pixels();
   ok(pic.lit > 2000 && pic.colours > 3, `the web is drawn (${pic.lit} pixels, ${pic.colours} colour groups)`);
-  ok(/^mean level [0-9.]+ · top [0-9.]+ · incoherence [0-9.]+ · \d+ endangered notes?$/.test(await text(".vgv-stat")), `the stat line: ${await text(".vgv-stat")}`);
-  ok((await text(".vgv-legend")).includes("red ring = not edited in"), "the legend explains the red spheres");
+  ok(/^mean level [0-9.]+ · deepest [0-9.]+ · incoherence [0-9.]+ · \d+ endangered notes?$/.test(await text(".vgv-stat")), `the stat line: ${await text(".vgv-stat")}`);
+  ok((await text(".vgv-legend")).includes("red ring = not edited in"), "the legend explains the red rings");
   await page.shot("foodweb");
   const drawn = await ev(`${A}.drawn()`), bands = await ev(`${A}.layout().bands`);
   const ends = await ev(`${A}.layout().notes.filter(t => t.band > 0 && !t.reliedOn).length`);
-  same("the base is plants, what nothing rests on is a bird, the rest spheres", [drawn.plants + drawn.dry, drawn.birds, drawn.spheres], [bands[0], ends, spheres - bands[0] - ends]);
-  ok(ends > 0 && drawn.spheres > 0, `the sample has both (${ends} birds, ${drawn.spheres} spheres)`);
+  same("near the surface is plankton, what nothing rests on is an anglerfish, the rest jellyfish", [drawn.plankton + drawn.husks, drawn.anglers, drawn.jellies], [bands[0], ends, count - bands[0] - ends]);
+  ok(ends > 0 && drawn.jellies > 0, `the sample has both (${ends} anglerfish, ${drawn.jellies} jellyfish)`);
+  // the water: a surface over every note, a floor under every note, and food sinking between them
+  const sea = await ev(`(() => { const s = ${A}.sea(), ys = ${A}.layout().notes.map(t => t.y); return { over: s.surface > Math.max(...ys), under: s.floor < Math.min(...ys), flakes: s.flakes, shafts: s.shafts }; })()`);
+  ok(sea.over && sea.under && sea.flakes > 100 && sea.shafts > 0, `the notes are in the water between a lit surface and the floor (${JSON.stringify(sea)})`);
+  const snow = () => ev(`${A}.snow()`), high = await snow(); await ev(`${A}.step(0.5)`); const low = await snow();
+  ok(high.filter((y, i) => low[i] < y - 1e-4).length > high.length * 0.9, "the marine snow sinks");
   // laid flat, height is gone: the moving dots are what says which way a link runs
   same("the view lays flat", await ev(`${V}.tilt(false)`), false);
   await page.drawn(); await sleep(700);
@@ -75,17 +97,17 @@ try {
   ok(was.length > 0 && was.filter((p, i) => p && now[i] && Math.hypot(p.x - now[i].x, p.y - now[i].y) > 2).length > was.length / 2, "laid flat, the dots still travel along the links on screen");
   await ev(`${V}.tilt(true)`); await page.drawn();
   ok(drawn.threads > 0 && drawn.links === 0, `before a pick, threads show what rests on the most relied-on notes (${JSON.stringify(drawn)})`);
-  same("each floor above the base is its own level's width, and nearly clear", await ev(`${A}.floors().every((f, b) => !f || (f.radius === ${A}.layout().wide[b] && f.opacity <= 0.1))`), true);
-  // seen from above, every upper floor lies between the eye and the base
+  same("each depth below the surface layer is its own level's width, and nearly clear", await ev(`${A}.floors().every((f, b) => !f || (f.radius === ${A}.layout().wide[b] && f.opacity <= 0.1))`), true);
+  // seen from above, every depth's ring and floor lies between the eye and the deep
   await ev(`${V}.tilt(1.3)`); await page.drawn(); await sleep(400);
-  const under = await ev(`(() => { for (const t of ${A}.layout().notes.filter(t => t.band === 0)) { const p = ${V}.pageAt([t.x, t.y, t.z]); const k = p && ${V}.keyAt(p.x, p.y); if (k && k.id === t.n.id) return { id: t.n.id, x: p.x, y: p.y }; } return null; })()`);
-  ok(!!under, "a note at the base can be picked through the floors above it");
+  const under = await ev(`(() => { for (const t of ${A}.layout().notes.filter(t => t.band > 0)) { const p = ${V}.pageAt([t.x, t.y, t.z]); const k = p && ${V}.keyAt(p.x, p.y); if (k && k.id === t.n.id) return { id: t.n.id, x: p.x, y: p.y }; } return null; })()`);
+  ok(!!under, "a note in the deep can be picked from above, through the water");
   if (under) { await page.click(under); same("and a press there opens it", await ev("window.__opened"), under.id); }
   await ev(`${V}.update({ selected: null }); ${V}.reset && ${V}.reset()`);
   same("the web mounts again", await page.mount("foodweb"), null); await page.drawn();
 
   const note = await page.find("note");
-  ok(!!note, "a sphere is on screen to click");
+  ok(!!note, "a creature is on screen to click");
   if (note) {
     await page.click(note);
     same("a click opens the note", await ev("window.__opened"), note.id);
@@ -99,7 +121,7 @@ try {
   await ev(`${V}.update({ selected: null }); window.__opened = null`);
   same("the host can clear the selection", await ev(`${A}.selected()`), null);
 
-  // with motion the dots climb: food goes from the note rested on to the note resting on it
+  // with motion the dots travel from the note rested on to the note resting on it, the way food goes
   const climb = await ev(`(async () => {
     const el = document.createElement("div"); el.style.cssText = "position:fixed;left:0;top:0;width:500px;height:400px"; document.body.appendChild(el);
     const m = VaultGraphViews.mountViews(el, { view: "foodweb", data: window.__DATA, inputs: { web: window.__WEB }, motion: true, onOpen() {}, onAction() {} });
@@ -108,14 +130,14 @@ try {
     for (let k = 0; k < 8; k++) { await new Promise(r => setTimeout(r, 120)); const now = look(); now.forEach((u, i) => { if (u == null) return; if (u > last[i] + 1e-6) up++; else if (u < last[i] - 1e-6) down++; }); last = now; }
     m.dispose(); el.remove(); return { up, down };
   })()`);
-  ok(climb.up > 20 && climb.up > climb.down * 2, `the dots climb from the note rested on to the note resting on it (${climb.up} steps up, ${climb.down} back to the start)`);
+  ok(climb.up > 20 && climb.up > climb.down * 2, `the dots travel from the note rested on to the note resting on it (${climb.up} steps up, ${climb.down} back to the start)`);
 
   // the sample vault has no stale note that four rest on, so age the most relied-on one
   const all = await ev("window.__DATA");
   same("no today strip when nothing endangered", await ev(`${V}.today()`), null);
   same("an old, relied-on note mounts", await page.mount("foodweb", undefined, { ...all, nodes: all.nodes.map(n => (n.id === "03-Resources/Infrastructure/VPN Setup.md" ? { ...n, age: 400 } : n)) }), null);
-  ok((await text(".vgv-legend")).includes("dimmed = links to a bottom note"), "the key says what a dimmed note is");
-  same("a stale note others rest on is a dry plant, and the threads are what rests on it", await ev(`(d => [d.dry, d.stale, d.threads > 0])(${A}.drawn())`), [1, true, true]);
+  ok((await text(".vgv-legend")).includes("dimmed = links to a surface note"), "the key says what a dimmed note is");
+  same("a stale note others rest on is an empty husk, and the threads are what rests on it", await ev(`(d => [d.husks, d.stale, d.threads > 0])(${A}.drawn())`), [1, true, true]);
   await page.drawn(); await page.shot("foodweb-stale");
   const today = await ev(`(() => { const t = ${V}.today(); return t && { text: t.text, label: t.label }; })()`);
   ok(!!today && /is stale and \d+ notes? rest on it$/.test(today.text) && today.label === "Open note", `the today strip offers the stale note others rest on: ${JSON.stringify(today)}`);

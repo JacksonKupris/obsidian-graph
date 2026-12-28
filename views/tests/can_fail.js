@@ -229,6 +229,8 @@ const BREAKS = [
   { what: "a storm cloud has no anvil", file: "src/models/clouds.js", from: "r * 1.15, r * 0.2, 0.42", to: "r * 0.4, r * 0.2, 0.42", test: "test_weather.js" },
   { what: "Weather keeps the bare land round its map", file: "src/scenes/weather.js", from: "crop(w.field, w.notes)", to: "w.field", test: "test_weather.js" },
   { what: "nothing is dimmed for standing on a stale base note", file: "src/scenes/foodweb.js", from: "t.onStale = rotten.has(t.n.id) && !t.endangered", to: "t.onStale = false", test: "test_foodweb.js" },
+  { what: "the Food web is upside down, the deep notes on top", file: "src/scenes/foodweb.js", from: "y: 1 - lvl", to: "y: lvl - 1", test: "test_foodweb.js" },
+  { what: "the Food web's marine snow rises", file: "src/scenes/foodweb.js", from: "(f.start + t * f.speed) % 1", to: "(f.start + 1000 - t * f.speed) % 1", test: "test_foodweb.js" },
   { what: "the Food web's dots stand still", file: "src/scenes/foodweb.js", from: "(i * 0.618 + t * 0.22) % 1", to: "(i * 0.618) % 1", test: "test_foodweb.js" },
   { what: "the Food web calls a note endangered however few notes rest on it", file: "src/scenes/foodweb.js", from: "reliedOn >= RELIED && stale(n)", to: "reliedOn >= 0 && stale(n)", test: "test_foodweb.js" },
   { what: "the Atom puts a note two links away on the first shell", file: "src/scenes/atom.js", from: "dist.get(id) === k + 1", to: "dist.get(id) >= k + 1", test: "test_atom.js" },
