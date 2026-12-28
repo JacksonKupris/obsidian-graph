@@ -469,7 +469,7 @@
   function setFilter(next) {
     st.filter = { ...st.filter, ...next }; readFilter(); showShown();
     if (st.selected && byId[st.selected] && !passes(byId[st.selected])) select(null);
-    rebuild(true); renderToday(); persistSoon();
+    renderInsights(); renderOverlays(); overlayList(); rebuild(true); renderToday(); persistSoon();
   }
   readFilter();
   $(".vg-shownbtn").onclick = () => openPicker("shown", $(".vg-shownbtn"));

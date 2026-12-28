@@ -24,7 +24,7 @@
   const canvasView = v => !!VIEWS[v] && VIEWS[v].kind !== "lens";   // drawn on the canvas, so st.view can hold it
   const viewName = v => (VIEWS[v] ? VIEWS[v].short || VIEWS[v].name : v);
   // the graphs' today strip: the biggest gap between two topics
-  const gapToday = () => { const g = (DATA.gaps || [])[0];
+  const gapToday = () => { const g = shownGaps()[0];
     return g ? { text: `Gap: ${clusterName(g.a)} ↔ ${clusterName(g.b)} · ${VGShared.gapWhy(g)}`, label: "Show both topics", run: () => focusClusters([g.a, g.b]), title: VGShared.GAP_RANK } : null; };
   view("2d", { kind: "graph", inDepth: "3d", name: "Graph", icon: "hub", menu: "see", hint: "Notes and links: topics, most connecting notes and gaps", today: gapToday });
   view("3d", { kind: "graph", name: "Graph in 3D", icon: "layers", menu: "see", hint: "The same graph in depth; drag to turn it", today: gapToday });

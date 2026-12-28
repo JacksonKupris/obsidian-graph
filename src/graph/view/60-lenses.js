@@ -186,7 +186,8 @@
   const mxCols = cs => cs.map((c, i) => `<th class="vg-mx-col" title="${esc(clusterName(c.id))}"><span style="color:${colorOf(c.id)}">${i + 1}</span></th>`).join("");
   const mxKey = cs => cs.map((c, i) => `${i + 1} ${esc(shortName(c.id))}`).join(" · ");
   function lensMatrix() {
-    const cs = DATA.clusters.filter(c => c.size >= 5).sort((a, b) => b.size - a.size), pair = {};
+    const topics = new Set(nodes.filter(passes).map(n => n.cluster));
+    const cs = DATA.clusters.filter(c => c.size >= 5 && topics.has(c.id)).sort((a, b) => b.size - a.size), pair = {};
     (DATA.pairs || []).forEach(([a, b, l, m]) => { pair[a + "|" + b] = pair[b + "|" + a] = [l, m]; });
     const maxM = Math.max(1, ...(DATA.pairs || []).map(x => x[3])), maxL = Math.max(1, ...(DATA.pairs || []).map(x => x[2]));
     const isGap = {}; (DATA.gaps || []).forEach(g => { if (g.comentions > 0) isGap[g.a + "|" + g.b] = isGap[g.b + "|" + g.a] = true; });   // red = a pair the analysis lists as a gap, so the tile, the card and the matrix name the same pairs
@@ -199,7 +200,7 @@
         const style = isGap[a.id + "|" + b.id] ? cellBg("var(--vg-gap)", Math.min(0.85, 0.15 + gap * 1.6)) : l ? cellBg("var(--vg-ok)", Math.min(0.6, 0.1 + Math.log1p(l) / Math.log1p(maxL) * 0.5)) : "";
         return `<td><button class="vg-mx-cell" style="${style}" data-cell="${a.id},${b.id}" ${tipped(`${clusterName(a.id)} ↔ ${clusterName(b.id)}: ${plural(l, "link")}, ${m} co-mentions`)}>${l || m ? `${l}<small>/${m}</small>` : ""}</button></td>`;
       }).join("") + `</tr>`).join("");
-    const worst = (DATA.gaps || []).filter(g => clusterById[g.a] && clusterById[g.b] && g.comentions > 0).map(g => ({ a: g.a, b: g.b, l: g.links, m: g.comentions, u: g.usual }));   // the analysis's own order, the same as the banner; a gap is talked about together, so no co-mentions, no gap
+    const worst = shownGaps().filter(g => clusterById[g.a] && clusterById[g.b] && g.comentions > 0).map(g => ({ a: g.a, b: g.b, l: g.links, m: g.comentions, u: g.usual }));   // the analysis's own order, the same as the banner; a gap is talked about together, so no co-mentions, no gap
     return `<div class="vg-mx-wrap"><table class="vg-mx">${head}${rows}</table></div><div class="vg-mx-detail"></div>
       ${DATA.engine ? `<p class="vg-muted vg-lens-note">Co-mentions need the analysis, which this vault doesn't have yet.</p>` : ""}<p class="vg-muted vg-lens-note">Cell = <b>links</b>/<small>co-mentions</small>. ${worst.length ? `Red: one of the ${Object.keys(isGap).length / 2} listed gaps. Gap: named together in daily notes, linked less than is usual. Green: has links, not a listed gap. Plain: no links, not a listed gap.` : "Green: has links. Plain: no links."} Click a cell for what to do about it.</p>${VGParts.more({ label: "Column key", body: `<p>${mxKey(cs)}</p>` })}
       ${lensSec("Gaps", worst.map(g => `<div class="vg-gaprow"><button class="vg-item" data-cl="${g.a},${g.b}"><span class="vg-dots"><span class="vg-dot" style="background:${colorOf(g.a)}"></span><span class="vg-dot" style="background:${colorOf(g.b)}"></span></span>

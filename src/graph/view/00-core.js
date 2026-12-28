@@ -437,6 +437,8 @@ function mountVaultGraph(root, DATA, opts) {
     filterKey = JSON.stringify(st.filter);
   }
   const passes = n => shownRule(n) && !st.hiddenClusters.has(n.cluster);
+  // a topic gap is between two topics that both still have a note shown
+  const shownGaps = () => { const t = new Set(nodes.filter(passes).map(n => n.cluster)); return (DATA.gaps || []).filter(g => t.has(g.a) && t.has(g.b)); };
   const filteredOut = () => nodes.filter(n => !passes(n)).map(n => n.id);
   const baseVisible = n => !st.hidden.has(n.id) && passes(n) && (st.isolated || !n.isolated || isCosmos())
     && !(st.leaves && leafOf[n.id]) && (!n.person || st.layers.people) && (!n.ghost || st.layers.wanted || isCosmos()) && (!n.moc || st.layers.mocs) && (!replay || replay.shown.has(n.id));

@@ -42,11 +42,37 @@ const VGRules = new Function(require("../build").rulesSource(env.rules) + "; ret
     that("some notes to leave out, and some to keep", out.length > 0 && out.length < await tab.ev(`${D}.nodes.length`), folder + " " + out.length);
     const fixes = () => tab.ev(`${D}.attention().map(a => a.id)`);
     const fixedOut = (await fixes()).filter(id => out.includes(id)).length;
+    // the "show only" switches count and list what is shown
     await type(`-folder:"${folder}"`);
+    const sw = await tab.ev(`(() => { const gone = new Set(${JSON.stringify(out)}), out = []; for (const cb of document.querySelectorAll("[data-ov]")) { cb.click(); const count = +cb.closest("label").querySelector(".vg-count").textContent, rows = [...document.querySelectorAll(".vg-ovlist [data-id]")].map(e => e.dataset.id); out.push({ k: cb.dataset.ov, count, rows: rows.length, hidden: rows.filter(id => gone.has(id)).length }); cb.click(); } return out; })()`);
+    that("there are switches with notes", sw.some(s => s.rows > 0), JSON.stringify(sw));
+    that("no switch lists a hidden note", sw.every(s => !s.hidden), JSON.stringify(sw));
+    that("each switch counts what it lists", sw.every(s => s.count === s.rows || s.count > 200), JSON.stringify(sw));
     that('"N to fix" counts none of them', !(await fixes()).some(id => out.includes(id)), fixedOut + " counted before");
     const said = await tab.ev(`(${q(".vg-shown-count")} || {}).textContent || ""`);
     that("the count says how many are hidden", said.includes(String(out.length)), said);
     const OUT = JSON.stringify(out);
+    // the side panel counts and lists what is shown
+    const panel = () => tab.ev(`(() => { const p = document.querySelector('[data-panel="insights"]'); return { linked: +((p.querySelector('[data-stat="all"]') || {}).textContent || "").match(/[0-9]+/), rows: [...p.querySelectorAll("[data-id]")].map(e => e.dataset.id), gaps: [...p.querySelectorAll(".vg-gap")].map(e => [+e.dataset.a, +e.dataset.b]), banner: (document.querySelector(".vg-today-text") || {}).textContent || "" }; })()`);
+    const linkedShown = await tab.ev(`(() => { const gone = new Set(${OUT}); return ${D}.nodes.filter(n => !gone.has(n.id) && !n.ghost && !n.person && !n.moc && !n.isolated).length; })()`);
+    let p = await panel();
+    that("the panel counts the linked notes shown", p.linked === linkedShown, p.linked + " for " + linkedShown);
+    that("the panel lists no hidden note", !p.rows.some(id => out.includes(id)), p.rows.filter(id => out.includes(id)).join(", "));
+    await type("");
+    p = await panel();
+    that("there is a topic gap to hide", p.gaps.length > 0);
+    if (p.gaps.length) {
+      const c = p.gaps[0][0], name = await tab.ev(`(${D}.nodes, document.querySelector('.vg-cl-main[data-c="${c}"] b').textContent)`);
+      await type(`-topic:"${name}"`);
+      p = await panel();
+      that("no gap with a hidden topic is listed", !p.gaps.some(g => g.includes(c)), name);
+      that("the banner names no hidden topic", !p.banner.includes(name), p.banner);
+      const pairs = await tab.ev(`(() => { const g = document.querySelector('[data-panel="insights"] [data-stat="gaps"]'); g.click(); return new Promise(r => setTimeout(() => r({ rows: document.querySelectorAll(".vg-mx .vg-mx-name").length, named: [...document.querySelectorAll(".vg-mx .vg-mx-name")].some(b => +b.dataset.cl === ${c}) }), 700)); })()`);
+      that("Topic pairs opens with topics", pairs.rows > 0, String(pairs.rows));
+      that("Topic pairs leaves out a hidden topic", !pairs.named, name);
+      await tab.ev(`${D}.setView("2d")`); await sleep(500);
+    }
+    await type(`-folder:"${folder}"`);
     for (const view of await tab.ev(`${D}.views()`)) {
       await tab.ev(`${D}.setView(${JSON.stringify(view)})`); await sleep(900);
       const drawn = await tab.ev(`(${D}.drawNow(), ${OUT}.filter(id => (${D}.P.get(id) || {}).a > 0.15))`);
