@@ -159,7 +159,9 @@ export function makeStage(el, t, { fog = [40, 120], light = "fixed", ambient = 0
   const now = () => (from ? { centre: eye.copy(from.centre).lerp(centre, along), fitK: mix(from.fitK, fitK), shift: [mix(from.shift[0], shift[0]), mix(from.shift[1], shift[1])] } : { centre, fitK, shift });
   return {
     kinds: KINDS, material: (kind, color) => KINDS[kind](color), contact: contactShade,
-    get quality() { return level; }, behind: makeOccluder(scene, camera), renderer, scene, camera, resize, canvas: renderer.domElement, fit, changed: () => holds() !== seen, centre,
+    get quality() { return level; }, behind: makeOccluder(scene, camera), renderer, scene, camera, resize, canvas: renderer.domElement, fit, changed: () => holds() !== seen,
+    // what it holds was rearranged by hand: the view stays where it is
+    stay: () => { seen = holds(); }, centre,
     // the line of sight through a place on the canvas (CSS pixels), in stage units: { from, way }
     ray(x, y) {
       const el = renderer.domElement, aim = new Vector3((x / (el.clientWidth || 1)) * 2 - 1, 1 - (y / (el.clientHeight || 1)) * 2, 0.5);
