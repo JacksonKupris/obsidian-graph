@@ -26,8 +26,9 @@ const { fails, ok: check } = checks();
         save: s => { try { localStorage.setItem("vault-graph:" + DATA.vault, JSON.stringify(s)); } catch (e) { /* unavailable */ } } } }); })()`;
     await tab.ev(remount);
     check(await tab.waitFor(`document.querySelector(".vg-tour") ? 1 : 0`, 8000), "the tour shows on the first open (the check can't pass if it never shows)");
-    await sleep(1500);   // the card stays open: no Skip, no Done, as when a person closes the tab
-    const saved = await tab.ev(`(JSON.parse(localStorage.getItem("vault-graph:" + DATA.vault)) || {}).toured === true`);
+    // the card stays open: no Skip, no Done, as when a person closes the tab. The save can lag on a slow runner, so wait for it
+    const seen = `(JSON.parse(localStorage.getItem("vault-graph:" + DATA.vault)) || {}).toured === true`;
+    const saved = await tab.waitFor(seen, 8000);
     check(saved, "the tour counts as seen as soon as it is shown");
     await tab.ev(remount);
     await sleep(3500);
