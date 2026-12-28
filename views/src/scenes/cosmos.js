@@ -198,6 +198,30 @@ function dipOf(pulls, x, z) {
 const pullsOf = L => L.bodies.map(b => ({ gm: gmOf(b), p: bodyAt(L, b.id) }));
 export const wellAt = (L, x, z) => dipOf(pullsOf(L), x, z);
 
+// The sheet under the sky: a net of lines, two numbers (x, z) for each end of each short piece of line.
+export function sheetPoints(span) {
+  const flat = [], { lines, points } = GRID, to = (i, of) => -span + (2 * span * i) / (of - 1);
+  for (let l = 0; l < lines; l++) {
+    const c = to(l, lines);
+    for (let i = 0; i + 1 < points; i++) flat.push(to(i, points), c, to(i + 1, points), c, c, to(i, points), c, to(i + 1, points));
+  }
+  return flat;
+}
+// Lets every point of the net down by dipOf, writing only the heights into out (x, y, z). It runs on every picture while
+// a body is dragged, so: no Math.hypot (several times slower than a square root here), and a piece that starts where the
+// piece before it ended takes that height instead of working it out again.
+export function sink(out, flat, pulls, floor, scale) {
+  const count = pulls.length, body = new Float64Array(count * 4);
+  pulls.forEach(({ gm, p }, k) => body.set([p[0], p[2], p[1] * p[1] + SOFT * SOFT, gm], 4 * k));
+  for (let i = 0, n = flat.length / 2; i < n; i++) {
+    const x = flat[2 * i], z = flat[2 * i + 1];
+    if (i >= 3 && flat[2 * i - 6] === x && flat[2 * i - 5] === z) { out[3 * i + 1] = out[3 * i - 8]; continue; }
+    let sum = 0;
+    for (let k = 0; k < 4 * count; k += 4) { const dx = body[k] - x, dz = body[k + 1] - z; sum += body[k + 3] / Math.sqrt(dx * dx + dz * dz + body[k + 2]); }
+    out[3 * i + 1] = (floor - Math.min(DEEPEST, sum * WELL)) * scale;
+  }
+}
+
 const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 export function bodyAt(L, id) {
   const b = L.byBody.get(id);
@@ -437,23 +461,17 @@ export const cosmos = {
 
     // a flat net of lines under the sky, each point let down by the pull above it
     function net() {
-      const flat = [], { lines, points } = GRID, to = (i, of) => -L.span + (2 * L.span * i) / (of - 1);
-      for (let l = 0; l < lines; l++) {
-        const c = to(l, lines);
-        for (let i = 0; i + 1 < points; i++) flat.push(to(i, points), c, to(i + 1, points), c, c, to(i, points), c, to(i + 1, points));
-      }
-      const geo = new BufferGeometry().setAttribute("position", new Float32BufferAttribute(new Float32Array((flat.length / 2) * 3), 3));
+      const flat = sheetPoints(L.span), at = new Float32Array((flat.length / 2) * 3);
+      for (let i = 0; i < flat.length / 2; i++) { at[3 * i] = flat[2 * i] * SCALE; at[3 * i + 2] = flat[2 * i + 1] * SCALE; }
+      const geo = new BufferGeometry().setAttribute("position", new Float32BufferAttribute(at, 3));
       const set = new LineSegments(geo, new LineBasicMaterial({ color: mix(theme.bg, NET, 0.7), transparent: true, opacity: 0.22, depthWrite: false }));
       set.userData = { backdrop: true, flat };
       set.frustumCulled = false;
       return set;
     }
     function letDown() {
-      const p = grid.geometry.getAttribute("position"), flat = grid.userData.flat, pulls = pullsOf(L);
-      for (let i = 0; i < p.count; i++) {
-        const x = flat[2 * i], z = flat[2 * i + 1];
-        p.setXYZ(i, x * SCALE, (L.floor - dipOf(pulls, x, z)) * SCALE, z * SCALE);
-      }
+      const p = grid.geometry.getAttribute("position");
+      sink(p.array, grid.userData.flat, pullsOf(L), L.floor, SCALE);
       p.needsUpdate = true;
     }
     // layers of coloured gas, scattered through a flattened ball so that turning the view shows its depth
@@ -940,7 +958,8 @@ export const cosmos = {
     // the orbit saved with a body, here and for the host
     function keep(id, orbit) {
       L.asked = given.bodies = L.asked.map(b => (b.id !== id ? b : orbit ? { ...b, orbit } : (({ orbit: gone, ...rest }) => rest)(b)));
-      draw(); invalidate();
+      // the camera stays put, so a body is left where it was dropped
+      draw(); stage.stay(); invalidate();
       onAction("move-body", { id, orbit });
     }
     // a body is dragged across its own level, held where it was taken hold of
