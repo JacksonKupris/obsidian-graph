@@ -284,7 +284,7 @@
   const opt = (v, label, extra = "") => `<option value="${esc(v)}"${extra}>${esc(label)}</option>`;
   function syncSelects() {
     const vs = $(".vg-viewsel"), ds = $(".vg-displaysel"), ts = $(".vg-toolsel"); if (!vs) return;
-    root.classList.toggle("vg-short-views", sheetMode());   // the picker then names the views "2D" and "3D" itself, so the 2D/3D toggle beside it is hidden (two boxes both reading 3D)
+    markPaired();
     const items = pickItems().filter(i => i.tab === "views"), cur = items.find(i => i.on);
     vs.innerHTML = (cur ? "" : opt("", "View", " hidden disabled")) + viewGroups(items).map(([name, xs]) => `<optgroup label="${esc(name)}">${xs.map(i => opt(i.k, sheetMode() && i.short ? i.short : i.name)).join("")}</optgroup>`).join("");
     vs.value = cur ? cur.k : "";
@@ -306,8 +306,8 @@
   let pickTab = null;
   function pickItems() {
     const out = [];
-    Object.entries(VIEWS).forEach(([k, v]) => { if (v.hidden || (opts.compact && (v.kind === "lens" || k === "cosmos"))) return;   // hidden: reachable by key, listed in no picker
-      out.push({ tab: "views", k, ic: v.icon, name: v.name, short: v.short, hint: v.hint, field: v.field, on: v.kind === "lens" ? lensKey === v.lens : st.view === k && !lensKey, run: () => openView(k) }); });
+    Object.entries(VIEWS).forEach(([k, v]) => { if (v.hidden || entryOf(k) !== k || (opts.compact && (v.kind === "lens" || k === "cosmos"))) return;   // hidden: reachable by key, listed in no picker
+      out.push({ tab: "views", k, ic: v.icon, name: v.name, short: v.short, hint: v.hint, field: v.field, on: v.kind === "lens" ? lensKey === v.lens : entryOf(st.view) === k && !lensKey, run: () => openView(chosenOf(k)) }); });
     Object.entries(PRESETS).forEach(([k, p]) => out.push({ tab: "style", k, ic: "sparkles", name: p.name, hint: p.hint, on: st.preset === k, run: () => applyPreset(k) }));
     out.sort(byName);   // A–Z within every tab
     return out;
@@ -316,7 +316,7 @@
   function viewGroups(xs) {
     const by = new Map(xs.map(i => [i.k, i])), used = new Set(), out = [];
     const take = (name, keys) => { const g = keys.map(k => by.get(k)).filter(Boolean); g.forEach(i => used.add(i.k)); if (g.length) out.push([name, g]); };
-    const recent = (st.recent || []).filter(k => k !== st.view && by.has(k)).slice(0, 3);
+    const recent = (st.recent || []).filter(k => k !== entryOf(st.view) && by.has(k)).slice(0, 3);
     if (recent.length) out.push(["Recent", recent.map(k => by.get(k))]);
     VIEW_MENUS.forEach(([id, name]) => take(name, xs.filter(i => (VIEWS[i.k] || {}).menu === id).sort(byName).map(i => i.k)));   // A–Z inside every group
     take("More", xs.filter(i => !used.has(i.k)).map(i => i.k));
@@ -395,7 +395,9 @@
     const was = st.view; inUse();
     releaseKeys();   // a key held in the view being left would keep moving it
     if (!canTime(view)) stopTime();
-    st.recent = [view, ...(st.recent || []).filter(v => v !== view)].slice(0, 4);   // the picker's Recent row
+    const entry = entryOf(view);
+    if (pairOf(view)) st.angles[entry] = view === entry ? "flat" : "3d";
+    st.recent = [entry, ...(st.recent || []).filter(v => v !== entry)].slice(0, 4);   // the picker's Recent row
     if (!opts.compact) { cos.viewOpens = cos.viewOpens || {}; cos.viewOpens[view] = (cos.viewOpens[view] || 0) + 1; persistSoon(); }   // which views get used (tells which to retire)
     cam.turn = 0;   // only 2D turns (fit decides); every other view draws upright
     if (was !== "neural" && was !== "cosmos") keepLayout();   // remember the force layout we're leaving
@@ -598,9 +600,11 @@
     st.cityNight = !!v.cityNight;
     st.cityPlan = typeof v.cityPlan === "string" ? v.cityPlan : "";
     st.cityHeight = typeof v.cityHeight === "string" ? v.cityHeight : "";
-    const kept = nowView(v.view), view = kept && canvasView(kept) ? kept : v.three ? "3d" : "2d";   // a saved view since removed opens the map
+    const kept = nowView(v.view); let view = kept && canvasView(kept) ? kept : v.three ? "3d" : "2d";   // a saved view since removed opens the map
     if (view !== "2d" && view !== "cosmos" && !SCENES[view]) { st.three = true; cv.style.cursor = "grab"; }
     if (v.angles && typeof v.angles === "object") st.angles = { ...v.angles };
+    const deeper = (VIEWS[view] || {}).inDepth;
+    if (deeper && ["3d", "tilt3d"].includes(st.angles[view])) view = deeper;   // saved flat with depth last chosen
     if (v.sizeBy && $(`.vg-size option[value="${v.sizeBy}"]:not([disabled])`)) { st.sizeBy = v.sizeBy; $(".vg-size").value = v.sizeBy; }
     if (v.colorBy && $(`.vg-color option[value="${v.colorBy}"]:not([disabled])`)) { st.colorBy = v.colorBy; $(".vg-color").value = v.colorBy; }
     if (v.gaps === false) { st.gaps = false; $(".vg-gaps").checked = false; }

@@ -20,9 +20,9 @@ const { checks, openPage, finish } = require("./kit"), env = require("./env"), {
         if (v === "neural") return JSON.stringify(D.nodes.map(n => [n.bx, n.by]));
         if (v === "2d" || v === "3d") return JSON.stringify(D.nodes.map(n => [n.x, n.y]));
         return JSON.stringify([...D.maps()[v].pos]); };
-      for (const v of D.views()) for (const dim of v === "2d" || v === "3d" ? [v] : ["2d", "3d"]) {
+      for (const v of D.views()) for (const dim of ["2d", "3d", "cosmos", "cosmos3d"].includes(v) ? [v] : ["2d", "3d"]) {
         D.setView(v); await until(() => D.st.view === v); await sleep(250);
-        if (v !== "2d" && v !== "3d") { D.setDim(dim); await sleep(250); }
+        if (dim === "2d" && v !== "2d" || dim === "3d" && v !== "3d") { D.setDim(dim); await sleep(250); }
         const s = D.scenes()[v], own = !!(s && (s.game || s.lib)), row = { v, dim, own, button: !button().hidden, menu: !!menu() };
         if (row.button) { const a = drawn(v, dim); button().click(); row.moved = await until(() => drawn(v, dim) !== a); row.reset = !document.querySelector(".vg-resetlayout").hidden; document.querySelector(".vg-resetlayout").click(); await sleep(50); }
         out.push(row);
