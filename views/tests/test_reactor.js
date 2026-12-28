@@ -47,14 +47,17 @@ try {
   same("a full core mounts", await page.mount("reactor", undefined, { ...data, nodes: many }), null);
   same("the stat line counts them all and says what is drawn", await text(".vgv-stat"), `50 notes edited in 30 days, ${FUEL} drawn · none went stale · ${CONTROL} of 15 control rods drawn`);
   same("the board in the hall says the same numbers", await ev(`${A}.board()`), ["50 edited", "0 went stale", "15 control rods"]);
-  // the wall is solid, so its opening has to stay on the viewer's side however the model is turned
+  // the deck is solid, so its opening has to stay on the viewer's side however the model is turned
   for (const yaw of [0, 1.6, 3.1, 4.6]) {
     await ev(`${V}.turn({ yaw: ${yaw}, pitch: 0.4 })`); await page.drawn();
-    const hall = await ev(`${A}.hall()`);
-    ok(hall.off < 0.02 && hall.roof, `turned to ${yaw}, the opening faces the viewer and the roof is on (${JSON.stringify(hall)})`);
+    const pool = await ev(`${A}.pool()`);
+    ok(pool.off < 0.02, `turned to ${yaw}, the deck's opening faces the viewer (${JSON.stringify(pool)})`);
   }
-  await ev(`${V}.turn({ pitch: 1 })`); await page.drawn();
-  same("looked down on, the roof is off", (await ev(`${A}.hall()`)).roof, false);
+  // the pool is what the view is: the liveliest rod can be reached looking almost level into it and almost straight down
+  for (const pitch of [0.4, 1.3]) {
+    await ev(`${V}.turn({ yaw: 0.6, pitch: ${pitch} })`); await page.drawn();
+    ok(!!await page.find("note", "n0"), `the liveliest rod is on screen to click at pitch ${pitch}`);
+  }
   // two topics with edits, three notes to two: the busier one's pump turns faster
   same("the small vault mounts", await page.mount("reactor", undefined, data), null);
   const pumps = await ev(`${A}.pumps()`);
@@ -64,6 +67,7 @@ try {
   await page.mount("reactor", undefined, aged); await page.drawn();
   ok((await text(".vgv-legend")).includes("grey rod = a note others link to"), "the legend explains the control rods");
   await page.shot("reactor");
+  same("every rod drawn lights the water", await ev(`${A}.water()`), await ev(`${A}.layout().fuel.length`));
   const lay = await ev(`(() => { const l = ${A}.layout(); return { fuel: l.fuel.map(f => f.id), control: l.control.map(c => c.id), loops: l.loops.map(x => x.cluster) }; })()`);
   same("the aged note is the control rod", lay.control[0], pickStale.id);
   let note = null;
@@ -78,6 +82,7 @@ try {
     same("a click on a loop shows only its topic", await ev(`${A}.only()`), loop.id);
     ok((await text(".vgv-frame")).includes("Only "), "and a chip says so");
     await page.shot("reactor-loop");
+    same("only the picked topic's rods light the water", await ev(`${A}.water()`), await ev(`${A}.layout().fuel.filter(f => f.cluster === ${loop.id}).length`));
     await ev(`[...document.querySelectorAll(".vgv-frame button")].find(b => b.title.endsWith(". Clear")).click()`);
     same("the chip clears it", await ev(`${A}.only()`), null);
   }
