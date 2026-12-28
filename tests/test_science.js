@@ -238,6 +238,15 @@ assert.strictEqual(S.graphOf(["a", "b"], [["a", "b"], ["b", "a"], ["a", "a"], ["
   assert.deepStrictEqual(S.genomeFold([["a"], ["a"]]).X, [[0, 0, 0], [1, 0, 0]], "too few days to fold: laid in a line");
   assert.deepStrictEqual([0.02, 0.05, 0.1, 0.29].map(S.stressGrade), ["excellent", "good", "fair", "poor"], "Kruskal's grades for a fit");
 }
+// the fold's scaling stops once its answer has stopped moving, and is the answer all 150 rounds give
+{ const n = 120, at = Array.from({ length: n }, (_, i) => [8 * Math.sin(i * 1.3), 4 * Math.cos(i * 2.1), 2 * Math.sin(i * 0.7)]);
+  const D = at.map(p => at.map(q => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]))), row = D.map(r => r.reduce((t, v) => t + (v * v) / n, 0)), all = row.reduce((t, v) => t + v / n, 0);
+  const B = D.map((r, i) => Float64Array.from(r, (d, j) => -0.5 * (d * d - row[i] - row[j] + all)));
+  const quick = S.topEigen(B, 3), full = S.topEigen(B, 3, 5, 150, 3, 0);
+  assert.strictEqual(full.steps, 150, "no tolerance: every round is run");
+  assert(quick.steps <= 40, "stops once settled: " + quick.steps + " rounds");
+  for (let k = 0; k < 3; k++) { near(quick.values[k], full.values[k], 1e-6 * full.values[0], "settled eigenvalue " + k);
+    near(Math.max(...quick.vectors[k].map((v, i) => Math.abs(v - full.vectors[k][i]))), 0, 1e-4, "settled eigenvector " + k); } }
 // the Food web as the library takes it: a chain a -> b -> c (a links to b, b to c) puts c at the base, a at the top, edges kept by index
 { const w = S.webForViews(S.directedGraph(["a", "b", "c"], [["a", "b"], ["b", "c"]]));
   assert.deepStrictEqual(w.ids, ["a", "b", "c"], "the notes, in order"); assert.deepStrictEqual(w.level, [3, 2, 1], "a feeds on b feeds on c: c is the base");

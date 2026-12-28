@@ -10,10 +10,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 try {
   await ev(`window.__rig = (view, motion) => { const el = document.createElement("div"); el.style.cssText = "position:fixed;left:0;top:0;width:500px;height:400px"; document.body.appendChild(el);
     window.__m = VaultGraphViews.mountViews(el, { view, data: window.__DATA, inputs: { fold: window.__FOLD }, motion, onOpen() {}, onAction() {} }); window.__el = el; return window.__m.view; }`);
-  const still = async (view, motion, hover) => {
+  const still = async (view, motion, hover, settle = 300) => {
     await ev(`window.__rig(${JSON.stringify(view)}, ${motion})`);
     if (hover) await ev(`window.__el.querySelector("canvas").dispatchEvent(new PointerEvent("pointerenter"))`);
-    await sleep(300); const a = await ev(`window.__m.turn().yaw + "|" + window.__m.snapshot().length + "|" + window.__m.snapshot().slice(-300)`);
+    await sleep(settle); const a = await ev(`window.__m.turn().yaw + "|" + window.__m.snapshot().length + "|" + window.__m.snapshot().slice(-300)`);
     await sleep(700); const b = await ev(`window.__m.turn().yaw + "|" + window.__m.snapshot().length + "|" + window.__m.snapshot().slice(-300)`);
     await ev(`window.__m.dispose(); window.__el.remove()`);
     return { yaw: a.split("|")[0] !== b.split("|")[0], picture: a !== b };
@@ -26,13 +26,16 @@ try {
   }
   const rx = await still("reactor", true, false);
   ok(!rx.yaw && rx.picture, "the reactor moves its lights but doesn't turn (its cut-away faces the viewer)");
-  const gn = await still("genome", true, false), gnOff = await still("genome", false, false);
+  // after it has folded up on arrival, so that what moves is the light and the motes
+  const gn = await still("genome", true, false, 4000), gnOff = await still("genome", false, false);
   ok(gn.picture, "the genome fold's light walks the strand and runs along the loops");
   ok(!gnOff.picture, "the genome fold without motion stays put");
   // slime: with the growth finished and held, the picture still changes, because pulses stream along the links that carry flow
-  await ev('window.__rig("slime", true)'); await ev("window.__m.api.setStep(window.__m.api.steps())"); await sleep(400);
-  const sa = await ev("window.__m.snapshot().slice(-300)"); await sleep(900); const sb = await ev("window.__m.snapshot().slice(-300)");
-  ok(sa !== sb, "the slime mould's finished backbone still moves: light streams along the carrying links");
+  await ev('window.__rig("slime", true)'); await ev("window.__m.api.setStep(window.__m.api.steps())");
+  await ev(`window.__el.querySelector("canvas").dispatchEvent(new PointerEvent("pointerenter"))`); await sleep(400);   // held, or the slow turn alone changes the picture
+  const look = () => ev("({ light: window.__m.api.light(), grain: window.__m.api.grainAt(0).join() })"), sa = await look(); await sleep(900); const sb = await look();
+  ok(sb.light > sa.light, "the slime mould's finished backbone still moves: light streams along the carrying links");
+  ok(sa.grain !== sb.grain, "and its fluid still rushes along them");
   await ev("window.__m.dispose(); window.__el.remove()");
   // load paths: with motion the frame opens unloaded and swings to rest; without it, it is at rest from the start
   const offRest = `(() => { const a = window.__m.api, r = a.rest().pos; return Math.max(...a.drawn().map((p, i) => Math.hypot(...p.map((x, k) => x - r[i][k])))); })()`;
