@@ -87,7 +87,7 @@
         LIBV.handle = VaultGraphViews.mountViews(LIBV.host, { view: libView, data: DATA, inputs: ofNow(inputs), onOpen: libOpen, onAction: (a, d) => (LIB_ACTIONS[a] || (() => {}))(d), onTilt: on => setDim(on ? "3d" : "2d"), theme: libTheme(), motion: true });
         if (LIBV.row) { LIBV.row.disconnect(); LIBV.row.observe(LIBV.host.querySelector(".vgv-controls")); }   // this picture's row, not the last one's
         if (LIBV.handle.play && LIBV.clocks[libView]) LIBV.handle.play.set(LIBV.clocks[libView]);
-        LIBV.selected = undefined; LIBV.size = ""; LIBV.marked = undefined; LIBV.left = null; LIBV.live = replay || !live ? undefined : live();   // part way through a time-lapse it is mounted as of today (ofNow)
+        LIBV.selected = undefined; LIBV.size = ""; LIBV.marked = undefined; LIBV.left = null; LIBV.hid = false; LIBV.live = replay || !live ? undefined : live();   // part way through a time-lapse it is mounted as of today (ofNow)
       }
       LIBV.key = key; LIBV.host.hidden = false; root.classList.add("has-lib"); LIBV.tilted = undefined;
     }
@@ -111,7 +111,7 @@
     // a time-lapse leaves out what wasn't there yet; the point in time is the count of notes shown so far
     const past = replay && replay.k < replay.order.length ? replay.k : null;
     const left = past + "|" + filterKey + [...st.hiddenClusters];
-    if (left !== LIBV.left) { LIBV.left = left; const out = [...filteredOut(), ...(past === null ? [] : notYet())]; LIBV.handle.hide(out.length ? out : null); }
+    if (left !== LIBV.left) { LIBV.left = left; const out = [...filteredOut(), ...(past === null ? [] : notYet())]; if (out.length || LIBV.hid) LIBV.handle.hide(out.length ? out : null); LIBV.hid = out.length > 0; }   // a picture that has nothing left out is not told so
     if (LIBV.turn) { LIBV.handle.turn(LIBV.turn); LIBV.turn = null; }
     if (st.selected !== LIBV.selected) {
       const first = LIBV.selected === undefined && !LIBV.again; LIBV.selected = st.selected; LIBV.handle.update({ selected: st.selected || null });
