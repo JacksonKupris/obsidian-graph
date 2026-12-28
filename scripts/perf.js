@@ -30,18 +30,18 @@ const outAt = args.indexOf("--out"), out = outAt >= 0 ? args.splice(outAt, 2)[1]
 // card's share is counted. A frame here is a turn the view asked for; a paced view skips most of them (views/src/pace.js).
 // focus: what document.hasFocus() answers.
 const WIN = `window.require('electron').remote.getCurrentWindow()`;
-const PATCH = `(()=>{if(window.__perf)return 1;const P=window.__perf={n:0,ms:0,draws:0,used:new Set(),px:new Uint8Array(4),raf:window.requestAnimationFrame,focus:true,gl:[]};
+const PATCH = `(()=>{if(window.__perf)return 1;const P=window.__perf={n:0,ms:0,draws:0,pics:0,picms:0,used:new Set(),px:new Uint8Array(4),raf:window.requestAnimationFrame,focus:true,gl:[]};
   const w=${WIN};w.show();w.setAlwaysOnTop(true);
-  window.requestAnimationFrame=cb=>P.raf.call(window,at=>{const t=performance.now();P.used.clear();cb(at);for(const g of P.used)g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,P.px);P.n++;P.ms+=performance.now()-t});
+  window.requestAnimationFrame=cb=>P.raf.call(window,at=>{const t=performance.now();P.used.clear();cb(at);for(const g of P.used)g.readPixels(0,0,1,1,g.RGBA,g.UNSIGNED_BYTE,P.px);P.n++;const d=performance.now()-t;if(P.used.size){P.pics++;P.picms+=d}P.ms+=d});
   document.hasFocus=()=>P.focus;
   for(const C of [window.WebGL2RenderingContext,window.WebGLRenderingContext]){if(!C)continue;for(const k of ['drawArrays','drawElements','drawArraysInstanced','drawElementsInstanced']){const f=C.prototype[k];if(!f)continue;P.gl.push([C.prototype,k,f]);C.prototype[k]=function(...a){P.used.add(this);P.draws++;return f.apply(this,a)}}}return 1})()`;
 const UNPATCH = `(()=>{const P=window.__perf;if(!P)return 1;window.requestAnimationFrame=P.raf;${WIN}.setAlwaysOnTop(false);delete document.hasFocus;for(const [o,k,f] of P.gl)o[k]=f;delete window.__perf;return 1})()`;
 
 function sample(focus) {
-  ev(`(()=>{const P=window.__perf;P.focus=${focus};P.n=0;P.ms=0;P.draws=0;P.t=performance.now();return 1})()`);
+  ev(`(()=>{const P=window.__perf;P.focus=${focus};P.n=0;P.ms=0;P.draws=0;P.pics=0;P.picms=0;P.t=performance.now();return 1})()`);
   sleep(SAMPLE);
-  const r = JSON.parse(ev(`(()=>{const P=window.__perf,s=(performance.now()-P.t)/1000;return JSON.stringify({fps:P.n/s,frame:P.n?P.ms/P.n:0,busy:P.ms/s/10,draws:P.draws/s})})()`));
-  return { fps: Math.round(r.fps), frame: +r.frame.toFixed(1), busy: Math.round(r.busy), draws: Math.round(r.draws) };
+  const r = JSON.parse(ev(`(()=>{const P=window.__perf,s=(performance.now()-P.t)/1000;return JSON.stringify({fps:P.n/s,frame:P.n?P.ms/P.n:0,busy:P.ms/s/10,draws:P.draws/s,pics:P.pics/s,share:P.picms/s/10})})()`));
+  return { fps: Math.round(r.fps), frame: +r.frame.toFixed(1), busy: Math.round(r.busy), draws: Math.round(r.draws), pics: Math.round(r.pics), share: Math.round(r.share) };
 }
 
 // until the layout and camera have stopped: the seconds it took
@@ -92,7 +92,7 @@ try {
     rest(); sleep(SAMPLE);
     const left = sample(false);
     rows.push({ key, arriving, settle, idle, background, left, drag });
-    console.log(`${key.padEnd(14)} arriving ${arriving.busy}% (${arriving.fps} fps, ${arriving.frame} ms)  at rest ${idle.busy}% (${idle.fps} fps, ${idle.frame} ms)  background ${background.busy}% (${background.fps} fps)  left ${left.busy}% (${left.fps} fps)` + (drag ? `  dragging ${drag.busy}% (${drag.fps} fps, ${drag.frame} ms)` : ""));
+    console.log(`${key.padEnd(14)} arriving ${arriving.busy}% (${arriving.fps} fps, ${arriving.frame} ms)  at rest ${idle.busy}% (${idle.fps} fps, ${idle.frame} ms)  background ${background.busy}% (${background.fps} fps)  left ${left.busy}% (${left.fps} fps)` + (drag ? `  dragging ${drag.busy}% (${drag.fps} fps, ${drag.pics} WebGL pictures/s taking ${drag.share}%, ${drag.frame} ms)` : ""));
   }
 } finally {
   ev("window.__perfDrag && window.__perfDrag()");
