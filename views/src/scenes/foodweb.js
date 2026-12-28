@@ -1,28 +1,31 @@
-// Food web: which notes feed which, as layers in space: plants on an island of soil at the base and a clear floor for each level
-// above it. A note feeds on the notes it links to, so the notes everything rests on
-// (context, reference) sit at the base and the notes that only link out (logs, plans, task lists) sit at the top. Height is the
-// note's trophic level, worked out by the host from which way each written link points. A red note is one others rest on
-// that has gone stale (at the base, a dry plant): what stands above it feeds on something out of date. Threads show what rests on
-// those, or on the most relied-on notes when nothing is stale. Pick a note: what it rests on and what rests on it light up.
+// Food web: which notes feed which, as depths of a sea. A note feeds on the notes it links to, so the notes everything rests on
+// (context, reference) float just under the sunlit surface, where food is made, and the notes that only link out (logs, plans,
+// task lists) live down in the dark. Depth is the note's trophic level, worked out by the host from which way each written link
+// points (checked in the tests against Tuesday Lake, a published real food web). A red note with a ring is one others rest on
+// that has gone stale (near the surface, an empty husk): what lives under it feeds on something out of date. Threads show what
+// rests on those, or on the most relied-on notes when nothing is stale. Pick a note: what it rests on and what rests on it light up.
 //   data.nodes[]     cluster, inlinks, mentions, bc, recent, age, isolated, moc, person, ghost
 //   inputs.web       { ids, level, edges, stats }: the host's VGScience.webForViews. level[i] is the height of ids[i]; edges are
 //                    [from, to] pairs of indexes into ids (from links to to); stats { mean, maxLevel, incoherence, connectance, links }
 //   inputs.selected  the host's selected note
 //   onOpen(id) a note · onAction("graph") when there are too few linked notes to layer
-import { Mesh, SphereGeometry, CircleGeometry, TorusGeometry, CylinderGeometry, MeshBasicMaterial, BufferGeometry, Float32BufferAttribute, LineSegments, LineBasicMaterial, Matrix4, Color, DoubleSide } from "three";
+import { Mesh, CircleGeometry, TorusGeometry, CylinderGeometry, MeshBasicMaterial, ShaderMaterial, BufferGeometry, Float32BufferAttribute, LineSegments, LineBasicMaterial, Matrix4, Color, DoubleSide, AdditiveBlending } from "three";
 import { copies, span, sparks } from "../models/parts.js";
-import { island, plant, dry, bird, root, stone } from "../models/bed.js";
+import { plankton, husk, jelly, angler, living } from "../models/sea.js";
+import { GLOW } from "../light.js";
 import { surface } from "../surfaces.js";
+import { island, stone } from "../models/bed.js";
 import { importanceOf, staleOf, staleWords, special, hash } from "../notes.js";
 import { plural, clip } from "../text.js";
 import { tag } from "../veil.js";
 
-export const GAP = 4, TALL = 1.3, SPREAD = 1.15, RELIED = 4, RED = "#f87171", UP = "#fde047", DOWN = "#22d3ee", LEVEL = "#86efac";
+export const GAP = 4, TALL = 1.3, SPREAD = 1.15, RELIED = 4, RED = "#f87171", UP = "#fde047", DOWN = "#22d3ee", LEVEL = "#7dd3fc";
 export const STEPS = 12, THREADS = 200;   // straight pieces in a link's arc; the most links drawn before a note is picked
+const FLAKES = 420, SHAFTS = 9, DARK = "#04121d";   // the marine snow, the shafts of light, the colour of deep water
 const GOLDEN = 2.399963;
 
 // Where everything stands. Pure (no GPU), so tests check it.
-//   notes [{ n, x, y, z, r, level, band, reliedOn, leansOn, endangered }] · bands [count a layer] · wide [radius a layer] · radius (of the widest layer)
+//   notes [{ n, x, y, z, r, level, band, reliedOn, leansOn, endangered }] (y is 0 at level 1 and falls with depth) · bands [count a layer] · wide [radius a layer] · radius (of the widest layer)
 //   up(id) ids of the notes that link to it (what rests on it) · down(id) ids it links to (what it rests on)
 export function webLayout(data, web, tall = TALL) {
   const at = new Map(web.ids.map((id, i) => [id, i])), importance = importanceOf(data.nodes), stale = staleOf(data);
@@ -36,7 +39,7 @@ export function webLayout(data, web, tall = TALL) {
     list.sort((x, y) => x.cluster - y.cluster || importance(y) - importance(x));
     list.forEach((n, i) => {
       const lvl = web.level[at.get(n.id)], rad = SPREAD * Math.sqrt(i + 0.5) * 1.5, a = i * GOLDEN, reliedOn = (above.get(n.id) || []).length;
-      notes.push({ n, x: rad * Math.cos(a), z: rad * Math.sin(a), y: lvl - 1, r: 0.3 + 0.9 * Math.sqrt(Math.max(0, importance(n))), level: lvl, band: b, reliedOn, leansOn: (below.get(n.id) || []).length, endangered: reliedOn >= RELIED && stale(n) });
+      notes.push({ n, x: rad * Math.cos(a), z: rad * Math.sin(a), y: 1 - lvl, r: 0.3 + 0.9 * Math.sqrt(Math.max(0, importance(n))), level: lvl, band: b, reliedOn, leansOn: (below.get(n.id) || []).length, endangered: reliedOn >= RELIED && stale(n) });
     });
   });
   const wide = byBand.map((_, b) => Math.max(2, ...notes.filter(t => t.band === b).map(t => Math.hypot(t.x, t.z) + t.r)) + 1), radius = Math.max(6, ...wide);
@@ -63,9 +66,32 @@ export function threadsOf(L) {
 
 const mix = (a, b, f) => new Color(a).lerp(new Color(b), f);
 
+// The surface seen from the water: moving ripples of light, fading out with distance.
+const SEA_AT = "varying vec3 at; varying vec2 uvs; void main() { uvs = uv; vec4 w = modelMatrix * vec4(position, 1.0); at = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }";
+const END = "#include <tonemapping_fragment>\n#include <colorspace_fragment>";
+const SURFACE = `varying vec3 at; uniform float time, wide, strength;
+  float waves(vec2 p) {
+    float a = sin(p.x * 1.3 + time * 0.9 + 1.7 * sin(p.y * 0.8 - time * 0.5)), b = sin(p.y * 1.5 - time * 0.7 + 1.9 * sin(p.x * 0.7 + time * 0.4));
+    return pow(1.0 - abs(a + b) * 0.5, 6.0);
+  }
+  void main() {
+    float out_ = length(at.xz) / wide, fade = smoothstep(1.0, 0.15, out_);
+    vec2 p = at.xz * (9.0 / wide);
+    float light = waves(p) + 0.6 * waves(p * 2.1 + 3.0);
+    gl_FragColor = vec4(vec3(0.16, 0.62, 0.72) * light * fade * strength + vec3(0.0, 0.05, 0.08) * fade * strength * 2.0, 1.0);
+    ${END}
+  }`;
+// a shaft of sunlight: brightest at the surface and through its middle, gone before the floor
+const SHAFT = `varying vec3 at; varying vec2 uvs; uniform float time, strength;
+  void main() {
+    float down = pow(uvs.y, 1.7), band = 0.55 + 0.45 * sin(uvs.x * 25.13 + time * 0.6 + at.y * 0.05) * sin(uvs.x * 43.98 - time * 0.4);
+    gl_FragColor = vec4(vec3(0.3, 0.75, 0.85) * down * band * strength, 1.0);
+    ${END}
+  }`;
+
 export const foodweb = {
-  id: "foodweb", name: "Food web", goal: "Find the old notes that many others still rest on, and update those first.", hint: "Which notes feed which: the notes everything rests on at the base, logs and plans on top, stale ones others rest on in red",
-  time: true, home: { yaw: 0.6, pitch: 0.27, dist: 46, min: 10, max: 130 }, stage: { fog: [60, 190], ambient: 0.8, lit: true, sun: 2.4, toSun: [Math.sin(-0.1) * 0.7, 0.9, Math.cos(-0.1) * 0.7], around: 0.7 },
+  id: "foodweb", name: "Food web", goal: "Find the old notes that many others still rest on, and update those first.", hint: "Which notes feed which, by depth: what everything rests on near the sunlit surface, logs and plans in the deep, stale ones others rest on in red",
+  time: true, night: true, home: { yaw: 0.6, pitch: 0.27, dist: 42, min: 10, max: 130 }, stage: { fog: [60, 190], ambient: 0.6, lit: true, sun: 1.8, toSun: [-0.1, 0.95, 0.3], around: 0.5, glow: GLOW },
   actions: ["graph"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
     const box = stage.canvas.getBoundingClientRect(), upright = box.width ? Math.max(1, Math.min(1.8, box.height / box.width)) : 1;   // a phone held upright has room for a taller stack
@@ -77,65 +103,74 @@ export const foodweb = {
       return { targets: () => [], click() {}, update() {}, stat, today: () => null, api: { empty: true } };
     }
     const byId = new Map(T.map(t => [t.n.id, t])), name = t => t.n.name, m4 = new Matrix4(), colour = t => (t.endangered ? RED : theme.palette[(t.n.cluster || 0) % theme.palette.length]);
-    const endangered = T.filter(t => t.endangered);
+    const endangered = T.filter(t => t.endangered), time = { value: 0 };
     const scenery = o => { o.userData.backdrop = true; o.frustumCulled = false; return add(o); }, ids = list => list.map(t => t.n.id);
-    // a clear floor and its rim for each level above the base, as wide as that level's own notes
+    // the water: its surface over the shallowest note, a floor under the deepest, shafts of light and sinking snow between
+    const surfaceY = Math.max(...T.map(t => t.y + t.r)) + 2.5, floorY = Math.min(...T.map(t => t.y - t.r)) - 4.5, wide = L.radius + 1, deep = surfaceY - floorY;
+    stage.sky({ top: "#0b4f66", haze: "#020a12", allRound: true });
+    const added = { transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide };
+    const water = (fragmentShader, uniforms) => new ShaderMaterial({ vertexShader: SEA_AT, fragmentShader, uniforms: { time, ...uniforms }, ...added });
+    scenery(new Mesh(new CircleGeometry(wide * 2.6, 72).rotateX(-Math.PI / 2).translate(0, surfaceY, 0), water(SURFACE, { wide: { value: wide * 2.6 }, strength: { value: 0.5 } })));
+    scenery(new Mesh(new CircleGeometry(wide * 1.3, 72).rotateX(-Math.PI / 2).translate(0, floorY + 0.06, 0), water(SURFACE, { wide: { value: wide * 1.3 }, strength: { value: 0.08 } })));
+    const shafts = Array.from({ length: SHAFTS }, (_, i) => ({ a: i * GOLDEN, out: Math.sqrt((i + 0.5) / SHAFTS), h: hash("shaft" + i) / 4294967296 }));
+    for (const f of shafts) {
+      const mouth = wide * (0.035 + 0.06 * f.h), long = deep * (0.7 + 0.3 * f.h);
+      const beam = scenery(new Mesh(new CylinderGeometry(mouth, mouth * 2.6, long, 20, 1, true), water(SHAFT, { strength: { value: 0.05 + 0.05 * f.h } })));
+      beam.position.set(Math.cos(f.a) * wide * f.out, surfaceY - long / 2, Math.sin(f.a) * wide * f.out); beam.rotation.z = 0.12;
+    }
+    const flakes = Array.from({ length: FLAKES }, (_, i) => { const h = k => hash("snow" + k + ":" + i) / 4294967296; return { x: Math.sqrt(h("r")) * wide * 1.4 * Math.cos(i * GOLDEN), z: Math.sqrt(h("r")) * wide * 1.4 * Math.sin(i * GOLDEN), start: h("y"), speed: 0.008 + 0.022 * h("v") }; });
+    const snow = sparks(FLAKES, (i, t) => { const f = flakes[i]; return [f.x + 0.3 * Math.sin(t * 0.5 + i), surfaceY - ((f.start + t * f.speed) % 1) * deep, f.z]; }, { color: "#cfeff7", size: 0.8, opacity: 0.45 });
+    add(snow.object);
+    const sand = new MeshBasicMaterial({ vertexColors: true });   // no sunlight reaches down here: only the ripples above light it
+    scenery(new Mesh(island(wide, Math.min(5, wide * 0.16), { grass: "#06161d", soil: "#040f15", deep: "#02070b" }).translate(0, floorY, 0), surface(sand, "plaster", { units: 7 })));
+    const rocks = Array.from({ length: Math.round(24 + wide) }, (_, i) => ({ a: i * GOLDEN, out: Math.sqrt(hash("rock" + i) / 4294967296), h: hash("stone" + i) / 4294967296 }));
+    scenery(copies(stone(), stage.material("matte", "#0a1c23"), rocks, (k, i, m) => { const size = wide * (0.012 + 0.05 * k.h * k.h); m.makeRotationY(k.a * 3).scale({ x: size, y: size * (0.6 + k.h), z: size }).setPosition(Math.cos(k.a) * wide * 0.92 * k.out, floorY, Math.sin(k.a) * wide * 0.92 * k.out); return null; }));
+    // a faint ring and floor of water at each depth below the surface layer, as wide as that depth's own notes
     const floors = L.bands.map((c, b) => {
       if (!c || !b) return null;
-      const y = b * L.gap;
-      const glass = scenery(new Mesh(new CircleGeometry(L.wide[b], 72).rotateX(-Math.PI / 2).translate(0, y, 0), new MeshBasicMaterial({ color: mix(LEVEL, theme.fg, 0.4), transparent: true, opacity: 0.05, side: DoubleSide, depthWrite: false })));
-const rim = Array.from({ length: 121 }, (_, i) => [Math.cos(i * Math.PI / 60) * L.wide[b], y, Math.sin(i * Math.PI / 60) * L.wide[b]]);
-      scenery(new LineSegments(new BufferGeometry().setAttribute("position", new Float32BufferAttribute(rim.slice(1).flatMap((p, i) => [...rim[i], ...p]), 3)), new LineBasicMaterial({ color: mix(LEVEL, theme.bg, 0.3) })));
+      const y = -b * L.gap;
+      const glass = scenery(new Mesh(new CircleGeometry(L.wide[b], 72).rotateX(-Math.PI / 2).translate(0, y, 0), new MeshBasicMaterial({ color: mix(LEVEL, "#ffffff", 0.2), transparent: true, opacity: 0.025, side: DoubleSide, depthWrite: false })));
+      const rim = Array.from({ length: 121 }, (_, i) => [Math.cos(i * Math.PI / 60) * L.wide[b], y, Math.sin(i * Math.PI / 60) * L.wide[b]]);
+      scenery(new LineSegments(new BufferGeometry().setAttribute("position", new Float32BufferAttribute(rim.slice(1).flatMap((p, i) => [...rim[i], ...p]), 3)), new LineBasicMaterial({ color: mix(LEVEL, DARK, 0.6) })));
       return glass;
     });
-    // The base grows from an island of soil: a stem as tall as the note's level, a plant on it, and a root as long as the note is relied on.
-    const plants = T.filter(t => t.band === 0), low = Math.min(0, ...plants.map(t => t.y - t.r)) - 0.6, wide = L.wide[0] + 1, depth = Math.min(L.gap * 0.45, wide * 0.4);
-    const relied = Math.max(1, ...plants.map(t => t.reliedOn)), rooted = plants.filter(t => t.reliedOn).sort((a, b) => b.reliedOn - a.reliedOn).slice(0, 40);
-    if (plants.length) {
-      const soil = stage.material("matte", "#ffffff"); soil.vertexColors = true;
-      add(new Mesh(island(wide, depth).translate(0, low, 0), surface(soil, "grass", { units: 9 }))).frustumCulled = false;
-      const bits = Array.from({ length: Math.round(18 + wide) }, (_, i) => ({ a: i * GOLDEN, h: hash("stone" + i) / 4294967296 }));
-      scenery(copies(stone(), stage.material("matte", "#8a8275"), bits, (s, i, m) => { const size = wide * (0.012 + 0.022 * s.h); m.makeRotationY(s.a * 3).scale({ x: size, y: size * 0.8, z: size }).setPosition(Math.cos(s.a) * wide * (0.97 - 0.1 * s.h), low - depth * (0.2 + 0.36 * s.h), Math.sin(s.a) * wide * (0.97 - 0.1 * s.h)); return null; }));
-      add(tag(copies(new CylinderGeometry(1, 1, 1, 6), stage.material("matte", "#5f7f4a"), plants, (t, i, m) => { span(m, [t.x, low, t.z], [t.x, t.y, t.z], 0.07 + t.r * 0.08); return t.endangered ? "#7a6a55" : null; }), ids(plants)));
-      add(tag(copies(root(), stage.material("matte", "#9a7f5e"), rooted, (t, i, m) => { const thick = 0.1 + 0.22 * Math.sqrt(t.reliedOn / relied); m.makeScale(thick, depth * (0.95 + 0.9 * (t.reliedOn / relied)), thick).setPosition(t.x * 0.8, low - 0.05, t.z * 0.8); return null; }), ids(rooted)));
-    }
-    // every note: a plant at the base (dry when it is stale and relied on), above it a sphere, or a bird when nothing rests on it
-    const kinds = [[plant(), t => t.band === 0 && !t.endangered], [dry(), t => t.band === 0 && t.endangered], [new SphereGeometry(1, 16, 12), t => t.band > 0 && t.reliedOn], [bird(), t => t.band > 0 && !t.reliedOn]].map(([geometry, is]) => {
-      const list = T.filter(is), material = stage.material("hull", "#ffffff"); material.metalness = 0.1;
-      return { list, mesh: add(tag(copies(geometry, material, list, (t, i, m) => { m.makeScale(t.r, t.r, t.r).setPosition(t.x, t.y, t.z); return "#ffffff"; }), ids(list))) };
+    // every note: plankton near the surface (an empty husk when it is stale and relied on), under it a jellyfish, or an anglerfish when nothing rests on it
+    const kinds = [[plankton(), t => t.band === 0 && !t.endangered, {}], [husk(), t => t.band === 0 && t.endangered, {}], [jelly(), t => t.band > 0 && t.reliedOn, { pulse: 0.09, thin: 0.55 }], [angler(), t => t.band > 0 && !t.reliedOn, { pulse: 0.02 }]].map(([geometry, is, life]) => {
+      const list = T.filter(is);
+      return { list, mesh: add(tag(copies(geometry, living(time, life), list, (t, i, m) => { m.makeRotationY(t.x || t.z ? Math.atan2(-t.z, t.x) : 0).scale({ x: t.r, y: t.r, z: t.r }).setPosition(t.x, t.y, t.z); return "#ffffff"; }), ids(list))) };
     });
     if (endangered.length) scenery(tag(copies(new TorusGeometry(1.65, 0.12, 6, 40).rotateX(Math.PI / 2 - 0.6), stage.material("light", RED), endangered, (t, i, m) => { m.makeScale(t.r, t.r, t.r).setPosition(t.x, t.y, t.z); return null; }), ids(endangered)));
     // links: thin threads until a note is picked, then its own as rods; the dots run the way the food does, up from the note rested on
     const threads = threadsOf(L), points = [], threadColour = threads.stale ? RED : LEVEL;
     for (const [a, b] of threads.links) for (let i = 0; i < STEPS; i++) points.push(...arcAt(a, b, i / STEPS), ...arcAt(a, b, (i + 1) / STEPS));
-    const faint = scenery(new LineSegments(new BufferGeometry().setAttribute("position", new Float32BufferAttribute(points, 3)), new LineBasicMaterial({ color: threadColour, transparent: true, opacity: 0.4, depthWrite: false })));
+    const faint = scenery(new LineSegments(new BufferGeometry().setAttribute("position", new Float32BufferAttribute(points, 3)), new LineBasicMaterial({ color: threadColour, transparent: true, opacity: 0.3, depthWrite: false })));
     tag(faint, threads.links.map(l => ids(l)), STEPS * 2);
     const most = Math.max(1, ...T.map(t => t.reliedOn + t.leansOn)), slots = Array.from({ length: most * STEPS }, () => null), rod = Math.max(0.05, L.radius * 0.0026);
     const rods = scenery(copies(new CylinderGeometry(1, 1, 1, 5, 1, true), stage.material("light", "#ffffff"), slots, () => "#ffffff"));
     Object.assign(rods.material, { depthTest: false, depthWrite: false, transparent: true, opacity: 0.85 }); rods.renderOrder = 2;   // the picked note's links show through whatever stands before them
     let running = threads.links;
-    const dots = sparks(Math.max(most, threads.links.length), (i, t) => (i < running.length ? arcAt(running[i][0], running[i][1], (i * 0.618 + t * 0.22) % 1) : [1e7, 1e7, 1e7]), { color: theme.fg, size: 2.6, opacity: 0.85 });
+    const dots = sparks(Math.max(most, threads.links.length), (i, t) => (i < running.length ? arcAt(running[i][0], running[i][1], (i * 0.618 + t * 0.22) % 1) : [1e7, 1e7, 1e7]), { color: "#e0fbff", size: 2.6, opacity: 0.9 });
     add(dots.object);
     let selected = inputs.selected && byId.has(inputs.selected) ? inputs.selected : null, hovered = null;
     const focus = () => hovered || selected, lit = new Set(), word = t => (t.endangered ? " · stale, others rest on it" : "");
     const stat = () => {
       const f = focus() && byId.get(focus());
       if (f) return `${name(f)} · rests on ${plural(f.leansOn, "note")} · ${plural(f.reliedOn, "note")} rest on it${word(f)}`;
-      return `mean level ${S.mean.toFixed(1)} · top ${S.maxLevel.toFixed(1)} · incoherence ${S.incoherence.toFixed(2)} · ${plural(endangered.length, "endangered note")}`;
+      return `mean level ${S.mean.toFixed(1)} · deepest ${S.maxLevel.toFixed(1)} · incoherence ${S.incoherence.toFixed(2)} · ${plural(endangered.length, "endangered note")}`;
     };
     let clock = 0;
     function paint() {
       const f = focus() && byId.get(focus()), known = list => list.filter(id => byId.has(id)).map(id => byId.get(id));
       const up = f ? known(L.up(f.n.id)).map(t => [f, t]) : [], down = f ? known(L.down(f.n.id)).map(t => [t, f]) : [];
       lit.clear(); if (f) for (const l of [...up, ...down]) for (const t of l) lit.add(t.n.id); if (f) lit.add(f.n.id);
-      for (const { list, mesh } of kinds) { list.forEach((t, i) => mesh.setColorAt(i, mix(colour(t), theme.bg, f ? (lit.has(t.n.id) ? 0 : 0.8) : t.onStale ? 0.6 : 0))); if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
+      for (const { list, mesh } of kinds) { list.forEach((t, i) => mesh.setColorAt(i, mix(colour(t), DARK, f ? (lit.has(t.n.id) ? 0 : 0.85) : t.onStale ? 0.65 : 0))); if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; }
       running = f ? [...up, ...down] : threads.links; faint.visible = !f && threads.links.length > 0;
       const notes = [];
       let k = 0;
       for (const [links, c] of [[up, UP], [down, DOWN]]) for (const [a, b] of links) { const long = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) || 1, from = Math.min(0.4, a.r / long), to = 1 - Math.min(0.4, b.r / long), u = i => from + (to - from) * i / STEPS; for (let i = 0; i < STEPS; i++) { rods.setMatrixAt(k, span(m4, arcAt(a, b, u(i)), arcAt(a, b, u(i + 1)), rod)); rods.setColorAt(k++, new Color(c)); notes.push([a.n.id, b.n.id]); } }
       rods.count = k; rods.visible = k > 0; rods.instanceMatrix.needsUpdate = true; rods.instanceColor.needsUpdate = true; tag(rods, notes);
       tag(dots.object, running.map(l => ids(l))); dots.tick(clock);
-      const labels = L.bands.map((c, b) => (c ? { text: `${b === 0 ? "Level 1 · the base" : "Level " + (b + 1)} (${c})`, at: [-L.wide[b], b * L.gap, 0], color: "#bbf7d0" } : null)).filter(Boolean);
+      const labels = L.bands.map((c, b) => (c ? { text: `${b === 0 ? "Level 1 · sunlit" : "Level " + (b + 1)} (${c})`, at: [-L.wide[b], -b * L.gap, 0], color: "#bae6fd" } : null)).filter(Boolean);
       if (f) labels.unshift({ note: f.n.id, text: clip(name(f), 34), at: [f.x, f.y + f.r, f.z], strong: true, dy: -18, run: () => open(f.n.id), title: `Open ${name(f)}` });
       frame.labels(labels); frame.stat(stat());
     }
@@ -143,25 +178,26 @@ const rim = Array.from({ length: 121 }, (_, i) => [Math.cos(i * Math.PI / 60) * 
     const keystone = [...endangered].sort((a, b) => b.reliedOn - a.reliedOn)[0], base = [...T].filter(t => t.band === 0).sort((a, b) => b.reliedOn - a.reliedOn)[0];
     const insights = [];
     if (keystone) insights.push({ text: `${name(keystone)} holds up ${plural(keystone.reliedOn, "note")} and has not been edited in ${keystone.n.age} days. Open it and decide whether it is still true.`, label: "Open note", run: () => open(keystone.n.id) });
-    if (base && base.reliedOn) insights.push({ text: `${name(base)} is the most relied-on note at the base: ${plural(base.reliedOn, "note")} rest on it.`, label: "Open note", run: () => open(base.n.id) });
+    if (base && base.reliedOn) insights.push({ text: `${name(base)} is the most relied-on note near the surface: ${plural(base.reliedOn, "note")} rest on it.`, label: "Open note", run: () => open(base.n.id) });
     frame.explain({
-      plain: "Picture a food chain. The notes everything rests on are the plants at the bottom; logs and plans that mostly point at other notes are the animals at the top. If a note at the bottom goes out of date, everything standing on it is built on something stale.",
-      about: `A note rests on the notes it links to, so each note gets a level: the more links lead up from the base to it, the higher it sits. Level is worked out so that every link climbs by about one; incoherence ${S.incoherence.toFixed(2)} is how far the links are from a clean hierarchy (0 is a clean one, 1 shows no direction at all). A red note with a ring round it is one that ${RELIED} or more notes link to and that has not been edited within the vault's stale limit. A note nothing rests on is drawn as a bird, and what stands straight on a stale base note is dimmed. Notes at the base are drawn as plants, dry ones when stale, and the longer a root under the soil, the more notes rest on its plant. Pick a note: yellow links go to the notes resting on it, blue to the notes it rests on, and the dots run from a note to what rests on it.`,
-      legend: [{ color: "#bbf7d0", text: "bottom = other notes link to it, top = it links to others" }, { color: RED, text: `red ring = ${staleWords(data)}, and others link to it` }, { color: UP, text: "yellow line = a note that links to the picked one" }, { color: DOWN, text: "blue line = a note the picked one links to" }, { color: threadColour, text: threads.stale ? `thin line = links to a note ${staleWords(data)}` : "thin line = links to one of the five most linked notes" }, ...(T.some(t => t.onStale) ? [{ color: mix(RED, theme.bg, 0.6).getStyle(), text: `dimmed = links to a bottom note ${staleWords(data)}` }] : []), { color: theme.muted, text: "plant = at the bottom, bird = nothing links to it, ball = the rest" }], insights,
+      plain: "Picture the sea. Food is made in the sunlit water at the top and sinks to what lives deeper. The notes everything rests on drift just under the surface; logs and plans that mostly point at other notes live down in the dark. If a note near the surface goes out of date, everything feeding on it below is built on something stale.",
+      about: `A note rests on the notes it links to, so each note gets a level: the more links lead down from the surface to it, the deeper it lives. Level is worked out so that every link climbs by about one; incoherence ${S.incoherence.toFixed(2)} is how far the links are from a clean hierarchy (0 is a clean one, 1 shows no direction at all). A red note with a ring round it is one that ${RELIED} or more notes link to and that has not been edited within the vault's stale limit. Notes near the surface are drawn as plankton, an empty husk when stale. Below them a note others rest on is a jellyfish and a note nothing rests on is an anglerfish; what feeds straight on a stale surface note is dimmed. Pick a note: yellow links go to the notes resting on it, blue to the notes it rests on, and the dots run from a note to what rests on it.`,
+      legend: [{ color: "#bae6fd", text: "top = other notes link to it, deep = it links to others" }, { color: RED, text: `red ring = ${staleWords(data)}, and others link to it` }, { color: UP, text: "yellow line = a note that links to the picked one" }, { color: DOWN, text: "blue line = a note the picked one links to" }, { color: threadColour, text: threads.stale ? `thin line = links to a note ${staleWords(data)}` : "thin line = links to one of the five most linked notes" }, ...(T.some(t => t.onStale) ? [{ color: mix(RED, theme.bg, 0.6).getStyle(), text: `dimmed = links to a surface note ${staleWords(data)}` }] : []), { color: theme.muted, text: "plankton = top level, anglerfish = nothing links to it, jellyfish = the rest" }], insights,
     });
     frame.controls({ lines: ["Pick a note to see what rests on it"] });
     paint();
     return {
       targets: () => T.map(t => ({ at: [t.x, t.y, t.z], r: Math.max(t.r * 1.2, 0.9), key: { kind: "note", id: t.n.id, tip: `${name(t)} · level ${t.level.toFixed(1)}${word(t)}` } })),
-      keep: () => [...T.map(t => [t.x, t.y, t.z]), ...(plants.length ? [0, 1, 2, 3, 4, 5].map(i => [Math.cos(i) * wide, low - depth * 0.6, Math.sin(i) * wide]) : [])],   // the whole stack, base and all
+      keep: () => [...T.map(t => [t.x, t.y, t.z]), ...[0, 1, 2, 3, 4, 5].map(i => [Math.cos(i) * wide * 0.45, floorY, Math.sin(i) * wide * 0.45]), [0, surfaceY, 0]],   // the whole column, surface to floor
       click(k) { if (k.kind === "note") open(k.id); },
       hover(k) { const h = k && k.kind === "note" ? k.id : null; if (h !== hovered) { hovered = h; paint(); } },
       update(next) { if ("selected" in next) { selected = next.selected && byId.has(next.selected) ? next.selected : null; paint(); } },
-      tick(t) { clock = t; dots.tick(t); },
+      tick(t) { clock = t; time.value = t; dots.tick(t); snow.tick(t); },
       stat,
       today: () => (keystone ? { text: `${name(keystone)} is stale and ${plural(keystone.reliedOn, "note")} rest on it`, label: "Open note", run: () => open(keystone.n.id) } : null),
-      api: { layout: () => L, selected: () => selected, step: by => { clock += by; dots.tick(clock); invalidate(); }, notes: () => T.length, floors: () => floors.map(m => m && { radius: m.geometry.parameters.radius, opacity: m.material.opacity }),
-        drawn: () => ({ plants: kinds[0].list.length, dry: kinds[1].list.length, spheres: kinds[2].list.length, birds: kinds[3].list.length, roots: rooted.length, threads: faint.visible ? threads.links.length : 0, stale: threads.stale, links: rods.count / STEPS }),
+      api: { layout: () => L, selected: () => selected, step: by => { clock += by; time.value = clock; dots.tick(clock); snow.tick(clock); invalidate(); }, notes: () => T.length, floors: () => floors.map(m => m && { radius: m.geometry.parameters.radius, opacity: m.material.opacity }),
+        sea: () => ({ surface: surfaceY, floor: floorY, flakes: FLAKES, shafts: shafts.length }), snow: () => Array.from(snow.object.geometry.getAttribute("position").array).filter((v, i) => i % 3 === 1),
+        drawn: () => ({ plankton: kinds[0].list.length, husks: kinds[1].list.length, jellies: kinds[2].list.length, anglers: kinds[3].list.length, threads: faint.visible ? threads.links.length : 0, stale: threads.stale, links: rods.count / STEPS }),
         dots: () => running.map(([a, b], i) => ({ low: a.n.id, high: b.n.id, at: Array.from(dots.object.geometry.getAttribute("position").array.slice(i * 3, i * 3 + 3)) })) },
       dispose() {},
     };
