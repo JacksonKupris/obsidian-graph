@@ -10,7 +10,6 @@ Two hosts load the same build:
 
 | `view` | Name | What it draws | `inputs` it needs | Asks the host for (`onAction`) |
 |---|---|---|---|---|
-| `cas9` | Cas9 | The Cas9 crystal structure on a DNA strand where every note of the vault's own writing is a base pair. With a Find and replace result, the matches are gold and the enzyme sits on one and steps to the others. | `scan` (optional) | `guide-scan`: open Guide scan |
 | `genome` | Genome fold | The journals as one double thread folded inside a nucleus: a bead a day (bigger the more notes it names), a knot a stretch in time order, the strongest loops between days that name the same notes (a pick shows its own). Flat: a grid of day against day. | `fold` | `graph`: open the graph |
 | `cones` | Before and after a note | Time is the vertical axis, a floor for each period, with more height where more was written. Pick a note: it takes the axis, what it rested on gathers inside the cone below it, what it could have touched inside the cone above, everything else moves outside; the cones' links are drawn as curves with light running forward in time. Earlier and Later step along its links. Laid flat it is a timeline with a lane per topic (down the pane on a phone). | `data.nodes[].born`, `data.links` (kind `link`); the selection | `graph`: open the graph |
 | `loadpaths` | Load paths | The vault as a truss that glows where it strains: notes are joints, written links are bars, open tasks are weight, the most important notes are ground. Thick bars carry the most; blue is pulled, red is pushed. | (the selection) | `graph`: open the graph |
@@ -32,11 +31,12 @@ Two hosts load the same build:
 
 ```js
 const views = VaultGraphViews.mountViews(el, { view, data, inputs, onOpen, onAction, theme });
-views.update({ selected, scan });   // the host's selection or a new scan, without mounting again
+views.update({ selected });         // the host's selection, without mounting again
 views.resize();                     // after the host's pane changes size
 views.stat();                       // the view's one line of numbers, as text
 VaultGraphViews.VIEWS;              // each view's id, name, `goal` (what a person can do with it, in one sentence) and `hint`; FLAT_VIEWS lists the flat ones
 views.today();                      // { text, label, run } for the host's Today strip, or null
+views.light(ids);                   // the host's search result: the things holding these notes glow and the rest dims (none: as before)
 views.keyAt(x, y);                  // what is under a point of the page: { kind, id, tip } or null
 views.snapshot();                   // the picture as a PNG data URL
 views.hide(ids);                    // leaves these notes out of the picture (null: none), for a time-lapse; the rest stays put. VIEWS' `time` says which views can
@@ -69,8 +69,8 @@ The plugin owns the data shape. `fixtures/sample-graph.json` is a copy of the pl
 | `src/stage.js` | The one stage every scene draws on: renderer, camera, lights, fog, sizing, teardown. A scene never makes its own renderer. |
 | `src/orbit.js`, `src/pick.js` | Turning and zooming by mouse or finger; what is under a point. |
 | `src/frame.js`, `src/insights.js`, `src/text.js`, `src/notes.js` (with `activityOf` and `staleOf`) | The stat line, the key (inside "What is this?"), the rings on marked notes (only while their list is open), Insights card, controls, labels and tooltip over the canvas; what each maths view says about the notes; wording helpers; which notes are the vault's own writing. |
-| `src/scenes/` | One file a view: `cas9.js`, `genome.js`, `cones.js`, `loadpaths.js` (its maths is `src/truss.js`), `slime.js` (its maths is `src/physarum.js`), `clock.js` (a flat view), `foodweb.js` (levels come from the host: `inputs.web`), `city.js` (one city in two looks, day and night; its districts and grid helpers are `src/districts.js`), `modes.js` (its maths is `src/modes.js`; `src/network.js` is the link network both share), `cosmos.js`, `blackhole.js`, `atom.js`, `station.js` and `reactor.js` (built models; their shared parts are `src/models/parts.js`, their empty state `few.js`). |
-| `src/models/` | `cas9.js` (the Cas9 model's numbers and where each note sits) and `cas9-model.js` (the packed atoms, written by `scripts/cas9_model.cjs`); `parts.js` (pieces the built models share); `dendrite-model.js` (the arms of Neural's notes: real nerve cell branches, written by `scripts/dendrite_model.cjs`); `plant.js` (the Reactor's parts: a shell with a wedge cut out, a flanged pipe, a person). |
+| `src/scenes/` | One file a view: `genome.js`, `cones.js`, `loadpaths.js` (its maths is `src/truss.js`), `slime.js` (its maths is `src/physarum.js`), `clock.js` (a flat view), `foodweb.js` (levels come from the host: `inputs.web`), `city.js` (one city in two looks, day and night; its districts and grid helpers are `src/districts.js`), `modes.js` (its maths is `src/modes.js`; `src/network.js` is the link network both share), `cosmos.js`, `blackhole.js`, `atom.js`, `station.js` and `reactor.js` (built models; their shared parts are `src/models/parts.js`, their empty state `few.js`). |
+| `src/models/` | `cas9.js` (the Cas9 structure's atoms, which the phone speed check draws) and `cas9-model.js` (the packed atoms, written by `scripts/cas9_model.cjs`); `parts.js` (pieces the built models share); `dendrite-model.js` (the arms of Neural's notes: real nerve cell branches, written by `scripts/dendrite_model.cjs`); `plant.js` (the Reactor's parts: a shell with a wedge cut out, a flanged pipe, a person). |
 | `src/bench.js`, `bench/bench.js` | The phone benchmark and its page. |
 | `dev/dev.js` | The dev page's host code. |
 | `build.js` | The build. |
@@ -106,18 +106,19 @@ By hand: `node build.js`.
 ```
 npm run dev
 ```
-Builds, then serves `dist/` on port 8080 and prints the addresses. The buttons at the bottom right change the view; `?view=cas9&guide=kiosk` opens Cas9 with a stand-in scan of the note names. Drag turns the view, the wheel or a pinch zooms, a click on a note shows its path at the bottom right. `Port 8080 is in use`: run it with another port, `PORT=8090 npm run dev` (PowerShell: `$env:PORT=8090; npm run dev`).
+Builds, then serves `dist/` on port 8080 and prints the addresses. The buttons at the bottom right change the view; `?view=city` opens the city. Drag turns the view, the wheel or a pinch zooms, a click on a note shows its path at the bottom right. `Port 8080 is in use`: run it with another port, `PORT=8090 npm run dev` (PowerShell: `$env:PORT=8090; npm run dev`).
 
 ### Test
 ```
 npm test
 ```
 - `test_contract.js`: the sample data and fold fit the contract, and every field's absence or wrong type is reported. No browser.
-- `test_models.js`: the Cas9 model's tables add up and its DNA arms keep clear; every note has one base pair; every day of the fold is a bead. No browser.
-- `test_page.js`, `test_cas9.js`, `test_genome.js`: the real `dist/dev.html` in headless Chrome, with real mouse presses. Each view draws, a click opens the right note, a drag opens nothing, the buttons do what they say, bad inputs are refused, `dispose` cleans up, the benchmark runs.
+- `test_models.js`: the Cas9 atoms' tables add up (the speed check draws them); every day of the fold is a bead. No browser.
+- `test_page.js`, `test_genome.js`: the real `dist/dev.html` in headless Chrome, with real mouse presses. Each view draws, a click opens the right note, a drag opens nothing, the buttons do what they say, bad inputs are refused, `dispose` cleans up, the benchmark runs.
+- `test_light.js`: in every view, the things holding the host's lit notes glow and the rest dims.
 - `test_phone.js`: every view on a 420 x 900 touch page. It is drawn in full colour, nothing reaches past the edge, a tap opens a note.
 
-One test: `node tests/test_cas9.js`. Add `--shots .out/shots` to a page test and it saves screenshots there to look at.
+One test: `node tests/test_light.js`. Add `--shots .out/shots` to a page test and it saves screenshots there to look at.
 
 ```
 npm run look3d

@@ -38,7 +38,7 @@ try {
     const off = await labels();
     ok(!off.includes("Pause") && !off.includes("Play"), `${view}: held still by the host, it offers neither (${off.join(" | ")})`);
   }
-  const must = ["atom", "blackhole", "cas9", "city", "clock", "cones", "cosmos", "foodweb", "genome", "loadpaths", "modes", "neural", "reactor", "slime", "station", "weather"];
+  const must = ["atom", "blackhole", "city", "clock", "cones", "cosmos", "foodweb", "genome", "loadpaths", "modes", "neural", "reactor", "slime", "station", "weather"];
   same("every view that moves has them", must.filter(v => !moving.includes(v)), []);
 
   // a host that mounts it again hands the choice back

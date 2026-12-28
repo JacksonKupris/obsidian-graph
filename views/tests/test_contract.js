@@ -3,7 +3,7 @@
 // When the plugin changes the shape, the new copy fails here until contract.js and the views are brought along.
 import fs from "node:fs";
 import { IcosahedronGeometry } from "three";
-import { DATA_SHAPE, FOLD_SHAPE, SCAN_SHAPE, THEME_TOKENS, check, checkInputs, theme } from "../src/contract.js";
+import { DATA_SHAPE, FOLD_SHAPE, THEME_TOKENS, check, checkInputs, theme } from "../src/contract.js";
 import { DETAIL, sphereTriangles } from "../src/bench.js";
 import { checks } from "./kit.js";
 
@@ -35,7 +35,7 @@ ok(data.links.some(l => l.kind === "wanted"), "the sample data has a link to a n
 const unlisted = load(); unlisted.wanted = [];
 ok(check(unlisted).some(p => p.includes("links point")), "a wanted link whose note is not in data.wanted is reported");
 
-// ---- what one view needs on top: the strand and the fold (Genome fold), the scan (Cas9), the selection (both)
+// ---- what one view needs on top: the strand and the fold (Genome fold), the selection
 same("every part of the data shape is checked here", Object.keys(DATA_SHAPE).sort(), [...Object.keys(PART), "strand"].sort());
 const wrongOf = t => (t === "number" ? "7" : 7);
 same("the sample strand and fold fit the contract", checkInputs("genome", data, { fold: loadFold() }), []);
@@ -61,23 +61,10 @@ const ragged = load(); ragged.strand.rows.pop();
 ok(checkInputs("genome", ragged, { fold: loadFold() }).some(p => p.includes("should be the same number")), "a strand whose days and rows differ in number is reported");
 const badLoop = loadFold(); badLoop.loops[0].b = badLoop.n;
 ok(checkInputs("genome", data, { fold: badLoop }).some(p => p.includes("1 of inputs.fold.loops")), "a loop to a day that is not on the strand is reported");
-same("the other views don't need a strand", [checkInputs("city", noStrand, {}), checkInputs("cas9", noStrand, {})], [[], []]);
+same("the other views don't need a strand", [checkInputs("city", noStrand, {}), checkInputs("atom", noStrand, {})], [[], []]);
 
-const scan = () => ({ guide: "kiosk", where: "in every note", notes: [{ path: data.nodes[0].id, hits: 2 }] });
-same("a scan fits the contract", checkInputs("cas9", data, { scan: scan() }), []);
-same("no scan yet is fine", [checkInputs("cas9", data, {}), checkInputs("cas9", data, { scan: null }), checkInputs("cas9", data)], [[], [], []]);
-for (const key of Object.keys(SCAN_SHAPE)) {
-  const gone = scan(); delete gone[key];
-  ok(checkInputs("cas9", data, { scan: gone }).some(p => p.includes("inputs.scan." + key + " ")), `a missing scan.${key} is reported`);
-  const wrong = scan(); wrong[key] = wrongOf(SCAN_SHAPE[key]);
-  ok(checkInputs("cas9", data, { scan: wrong }).some(p => p.includes("inputs.scan." + key + " ")), `a scan.${key} of the wrong type is reported`);
-}
-same("a scan that is not an object", checkInputs("cas9", data, { scan: "kiosk" }), ["inputs.scan should be object, is string"]);
-ok(checkInputs("cas9", data, { scan: { ...scan(), ids: "all" } }).some(p => p.includes("inputs.scan.ids should be array")), "a scope that is not a list is reported");
-same("a scope that is a list is fine", checkInputs("cas9", data, { scan: { ...scan(), ids: [data.nodes[0].id] } }), []);
-ok(checkInputs("cas9", data, { scan: { ...scan(), notes: [{ path: data.nodes[0].id }] } }).some(p => p.includes("inputs.scan.notes[0]")), "a scan note without its hits is reported");
-for (const view of ["city", "cas9"]) ok(checkInputs(view, data, { selected: 7 }).some(p => p.includes("inputs.selected should be string")), `${view}: a selection that is not a note's id is reported`);
-same("a selected note is fine", checkInputs("cas9", data, { selected: data.nodes[0].id }), []);
+for (const view of ["city", "atom"]) ok(checkInputs(view, data, { selected: 7 }).some(p => p.includes("inputs.selected should be string")), `${view}: a selection that is not a note's id is reported`);
+same("a selected note is fine", checkInputs("atom", data, { selected: data.nodes[0].id }), []);
 
 // a host's extra input that belongs to other data is refused, not drawn as a view of nothing
 const web = ids => ({ ids, level: ids.map(() => 1), edges: [], stats: { mean: 1, maxLevel: 1, incoherence: 0 } });

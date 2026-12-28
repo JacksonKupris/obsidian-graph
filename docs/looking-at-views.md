@@ -6,7 +6,7 @@ A view can pass its tests and still look wrong on a real vault: too small, cut o
 
 ```
 npm run look                          every library view
-npm run look -- "Load paths" "Cas9"   only these (the names in the view picker)
+npm run look -- "Load paths" "Genome fold"   only these (the names in the view picker)
 npm run look -- --out some/folder     where the screenshots go (default ./look-shots)
 ```
 

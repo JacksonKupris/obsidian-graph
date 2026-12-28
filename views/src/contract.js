@@ -16,9 +16,6 @@ export const DATA_SHAPE = {
 // Optional on data: rhythm, { [clusterId]: { wd: 7 counts (Monday first), mo: 12 counts (January first) } }, the Heat clock's week and year dials.
 // inputs.fold (Genome fold): the plugin's VGScience.genomeFold(data.strand.rows), with its grade. X is a point a day.
 export const FOLD_SHAPE = { n: "number", X: "array", stress: "number", grade: "string", domains: "array", loops: "array" };
-// inputs.scan (Cas9): the Guide scan's result. notes: [{ path, hits }] (hits 0 is a look-alike). ids, when given, is the
-// scan's scope (the notes in its folder or tag); where says that scope in words. No scan yet: leave it out.
-export const SCAN_SHAPE = { guide: "string", where: "string", notes: "array" };
 // inputs.web (Food web): the plugin's VGScience.webForViews. level[i] is the trophic height of ids[i]; edges are [from, to] indexes into ids
 // (from links to, so rests on, to); stats are the web's figures.
 export const WEB_SHAPE = { ids: "array", level: "array", edges: "array", stats: "object" };
@@ -112,12 +109,6 @@ export function checkInputs(view, data, inputs) {
     const known = new Set(w.topics.map(t => t.c)), lost = w.fronts.filter(f => !known.has(f.a) || !known.has(f.b)).length;
     if (lost) out.push(`${lost} fronts of inputs.weather name a topic that is not in its topics`);
     if (noneOf(data, w.notes.map(n => n.id))) out.push("inputs.weather names no note that is in data.nodes: it is from other data");
-  }
-  if (view === "cas9" && inp.scan != null) {
-    if (typeOf(inp.scan) !== "object") return [`inputs.scan should be object, is ${typeOf(inp.scan)}`];
-    part(out, "inputs.scan", inp.scan, SCAN_SHAPE);
-    if (inp.scan.ids !== undefined && !Array.isArray(inp.scan.ids)) out.push(`inputs.scan.ids should be array, is ${typeOf(inp.scan.ids)}`);
-    if (!out.length && inp.scan.notes[0] && (typeof inp.scan.notes[0].path !== "string" || typeof inp.scan.notes[0].hits !== "number")) out.push("inputs.scan.notes[0] should be { path: string, hits: number }");
   }
   if (view === "cosmos") {
     if (inp.bodies != null && !Array.isArray(inp.bodies)) out.push(`inputs.bodies should be array, is ${typeOf(inp.bodies)}`);

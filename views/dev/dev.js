@@ -1,4 +1,4 @@
-// The dev page: what a host does, in the least code. /dev.html?view=city|cas9|genome|cones|loadpaths|modes|slime&guide=text
+// The dev page: what a host does, in the least code. /dev.html?view=city|genome|cones|loadpaths|modes|slime&guide=text
 // window.__DATA is the sample graph and window.__FOLD the sample fold, window.__WEB the sample Food web, window.__WEATHER the sample Weather (build.js puts them in the page).
 // For the tests: window.__views (the mounted view), __opened, __actions, __tilts, __error, and __mount(view, inputs, data) to mount again.
 (() => {
@@ -10,14 +10,6 @@
   said.id = "said";
   window.__actions = [];
   window.__tilts = [];
-  // a stand-in for the plugin's Guide scan: the notes whose name has the guide (exact), or its first word (a look-alike)
-  const scanFor = guide => {
-    if (!guide) return undefined;
-    const g = guide.toLowerCase(), first = g.split(/\s+/)[0], notes = [];
-    for (const n of window.__DATA.nodes) { const name = n.name.toLowerCase(); if (name.includes(g)) notes.push({ path: n.id, hits: 1 }); else if (first.length > 2 && name.includes(first.slice(0, 3))) notes.push({ path: n.id, hits: 0 }); }
-    return { guide, where: "in note names", notes };
-  };
-  window.__scanFor = scanFor;
   // the views whose extra input is made for the sample graph: another graph can't be drawn with it (scripts/look3d.js skips them)
   const NEEDS = { genome: { input: "fold", global: "__FOLD" }, foodweb: { input: "web", global: "__WEB" }, neural: { input: "brain", global: "__BRAIN" }, weather: { input: "weather", global: "__WEATHER" } };
   window.__needs = NEEDS;
@@ -27,7 +19,7 @@
     try {
       window.__views = V.mountViews(host, {
         view, data: data || window.__DATA, theme: window.__theme, motion: !!window.__motion,   // __motion: a test of a view that moves · __theme: a test draws in a host's colours
-        inputs: { ...(inputs || (NEEDS[view] ? { [NEEDS[view].input]: window[NEEDS[view].global] } : view === "cas9" ? { scan: scanFor(q.get("guide")) } : {})), ...(window.__quality ? { quality: window.__quality } : {}) },   // __quality: a test draws as another device would
+        inputs: { ...(inputs || (NEEDS[view] ? { [NEEDS[view].input]: window[NEEDS[view].global] } : {})), ...(window.__quality ? { quality: window.__quality } : {}) },   // __quality: a test draws as another device would
         onOpen(id) { window.__opened = id; said.textContent = "Open: " + id; },
         onTilt(on) { window.__tilts.push(on); },
         onAction(name, detail) {

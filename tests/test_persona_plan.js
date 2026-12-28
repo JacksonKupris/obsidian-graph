@@ -6,7 +6,7 @@ const { fails, ok: check } = checks();
 (async () => {
   try {
     const vs = await views(), { by, thin } = plan(vs);
-    check(vs.length >= 30, "the page should list its views (got " + vs.length + ")");
+    check(vs.length >= 29, "the page should list its views (got " + vs.length + ")");
     check(!thin.length, "views with fewer than 3 personas: " + thin.map(v => v.key));
     for (const p of Object.keys(by)) check(fs.existsSync(path.join(__dirname, "..", ".claude", "agents", p + ".md")), `${p} has no agent file`);
     check(forKind("a kind nobody has thought of yet").length >= 3, "an unknown kind of view still gets 3 personas");
