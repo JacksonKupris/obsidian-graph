@@ -62,7 +62,7 @@
   let savedViews = [];
   function snapshotView(name) {
     return { name, view: st.view, sizeBy: st.sizeBy, colorBy: st.colorBy, gaps: st.gaps, preset: st.preset,
-      layers: { ...st.layers }, hiddenClusters: [...st.hiddenClusters], overlays: [...st.overlays], isolated: st.isolated,
+      layers: { ...st.layers }, hiddenClusters: [...st.hiddenClusters], filter: { q: st.filter.q, out: [...st.filter.out] }, overlays: [...st.overlays], isolated: st.isolated,
       focus: st.focus, focusDepth: st.focusDepth, cam: Object.fromEntries(TWEEN_KEYS.map(k => [k, Math.round(cam[k] * 1000) / 1000])),
       // saved in Cosmos, a view keeps its whole sky: the bodies and the Orbits, Trails... switches
       ...(st.view === "cosmos" ? { cosmos: { bodies: structuredClone(cos.bodies), auto: { ...cos.auto } } } : {}) };
@@ -74,7 +74,7 @@
     st.sizeBy = $(`.vg-size option[value="${v.sizeBy}"]`) ? v.sizeBy : "bc"; st.colorBy = $(`.vg-color option[value="${v.colorBy}"]`) ? v.colorBy : "cluster"; st.gaps = v.gaps; st.isolated = !!v.isolated;
     $(".vg-size").value = st.sizeBy; $(".vg-color").value = st.colorBy; $(".vg-gaps").checked = st.gaps; $(".vg-isolated").checked = st.isolated;
     Object.entries(v.layers || {}).forEach(([k, on]) => k in st.layers && setLayer(k, on, true));
-    st.hiddenClusters = new Set(v.hiddenClusters || []); st.overlays = new Set(v.overlays || []);
+    st.hiddenClusters = new Set(v.hiddenClusters || []); st.filter = { q: "", out: [], ...v.filter }; readFilter(); showShown(); st.overlays = new Set(v.overlays || []);
     renderOverlays(); overlayList(); renderClusters($(".vg-cfilter").value); rebuild(true);
     if (v.focus && byId[v.focus]) enterFocus(v.focus, v.focusDepth);
     else setTimeout(() => animateTo(v.cam, 900), neural() ? 1500 : 300);
@@ -341,7 +341,7 @@
       pick: (placeholder, filter) => new Promise(resolve => openPalette({ pick: resolve, placeholder, filter })),
       done: (msg, undo) => { actionDone(); toast(msg, "ok", undo); },
       fail: msg => toast(msg, "warn"),
-      focus: id => enterFocus(id), path: id => openPalette({ pathFrom: id }),
+      hide: id => setFilter({ out: [...st.filter.out, id] }), focus: id => enterFocus(id), path: id => openPalette({ pathFrom: id }),
       copy: id => copy(mdLink(id), `Copied ${mdLink(id)}`),
       icon: (el, name) => el.insertAdjacentHTML("afterbegin", icon(name, 14) + " "),
       extra: opts.writeNote ? [{ key: "nbmap", group: "main", icon: "file", label: () => "Map", title: () => "Write this neighbourhood as a Markdown map note",

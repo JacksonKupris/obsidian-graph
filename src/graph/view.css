@@ -94,6 +94,7 @@
 /* form controls */
 .vg-input, .vg-select { width: 100%; padding: var(--ds-space-3) var(--ds-space-4); border: 1px solid var(--vg-line); border-radius: var(--vg-r-sm); background: var(--vg-raised); }
 .vg-field { display: flex; flex-direction: column; gap: var(--ds-space-2); }
+.vg-shown { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); min-height: 32px; }
 .vg-flabel { font-size: var(--vg-fs-sm); font-weight: 550; }
 .vg-range { width: 100%; min-height: 24px; accent-color: var(--vg-accent); }
 .vg-switch { display: flex; gap: var(--ds-space-4); align-items: flex-start; cursor: pointer; padding: var(--ds-space-2) var(--ds-space-1); position: relative; }
@@ -929,3 +930,7 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
 .is-neural .vg-toasts { bottom: max(calc(90px + var(--vg-bottom, 0px)), var(--vg-toast-lift, 0px)); }
 /* Neural under the library's picture: its count is at the bottom, so the heading needs no room for it */
 .vg-root.is-neural .vg-lib { --vg-under-status: var(--ds-space-4); }
+/* a phone's bar has no room for the Shown notes button: it is in the ⋯ menu with Display, and the dots show it is on */
+.vg-root.is-mobile .vg-shownbtn { display: none; }
+@container vg (max-width: 760px) { .vg-shownbtn { display: none; } .vg-root.vg-filtering .vg-toolbar .vg-toolsel { color: var(--interactive-accent); } }
+.vg-root.vg-filtering.is-mobile .vg-toolbar .vg-toolsel { color: var(--interactive-accent); }

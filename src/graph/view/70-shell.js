@@ -270,8 +270,8 @@
   const openView = k => { const old = /^lens:/.test(k) && k.slice(5); if (old && LENS_MOVED[old]) return openLens(old); const v = VIEWS[k]; if (!v) return; if (v.kind === "lens") openLens(v.lens); else { if (lensKey) closeLens(); setView(k); } };
   // Display = style presets + node size/colour,
   // layers, saved views; Health = the overlays
-  const PICK_TABS = [["style", "Display"], ["health", "Health"]];   // the views themselves are the View select in the toolbar
-  const PANEL_TABS = new Set(["style", "health"]);
+  const PICK_TABS = [["style", "Display"], ["health", "Health"], ["shown", "Shown notes"]];   // the views themselves are the View select in the toolbar
+  const PANEL_TABS = new Set(["style", "health", "shown"]);
   // the one A–Z rule for every menu, picker tab and group: by name, numbers in order, capitals ignored
   const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
   const PICK_TOOLS =[["vg-lassobtn", "lasso", "Lasso"], ["vg-savebtn", "star", "Save view"], ["vg-timebtn", "clock", "Time-lapse"],
@@ -289,7 +289,7 @@
     vs.innerHTML = (cur ? "" : opt("", "View", " hidden disabled")) + viewGroups(items).map(([name, xs]) => `<optgroup label="${esc(name)}">${xs.map(i => opt(i.k, sheetMode() && i.short ? i.short : i.name)).join("")}</optgroup>`).join("");
     vs.value = cur ? cur.k : "";
     vs.title = cur ? `View: ${cur.name} (M)` : "View (M)";   // the full name on hover, also where the box shows the short one
-    const displayOpts = `<optgroup label="${stylesNeed2d() ? "Styles (open 2D)" : "Styles"}">${Object.entries(PRESETS).sort((a, b) => byName(a[1], b[1])).map(([k, p]) => opt("preset:" + k, (st.preset === k ? "✓ " : "") + p.name)).join("")}</optgroup><optgroup label="Theme">${VGShared.PALETTES.map(([k, name]) => opt("palette:" + k, (VGShared.paletteIs(palette, k) ? "✓ " : "") + name)).join("")}</optgroup><optgroup label="Settings">${opt("panel:style", "Size, colour and layers…")}${opt("panel:health", "Health overlays…")}</optgroup>`;
+    const displayOpts = `<optgroup label="${stylesNeed2d() ? "Styles (open 2D)" : "Styles"}">${Object.entries(PRESETS).sort((a, b) => byName(a[1], b[1])).map(([k, p]) => opt("preset:" + k, (st.preset === k ? "✓ " : "") + p.name)).join("")}</optgroup><optgroup label="Theme">${VGShared.PALETTES.map(([k, name]) => opt("palette:" + k, (VGShared.paletteIs(palette, k) ? "✓ " : "") + name)).join("")}</optgroup><optgroup label="Settings">${opt("panel:style", "Size, colour and layers…")}${opt("panel:health", "Health overlays…")}${opt("panel:shown", $(".vg-shown-n").hidden ? "Shown notes…" : `Shown notes (${$(".vg-shown-n").textContent} hidden)…`)}</optgroup>`;
     ds.innerHTML = opt("", "Display", " hidden disabled") + displayOpts;
     ds.value = "";
     const hs = VGActions.history.state(), h = (v, name, on) => opt(v, name, on ? "" : " disabled");
@@ -339,8 +339,8 @@
     wireNext($(".vg-picker-tiles"));
     $$(".vg-picker-body .vg-tile").forEach(b => b.onclick = () => { const it = items.find(i => i.tab === b.dataset.tab && i.k === b.dataset.k); pickTab = it.tab; closeMenu(); it.run(); });
   }
-  function openPicker(tab) {
-    const p = $(".vg-picker"), b = $(".vg-displaysel");
+  function openPicker(tab, from) {
+    const p = $(".vg-picker"), b = from || $(".vg-displaysel");
     pickTab = PANEL_TABS.has(tab) ? tab : "style";
     $(".vg-picker-q").value = ""; renderPicker();
     root.classList.toggle("vg-pick-sheet", sheetMode());
@@ -382,7 +382,7 @@
     if (step && i >= 0) { tiles[(i + step + tiles.length) % tiles.length].focus(); e.preventDefault(); e.stopPropagation(); }
   };
   $(".vg-picker").addEventListener("click", e => e.stopPropagation());   // tabs re-render under the click: it must not read as "outside"
-  root.addEventListener("click", e => { if (!e.target.closest(".vg-sels")) closeMenu(); });
+  root.addEventListener("click", e => { if (!e.target.closest(".vg-sels, .vg-shownbtn, .vg-picker")) closeMenu(); });
 
   // ---------------------------------------------------------------- views + controls
   // a view explains itself the first time on this device; after that its legend is enough
@@ -454,6 +454,27 @@
     if (!silent) { rebuild(true); persistSoon(); }
   }
   ["wanted", "people", "tasks", "mocs"].forEach(k => { $(`.vg-l-${k}`).onchange = e => setLayer(k, e.target.checked); });
+  // "Shown notes": every view reads the same filter, so a change redraws whichever one is open
+  function showShown() {
+    const box = $(".vg-filter"), real = nodes.filter(n => !n.ghost), hidden = real.filter(n => !passes(n)).length;
+    if (box.value !== st.filter.q) box.value = st.filter.q;
+    $(".vg-shown-count").textContent = hidden ? `${real.length - hidden} shown, ${hidden} hidden` : `${real.length} shown`;
+    $(".vg-shown-all").hidden = !hidden && !st.filter.q;
+    // the button says so while something is left out, wherever you are (on a phone, the ⋯ menu that holds it)
+    root.classList.toggle("vg-filtering", !!hidden);
+    const n = $(".vg-shown-n"); if (n) n.hidden = !hidden; n.textContent = hidden;
+    $(".vg-shownbtn").setAttribute("aria-label", hidden ? `Shown notes, ${hidden} hidden` : "Shown notes");
+    syncSelects();
+  }
+  function setFilter(next) {
+    st.filter = { ...st.filter, ...next }; readFilter(); showShown();
+    if (st.selected && byId[st.selected] && !passes(byId[st.selected])) select(null);
+    rebuild(true); renderToday(); persistSoon();
+  }
+  readFilter();
+  $(".vg-shownbtn").onclick = () => openPicker("shown", $(".vg-shownbtn"));
+  $(".vg-filter").oninput = e => setFilter({ q: e.target.value });
+  $(".vg-shown-all").onclick = () => { st.hiddenClusters.clear(); setFilter({ q: "", out: [] }); renderClusters(); };
   $(".vg-l-attention").onchange = e => { st.layers.attention = e.target.checked; renderLegend(); dirty = true; kick(); persistSoon(); };   // only drawn over the view: nothing to rebuild
   $(".vg-zoomin").onclick = () => zoomBy(1.3);
   $(".vg-zoomout").onclick = () => zoomBy(1 / 1.3);
@@ -581,7 +602,7 @@
       opts.store.save({
         v: 1, layouts, layoutSeeds, layoutBackup,
         view: { view: st.view, three: st.three, angles: st.angles, cityNight: st.cityNight, cityPlan: st.cityPlan, cityHeight: st.cityHeight, sizeBy: st.sizeBy, colorBy: st.colorBy, gaps: st.gaps, preset: st.preset, tab: st.tab,
-                cohesion: st.cohesion, layers: st.layers, recent: st.recent, panel: root.classList.contains("vg-side-hidden") ? "closed" : "open", hiddenClusters: [...st.hiddenClusters] },
+                cohesion: st.cohesion, layers: st.layers, filter: st.filter, recent: st.recent, panel: root.classList.contains("vg-side-hidden") ? "closed" : "open", hiddenClusters: [...st.hiddenClusters] },
         saved: savedViews, review, cosmos: cos, toured: tourSeen,
       });
       if (opts.sharedStore) opts.sharedStore.save({ v: 1, saved: savedViews, review, cosmos: cos });   // synced across devices with the vault
@@ -614,6 +635,8 @@
     if (v.preset && PRESETS[v.preset]) { st.preset = v.preset; }
     if (v.panel) root.classList.toggle("vg-side-hidden", v.panel === "closed");
     (v.hiddenClusters || []).forEach(c => clusterById[c] && st.hiddenClusters.add(c));
+    if (v.filter) st.filter = { q: String(v.filter.q || ""), out: (v.filter.out || []).filter(id => byId[id]) };
+    readFilter(); showShown();
     if (v.tab === "insights" || v.tab === "clusters") setTab(v.tab);
     if (Array.isArray(saved.saved)) savedViews = saved.saved;
     tourSeen = !!saved.toured;
