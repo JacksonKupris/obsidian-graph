@@ -193,25 +193,27 @@ module.exports = class VaultGraphPlugin extends Plugin {
   // recall tool. Each note's chunks and date are cached and re-read only when it changed; people come from the people folder.
   // every journal's tasks, for Task survival: read when that lens opens, and re-read only for a note that changed
   async taskHistory() {
-    const cache = this.journalCache = this.journalCache || new Map(), out = [];
-    for (const f of this.app.vault.getMarkdownFiles()) {
-      if (!VGRules.inDaily(f.path)) continue;
-      let c = cache.get(f.path);
-      if (!c || c.mtime !== f.stat.mtime) { cache.set(f.path, c = { mtime: f.stat.mtime, j: VGRules.journalOf(f.path, await this.app.vault.cachedRead(f)) }); }
-      if (c.j) out.push(c.j);
+    const files = this.app.vault.getMarkdownFiles().filter(f => VGRules.inDaily(f.path));
+    return (await this.perNote("journalCache", files, (f, text) => ({ j: VGRules.journalOf(f.path, text) }))).map(c => c.j).filter(Boolean);
+  }
+  // what is worked out from each note's text, kept under this[name]: a note is read again only when it changed, and one
+  // that is no longer among the files leaves the cache
+  async perNote(name, files, make) {
+    const old = this[name] || new Map(), next = new Map(), out = [];
+    for (const f of files) {
+      let c = old.get(f.path);
+      if (!c || c.mtime !== f.stat.mtime) c = { mtime: f.stat.mtime, path: f.path, ...make(f, await this.app.vault.cachedRead(f)) };
+      next.set(f.path, c); out.push(c);
     }
+    this[name] = next;
     return out;
   }
   async recall(query, n = 8) {
-    const cache = this.recallCache = this.recallCache || new Map(), notes = [], skip = [VGRules.folders.reports + "/", VGRules.folders.templates + "/", ...EXCLUDE_PREFIXES];
+    const skip = [VGRules.folders.reports + "/", VGRules.folders.templates + "/", ...EXCLUDE_PREFIXES];
     const people = this.app.vault.getMarkdownFiles().filter(f => f.path.startsWith(VGRules.folders.people + "/") && f.basename !== "People").map(f => f.basename.split(" ")[0].toLowerCase());
-    for (const f of this.app.vault.getMarkdownFiles()) {
-      if (skip.some(x => f.path.startsWith(x))) continue;
-      let c = cache.get(f.path);
-      if (!c || c.mtime !== f.stat.mtime) { const text = await this.app.vault.cachedRead(f);
-        cache.set(f.path, c = { mtime: f.stat.mtime, date: VGRules.recallNoteDate(f.path, text), chunks: VGRules.recallChunks(text) }); }
-      notes.push({ path: f.path, date: c.date, chunks: c.chunks });
-    }
+    const files = this.app.vault.getMarkdownFiles().filter(f => !skip.some(x => f.path.startsWith(x)));
+    const notes = (await this.perNote("recallCache", files, (f, text) => ({ date: VGRules.recallNoteDate(f.path, text), chunks: VGRules.recallChunks(text) })))
+      .map(c => ({ path: c.path, date: c.date, chunks: c.chunks }));
     // the live graph: links with similar-meaning pairs, and how much each note is relied on (links in + opens)
     const data = await this.graphData(), graph = { links: [], use: {} };
     if (data) { graph.links = (data.links || []).filter(l => l.kind === "link" || l.kind === "similar").map(l => [l.source, l.target, l.kind]);
