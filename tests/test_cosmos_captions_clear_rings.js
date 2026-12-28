@@ -11,7 +11,10 @@ const env = require("./env");
     try {
       assert.ok(await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000), "the graph must mount");
       await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile });
-      await tab.ev(`window.vaultGraph._debug.openView("cosmos")`); await sleep(2500);
+      // the sky is waited for, not timed: a slow machine takes longer to place its badges and captions
+      await tab.ev(`window.vaultGraph._debug.openView("cosmos")`);
+      await tab.waitFor("(() => { const D = window.vaultGraph._debug; D.drawNow(); return D.ringBadges().length && D.bodySpots().length ? 1 : 0; })()", 30000);
+      await sleep(1500);   // then let the camera finish arriving
       const r = await tab.ev(`(() => { const D = window.vaultGraph._debug, over = ([x, y, w, h]) => D.ringBadges().some(b => b.x + b.r - 6 > x && b.x - b.r + 6 < x + w && b.y + b.r - 6 > y && b.y - b.r + 6 < y + h);
         let badges = 0, captions = 0, met = 0; const hits = [];
         for (let i = 0; i < 40; i++) { D.cam.k *= i < 20 ? 0.96 : 1 / 0.96; D.drawNow(); const S = D.bodySpots(); badges = Math.max(badges, D.ringBadges().length); captions = Math.max(captions, S.length); met += S.filter(s => over(s.home)).length; const n = S.filter(s => over(s.box)).length; if (n) hits.push([i, n]); }
