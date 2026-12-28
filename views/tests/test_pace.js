@@ -1,10 +1,28 @@
 // What a moving view costs while nobody is using it (pace.js), counted in real pictures drawn: at most 30 a second in use, 10 after
 // a minute with no input, none hidden, off screen or with another program in front, and it carries on when it is looked at again.
+// A drag asks for a picture far more often than that: it gets at most 60 a second, whatever the screen's refresh rate.
 // Slime mould moves as other scenes do; Modes asks for its own next frame.
 //   node tests/test_pace.js
 import { checks, openDev, skip } from "./kit.js";
+import { makePace } from "../src/pace.js";
 
 const NAME = "pace", { ok, done } = checks(NAME);
+// The rule alone, on a stand-in screen that refreshes 250 times a second with a pointer moving all the while.
+{
+  let queued = null, drawn = 0;
+  const quiet = { addEventListener() {}, removeEventListener() {} }, Watch = class { observe() {} disconnect() {} };
+  const win = { ...quiet, requestAnimationFrame: f => { queued = f; return 1; }, cancelAnimationFrame() {}, IntersectionObserver: Watch, ResizeObserver: Watch };
+  const doc = { ...quiet, defaultView: win, visibilityState: "visible", hasFocus: () => true };
+  const pace = makePace({ ...quiet, ownerDocument: doc, isConnected: true, clientWidth: 100 }, { frame: () => drawn++ });
+  const refresh = t => { const f = queued; queued = null; if (f) f(t); };
+  for (let t = 0; t < 1000; t += 4) { pace.invalidate(); refresh(t); }
+  ok(drawn <= 63, `a drag is drawn at most 60 times a second (${drawn})`);
+  ok(drawn >= 45, `and is drawn as it moves (${drawn})`);
+  refresh(1004); drawn = 0;
+  pace.invalidate(); refresh(5000);
+  ok(drawn === 1, `one change after a pause is drawn on the next refresh (${drawn})`);
+}
+
 const page = await openDev();
 if (!page) { done(); skip(NAME); }
 const { ev } = page;
