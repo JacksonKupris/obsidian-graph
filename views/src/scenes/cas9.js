@@ -96,7 +96,7 @@ export const cas9 = {
       const head = `“${scan.guide}”${scan.where ? " " + scan.where : ""}`, near = [...L.hits.values()].filter(h => h === "near").length;
       return L.sites.length ? `${head}: exact in ${plural(L.sites.length, "note")} of ${L.all.length}${near ? ` · look-alikes in ${near}` : ""}` : `${head}: no match in ${plural(L.all.length, "note")}`;
     };
-    const scanButton = { label: "Open Find and replace", title: "Open Find and replace", run: () => onAction("guide-scan") };
+    const scanButton = { label: "Open Find and replace", main: true, title: "Open Find and replace", run: () => onAction("guide-scan") };
     const look = () => ({ label: smooth ? "Atoms" : "Surface", title: smooth ? "Show the protein atom by atom" : "Show the protein as one surface, cut open over the guide", run: () => { skinned(!smooth); words(); invalidate(); } });
     const siteIndex = () => L.sites.findIndex(n => n.id === L.site);
     function step(d) { const n = L.sites.length; if (!n) return; siteId = L.sites[(siteIndex() + d + n) % n].id; relayout(); invalidate(); }
@@ -134,7 +134,7 @@ export const cas9 = {
         const one = L.sites.length === 1;
         frame.controls({ lines: [`Match ${siteIndex() + 1} of ${L.sites.length}`], buttons: [
           { label: "‹", title: "Previous match", off: one, run: () => step(-1) },
-          { label: name(L.site), title: `Open ${name(L.site)}`, wide: true, run: () => onOpen(L.site) },
+          { label: name(L.site), main: true, title: `Open ${name(L.site)}`, wide: true, run: () => onOpen(L.site) },
           { label: "›", title: "Next match", off: one, run: () => step(1) },
           look(),
         ] });

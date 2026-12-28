@@ -232,7 +232,7 @@ export const clock = {
       frame.controls({ lines: cell ? [`${byRing.get(cell.cluster).name} · ${AGES[cell.s].long}`, ...week(cell.cluster)] : focus != null ? [byRing.get(focus).name, ...week(focus)] : ["Pick a cell to see its topic"], buttons: [
         ...notes.map(x => ({ label: clip(x.name, 18), title: `Open ${x.name}, ${plural(x.tasks, "open task")}, waiting ${plural(waited(x), "day")}`, run: () => open(x.id) })),
         ...(n ? [{ label: `Open ${clip(n.name, 18)}`, title: `Open ${n.name}, the topic's most linked note`, run: () => onOpen(n.id) }] : []),
-        ...(L.tasks ? [{ label: "Triage", title: "Go through the open tasks one by one", run: triage }] : []),
+        ...(L.tasks ? [{ label: "Triage", main: true, title: "Go through the open tasks one by one", run: triage }] : []),
         ...(focus != null ? [{ label: "Clear", title: "Show every topic again", run: clear }] : []),
         tilting("Tilt into 3D: a cell is as tall as its heat", "Look straight down again")] });
     }

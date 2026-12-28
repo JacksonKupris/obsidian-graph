@@ -29,7 +29,7 @@ try {
   await ev(`${A}.setStep(0)`); await page.drawn();
   const start = await ev(`${A}.widths()`);
   ok(start.every(w => Math.abs(w - 1) < 1e-6), "at the start every tube has the same width");
-  ok(/^\d+ of \d+ links used · between \d+ main notes · step 0 of \d+$/.test(await text(".vgv-stat")), `the stat line: ${await text(".vgv-stat")}`);
+  ok(/^\d+ of \d+ links used · step 0 of \d+$/.test(await text(".vgv-stat")), `the stat line: ${await text(".vgv-stat")}`);
   // the mould grows out from the main notes: at the start no vein has left them, later they have
   ok((await ev(`${A}.extents()`)).every(u => u === 0), "at the start the mould is only on its main notes");
   same("and carries no grains", (await ev(`${A}.grains()`)).reduce((s, x) => s + x, 0), 0);
@@ -101,7 +101,7 @@ try {
   same("and set it", await ev(`${A}.selected()`), ids[3]);
 
   const today = await ev(`(() => { const t = ${V}.today(); return t && { text: t.text, label: t.label }; })()`);
-  ok(today && /^\d+ of \d+ links are a short way between your \d+ main notes$/.test(today.text) && today.label === "Show it", `the today strip: ${JSON.stringify(today)}`);
+  ok(today && /^(1 link is|\d+ links are) a short way between your \d+ main notes$/.test(today.text) && today.label === "Show it", `the today strip: ${JSON.stringify(today)}`);
   await ev(`${A}.setStep(0); ${V}.today().run()`);
   same("its button shows the finished backbone", await ev(`${A}.step()`), await ev(`${A}.steps()`));
 

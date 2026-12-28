@@ -106,7 +106,7 @@ export const slime = {
         const more = trying(), D = tried(), added = D.slice(S.bars.length).filter(w => w / peak >= CARRY).length;
         return `With ${plural(more.length, "new link")}: routes between your ${FOOD} get ${percent(shorter(more))}% shorter · ${carrying(D.slice(0, S.bars.length)) + added} links used, ${carrying(S.D)} now`;
       }
-      return `${carrying(current)} of ${plural(S.bars.length, "link")} used · between ${S.hubs.length} ${FOOD} · step ${Math.round(t)} of ${T}`;
+      return `${carrying(current)} of ${plural(S.bars.length, "link")} used · step ${Math.round(t)} of ${T}`;
     };
     function controls() {
       const done = t >= T;
@@ -114,7 +114,7 @@ export const slime = {
         { label: "Start over", title: play.on ? "Grow it again from tubes of equal width" : "Back to tubes of equal width", off: t === 0, run: () => { shown = null; t = 0; growing = play.on; refresh(); play.hold(false); } },
         { label: "End", title: "Jump to the finished picture", off: t >= T, run: finish },
         ...(shown != null ? [{ label: "Back to now", title: "Put the mould back as your links are now", run: () => { shown = null; redraw(); } }] : []),
-        { label: "Simulate", title: `Find links that would shorten the routes between your ${FOOD}, and test each against random links`, run: runSim },
+        { label: "Simulate", main: true, title: `Find links that would shorten the routes between your ${FOOD}, and test each against random links`, run: runSim },
       ] });
     }
     function labels() {
@@ -260,7 +260,7 @@ export const slime = {
         shape();
       },
       stat,
-      today: () => ({ text: `${carrying(S.frames[T])} of ${plural(S.bars.length, "link")} are a short way between your ${S.hubs.length} ${FOOD}`, label: "Show it", run: () => { selected = null; finish(); } }),
+      today: () => ({ text: `${carrying(S.frames[T]) === 1 ? "1 link is" : `${carrying(S.frames[T])} links are`} a short way between your ${S.hubs.length} ${FOOD}`, label: "Show it", run: () => { selected = null; finish(); } }),
       api: {
         ids: () => S.ids, rim: () => rim, hubs: () => S.hubs.map(i => S.ids[i]), step: () => t, steps: () => T, playing: () => play.running && growing && t < T, widths: () => Array.from(current), final: () => Array.from(S.D),
         setStep(v) { t = Math.max(0, Math.min(T, v)); growing = false; refresh(); invalidate(); }, selected: () => (selected == null ? null : S.ids[selected]),

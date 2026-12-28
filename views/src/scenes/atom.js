@@ -191,7 +191,7 @@ export const atom = {
       });
       frame.controls({ lines: ["Pick a note to put it in the middle"], buttons: [
         { label: "‹ Back", title: "Back to the note before", off: !back.length, run: () => { centreOn(back.pop(), false); invalidate(); } },
-        { label: name(L.centre), title: `Open ${name(L.centre)}`, wide: true, run: () => onOpen(L.centre) },
+        { label: name(L.centre), main: true, title: `Open ${name(L.centre)}`, wide: true, run: () => onOpen(L.centre) },
         { label: `Clouds: ${ONLY[only]}`, title: "Show the clouds of one shell at a time", run: () => { only = (only + 1) % ONLY.length; draw(); invalidate(); } },
       ] });
     }

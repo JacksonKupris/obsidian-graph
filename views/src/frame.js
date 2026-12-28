@@ -3,8 +3,9 @@
 // control looks and behaves the same in every view.
 //   stat(text)                          one line, top left
 //   controls({ at, lines, buttons })    the next step. at "bottom" (default) or "centre" (an empty state);
-//                                       lines [text...] first is the main one; buttons [{ label, title, run, off }]
-//   goal(text)                       what a person can do with this view, in one sentence: under the stat line, and first on the card
+//                                       lines [text...] first is the main one; buttons [{ label, title, run, off, main }]
+//                                       main: the view's next step, the one filled button (an empty state's first button is one)
+//   goal(text)                       what a person can do with this view, in one sentence: first on the card
 //   explain({ legend, plain, about, insights })  what the colours mean (legend [{color, text, shape}], behind the Key button) and a card behind
 //                                       an Insights button: about (how the notes relate to the formula), insights [{ text, label, run, extra: [{ label, title, run }] }]
 //   list({ title, rows: [{ text, label, title, run }] })  a card listing several things (a press on a spot that holds many), each
@@ -41,19 +42,20 @@ export function inkOn(c) { const k = new Color(c), light = 0.2126 * k.r + 0.7152
 export function makeFrame(el, t, { picture = false } = {}) {
   if (getComputedStyle(el).position === "static") el.style.position = "relative";
   const halo = `0 0 3px ${t.bg}, 0 0 3px ${t.bg}, 0 1px 2px ${t.bg}`;
-  const backing = `color-mix(in srgb, ${t.bg} 72%, transparent)`;   // a label stays readable over the tubes and lines behind it
+  const backing = `color-mix(in srgb, ${t.bg} 86%, transparent)`;   // a label stays readable over the tubes and lines behind it
   const quiet = picture ? { color: t.fg, background: backing, borderRadius: "5px", padding: "2px 6px", alignSelf: "flex-start" } : { color: t.muted };   // secondary words: muted on a plain ground, full colour on a backing over a picture
   const make = (tag, style, parent) => { const n = document.createElement(tag); css(n, style); (parent || root).appendChild(n); return n; };
   const root = css(document.createElement("div"), { position: "absolute", inset: "0", pointerEvents: "none", overflow: "hidden", font: "13px system-ui, sans-serif", color: t.fg, userSelect: "none" });
   root.className = "vgv-frame";
   el.appendChild(root);
+  const feel = document.createElement("style");
+  feel.textContent = ".vgv-controls button{transition:filter .08s,transform .08s}.vgv-controls button:not(:disabled):hover{filter:brightness(1.25) saturate(1.15)}.vgv-controls button:not(:disabled):active{filter:brightness(.85);transform:translateY(1px)}.vgv-controls button:focus-visible{outline:2px solid currentColor;outline-offset:2px}";
+  root.appendChild(feel);
   // the stat line, the legend and the filter chip flow down one column, so none lands on another however long or wide the text
   const headEl = make("div", { position: "absolute", left: "12px", top: "10px", right: "12px", display: "flex", flexDirection: "column", gap: "8px" });
   headEl.className = "vgv-head";
   const statEl = make("div", { color: t.muted, textShadow: halo }, headEl);
   statEl.className = "vgv-stat";
-  const lineEl = make("div", { ...quiet, color: t.fg, textShadow: halo, fontSize: "12px", lineHeight: "1.35", display: "none" }, headEl);
-  lineEl.className = "vgv-line";
   const legendEl = make("div", { display: "flex", flexWrap: "wrap", gap: "2px 12px", fontSize: "11px", ...quiet, textShadow: halo }, headEl);
   legendEl.className = "vgv-legend";
   const cardEl = make("div", { position: "absolute", left: "10px", right: "10px", margin: "0 auto", maxWidth: "640px", boxSizing: "border-box", bottom: "112px", maxHeight: "55%", overflowY: "auto", display: "none", flexDirection: "column", gap: "8px", padding: "10px 12px", borderRadius: "10px", background: t.bg, border: `1px solid ${t.muted}`, pointerEvents: "auto", userSelect: "text" });
@@ -79,10 +81,11 @@ export function makeFrame(el, t, { picture = false } = {}) {
 const LEAD_MIN = 12;   // px between a name and what it names before a line joins them
 const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the opening view before they show, and how many at once
   const TAP = 40, LABEL_MIN = 24;
-  function button(parent, { label, title, run, off }, style) {
+  function button(parent, { label, title, run, off, main }, style) {
     const b = make("button", Object.assign({ pointerEvents: off ? "none" : "auto", cursor: "pointer", minHeight: TAP + "px", height: "auto", minWidth: TAP + "px", width: "auto", padding: "6px 14px", margin: "0",
       borderRadius: "8px", border: `1px solid ${t.muted}`, background: t.bg, color: t.fg, font: "600 13px system-ui, sans-serif", boxShadow: "none", opacity: off ? "0.35" : "1", lineHeight: "1.2" }, style || {}), parent);
     b.type = "button"; b.textContent = label; b.disabled = !!off;
+    if (main) { b.className = "is-main"; css(b, { background: t.accent, borderColor: t.accent, color: inkOn(t.accent) }); }
     if (title) { b.title = title; b.setAttribute("aria-label", title); }
     b.addEventListener("click", e => { e.stopPropagation(); run(); });
     return b;
@@ -201,7 +204,7 @@ const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the openin
   };
   const frame = {
     gestures(text) { gestures = text || ""; },
-    goal(text) { goal = text || ""; lineEl.textContent = goal; lineEl.style.display = goal ? "" : "none"; },
+    goal(text) { goal = text || ""; },
     stat(text) { statEl.textContent = text || ""; },
     explain(next) {
       info = next || null; legendEl.replaceChildren();
@@ -238,6 +241,7 @@ const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the openin
         ...(player ? player.buttons().map(b => (narrow && b.short ? { ...b, label: b.short } : b)) : []),
         ...(marked.length ? [{ label: listOpen ? "Close list" : detail ? `${marked.length} to fix` : `${marked.length} marked`, title: listOpen ? "Close the list of marked notes" : detail ? `List the ${marked.length} notes with something to fix` : `List all ${marked.length} marked notes`, run: () => { listOpen = !listOpen; cardOpen = false; flip(); } }] : []),
         ...(info ? [{ label: cardOpen ? "Close" : "What is this?", title: cardOpen ? "Close the insights" : "How the notes relate to this view and how to improve them", run: () => { cardOpen = !cardOpen; listOpen = false; flip(); } }] : [])];
+      if (at === "centre" && buttons.length) buttons[0] = { ...buttons[0], main: true };
       controlsEl.replaceChildren();
       css(controlsEl, at === "centre" ? { top: "50%", bottom: "auto", transform: "translateY(-50%)" } : { top: "auto", bottom: "18px", transform: "none" });
       lines.forEach((text, i) => { make("div", { textAlign: "center", textShadow: halo, ...(i || at !== "centre" ? { ...quiet, alignSelf: "center" } : { color: t.fg }), fontWeight: i || at !== "centre" ? "400" : "600", fontSize: i || at !== "centre" ? "13px" : "14px" }, controlsEl).textContent = text; });

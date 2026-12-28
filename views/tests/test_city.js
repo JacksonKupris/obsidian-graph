@@ -292,7 +292,11 @@ try {
   for (const hour of [12, 19, 23]) { same(`City mounts at ${hour}:00`, await page.mount("city", { hour }, fresh), null); await ev(`${A}.hold()`); await page.drawn(); sky[hour] = { ...(await ev(`${A}.sky()`)), px: await corner() }; }
   same("the sky knows its hour, and has stars only at night", [12, 19, 23].map(h => [sky[h].hour, sky[h].stars]), [[12, false], [19, false], [23, true]]);
   ok(far(sky[12].px, bare) > 4 && far(sky[12].px, sky[19].px) > 4, `the sky is drawn, and noon's is not dusk's (${sky[12].px} · ${sky[19].px} · no sky ${bare})`);
-  ok(far(sky[12].px, bare) < 90 && far(sky[19].px, bare) < 90, `the sky stays near the theme background, so the frame text still reads (${sky[12].px} · ${sky[19].px} · no sky ${bare})`);
+  // the stat line is written over it in the theme's muted ink: at least 3:1, as night_ink asks of every word
+  const lum = d => { const [r, g, b] = d.map(n => n / 255).map(n => n <= 0.03928 ? n / 12.92 : ((n + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ink = await ev(`(() => { const c = document.createElement("canvas").getContext("2d"); c.fillStyle = getComputedStyle(document.querySelector(".vgv-stat")).color; c.fillRect(0, 0, 1, 1); return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); })()`);
+  const reads = p => (Math.max(lum(ink), lum(p)) + 0.05) / (Math.min(lum(ink), lum(p)) + 0.05);
+  ok(reads(sky[12].px) >= 3 && reads(sky[19].px) >= 3, `the top line reads over the sky (${reads(sky[12].px).toFixed(2)} at noon, ${reads(sky[19].px).toFixed(2)} at dusk, ink ${ink})`);
   const cityDist = await ev(`${A}.back()`);
   ok(Math.abs(cityDist - dist) < dist * 0.15, `the ground is not framed: the camera stands where it does at night (${cityDist.toFixed(0)} · ${dist.toFixed(0)})`);
   await page.shot("city-night");

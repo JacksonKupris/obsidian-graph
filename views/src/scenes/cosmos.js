@@ -840,7 +840,7 @@ export const cosmos = {
       const b = focus && L.byBody.get(focus), only = focused(), buttons = [], w = offer();
       if (w) {
         frame.controls({ lines: [`Link ${name(w.from)} to ${name(w.to)}?`, w.why || "Suggested by the analysis"], buttons: [
-          { label: "Add link", title: "Add this link", run: () => settle("add-link") },
+          { label: "Add link", main: true, title: "Add this link", run: () => settle("add-link") },
           { label: "Decline", title: "Skip this link", run: () => settle("decline-link") },
           { label: `Open ${clip(name(w.from), 18)}`, title: `Open ${name(w.from)}`, run: () => onOpen(w.from), wide: true },
           { label: `Open ${clip(name(w.to), 18)}`, title: `Open ${name(w.to)}`, run: () => onOpen(w.to), wide: true },
@@ -860,7 +860,7 @@ export const cosmos = {
       if (populating) {
         const list = proposed(), shown = list.slice(0, 5).map(p => `${p.kind || KIND[p.type]}: ${clip(p.name || String(p.target), 28)}${p.count ? ` · ${plural(p.count, "note")}` : ""}`);
         frame.controls({ lines: [plural(list.length, "body", "bodies") + " proposed", ...shown, ...(list.length > shown.length ? [`and ${list.length - shown.length} more`] : [])], buttons: [
-          { label: "Add all", title: "Add every proposed body", run: populate, off: !list.length }, { label: "Cancel", title: "Cancel", run: () => { populating = false; controls(); } }] });
+          { label: "Add all", main: true, title: "Add every proposed body", run: populate, off: !list.length }, { label: "Cancel", title: "Cancel", run: () => { populating = false; controls(); } }] });
         return;
       }
       if (b) buttons.push({ label: "Remove", title: "Remove this body", run: () => remove(b.id) });

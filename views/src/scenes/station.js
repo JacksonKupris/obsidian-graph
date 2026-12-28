@@ -225,7 +225,7 @@ export const station = {
       const step = by => () => { go(L.topics[(L.index + by + L.topics.length) % L.topics.length].cluster); invalidate(); };
       frame.controls({ lines: [`Topic ${L.index + 1} of ${L.topics.length}`], buttons: [
         { label: "‹", title: "The topic before", off: L.topics.length < 2, run: step(-1) },
-        { label: L.name, title: `Open ${L.core.name}`, wide: true, run: () => onOpen(L.core.id) },
+        { label: L.name, main: true, title: `Open ${L.core.name}`, wide: true, run: () => onOpen(L.core.id) },
         { label: "›", title: "The next topic", off: L.topics.length < 2, run: step(1) },
       ] });
     }

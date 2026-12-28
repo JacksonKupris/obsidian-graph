@@ -247,7 +247,7 @@
   .vg-app { --vg-panel: var(--ds-surface); --vg-raised: var(--ds-bg); }
   .vg-root.vg-root .vg-toolbar > .vg-ibtn, .vg-seg, .vg-root.vg-root .vg-searchbtn, .vg-root .vg-toolbar .vg-sel, .vg-root .vg-toolbar .vg-nextbtn { background-color: var(--ds-surface); }
   /* a note's panel covers the view's own buttons: they step aside (and keep their room, so the picture stays put) */
-  .has-inspector .vg-lib :is(.vgv-controls, .vgv-key, .vgv-legend, .vgv-line) { visibility: hidden; }
+  .has-inspector .vg-lib :is(.vgv-controls, .vgv-key, .vgv-legend) { visibility: hidden; }
   .vg-app, .vg-side-hidden .vg-app { grid-template-columns: minmax(0, 1fr); --vg-under-bar: 56px; }
   .vg-side { position: absolute; z-index: 8; left: 0; top: 0; bottom: 0; width: min(var(--vg-side-w), 88%); visibility: visible;
     transform: translateX(-102%); transition: transform var(--ds-base) var(--ds-ease); box-shadow: var(--vg-shadow); }
@@ -661,7 +661,7 @@
 .is-cosmos .vg-timebar:not([hidden]) { display: flex; position: absolute; z-index: 3; left: 50%; transform: translateX(-50%); bottom: calc(var(--vg-dock-h, 54px) + 24px + var(--vg-bottom, 0px));
   width: min(520px, calc(100% - 20px)); gap: var(--ds-space-4); align-items: center; padding: var(--ds-space-3) var(--ds-space-5); color: var(--vg-hud-gold-soft); font: 600 var(--ds-fs-xs) var(--vg-mono);
   background: var(--vg-hud-panel); border: 1px solid rgba(251, 191, 36, .3); border-radius: var(--ds-r-lg); backdrop-filter: blur(10px); }
-.vg-lib.is-lapse :is(.vgv-controls, .vgv-line) { visibility: hidden; }   /* the bar lies over them; they keep their room, so the picture stays put */
+.vg-lib.is-lapse .vgv-controls { visibility: hidden; }   /* the bar lies over them; they keep their room, so the picture stays put */
 .vg-timebar input { flex: 1; accent-color: var(--vg-hud-gold); }
 .vg-root .vg-time-play { color: var(--vg-hud-gold-soft); width: 24px; justify-content: center; }
 .vg-ins-h .vg-taskload { margin-left: auto; text-transform: none; letter-spacing: 0; }
@@ -868,8 +868,8 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
 /* the status pill sits at the frame's top right, at most 45% wide: the view's key stops before it. Where that would squeeze the key
    (a narrow pane) the key starts under the pill instead */
 .vg-lib .vgv-legend { max-width: calc(55% - 24px); }
-.vg-lib .vgv-head:has(> .vgv-line:not(:empty)) { top: var(--vg-under-status) !important; }
-@container vg (max-width: 1179px) { .vg-lib .vgv-head { top: var(--vg-under-status) !important; } .vg-lib .vgv-legend { max-width: none; } }
+.vg-lib .vgv-head { top: var(--vg-under-status) !important; }   /* the status pill lies over the top: what a view puts there starts under it */
+@container vg (max-width: 1179px) { .vg-lib .vgv-legend { max-width: none; } }
 /* the triage bar sits over the top of the picture: the frame (its Key button and legend) starts below it */
 .vg-root.is-triaging .vg-lib .vgv-frame { top: calc(var(--vg-under-bar) + 50px) !important; }
 .vg-lib[hidden] { display: none; }

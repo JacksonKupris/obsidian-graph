@@ -20,8 +20,10 @@ const D = "window.vaultGraph._debug", SIZES = [[1600, 900], [1280, 800], [1000, 
           if (!strip) { await tab.ev(`(b => b && b.click())(document.querySelector(".vg-today:not([hidden]) button[aria-label*='ismiss'], .vg-today:not([hidden]) .vg-today-x"))`); await sleep(120); }
           const r = await tab.ev(`(() => { const box = e => e.getBoundingClientRect(), pill = document.querySelector(".vg-status"), p = box(pill);
             const parts = [...document.querySelectorAll(".vg-lib .vgv-head > :not(.vgv-legend), .vg-lib .vgv-legend > *")].filter(e => e.offsetParent && box(e).width > 2 && getComputedStyle(e).visibility !== "hidden");
-            return { pill: p.width, n: parts.length, under: parts.filter(e => Math.min(box(e).right, p.right) - Math.max(box(e).left, p.left) > 1 && Math.min(box(e).bottom, p.bottom) - Math.max(box(e).top, p.top) > 1).map(e => e.textContent.trim().slice(0, 40)) }; })()`);
-          if (r.pill > 2 && r.n) looked++;
+            const head = box(document.querySelector(".vg-lib .vgv-head")), covered = Math.min(head.right, p.right) - Math.max(head.left, p.left) > 1 && head.top < p.bottom - 1;
+            return { pill: p.width, covered, under: parts.filter(e => Math.min(box(e).right, p.right) - Math.max(box(e).left, p.left) > 1 && Math.min(box(e).bottom, p.bottom) - Math.max(box(e).top, p.top) > 1).map(e => e.textContent.trim().slice(0, 40)) }; })()`);
+          if (r.pill > 2) looked++;
+          ok(!r.covered, `${v} at ${width}px${strip ? "" : ", strip closed"}: the top of the view's frame starts under the status pill`);
           ok(!r.under.length, `${v} at ${width}px${strip ? "" : ", strip closed"}: under the status pill: ${r.under.join(", ")}`);
         }
       }
