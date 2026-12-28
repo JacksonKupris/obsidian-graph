@@ -227,5 +227,5 @@
   const hexMix = (a, b, t) => { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), A = p(a), B = p(b);
     return "#" + A.map((v, i) => VGShared.pad2(Math.round(v + (B[i] - v) * t).toString(16))).join(""); };
   // unlinked notes have a place of their own here (the nursery, the storeroom), so they show without "Show unlinked"
-  const mapShown = n => visible(n) || (n.isolated && !replay && !st.focusDist && !st.hidden.has(n.id) && !st.hiddenClusters.has(n.cluster));
+  const mapShown = n => visible(n) || (n.isolated && !replay && !st.focusDist && !st.hidden.has(n.id) && passes(n) && !st.hiddenClusters.has(n.cluster));
 

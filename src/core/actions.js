@@ -37,6 +37,8 @@ const VGActions = (() => {
     { key: "open", group: "main", icon: "open", primary: true, label: () => "Open", title: () => "Open the note (Ctrl-click: new tab)",
       when: (n, c) => !!c.api.openNote && !n.ghost,
       run: (n, c, e) => { c.api.openNote(n.id, !!(e && (e.ctrlKey || e.metaKey))); } },
+    { key: "hide", group: "main", icon: "close", label: () => "Hide", title: () => "Leave this note out of every view (Shown notes brings it back)",
+      when: (n, c) => !!c.hide && !n.ghost, run: (n, c) => { c.hide(n.id); } },
     { key: "focus", group: "main", icon: "target", label: () => "Focus", title: () => "Show it and its links in the graph",
       when: (n, c) => !!c.focus, run: (n, c) => { c.focus(n.id); } },
     { key: "path", group: "main", icon: "link", label: () => "Path to…", title: () => "Shortest chain of links to another note",

@@ -94,6 +94,7 @@
 /* form controls */
 .vg-input, .vg-select { width: 100%; padding: var(--ds-space-3) var(--ds-space-4); border: 1px solid var(--vg-line); border-radius: var(--vg-r-sm); background: var(--vg-raised); }
 .vg-field { display: flex; flex-direction: column; gap: var(--ds-space-2); }
+.vg-shown { display: flex; align-items: center; justify-content: space-between; gap: var(--ds-space-3); min-height: 32px; }
 .vg-flabel { font-size: var(--vg-fs-sm); font-weight: 550; }
 .vg-range { width: 100%; min-height: 24px; accent-color: var(--vg-accent); }
 .vg-switch { display: flex; gap: var(--ds-space-4); align-items: flex-start; cursor: pointer; padding: var(--ds-space-2) var(--ds-space-1); position: relative; }

@@ -27,6 +27,25 @@ const VGRules = (() => {
   const isChecklist = n => !!n && (CHECKLIST_PATH.test(n.id) || (n.tags || []).some(t => CHECKLIST_TAG.test(t)));
   const isStale = (n, days = R.stale_days) => !!n && !isRecord(n) && n.age > days;
 
+  // "Shown notes": one filter for every view, written like the vault's own graph search. Words match a note's name or path;
+  // tag:, folder: and topic: name what a note belongs to; a leading - leaves those out. Notes named in `out` are hidden one
+  // by one. Anything left out must match none; what is asked for must match one of each kind named.
+  function shownBy(filter, topicName) {
+    const want = {}, drop = [], out = new Set((filter && filter.out) || []), lower = s => String(s || "").toLowerCase();
+    for (const [, not, kind, quoted, bare] of String((filter && filter.q) || "").matchAll(/(-?)(tag:|folder:|topic:)?(?:"([^"]*)"?|([^\s"]+))/g)) {
+      const value = lower(quoted !== undefined ? quoted : bare).replace(/^#/, "");
+      // half typed ("-", "tag:") asks for nothing yet
+      if (!value || (quoted === undefined && /^(-|(tag|folder|topic):)$/.test(value))) continue;
+      const k = lower(kind).slice(0, -1) || "word", term = { k, value };
+      if (not) drop.push(term); else (want[k] || (want[k] = [])).push(term);
+    }
+    const under = (s, v) => s === v || s.startsWith(v + "/");
+    const is = (n, { k, value }) => k === "tag" ? (n.tags || []).some(t => under(lower(t), value)) : k === "folder" ? under(lower(n.folder), value)
+      : k === "topic" ? lower(topicName && topicName(n)).includes(value) : lower(n.name).includes(value) || lower(n.id).includes(value);
+    const kinds = Object.values(want);
+    return n => !out.has(n.id) && !drop.some(t => is(n, t)) && kinds.every(ts => ts.some(t => is(n, t)));
+  }
+
   // this device's calendar day (not UTC's): what "today" and every dated heading or stamp mean
   const localDay = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
   const today = () => localDay(new Date());
@@ -1357,7 +1376,7 @@ const VGRules = (() => {
   // how many attention marks a pane of this size can hold and still be read: about one per 200 x 200 px, between 10 and 28
   const ringBudget = (w, h) => Math.max(10, Math.min(28, Math.round(w * h / 40000)));
   return { nextVisit, sinceVisit, isPersonal, isPersonalItem, isRoutine, cancelLine, recentNotes, todayPicks, dueOf, highPriority, isChecklist, noRefsValue, settleRefs, pathScore, sectionWords, whenWords, jobWords, ringClusters, ringBudget, errorIsElsewhere, ENGINE_PARTS, engineOwns, applyEngineNotes, applyEngineTopics, mocNode, hqJournalDate, hqStandupDate, twoWayDrop, taskEdit, noteTaskEdits, areaOfText, inDaily, formatPattern, formatDate, wayUp, unmentioned, createdFromLine, bareLinkLine, LINK_KINDS, linkKindOf, forStandup, workNews, taskRowsOf, writtenLinks, whyWords, hqPutOff, taskWords, noteCounts, LINK_WORDS, journalOf, statusWords, codeNameWords, focusKeys, hqFocusItems, doneToday, addTaskLine, addProjectTask, reactionNudge, canHideKind, nameDate, bornDate, HQ: H, PROJECT_TYPES, STATUS_CHOICES: H.status_choices || [], projectType, projectStatusTag, withStatusTag, tagsOf, openTaskLines, closeMark, TASK_LINE, taskLine, completionStamp, hasCompletion, stampsDone, addWorkLine, reportRows, plainRow, stripAnsi, taskField, plainTask, inlineField, frontOf, tasksIn, itemsUnder, scopeSummary, scopeEstimate, hqJournalDate, dailyNotePath, canonicalDailyPath, canonicalJournalPath, canonicalJournal, hqKind, hqGather, hqJobs, hqProjects, fuzzyScore, todayGroup, TODAY_GROUP, statusGroup,
-    RULES: R, NEXT_NOTE, WELL_LINKED, nextView, SCALES, VIEW_SCALES, viewScale, folders: R.folders, files: R.files, mergeShared, sharedSnapshot, GUIDE_LOG_KEEP, ledgerAdd, applyLedgers, ledgerDismissed, ledgerMoves, movedPath, followMoves, ledgerMoved, followLedgers, triageFrom, triageDeck, triagePoints, FOE_KINDS, foeStats, foeKind, wikiraceRoute, wikiraceScore, hqNextStep, hqNextOf, reportTitle, parseDay, linkedByName, isRecord, isStale, localDay, today, safeName, stem, pairKey, dismissKey, onMap, mapForCluster, isMapCandidate, isHubName, isHub, noteKind, SUGGESTION_KINDS, isSuggestion, isPrivate, claims, mentionNames, trophicLevels, joinsWhenLinked,
+    shownBy, RULES: R, NEXT_NOTE, WELL_LINKED, nextView, SCALES, VIEW_SCALES, viewScale, folders: R.folders, files: R.files, mergeShared, sharedSnapshot, GUIDE_LOG_KEEP, ledgerAdd, applyLedgers, ledgerDismissed, ledgerMoves, movedPath, followMoves, ledgerMoved, followLedgers, triageFrom, triageDeck, triagePoints, FOE_KINDS, foeStats, foeKind, wikiraceRoute, wikiraceScore, hqNextStep, hqNextOf, reportTitle, parseDay, linkedByName, isRecord, isStale, localDay, today, safeName, stem, pairKey, dismissKey, onMap, mapForCluster, isMapCandidate, isHubName, isHub, noteKind, SUGGESTION_KINDS, isSuggestion, isPrivate, claims, mentionNames, trophicLevels, joinsWhenLinked,
     recallWords, recallChunks, recallNoteDate, recallTimeRange, recallNearTarget, recallSearch, todayList, todayPick, TODAY_KINDS, questDone, missionValid, graph };
   }
   // rule data in layers: each later one wins, key by key (nested objects merge; a list or a value replaces)

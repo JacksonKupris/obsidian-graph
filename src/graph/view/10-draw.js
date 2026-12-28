@@ -58,7 +58,7 @@
   // Notes with a problem beyond a missing reference or a short note (VGActions.attention) get a ring in the warning colour, over every view that
   // records where it put each note (P), so what to click next stands out whichever view is open. Two or more problems: a second ring.
   function attentionOf() {
-    if (!attnCache) { attnCache = new Map(); attnWhy = new Map(); const c = actionCtx(); for (const n of nodes) { const ks = VGActions.attention(n, c).map(p => p.key); if (ks.length) { attnCache.set(n.id, ks.length); attnWhy.set(n.id, ks); } } }
+    if (!attnCache) { attnCache = new Map(); attnWhy = new Map(); const c = actionCtx(); for (const n of nodes) { if (!passes(n)) continue; const ks = VGActions.attention(n, c).map(p => p.key); if (ks.length) { attnCache.set(n.id, ks.length); attnWhy.set(n.id, ks); } } }
     return attnCache;
   }
   let attnWhy = new Map();   // id -> the reasons (problem keys) behind its ring, filled together with attnCache

@@ -1,0 +1,76 @@
+// "Shown notes": one filter for every view. What is left out is not drawn or counted in the graph, the maps, Cosmos,
+// the library views or "N to fix", it survives a change of view, and Show all brings everything back.
+//   node tests/test_shown_notes.js [--vault <dir>]        exit 0 = pass
+const { openPage, sleep, checks, finish } = require("./kit"), env = require("./env");
+const { fails, that } = checks();
+const D = "window.vaultGraph._debug", q = s => `document.querySelector(${JSON.stringify(s)})`;
+const VGRules = new Function(require("../build").rulesSource(env.rules) + "; return VGRules;")();
+
+// the query itself
+{
+  const notes = [
+    { id: "Daily/2026/A.md", name: "A", folder: "Daily/2026", tags: ["daily/standup"], c: "Journal" },
+    { id: "Systems/Kiosk/Printer Fix.md", name: "Printer Fix", folder: "Systems/Kiosk", tags: ["project/kiosk", "type/guide"], c: "Kiosk" },
+    { id: "Systems/Kiosk Server/Server.md", name: "Server", folder: "Systems/Kiosk Server", tags: ["project/kiosk-server"], c: "Server" },
+  ];
+  const got = (q, out) => notes.filter(VGRules.shownBy({ q, out }, n => n.c)).map(n => n.name).join(",");
+  const is = (q, want, out) => that("query " + JSON.stringify(q) + (out ? " less one" : ""), got(q, out) === want, got(q, out));
+  is("", "A,Printer Fix,Server"); is("-folder:daily", "Printer Fix,Server"); is("folder:Systems/Kiosk", "Printer Fix");
+  is('folder:"systems/kiosk server"', "Server"); is('-folder:"Systems/Kiosk Server', "A,Printer Fix"); is("tag:project/kiosk", "Printer Fix");
+  is("tag:#project", "Printer Fix,Server"); is("-tag:type", "A,Server"); is("topic:kio", "Printer Fix"); is("printer", "Printer Fix");
+  is("folder:daily folder:systems/kiosk", "A,Printer Fix"); is("folder:systems tag:project/kiosk-server", "Server"); is("- tag: -", "A,Server".replace("A,Server", "A,Printer Fix,Server"));
+  is("", "A,Server", ["Systems/Kiosk/Printer Fix.md"]);
+}
+(async () => {
+  const tab = await openPage({ html: env.page() });
+  try {
+    if (!await tab.waitFor(`window.vaultGraph && ${D} ? 1 : 0`, 60000)) throw new Error("the page did not mount");
+    const type = text => tab.ev(`(() => { const b = document.querySelector(".vg-shownbtn"); if (b && document.querySelector(".vg-picker").hidden) b.click(); const i = ${q(".vg-filter")}; if (!i) return false; i.value = ${JSON.stringify(text)}; i.dispatchEvent(new Event("input")); return true; })()`);
+    const ids = test => tab.ev(`${D}.nodes.filter(n => !n.ghost && (${test})).map(n => n.id)`);
+    that("there is a Shown notes box", await type(""));
+    that("and its button opens it on screen", await tab.ev(`${q(".vg-filter")}.getBoundingClientRect().width > 0`));
+    // the folder with the most notes: what gets left out
+    const folder = await tab.ev(`(() => { const c = {}; for (const n of ${D}.nodes) if (!n.ghost && n.folder) { const f = n.folder.split("/")[0]; c[f] = (c[f] || 0) + 1; } return Object.entries(c).sort((a, b) => b[1] - a[1])[0][0]; })()`);
+    const out = await ids(`(n.folder || "").split("/")[0] === ${JSON.stringify(folder)}`);
+    that("some notes to leave out, and some to keep", out.length > 0 && out.length < await tab.ev(`${D}.nodes.length`), folder + " " + out.length);
+    const fixes = () => tab.ev(`${D}.attention().map(a => a.id)`);
+    const fixedOut = (await fixes()).filter(id => out.includes(id)).length;
+    await type(`-folder:"${folder}"`);
+    that('"N to fix" counts none of them', !(await fixes()).some(id => out.includes(id)), fixedOut + " counted before");
+    const said = await tab.ev(`(${q(".vg-shown-count")} || {}).textContent || ""`);
+    that("the count says how many are hidden", said.includes(String(out.length)), said);
+    const OUT = JSON.stringify(out);
+    for (const view of await tab.ev(`${D}.views()`)) {
+      await tab.ev(`${D}.setView(${JSON.stringify(view)})`); await sleep(900);
+      const drawn = await tab.ev(`(${D}.drawNow(), ${OUT}.filter(id => (${D}.P.get(id) || {}).a > 0.15))`);
+      that(view + ": draws none of them", !drawn.length, drawn.length + " drawn");
+    }
+    const libs = await tab.ev(`Object.entries(${D}.scenes()).filter(([v, d]) => d.lib || d.deep).map(([v]) => v)`);
+    that("library views to check", libs.length >= 10, String(libs.length));
+    for (const view of libs) {
+      await tab.ev(`${D}.setView(${JSON.stringify(view)}); ${D}.setDim("3d")`); await sleep(1200);
+      const drawn = await tab.ev(`(() => { ${D}.drawNow(); const h = ${D}.library() && ${D}.library().handle(); return h ? ${OUT}.filter(id => h.where(id)) : null; })()`);
+      if (drawn) that(view + ": draws none of them", drawn.length <= 1, drawn.length + " drawn");   // one: the note a view is about
+    }
+    await tab.ev(`${D}.setView("2d")`); await sleep(900);
+    const shown = () => tab.ev(`(${D}.drawNow(), ${D}.nodes.filter(n => (${D}.P.get(n.id) || {}).a > 0.15).map(n => n.id))`);
+    const some = await shown();
+    that("the other notes are still drawn", some.length > 0);
+    // one note, from its own panel
+    const one = some.find(id => !id.startsWith("ghost:"));
+    await tab.ev(`${D}.select(${JSON.stringify(one)})`); await sleep(300);
+    const hid = await tab.ev(`(() => { const m = document.querySelector(".vg-more"); if (m) m.click(); const b = [...document.querySelectorAll(".vg-root button")].find(b => b.textContent.trim().replace(/^[^A-Za-z]+/, "") === "Hide"); if (!b) return false; b.click(); return true; })()`);
+    that("a note's panel offers Hide", hid);
+    await sleep(600);
+    that("the hidden note is not drawn", !(await shown()).includes(one), one);
+    await tab.ev(`(${q(".vg-shown-all")} || { click() {} }).click()`); await sleep(900);
+    that("Show all empties the box", await tab.ev(`(${q(".vg-filter")} || {}).value === ""`));
+    that("Show all brings them back", (await shown()).includes(one) && (await fixes()).filter(id => out.includes(id)).length === fixedOut);
+    await type(`-folder:"${folder}"`);
+    const snap = await tab.ev(`JSON.stringify(${D}.saved.snapshot())`);
+    await type("");
+    await tab.ev(`${D}.saved.apply(${snap})`); await sleep(900);
+    that("a saved view brings its filter back", !(await shown()).some(id => out.includes(id)) && await tab.ev(`${q(".vg-filter")}.value !== ""`));
+  } finally { await tab.close(); }
+  finish(fails, "one Shown notes filter: graph, maps, library views and N to fix");
+})().catch(e => { console.error("FAIL -", e); process.exit(1); });

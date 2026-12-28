@@ -297,6 +297,7 @@ function mountVaultGraph(root, DATA, opts) {
         <button class="vg-ibtn vg-toggle" aria-label="Toggle panels" title="Toggle panels">${icon("menu")}</button>
         <button class="vg-searchbtn" aria-label="Search notes" title="Search (/ or Ctrl K)">${icon("search", 14)}<span>Search notes</span><kbd>/</kbd></button>
         <span class="vg-sels" role="group" aria-label="View, display and tools"><select class="vg-sel vg-viewsel" aria-label="View (M)" title="View (M)"></select><select class="vg-sel vg-displaysel" aria-label="Display" title="Display: styles, size, colour and layers"></select></span>
+        <button class="vg-ibtn vg-shownbtn" aria-label="Shown notes" title="Shown notes: choose what every view shows">${icon("eye")}<b class="vg-shown-n" hidden></b></button>
         <div class="vg-seg vg-dimseg" role="group" aria-label="2D or 3D"><button class="vg-segbtn" data-dim="2d" aria-pressed="true" title="2D (3)">2D</button><button class="vg-segbtn" data-dim="3d" aria-pressed="false" title="3D (3)">3D</button></div>
         <button class="vg-nextbtn" hidden title="Go to it in Vault HQ"><i class="vg-nextdot" aria-hidden="true"></i><small>Next</small><b></b></button>
         <span class="vg-toolhist"></span>
@@ -326,6 +327,11 @@ function mountVaultGraph(root, DATA, opts) {
         <header class="vg-picker-h"><input class="vg-picker-q" type="search" hidden placeholder="Find a view…" aria-label="Find a view" autocomplete="off"><button class="vg-ibtn vg-picker-x" aria-label="Close">${icon("close")}</button></header>
         <div class="vg-picker-tabs" role="tablist" aria-label="Kinds of view"></div>
         <div class="vg-picker-body"><div class="vg-picker-tiles"></div>
+        <section class="vg-ppanel" data-ppanel="shown" hidden>
+          <p class="vg-muted vg-lead">Words, tag:, folder: or topic:. Start with - to leave out.</p>
+          <input type="search" class="vg-input vg-filter" aria-label="Shown notes" placeholder="-folder:Daily tag:project/kiosk" autocomplete="off" spellcheck="false">
+          <div class="vg-shown"><span class="vg-shown-count vg-muted" role="status"></span> <button type="button" class="vg-btn vg-shown-all" hidden>Show all</button></div>
+        </section>
         <section class="vg-ppanel" data-ppanel="health" hidden>
             <p class="vg-muted vg-lead">Turn one on to highlight the notes it matches.</p>
             <div class="vg-overlays"></div><div class="vg-ovlist vg-list"></div>
@@ -413,7 +419,7 @@ function mountVaultGraph(root, DATA, opts) {
   // ---------------------------------------------------------------- state
   const st = {
     gaps: true, leaves: false, isolated: false, three: false, angles: {}, cityNight: false, cityPlan: "", cityHeight: "", view: "2d", sizeBy: "bc", colorBy: "cluster",
-    hidden: new Set(), hiddenClusters: new Set(), overlays: new Set(), focus: null, focusDepth: 1, focusDist: null,
+    hidden: new Set(), hiddenClusters: new Set(), filter: { q: "", out: [] }, overlays: new Set(), focus: null, focusDepth: 1, focusDist: null,
     selected: null, hover: null, highlight: null, highlightLabel: null, preset: "explore", tab: "insights", path: null,
     cohesion: true, layers: { wanted: false, people: false, tasks: false, mocs: true, attention: true }, multi: null, lasso: false, quietFocus: false,
   };
@@ -424,7 +430,15 @@ function mountVaultGraph(root, DATA, opts) {
   const neural = () => st.view === "neural";
   const isCosmos = () => st.view === "cosmos";
 
-  const baseVisible = n => !st.hidden.has(n.id) && !st.hiddenClusters.has(n.cluster) && (st.isolated || !n.isolated || isCosmos())
+  // the "Shown notes" filter (VGRules.shownBy): what every view leaves out, and what "N to fix" doesn't count
+  let shownRule = () => true, filterKey = "";
+  function readFilter() {
+    shownRule = VGRules.shownBy(st.filter, n => clusterName(n.cluster));
+    filterKey = JSON.stringify(st.filter);
+  }
+  const passes = n => shownRule(n) && !st.hiddenClusters.has(n.cluster);
+  const filteredOut = () => nodes.filter(n => !passes(n)).map(n => n.id);
+  const baseVisible = n => !st.hidden.has(n.id) && passes(n) && (st.isolated || !n.isolated || isCosmos())
     && !(st.leaves && leafOf[n.id]) && (!n.person || st.layers.people) && (!n.ghost || st.layers.wanted || isCosmos()) && (!n.moc || st.layers.mocs) && (!replay || replay.shown.has(n.id));
   const visible = n => baseVisible(n) && (!st.focusDist || st.focusDist.has(n.id));
   const kindVisible = k => k === "link" || ((k === "gap" || k === "similar") && st.gaps) || (k === "person" && st.layers.people) || (k === "wanted" && st.layers.wanted) || (k === "moc" && st.layers.mocs);

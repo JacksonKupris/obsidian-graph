@@ -3,7 +3,7 @@
   // plugin's. This is the one host side of it: the data, the selection and the theme go in, and what it asks for comes back (a
   // note opened, the stat line, the Today strip, the actions it names). It is used two ways: a scene that is only the
   // library's (src/graph/scenes/library.js, lib: true), and the 3D of a view whose 2D the plugin draws (deep: { view, inputs(), ownPlaces: true when the scene sets where notes go }).
-  const LIBV = { host: null, key: null, handle: null, selected: undefined, size: "", marked: undefined, past: null, live: undefined, turn: null, again: false, clocks: {} };   // clocks: paused or not and how fast, for each view that moves
+  const LIBV = { host: null, key: null, handle: null, selected: undefined, size: "", marked: undefined, left: null, live: undefined, turn: null, again: false, clocks: {} };   // clocks: paused or not and how fast, for each view that moves
   function libDrop() { const h = LIBV.handle; if (h) { if (h.play) LIBV.clocks[h.view] = h.play.state(); h.dispose(); } LIBV.handle = null; LIBV.key = null; }   // the next draw mounts the library view again
   // mounts it again where it is: the same angle, and the picked note in the middle
   function libAgain() { LIBV.turn = LIBV.handle.keep(); LIBV.again = true; libDrop(); }
@@ -87,7 +87,7 @@
         LIBV.handle = VaultGraphViews.mountViews(LIBV.host, { view: libView, data: DATA, inputs: ofNow(inputs), onOpen: libOpen, onAction: (a, d) => (LIB_ACTIONS[a] || (() => {}))(d), onTilt: on => setDim(on ? "3d" : "2d"), theme: libTheme(), motion: true });
         if (LIBV.row) { LIBV.row.disconnect(); LIBV.row.observe(LIBV.host.querySelector(".vgv-controls")); }   // this picture's row, not the last one's
         if (LIBV.handle.play && LIBV.clocks[libView]) LIBV.handle.play.set(LIBV.clocks[libView]);
-        LIBV.selected = undefined; LIBV.size = ""; LIBV.marked = undefined; LIBV.past = null; LIBV.live = replay || !live ? undefined : live();   // part way through a time-lapse it is mounted as of today (ofNow)
+        LIBV.selected = undefined; LIBV.size = ""; LIBV.marked = undefined; LIBV.left = null; LIBV.live = replay || !live ? undefined : live();   // part way through a time-lapse it is mounted as of today (ofNow)
       }
       LIBV.key = key; LIBV.host.hidden = false; root.classList.add("has-lib"); LIBV.tilted = undefined;
     }
@@ -110,7 +110,8 @@
     if (live && live() !== LIBV.live) { LIBV.live = live(); LIBV.handle.update((SCENES[st.view] || {}).layout ? inputs() : ofNow(inputs)); }
     // a time-lapse leaves out what wasn't there yet; the point in time is the count of notes shown so far
     const past = replay && replay.k < replay.order.length ? replay.k : null;
-    if (past !== LIBV.past) { LIBV.past = past; LIBV.handle.hide(past === null ? null : notYet()); }
+    const left = past + "|" + filterKey + [...st.hiddenClusters];
+    if (left !== LIBV.left) { LIBV.left = left; const out = [...filteredOut(), ...(past === null ? [] : notYet())]; LIBV.handle.hide(out.length ? out : null); }
     if (LIBV.turn) { LIBV.handle.turn(LIBV.turn); LIBV.turn = null; }
     if (st.selected !== LIBV.selected) {
       const first = LIBV.selected === undefined && !LIBV.again; LIBV.selected = st.selected; LIBV.handle.update({ selected: st.selected || null });
