@@ -416,7 +416,7 @@ export const cones = {
         buttons: [
           ...(before ? [{ label: "Earlier", title: `Step back to ${name(before)}`, run: () => open(before) }] : []),
           ...(after ? [{ label: "Later", title: `Step on to ${name(after)}`, run: () => open(after) }] : []),
-          ...(f ? [{ label: "Clear", title: "Show every note", run: () => choose(null) }] : most ? [{ label: "Furthest reach", title: `Show ${name(most)}`, run: () => open(most) }] : []),
+          ...(f ? [{ label: "Clear", title: "Show every note", run: () => choose(null) }] : most ? [{ label: "Furthest reach", main: true, title: `Show ${name(most)}`, run: () => open(most) }] : []),
           tilting("Stand it up: time runs upward", "Lay it flat as a timeline"),
         ],
       });

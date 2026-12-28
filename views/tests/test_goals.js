@@ -1,5 +1,5 @@
-// Someone who has never seen a view can tell what it is for: one sentence on the picture says what they can find here, the help card
-// opens with the same sentence, and neither the key nor the line above the buttons uses a word only the view's author would know.
+// Someone who has never seen a view can tell what it is for: the help card says what they can find here in one sentence (it does
+// not also hang over the picture), and neither the key nor the line above the buttons uses a word only the view's author would know.
 //   node tests/test_goals.js
 import { checks, openDev, skip } from "./kit.js";
 const NAME = "goals", { ok, same, done } = checks(NAME);
@@ -17,7 +17,7 @@ try {
     ok(/^(See|Find|Look) .+\.$/.test(goal) && goal.length <= 95, `${id}: says what a person can do with it, in one short sentence (${goal})`);
     if (await page.mount(id) !== null) { ok(false, `${id} mounts`); continue; }
     await page.drawn();
-    same(`${id}: that sentence is on the picture`, await seen(".vgv-line"), goal);
+    ok(!(await ev(`document.querySelector(".vgv-frame").innerText.includes(${JSON.stringify(goal)})`)), `${id}: the sentence does not hang over the picture`);
     const key = await ev(`[...document.querySelectorAll(".vgv-legend > span")].map(s => s.textContent)`), hint = await ev(`(() => { const c = document.querySelector(".vgv-controls"), d = c && [...c.children].find(e => e.tagName === "DIV" && !e.querySelector("button")); return d ? d.innerText : ""; })()`);
     ok(key.length > 0, `${id}: it has a key`);
     // an entry names the mark a person sees, then what it means: "one group" beside a dot said neither (Jackson, 2026-12-23). Neural's topic names are the only bare ones.

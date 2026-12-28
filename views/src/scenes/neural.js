@@ -146,8 +146,8 @@ export const neural = {
     const cutTo = next => { slice = next; carve(); controls(); paint(); invalidate(); };
     function controls() {
       frame.controls({ lines: ["Pick a note or a topic"], buttons: slice
-        ? [...(slice.step < DEPTHS.length - 1 && !plane.stopped ? [{ label: "Deeper", title: "Cut further in", run: () => cutTo({ ...slice, step: slice.step + 1 }) }] : []), { label: "Whole", title: "Put the cut part back", run: () => cutTo(null) }]
-        : [{ label: "Slice", title: "Cut away the side facing you", run: () => cutTo(facing()) }] });
+        ? [...(slice.step < DEPTHS.length - 1 && !plane.stopped ? [{ label: "Deeper", main: true, title: "Cut further in", run: () => cutTo({ ...slice, step: slice.step + 1 }) }] : []), { label: "Whole", title: "Put the cut part back", run: () => cutTo(null) }]
+        : [{ label: "Slice", main: true, title: "Cut away the side facing you", run: () => cutTo(facing()) }] });
     }
     // a pick moves where the slice may go; one made of a note that is cut away puts the brain back together
     function chose() { if (!slice) return; if (selected != null && off(selected)) slice = null; carve(); controls(); }

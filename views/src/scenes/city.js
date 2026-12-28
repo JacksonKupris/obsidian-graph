@@ -480,7 +480,7 @@ export const city = {
       if (key === shownControls) return;
       shownControls = key;
       frame.controls({ lines: ["Pick a building to see what it links to"], buttons: [
-        ...(walk ? [{ label: "Back", title: "Back to the view over the town", run: () => leave() }] : selected ? [{ label: "Street level", title: "Stand in the street in front of this building", run: () => enter(selected) }] : []),
+        ...(walk ? [{ label: "Back", title: "Back to the view over the town", run: () => leave() }] : selected ? [{ label: "Street level", main: true, title: "Stand in the street in front of this building", run: () => enter(selected) }] : []),
         { label: look.night ? "Day" : "Night", title: look.night ? "Show the city by day" : "Show the city at night", run: () => onAction("look", { night: !look.night, plan: plan.id, height: tall.id }) },
         { label: `Plan: ${plan.name}`, title: "Show the next city plan", run: () => onAction("look", { night: look.night, plan: next.id, height: tall.id }) },
         { label: `Height: ${tall.name}`, title: "Change what a building's height shows", run: () => onAction("look", { night: look.night, plan: plan.id, height: taller.id }) },

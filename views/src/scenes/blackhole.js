@@ -154,7 +154,7 @@ export const blackhole = {
     const stat = () => (L.total > MOST ? `${MOST} of ${L.total} notes` : plural(L.total, "note")) + ", newest nearest the hole";
     const controls = () => {
       frame.controls({ lines: ["Tap a light to open its note"], buttons: [
-        ...(play.on ? [{ label: touring ? "Stop tour" : "Tour", title: touring ? "Stop the camera where it is" : "Fly round the black hole", run: () => { touring = !touring; tourAt = 0; controls(); invalidate(); } }] : []),
+        ...(play.on ? [{ label: touring ? "Stop tour" : "Tour", main: true, title: touring ? "Stop the camera where it is" : "Fly round the black hole", run: () => { touring = !touring; tourAt = 0; controls(); invalidate(); } }] : []),
       ] });
     };
     const newest = L.notes[0];

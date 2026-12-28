@@ -114,7 +114,7 @@ export const slime = {
         { label: "Start over", title: play.on ? "Grow it again from tubes of equal width" : "Back to tubes of equal width", off: t === 0, run: () => { shown = null; t = 0; growing = play.on; refresh(); play.hold(false); } },
         { label: "End", title: "Jump to the finished picture", off: t >= T, run: finish },
         ...(shown != null ? [{ label: "Back to now", title: "Put the mould back as your links are now", run: () => { shown = null; redraw(); } }] : []),
-        { label: "Simulate", title: `Find links that would shorten the routes between your ${FOOD}, and test each against random links`, run: runSim },
+        { label: "Simulate", main: true, title: `Find links that would shorten the routes between your ${FOOD}, and test each against random links`, run: runSim },
       ] });
     }
     function labels() {

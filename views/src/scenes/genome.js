@@ -317,7 +317,7 @@ export const genome = {
       const f = selected && G.notes.has(selected) && byId.has(selected) ? selected : null;
       const flip = tilting("Fold it back up", "Lay it flat as a grid of days");
       const clear = { label: "Clear", title: "Show the whole strand", run: () => choose(null) };
-      let line = flat ? "A square is two days: press one" : "Pick a day, a note or a loop", buttons = best ? [{ label: "Strongest loop", title: best.tip, run: () => show(best) }] : [];
+      let line = flat ? "A square is two days: press one" : "Pick a day, a note or a loop", buttons = best ? [{ label: "Strongest loop", main: true, title: best.tip, run: () => show(best) }] : [];
       if (shown) {
         const both = known(shown.ids);
         line = both.length ? `${shown.pair} both name ${clip(both.map(name).join(", "), narrow ? 40 : 80)}` : `${shown.pair} name no note in common`;
