@@ -460,12 +460,15 @@
     if (box.value !== st.filter.q) box.value = st.filter.q;
     $(".vg-shown-count").textContent = hidden ? `${real.length - hidden} shown, ${hidden} hidden` : `${real.length} shown`;
     $(".vg-shown-all").hidden = !hidden && !st.filter.q;
+    $$(".vg-leave").forEach(c => c.checked = leftOut(c.dataset.is).test(st.filter.q));
     // the button says so while something is left out, wherever you are (on a phone, the ⋯ menu that holds it)
     root.classList.toggle("vg-filtering", !!hidden);
     const n = $(".vg-shown-n"); if (n) n.hidden = !hidden; n.textContent = hidden;
     $(".vg-shownbtn").setAttribute("aria-label", hidden ? `Shown notes, ${hidden} hidden` : "Shown notes");
     syncSelects();
   }
+  // a "leave out" tick is the word -is:<kind> in the box, so there is one filter and one place it is saved
+  const leftOut = kind => new RegExp(`(^|\\s)-is:${kind}(?=\\s|$)`, "i");
   function setFilter(next) {
     st.filter = { ...st.filter, ...next }; readFilter(); showShown();
     if (st.selected && byId[st.selected] && !passes(byId[st.selected])) select(null);
@@ -474,6 +477,7 @@
   readFilter();
   $(".vg-shownbtn").onclick = () => openPicker("shown", $(".vg-shownbtn"));
   $(".vg-filter").oninput = e => setFilter({ q: e.target.value });
+  $$(".vg-leave").forEach(c => c.onchange = () => setFilter({ q: (c.checked ? `${st.filter.q} -is:${c.dataset.is}` : st.filter.q.replace(leftOut(c.dataset.is), " ")).replace(/\s+/g, " ").trim() }));
   $(".vg-shown-all").onclick = () => { st.hiddenClusters.clear(); setFilter({ q: "", out: [] }); renderClusters(); };
   $(".vg-l-attention").onchange = e => { st.layers.attention = e.target.checked; renderLegend(); dirty = true; kick(); persistSoon(); };   // only drawn over the view: nothing to rebuild
   $(".vg-zoomin").onclick = () => zoomBy(1.3);

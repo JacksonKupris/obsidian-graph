@@ -330,6 +330,7 @@ function mountVaultGraph(root, DATA, opts) {
         <section class="vg-ppanel" data-ppanel="shown" hidden>
           <p class="vg-muted vg-lead">Words, tag:, folder: or topic:. Start with - to leave out.</p>
           <input type="search" class="vg-input vg-filter" aria-label="Shown notes" placeholder="-folder:Daily tag:project/kiosk" autocomplete="off" spellcheck="false">
+          <fieldset class="vg-leaves"><legend class="vg-muted">Leave out</legend>${[["unlinked", "Unlinked notes"], ["map", "Maps"], ["person", "People"], ["unwritten", "Notes to write"]].map(([k, label]) => `<label><input type="checkbox" class="vg-leave" data-is="${k}"> ${label}</label>`).join("")}</fieldset>
           <div class="vg-shown"><span class="vg-shown-count vg-muted" role="status"></span> <button type="button" class="vg-btn vg-shown-all" hidden>Show all</button></div>
         </section>
         <section class="vg-ppanel" data-ppanel="health" hidden>

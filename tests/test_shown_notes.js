@@ -20,6 +20,11 @@ const VGRules = new Function(require("../build").rulesSource(env.rules) + "; ret
   is("tag:#project", "Printer Fix,Server"); is("-tag:type", "A,Server"); is("topic:kio", "Printer Fix"); is("printer", "Printer Fix");
   is("folder:daily folder:systems/kiosk", "A,Printer Fix"); is("folder:systems tag:project/kiosk-server", "Server"); is("- tag: -", "A,Server".replace("A,Server", "A,Printer Fix,Server"));
   is("", "A,Server", ["Systems/Kiosk/Printer Fix.md"]);
+  // the kinds of thing a picture can hold: -is: leaves them out, is: keeps only them
+  const kinds = [{ id: "n", name: "n" }, { id: "u", name: "u", isolated: true }, { id: "m", name: "m", moc: true }, { id: "p", name: "p", person: true }, { id: "w", name: "w", ghost: true }];
+  const left = q => kinds.filter(VGRules.shownBy({ q, out: [] })).map(n => n.id).join("");
+  for (const [q, want] of [["-is:unlinked", "nmpw"], ["-is:map", "nupw"], ["-is:person", "numw"], ["-is:unwritten", "nump"], ["-is:map -is:person", "nuw"], ["is:map", "m"], ["is:", "numpw"]])
+    that("query " + q, left(q) === want, left(q));
 }
 (async () => {
   const phone = await openPage({ html: env.pageWith("mobile: true,", env.data()), mobile: true });
@@ -97,6 +102,18 @@ const VGRules = new Function(require("../build").rulesSource(env.rules) + "; ret
     await sleep(600);
     that("the hidden note is not drawn", !(await shown()).includes(one), one);
     await tab.ev(`(${q(".vg-shown-all")} || { click() {} }).click()`); await sleep(900);
+    // the same by ticking, for anyone who doesn't type
+    for (const [kind, test] of [["unlinked", "n.isolated"], ["map", "n.moc"], ["person", "n.person"], ["unwritten", "n.ghost"]]) {
+      const gone = await tab.ev(`${D}.nodes.filter(n => ${test}).map(n => n.id)`);
+      const box = `document.querySelector('.vg-leave[data-is="${kind}"]')`;
+      if (!gone.length || !await tab.ev(`!!${box}`)) { that("a tick that leaves out " + kind, false, gone.length + " notes of that kind"); continue; }
+      await tab.ev(`${box}.click()`); await sleep(700);
+      that("ticking " + kind + " writes it in the box", await tab.ev(`${q(".vg-filter")}.value === "-is:${kind}"`));
+      const still = await shown();
+      that("ticking " + kind + " leaves them out", !still.some(id => gone.includes(id)), still.filter(id => gone.includes(id)).join(", "));
+      await tab.ev(`${box}.click()`); await sleep(500);
+      that("unticking " + kind + " empties the box", await tab.ev(`${q(".vg-filter")}.value === ""`));
+    }
     that("Show all empties the box", await tab.ev(`(${q(".vg-filter")} || {}).value === ""`));
     that("Show all brings them back", (await shown()).includes(one) && (await fixes()).filter(id => out.includes(id)).length === fixedOut);
     await type(`-folder:"${folder}"`);

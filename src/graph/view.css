@@ -934,3 +934,6 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
 .vg-root.is-mobile .vg-shownbtn { display: none; }
 @container vg (max-width: 760px) { .vg-shownbtn { display: none; } .vg-root.vg-filtering .vg-toolbar .vg-toolsel { color: var(--interactive-accent); } }
 .vg-root.vg-filtering.is-mobile .vg-toolbar .vg-toolsel { color: var(--interactive-accent); }
+
+.vg-leaves { display: flex; flex-wrap: wrap; gap: var(--s-1, 4px) var(--s-3, 12px); border: 0; padding: 0; margin: var(--s-2, 8px) 0; }
+.vg-leaves label { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; }
