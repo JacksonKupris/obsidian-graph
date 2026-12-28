@@ -16,13 +16,13 @@ const D = "window.vaultGraph._debug";
     await sleep(1500);
     await tab.ev(`${D}.openView("neural")`);
     await is("library", "opened");
-    // the library's heading follows the strip with no empty band, at both sizes
+    // the top of the library view follows the strip with no empty band, at both sizes
     for (const [w, h] of [[1280, 800], [820, 700], [360, 740]]) {
       await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(1500);
       const at = await tab.ev(`(() => { const box = e => { const q = e.getBoundingClientRect(); return { l: q.left, t: q.top, r: q.right, b: q.bottom }; }, one = q => box(document.querySelector(q));
-        return { strip: one(".vg-today"), line: one(".vg-lib .vgv-line"), own: [...document.querySelectorAll(".vg-lib .vgv-controls button")].map(box).filter(b => b.r > b.l) }; })()`);
+        return { strip: one(".vg-today"), line: one(".vg-lib .vgv-head"), own: [...document.querySelectorAll(".vg-lib .vgv-controls button")].map(box).filter(b => b.r > b.l) }; })()`);
       check(at.own.length > 0, `${w}px: the library's buttons are up (${at.own.length})`);
-      const gap = at.line.t - at.strip.b; check(gap >= 0 && gap <= 30, `${w}px: ${Math.round(gap)}px between the strip and the heading`);
+      const gap = at.line.t - at.strip.b; check(gap >= 0 && gap <= 30, `${w}px: ${Math.round(gap)}px between the strip and the top of the view`);
     }
     await tab.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false }); await sleep(600);
     const was = await tab.ev(`(document.querySelector(".vg-status") || {}).textContent || ""`);
