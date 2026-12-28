@@ -132,6 +132,6 @@ Open that page; the red lines under Annotations say what stopped it.
   // 6. install it in this computer's vault; without one, say how to get it
   const inst = require("./install_release");
   if (!inst.vaultOf(vaultArg)) { console.log("No vault set on this computer, so nothing was installed. In Obsidian, BRAT installs it (RELEASING.md), or: npm run install-release -- --vault <your vault>"); return; }
-  const r = await inst.install(version, vaultArg);
+  const r = await inst.installAll(version, vaultArg);
   console.log(r.lines.join("\n")); if (!r.ok) process.exit(1);
 })().catch(e => fail(`${e.message}\nIf you're offline, once you're back: npm run release -- --resume`));

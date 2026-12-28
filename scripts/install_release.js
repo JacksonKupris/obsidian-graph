@@ -3,7 +3,8 @@
 // into the vault's plugin folder, then a running Obsidian reloads the plugin. It doesn't go through BRAT, whose
 // update call failed silently more than once (0.6.10, 0.6.14); BRAT on other PCs still finds the release on its own.
 //   node scripts/install_release.js [<x.y.z>] [--vault <dir>]     default: the latest release, local.json's vault
-//   npm run install-release [-- 0.6.15] [-- --vault <dir>] [-- --hq]     --hq: Vault HQ, from its own repository
+//   npm run install-release [-- 0.6.15] [-- --vault <dir>] [-- --hq]     Vault Graph, and Vault HQ when the vault has it
+//                                                                         (--hq: Vault HQ alone, from its own repository)
 // Used by release.js once the release is published.
 const fs = require("fs"), path = require("path"), { spawnSync } = require("child_process");
 const { ROOT, gitIn, githubSlug, localConfig, python } = require("./lib");
@@ -93,12 +94,28 @@ async function install(version, vaultDir, repo) {
   return { ok: true, version: man.version, lines };
 }
 
-module.exports = { install, vaultOf, obsidianEval };
+// Vault Graph, then Vault HQ at the same version when the vault has it. HQ's repository builds itself a few minutes after
+// the graph's release, so a release it hasn't published yet is waited for. -> { ok, version, lines }
+async function installAll(version, vaultDir, waitMs = 5 * 60e3) {
+  const graph = await install(version, vaultDir);
+  const vault = vaultOf(vaultDir);
+  if (!graph.ok || !fs.existsSync(path.join(vault, ".obsidian", "plugins", "jk-vault-hq"))) return graph;
+  const end = Date.now() + waitMs;
+  let hq = await install(graph.version, vaultDir, VGRelease.HQ_REPO);
+  while (!hq.ok && /no release/.test(hq.lines[0]) && Date.now() < end) {
+    await new Promise(r => setTimeout(r, 15e3));
+    hq = await install(graph.version, vaultDir, VGRelease.HQ_REPO);
+  }
+  if (!hq.ok) hq.lines.push(`Vault HQ is still the old version; once its release is out: npm run install-release -- ${graph.version} --hq`);
+  return { ok: hq.ok, version: graph.version, lines: [...graph.lines, ...hq.lines] };
+}
+
+module.exports = { install, installAll, vaultOf, obsidianEval };
 
 if (require.main === module) {
   const a = process.argv.slice(2), at = a.indexOf("--vault"), dir = at >= 0 ? a[at + 1] : undefined;
   if (at >= 0 && (!dir || dir.startsWith("--"))) { console.log("FAIL - --vault needs a folder"); process.exit(1); }
   const version = a.find((x, i) => !x.startsWith("--") && (at < 0 || i !== at + 1));
-  install(version, dir, a.includes("--hq") ? VGRelease.HQ_REPO : undefined).then(r => { console.log(r.lines.join("\n")); process.exit(r.ok ? 0 : 1); },
+  (a.includes("--hq") ? install(version, dir, VGRelease.HQ_REPO) : installAll(version, dir)).then(r => { console.log(r.lines.join("\n")); process.exit(r.ok ? 0 : 1); },
     e => { console.log("FAIL - " + e.message); process.exit(1); });
 }

@@ -9,10 +9,10 @@ const { fails, ok: check } = checks();
 
 async function start(which, hqEnabled, data, running, own) {
   const { Plugin } = stub.load(env.rules, { Platform: { isDesktopApp: true } }, which);
-  const views = [], commands = [], other = [], heard = {}, shown = [];
+  const views = [], commands = [], other = [], heard = {}, shown = [], ready = [], tab = { front: null };
   const p = Object.create(Plugin.prototype), nothing = () => ({});
   const app = { vault: { adapter: { read: async () => { throw new Error("no file"); }, exists: async () => false, list: async () => ({ files: [], folders: [] }), write: async () => {} }, on: nothing, getName: () => "t", getConfig: () => undefined, getMarkdownFiles: () => [], getAbstractFileByPath: () => null, configDir: ".obsidian" },
-    metadataCache: { on: nothing }, workspace: { on: (name, fn) => { (heard[name] = heard[name] || []).push(fn); }, onLayoutReady() {}, getLeavesOfType: () => [] }, loadLocalStorage: () => null, saveLocalStorage() {},
+    metadataCache: { on: nothing }, workspace: { on: (name, fn) => { (heard[name] = heard[name] || []).push(fn); }, onLayoutReady: fn => ready.push(fn), getMostRecentLeaf: () => tab.front && { view: { getViewType: () => tab.front } }, getLeavesOfType: () => [] }, loadLocalStorage: () => null, saveLocalStorage() {},
     plugins: { enabledPlugins: new Set(hqEnabled ? ["jk-vault-hq"] : []), plugins: {}, getPlugin: () => null }, internalPlugins: { getPluginById: () => null, plugins: {} } };
   if (data) app.vault.adapter.read = async p => { if (p.endsWith("jk-vault-graph/data.json")) return JSON.stringify(data); throw new Error("no file"); };
   Object.assign(p, { app, manifest: { id: which === "hq" ? "jk-vault-hq" : "jk-vault-graph", version: "0.0.0", dir: ".obsidian/plugins/x" }, loadData: async () => own || null, saveData: async () => {} });
@@ -26,7 +26,7 @@ async function start(which, hqEnabled, data, running, own) {
     app.plugins.enablePlugin = async id => restarts.push(`on ${id}, HQ enabled: ${app.plugins.enabledPlugins.has("jk-vault-hq")}`);
   }
   await p.onload();
-  return { views, commands, other, restarts, heard, shown, plugin: p };
+  return { views, commands, other, restarts, heard, shown, ready, tab, plugin: p };
 }
 
 (async () => {
@@ -69,9 +69,14 @@ async function start(which, hqEnabled, data, running, own) {
     check(!missing.length, `Vault HQ uses names it no longer has: ${missing}`);
     check(hq.commands.includes("cancel-task") && !both.commands.includes("cancel-task"), "Cancel task comes with whichever plugin serves HQ");
     // The next step is named once: the graph's toolbar has the button, so the status bar's goes while the graph is the tab in front
-    const front = type => { hq.shown.length = 0; for (const fn of hq.heard["active-leaf-change"] || []) fn(type && { view: { getViewType: () => type } }); return hq.shown.join(); };
+    const front = (type, event = "active-leaf-change") => { hq.tab.front = type; hq.shown.length = 0; for (const fn of hq.heard[event] || []) fn(); return hq.shown.join(); };
     check(front("vault-graph") === "false", `on the graph, the status bar's next step is hidden: ${front("vault-graph")}`);
     check(front("markdown") === "true" && front(null) === "true", "on a note, or with no tab, it is back");
+    check(front("vault-graph", "layout-change") === "false", "a graph revealed without taking focus hides it too");
+    // Obsidian opening, or the plugin reloading, with the graph already in front: nothing is switched to
+    hq.tab.front = "vault-graph"; hq.shown.length = 0; hq.plugin.nextStepSoon = () => {};
+    for (const fn of hq.ready) { try { fn(); } catch (e) { /* other start-up jobs need a real app */ } }
+    check(hq.shown.join() === "false", `it starts hidden when the graph is already in front: ${hq.shown.join()}`);
     const Rules = stub.load(env.rules, {}, "hq").VGRules;
     check(Rules.cancelLine("- [ ] call the bank") === "- [-] call the bank" && Rules.cancelLine("\t- [/] half done") === "\t- [-] half done", "an open task line becomes cancelled");
     check(Rules.cancelLine("- [x] done ✅ 2026-01-01") === null && Rules.cancelLine("- [-] already") === null && Rules.cancelLine("just words") === null, "anything else is left alone");
