@@ -29,9 +29,11 @@ const { fails, that } = checks();
     await sleep(8000);
     const unseen = await settling(false);
     that("behind another program, a settling map is drawn at most 3 times a second", unseen >= 1 && unseen <= 6, unseen + " pictures");
-    await sleep(8000);
-    const rest = await tab.ev("window.__drawn"); await sleep(1500);
-    that("and it comes to rest", await tab.ev("window.__drawn") === rest);
+    // the layout settles a step a frame, so it takes longer on a slow machine and behind another program: wait for it, within a limit
+    const still = async () => { const a = await tab.ev("window.__drawn"); await sleep(1500); return await tab.ev("window.__drawn") === a; };
+    let rest = false;
+    for (const end = Date.now() + 60000; !rest && Date.now() < end;) rest = await still();
+    that("and it comes to rest", rest);
   } finally { await tab.close(); }
   finish(fails, "Cosmos and a settling map slow down behind another program", "drawing goes on behind another program");
 })();
