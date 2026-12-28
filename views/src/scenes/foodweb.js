@@ -91,7 +91,7 @@ const SHAFT = `varying vec3 at; varying vec2 uvs; uniform float time, strength;
 
 export const foodweb = {
   id: "foodweb", name: "Food web", goal: "Find the old notes that many others still rest on, and update those first.", hint: "Which notes feed which, by depth: what everything rests on near the sunlit surface, logs and plans in the deep, stale ones others rest on in red",
-  time: true, night: true, home: { yaw: 0.6, pitch: 0.08, dist: 40, min: 10, max: 130 }, stage: { fog: [60, 190], ambient: 0.6, lit: true, sun: 1.8, toSun: [-0.1, 0.95, 0.3], around: 0.5, glow: GLOW },
+  time: true, night: true, home: { yaw: 0.6, pitch: 0.27, dist: 42, min: 10, max: 130 }, stage: { fog: [60, 190], ambient: 0.6, lit: true, sun: 1.8, toSun: [-0.1, 0.95, 0.3], around: 0.5, glow: GLOW },
   actions: ["graph"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
     const box = stage.canvas.getBoundingClientRect(), upright = box.width ? Math.max(1, Math.min(1.8, box.height / box.width)) : 1;   // a phone held upright has room for a taller stack
@@ -188,7 +188,7 @@ export const foodweb = {
     paint();
     return {
       targets: () => T.map(t => ({ at: [t.x, t.y, t.z], r: Math.max(t.r * 1.2, 0.9), key: { kind: "note", id: t.n.id, tip: `${name(t)} · level ${t.level.toFixed(1)}${word(t)}` } })),
-      keep: () => [...T.map(t => [t.x, t.y, t.z]), ...[0, 1, 2, 3, 4, 5].map(i => [Math.cos(i) * wide * 0.45, floorY, Math.sin(i) * wide * 0.45])],   // the whole column, floor and all
+      keep: () => [...T.map(t => [t.x, t.y, t.z]), ...[0, 1, 2, 3, 4, 5].map(i => [Math.cos(i) * wide * 0.45, floorY, Math.sin(i) * wide * 0.45]), [0, surfaceY, 0]],   // the whole column, surface to floor
       click(k) { if (k.kind === "note") open(k.id); },
       hover(k) { const h = k && k.kind === "note" ? k.id : null; if (h !== hovered) { hovered = h; paint(); } },
       update(next) { if ("selected" in next) { selected = next.selected && byId.has(next.selected) ? next.selected : null; paint(); } },
