@@ -153,10 +153,8 @@
     try { since = (await this.app.vault.adapter.stat(normalizePath(this.settings.dataPath))).mtime; } catch (e) { return 0; }
     return this.app.vault.getMarkdownFiles().filter(f => f.stat.mtime > since && !this.ignoreEdit(f.path)).length;
   }
-  async updateStatus() {
-    if (!this.statusEl) return 0;
-    this.statusEl.setText(this.refreshing ? "Graph: updating…" : "");
-    return this.editsSinceData();
+  updateStatus() {
+    if (this.statusEl) this.statusEl.setText(this.refreshing ? "Graph: updating…" : "");
   }
   // Re-run the analysis after a pause in editing whenever anything changed since it last ran
   scheduleAutoRefresh(delaySeconds) {
