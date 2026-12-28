@@ -114,6 +114,48 @@ const VGRules = new Function(require("../build").rulesSource(env.rules) + "; ret
       await tab.ev(`${box}.click()`); await sleep(500);
       that("unticking " + kind + " empties the box", await tab.ev(`${q(".vg-filter")}.value === ""`));
     }
+    // a filter kept under its own name
+    await type(`-folder:"${folder}"`);
+    const rows = () => tab.ev(`[...document.querySelectorAll(".vg-filters [data-sv] b")].map(b => b.textContent)`);
+    const save = await tab.ev(`(() => { const f = document.querySelector(".vg-filterform"); if (!f) return false; f.querySelector("input").value = "Just work"; f.requestSubmit(); return true; })()`);
+    that("there is a way to name a filter", save);
+    that("the named filter is listed", (await rows()).join() === "Just work", (await rows()).join());
+    that("and is not listed as a saved view", await tab.ev(`![...document.querySelectorAll(".vg-saved b")].some(b => b.textContent === "Just work")`));
+    await tab.ev(`(${q(".vg-shown-all")} || { click() {} }).click()`); await sleep(500);
+    const at = await tab.ev(`${D}.st.view`);
+    await tab.ev(`(document.querySelector(".vg-filters [data-sv]") || { click() {} }).click()`); await sleep(900);
+    that("picking it fills the box", await tab.ev(`${q(".vg-filter")}.value === ${JSON.stringify(`-folder:"${folder}"`)}`));
+    that("and hides the same notes", !(await shown()).some(id => out.includes(id)));
+    that("without changing the view", await tab.ev(`${D}.st.view`) === at);
+    await sleep(1200);
+    await tab.send("Page.reload"); await sleep(1500);
+    await tab.waitFor(`window.vaultGraph && ${D} ? 1 : 0`, 60000); await sleep(900);
+    that("it is still there after a reload", (await rows()).join() === "Just work", (await rows()).join());
+    await tab.ev(`(document.querySelector(".vg-filters [data-svdel]") || { click() {} }).click()`); await sleep(300);
+    that("and can be deleted", !(await rows()).length);
+    await tab.ev(`(${q(".vg-shown-all")} || { click() {} }).click()`); await sleep(900);
+    // Leave out ticks and Collapse leaf notes are two switches: each changes only its own thing
+    const folded = () => tab.ev(`${D}.st.leaves`);
+    const tick = () => tab.ev(`document.querySelector('.vg-leave[data-is="map"]').click()`);
+    const collapse = () => tab.ev(`(document.querySelector("input.vg-leaves") || { click() {} }).click()`);
+    await tick(); await sleep(700);
+    that("a Leave out tick does not fold leaf notes", !(await folded()));
+    await tick(); await sleep(700);
+    await collapse(); await sleep(700);
+    that("Collapse leaf notes folds them", await folded());
+    await collapse(); await sleep(700);
+    // a control the code looks up by class has that class to itself, or the handler lands on something else
+    const dir = require("path").join(__dirname, "..", "src", "graph", "view");
+    const src = require("fs").readdirSync(dir).map(f => require("fs").readFileSync(require("path").join(dir, f), "utf8")).join("");
+    const wired = [...new Set([...src.matchAll(/(?<![$])[$][(]"[.](vg-[a-z0-9-]+)"[)][.]on(?:change|click|input|submit)\b/g)].map(m => "." + m[1]))];
+    const twice = await tab.ev(`${JSON.stringify(wired)}.filter(c => document.querySelectorAll(c).length > 1)`);
+    that("no control the code wires up shares its class", wired.length > 10 && !twice.length, wired.length + " checked: " + twice.join(" "));
+    // the box counts notes the way the status line does: maps and people are not notes, and are said apart
+    await tick(); await sleep(700);
+    const box = await tab.ev(`${q(".vg-shown-count")}.textContent`);
+    const { notes, maps } = VGRules.noteCounts(await tab.ev(`${D}.nodes.map(n => ({ person: !!n.person, ghost: !!n.ghost, moc: !!n.moc }))`));
+    that("leaving out maps hides no notes: the maps are the hidden ones", maps > 0 && box === notes + " notes shown, " + maps + " hidden", box);
+    await tick(); await sleep(700);
     that("Show all empties the box", await tab.ev(`(${q(".vg-filter")} || {}).value === ""`));
     that("Show all brings them back", (await shown()).includes(one) && (await fixes()).filter(id => out.includes(id)).length === fixedOut);
     await type(`-folder:"${folder}"`);

@@ -67,7 +67,9 @@
       // saved in Cosmos, a view keeps its whole sky: the bodies and the Orbits, Trails... switches
       ...(st.view === "cosmos" ? { cosmos: { bodies: structuredClone(cos.bodies), auto: { ...cos.auto } } } : {}) };
   }
+  // a saved filter is a saved entry with no view: the same storage, list row, search result and delete as a saved view
   function applySaved(v) {
+    if (!v.view) { st.hiddenClusters = new Set(v.hiddenClusters || []); setFilter({ q: "", out: [], ...v.filter }); renderClusters($(".vg-cfilter").value); return toast(`Filter: ${v.name}`); }
     if (st.focus) exitFocus();
     if (v.cosmos) restoreSky(v.cosmos);   // first, so the view draws this sky from its first frame
     if (st.view !== v.view) setView(v.view);
@@ -81,18 +83,27 @@
     toast(`View: ${v.name}`);
   }
   function renderSaved() {
-    const box = $(".vg-saved");
-    box.innerHTML = savedViews.length ? savedViews.map((v, i) => `<div class="vg-savedrow">${VGParts.item({ attrs: `data-sv="${i}"`, title: `<b>${esc(v.name)}</b>`, sub: `${esc(v.view.toUpperCase())}${v.focus && byId[v.focus] ? " · focus " + esc(byId[v.focus].name) : ""}${v.hiddenClusters.length ? ` · ${v.hiddenClusters.length} hidden` : ""}` })}
-      <button class="vg-ibtn" data-svdel="${i}" aria-label="Delete ${esc(v.name)}" title="Delete">${icon("close", 14)}</button></div>`).join("")
-      : `<div class="vg-muted vg-lead">Bookmark the camera, view and filters you're looking at — e.g. “AWS notes, up close”.</div>`;
-    box.querySelectorAll("[data-sv]").forEach(b => b.onclick = () => applySaved(savedViews[+b.dataset.sv]));
-    box.querySelectorAll("[data-svdel]").forEach(b => b.onclick = () => { savedViews.splice(+b.dataset.svdel, 1); renderSaved(); persistSoon(); });
+    const row = (v, i, sub) => `<div class="vg-savedrow">${VGParts.item({ attrs: `data-sv="${i}"`, title: `<b>${esc(v.name)}</b>`, sub })}
+      <button class="vg-ibtn" data-svdel="${i}" aria-label="Delete ${esc(v.name)}" title="Delete">${icon("close", 14)}</button></div>`;
+    const views = [], filters = [];
+    savedViews.forEach((v, i) => v.view ? views.push(row(v, i, `${esc(v.view.toUpperCase())}${v.focus && byId[v.focus] ? " · focus " + esc(byId[v.focus].name) : ""}${v.hiddenClusters.length ? ` · ${v.hiddenClusters.length} hidden` : ""}`)) : filters.push(row(v, i, esc(v.filter.q || plural(v.filter.out.length, "note") + " hidden"))));
+    $(".vg-saved").innerHTML = views.join("") || `<div class="vg-muted vg-lead">Bookmark the camera, view and filters you're looking at — e.g. “AWS notes, up close”.</div>`;
+    $(".vg-filters").innerHTML = filters.join("");
+    $$(".vg-saved, .vg-filters").forEach(box => {
+      box.querySelectorAll("[data-sv]").forEach(b => b.onclick = () => applySaved(savedViews[+b.dataset.sv]));
+      box.querySelectorAll("[data-svdel]").forEach(b => b.onclick = () => { savedViews.splice(+b.dataset.svdel, 1); renderSaved(); persistSoon(); });
+    });
   }
+  const keepSaved = entry => { savedViews = savedViews.filter(v => v.name !== entry.name || !v.view !== !entry.view).concat([entry]); renderSaved(); persistSoon(); toast(`Saved “${entry.name}”`, "ok"); };
+  $(".vg-filterform").onsubmit = e => {
+    e.preventDefault();
+    const input = e.target.querySelector("input"), name = input.value.trim() || `Filter ${savedViews.filter(v => !v.view).length + 1}`;
+    input.value = ""; keepSaved({ name, filter: { q: st.filter.q, out: [...st.filter.out] }, hiddenClusters: [...st.hiddenClusters] });
+  };
   $(".vg-savedform").onsubmit = e => {
     e.preventDefault();
     const input = $(".vg-savedname"), name = input.value.trim() || `View ${savedViews.length + 1}`;
-    savedViews = savedViews.filter(v => v.name !== name).concat([snapshotView(name)]);
-    input.value = ""; renderSaved(); persistSoon(); toast(`Saved “${name}”`, "ok");
+    input.value = ""; keepSaved(snapshotView(name));
   };
 
   // Maps: how well each MOC covers the topics it maps; topics with no map
