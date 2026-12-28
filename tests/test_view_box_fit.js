@@ -22,7 +22,7 @@ async function run(name, mobile, widths) {
     if (!await tab.waitFor(`window.vaultGraph && ${D} ? 1 : 0`, 30000)) throw new Error("the graph didn't mount");
     await tab.ev(`(() => { const st = document.createElement("style"); st.textContent = "* { font-family: Verdana, 'DejaVu Sans', sans-serif !important; }"; document.head.appendChild(st); })()`);
     const views = await tab.ev(`${D}.allViews().filter(v => !v.hidden).map(v => ({ key: v.key, name: { "3d": "Graph", cosmos3d: "Cosmos" }[v.key] || v.name }))`);   // a depth picture is listed under its flat one
-    ok(views.length >= 30, `${name}: the graph lists its views (${views.length})`);
+    ok(views.length >= 29, `${name}: the graph lists its views (${views.length})`);
     for (const width of widths) {
       await tab.send("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile }); await sleep(500);
       await tab.ev(`document.querySelectorAll(".vg-tour, .vg-tour-card").forEach(e => e.remove())`);

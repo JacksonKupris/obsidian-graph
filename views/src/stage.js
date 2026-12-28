@@ -98,7 +98,7 @@ export function makeStage(el, t, { fog = [40, 120], light = "fixed", ambient = 0
   const mid = v => { v.sort((p, q) => p - q); const n = v.length; return (v[Math.floor(n * low)] + v[Math.min(n - 1, Math.floor(n * high))]) / 2; };
   // a point for each instance and the eight corners of each other mesh, line or cloud: what fit() and extent() measure
   function drawn() {
-    scene.updateMatrixWorld(true);   // a scaled or turned parent (the Cas9 model) must be in place before it is measured
+    scene.updateMatrixWorld(true);   // a scaled or turned parent (a model) must be in place before it is measured
     const pts = [];
     scene.traverse(o => {
       if (!(o.isMesh || o.isLine || o.isPoints) || o.userData.backdrop) return;

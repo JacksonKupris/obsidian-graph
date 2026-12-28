@@ -129,6 +129,9 @@ export const clock = {
     const cellOf = new Map(L.cells.map((c, i) => [`${c.dial}:${c.ring}:${c.s}`, i]));
     const waitingCell = id => { const e = noteById.get(id); return e && L.cells.find(c => isAge(c) && c.cluster === e.cluster && c.s === ageSlot(waited(e.n))); };
     const notesIn = c => byRing.get(c.cluster).tasked.filter(n => ageSlot(waited(n)) === c.s);
+    // the notes a loop stands for when a host lights some (a search): on Waiting the ones in that cell, on a time sun the topic's
+    const byTopic = new Map(), topicIds = id => byTopic.get(id) || byTopic.set(id, notesOf(id).map(n => n.id)).get(id);
+    const holds = c => (isAge(c) ? notesIn(c).map(n => n.id) : topicIds(c.cluster));
     const cellStat = c => `${clip(byRing.get(c.cluster).name, 28)} · ${slotName(c)} · ` + (isAge(c) ? `${plural(c.v, "note")} · ${plural(c.tasks, "open task")}` : plural(c.v, "mention"));
     const peaks = () => timed.map(d => d.labels[d.peak]).join(" · ");
     const ageDial = L.dials.findIndex(d => d.key === "age"), here = () => L.cells.map((c, i) => [c, i]).filter(x => x[0].dial === shown);
@@ -206,7 +209,7 @@ export const clock = {
     return {
       targets: () => here().map(([c, i]) => {
         const tip = `${byRing.get(c.cluster).name} · ${slotName(c)} · ` + (isAge(c) ? `${plural(c.v, "note")}, ${plural(c.tasks, "open task")}` : `${plural(c.v, "mention")} (${share(c)}%)`);
-        return { at: apex(c), r: STEP * 0.5, key: { kind: "ring", id: c.cluster, cell: i, tip } }; }),
+        return { at: apex(c), r: STEP * 0.5, key: { kind: "ring", id: c.cluster, cell: i, tip, holds: holds(c) } }; }),
       click(k) { if (k.kind !== "ring") return; const c = L.cells[k.cell]; if (isAge(c) && c.v) pickCell(k.cell); else pick(k.id); },
       hover(k) { const h = k && k.kind === "ring" ? k.cell : null; if (h !== hovered) { hovered = h; paint(); } },
       // the host's selection (its triage queue steps through notes): a note with open tasks shows on its Waiting cell

@@ -1,26 +1,5 @@
   // Views from the graphs in views/ (built into this file by build.js): a scene here is one library view
   // under its own key. The host they all use (libDraw, libToday, libApi) is src/graph/view/18-library.js.
-  // A Guide scan's result as the library's scan input: the guide, where it looked, each note it read with its hit count, and
-  // which notes were in scope (the plugin's own scope rule), or null before a scan.
-  function scanForViews(R) {
-    if (!R) return null;
-    const inScope = n => !special(n) && !n.ghost && VGShared.scopeHas(R.scope, n.id, n.tags);
-    return { guide: R.guide.seq, where: guideScoped(R.scope) ? guideScopeText(R.scope) : "", notes: R.notes.map(n => ({ path: n.path, hits: n.hits.length })), ids: nodes.filter(inScope).map(n => n.id) };
-  }
-
-  // Cas9: Find and replace (the Guide scan) as the molecule it is named after. A scan made while the view is open reaches it at once.
-  ICON.cas9 = '<path d="M2 14c3-5 5 3 8-1M14 11c3-4 5 4 8-1"/><path d="M8 7c3-3 8-2 9 2s-1 9-5 9-7-3-6-7"/>';
-  scene("cas9", {
-    name: "Cas9", icon: "cas9", menu: "see", space: true, lib: true,
-    layout: () => ({ pos: new Map(), bounds: [] }),
-    draw: () => {
-      libDraw("cas9", "cas9", () => { LIBV.scanned = guideNow.result; return { scan: scanForViews(guideNow.result) }; });
-      if (guideNow.result !== LIBV.scanned) { LIBV.scanned = guideNow.result; LIBV.handle.update({ scan: scanForViews(guideNow.result) }); }
-    },
-    fit: n => { const R = guideNow.result; return !!R && !special(n) && R.notes.some(m => m.path === n.id && m.hits.length > 0); },
-    today: libToday, api: { ...libApi(), scanForViews },
-  });
-
   // Genome fold: the journals as one strand folded in space. The fold is worked out here, once per set of data, and the
   // library draws it: folded up in 3D, a grid of days laid flat.
   ICON.genome = '<path d="M7 3c0 6 10 6 10 9s-10 3-10 9M17 3c0 6-10 6-10 9s10 3 10 9M9.5 7.5h5M9.5 16.5h5"/>';

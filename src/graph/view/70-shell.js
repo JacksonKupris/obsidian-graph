@@ -117,6 +117,9 @@
   }
   // what the palette lists: everything, or in a mode only notes (a pick narrows them with its own filter)
   const palNote = n => !palMode || (palMode.pick ? !n.ghost && !n.person && (!palMode.filter || palMode.filter(n.id)) : !special(n) || (palMode.pickFor && n.moc));
+  const noteMatches = q => nodes.filter(palNote).map(n => ({ kind: "note", id: n.id, score: Math.max(fuzzy(q, n.name), VGRules.pathScore(q, n.folder + "/" + n.name)) })).filter(x => x.score >= 0);
+  // every note the words are about: those that hold them as written; the near spellings only when none does
+  const allMatches = q => { const said = nodes.filter(n => palNote(n) && (n.folder + "/" + n.name).toLowerCase().includes(q)); return (said.length ? said : noteMatches(q)).map(x => x.id); };
   function renderPalette(q) {
     q = q.trim().toLowerCase();
     if (!q) {
@@ -125,7 +128,7 @@
       const pool = palMode && palMode.filter ? nodes.filter(palNote).sort((a, b) => draft(a) - draft(b) || byImportance(a, b)).map(n => n.id) : ranked.filter(id => palNote(byId[id]));
       palItems = pool.slice(0, 8).map(id => ({ kind: "note", id, score: 0 }));
     } else {
-      const ns = nodes.filter(palNote).map(n => ({ kind: "note", id: n.id, score: Math.max(fuzzy(q, n.name), VGRules.pathScore(q, n.folder + "/" + n.name)) })).filter(x => x.score >= 0);
+      const ns = noteMatches(q);
       const cs = palMode ? [] : DATA.clusters.map(c => ({ kind: "cluster", c: c.id, score: lift(Math.max(fuzzy(q, c.name), fuzzy(q, c.label || ""), wordHits(q, c.keywords || "") - 1), 1) })).filter(x => x.score >= 0);
       const svs = palMode ? [] : savedViews.map((v, i) => ({ kind: "saved", i, score: lift(fuzzy(q, v.name), 2) })).filter(x => x.score >= 0);
       palItems = [...svs, ...cs, ...ns].sort((a, b) => b.score - a.score).slice(0, 40);
@@ -177,7 +180,7 @@
     closePalette();
     if (pick) { const it = palItems[i]; palMode = null; pick(it && it.kind === "note" ? it.id : null); return; }
     if (all && q) {
-      const ids = new Set(palItems.filter(x => x.kind === "note").map(x => x.id));
+      const ids = new Set(allMatches(q.toLowerCase()));
       setHighlight(ids, `“${q}” · ${ids.size} matches`); select(null);
       if ([...ids].some(id => visible(byId[id]))) fit(n => ids.has(n.id));
       return;
@@ -733,7 +736,7 @@
     setView, openLens,
     hasView: v => canvasView(VaultGraphViews.RETIRED[v] ? VaultGraphViews.RETIRED[v].view : v),   // a scene from a note exists once its block is in the state
     async snapshot() { return (await picture()).arrayBuffer(); },   // what is on screen as PNG (State of the vault)
-    _debug: { simClock: () => physT, reheat() { alpha = 1; kick(); }, toast: (m, k) => toast(m, k), chartsSettled, topicReadouts: () => DATA.clusters.map(c => topicReadout(c.id)).filter(Boolean), select: id => select(id), rulesOf: () => DATA.nodes.map(n => ({ id: n.id, record: n.record, stale: OVERLAYS.stale.test(n), importance: importance(n) })), focusClusters: ids => focusClusters(ids), gl: {
+    _debug: { simClock: () => physT, reheat() { alpha = 1; kick(); }, toast: (m, k) => toast(m, k), chartsSettled, topicReadouts: () => DATA.clusters.map(c => topicReadout(c.id)).filter(Boolean), select: id => select(id), rulesOf: () => DATA.nodes.map(n => ({ id: n.id, record: n.record, stale: OVERLAYS.stale.test(n), importance: importance(n) })), focusClusters: ids => focusClusters(ids), clearHighlight: () => clearHighlight(), findPath: (a, b) => findPath(a, b), gl: {
         noStars() { starsGone(); starsDead = true; draw(performance.now()); },
         stars() { if (!starry) return null; draw(performance.now()); return { ...starry.field.info(), hidden: starry.host.hidden }; },
       },

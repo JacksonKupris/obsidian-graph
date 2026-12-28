@@ -1,40 +1,14 @@
-// The Cas9 model, unpacked, and which note is which base pair. No drawing in here: the Cas9 scene and the benchmark
-// both draw these atoms, and tests check the numbers without a GPU. Lengths are in Å.
+// The Cas9 crystal structure's atoms, unpacked: what the benchmark (bench.js) draws, the heaviest thing on the
+// shared stage. No drawing in here, so tests check the numbers without a GPU. Lengths are in Å.
 // The data is cas9-model.js (made by scripts/cas9_model.cjs from PDB 5F9R and 1BNA). Its axes: x along the DNA, y down,
 // z away from the viewer.
 import { CAS9_MODEL } from "./cas9-model.js";
-import { special } from "../notes.js";
 
 export const C9 = {
   ATOM: 1.8,
   SCALE: 0.16,   // stage units an Å
-  PROTEIN: [0.93, 0.93, 0.9], RNA: [0.94, 0.34, 0.15], TARGET: [0.13, 0.31, 0.8], OTHER: [0.38, 0.64, 0.97], HIT: [1, 0.79, 0.2], NEAR: [0.78, 0.62, 0.96],
-  // the springs the DNA winds into each side of the enzyme, so a whole vault fits: down from the PAM side, left from the far side
-  COIL: { lead: 90, ease: 40, radius: 60, pitch: 34 }, NEAR_AXIS: [0, 1, 0], FAR_AXIS: [-1, 0, 0],
+  PROTEIN: [0.93, 0.93, 0.9], RNA: [0.94, 0.34, 0.15], TARGET: [0.13, 0.31, 0.8], OTHER: [0.38, 0.64, 0.97],
 };
-
-// ---- A double helix laid along a path. frame { o, x, y, z, phase }: where the first pair sits, its axes (z along the
-// helix) and how far round it starts. step { turn, rise }: one pair to the next. With coil { lead, ease, radius, pitch,
-// axis } the path runs straight for lead, then winds into a spring of that radius and pitch whose length runs along
-// axis; ease is the length over which the bend comes on. Returns Float64Array rows of 12: o, ex, ey, ez. The frame is
-// carried along the path without twisting, so the only turn about the path is the helix's own.
-export function helixArm(frame, count, step, coil) {
-  const out = new Float64Array(count * 12), dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
-  const turned = (a, b, t) => { const c = Math.cos(t), s = Math.sin(t); return [a.map((v, i) => c * v + s * b[i]), b.map((v, i) => c * v - s * a[i])]; };   // a toward b by t, and b with it
-  let o = frame.o.slice(), T = unit(frame.z), U = unit(frame.x), V = cross(T, U), len = 0, N = null, B = null, k = 0, tau = 0;
-  if (coil) { const w = coil.pitch / (2 * Math.PI * coil.radius); k = 1 / (coil.radius * (1 + w * w)); tau = k * w; const ax = coil.axis, d = dot(ax, T); B = unit([ax[0] - d * T[0], ax[1] - d * T[1], ax[2] - d * T[2]]); N = cross(B, T); }
-  for (let j = 0; j < count; j++) {
-    const a = frame.phase + j * step.turn, c = Math.cos(a), s = Math.sin(a), at = j * 12;
-    for (let i = 0; i < 3; i++) { out[at + i] = o[i]; out[at + 3 + i] = c * U[i] + s * V[i]; out[at + 6 + i] = c * V[i] - s * U[i]; out[at + 9 + i] = T[i]; }
-    if (coil && len >= coil.lead) {
-      const on = Math.min(1, (len - coil.lead) / (coil.ease || 1) + 1e-9), e = on * on * (3 - 2 * on);
-      [T, N] = turned(T, N, k * e * step.rise); [N, B] = turned(N, B, tau * e * step.rise); T = unit(T);
-      const d = dot(U, T); U = unit([U[0] - d * T[0], U[1] - d * T[1], U[2] - d * T[2]]); V = cross(T, U);
-    }
-    for (let i = 0; i < 3; i++) o[i] += T[i] * step.rise; len += step.rise;
-  }
-  return out;
-}
 
 // ---- the model, unpacked once: positions, what each atom belongs to, and how deep in a crevice it sits
 let made = null;
@@ -70,20 +44,3 @@ export function cas9Parts() {
   });
 }
 
-// ---- which note is which base pair. Every note of the vault's own writing in the scan's scope is one pair, in path
-// order. The enzyme sits on a note the guide matched (siteId, or the first); the notes after it run out through the
-// crystal's own seven pairs and into the near spring, the notes before it into the far spring, nearest first.
-export function cas9Layout(nodes, scan, siteId) {
-  const A = cas9Parts(), M = A.M, scope = scan && scan.ids ? new Set(scan.ids) : null, hits = new Map();
-  const all = nodes.filter(n => !special(n) && (!scope || scope.has(n.id))).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  const inAll = new Set(all.map(n => n.id));
-  if (scan) scan.notes.forEach(n => { if (inAll.has(n.path)) hits.set(n.path, n.hits ? "hit" : "near"); });
-  const sites = all.filter(n => hits.get(n.id) === "hit"), site = sites.find(n => n.id === siteId) || sites[0] || null, i0 = site ? all.indexOf(site) : all.length >> 1;
-  const after = all.slice(site ? i0 + 1 : i0), flankIds = after.slice(0, M.flank.length).map(n => n.id), nearIds = after.slice(M.flank.length).map(n => n.id), farIds = all.slice(0, i0).reverse().map(n => n.id);
-  const near = helixArm(M.tails.near, nearIds.length, M.step, { ...C9.COIL, axis: C9.NEAR_AXIS }), far = helixArm(M.tails.far, farIds.length, M.step, { ...C9.COIL, axis: C9.FAR_AXIS });
-  const pos = new Map(), where = new Map();
-  if (site) { pos.set(site.id, A.held); where.set(site.id, "held"); }
-  flankIds.forEach((id, f) => { pos.set(id, A.flankAt[f]); where.set(id, "flank"); });
-  [[nearIds, near, "near"], [farIds, far, "far"]].forEach(([ids, arm, name]) => ids.forEach((id, j) => { pos.set(id, [arm[j * 12], arm[j * 12 + 1], arm[j * 12 + 2]]); where.set(id, name); }));
-  return { pos, where, all, hits, sites, site: site ? site.id : null, flankIds, nearIds, farIds, near, far, scan: scan || null };
-}

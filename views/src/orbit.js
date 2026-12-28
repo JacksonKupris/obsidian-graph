@@ -2,7 +2,7 @@
 // didn't move is a click. The scene says where it opens (yaw, pitch, dist) and how far the zoom goes (min, max).
 // The wheel zooms by how far it was turned (a trackpad sends many small steps); it zooms to the pointer.
 // minPitch (default 0.3 rad, about 17 degrees) keeps the camera above the scene: dragged edge-on, a layered scene collapses to a line.
-// A scene that is a model to turn in the hand (the Cas9 model) sets it to -1.4.
+// A scene that is a model to turn in the hand (the Atom) sets it to -1.4.
 // Every scene is flat or in 3D, and tilt() goes between them. Flat looks straight down with the compass upright: a drag
 // slides it. In 3D a drag turns it, and a drag with the right button or Shift slides it. Two fingers do the same everywhere:
 // apart or together zooms, side by side slides, and in 3D twisting them turns it. A scene opens in 3D; a flat scene (a map

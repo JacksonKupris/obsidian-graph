@@ -1,5 +1,5 @@
 // Every view on a phone-sized touch page (420 x 900 in Chrome's device mode): it mounts and draws, its stat line and
-// its buttons stay inside the page, a finger on a note opens it, and Cas9's site buttons are big enough to press.
+// its buttons stay inside the page, and a finger on a note opens it.
 //   node tests/test_phone.js [--shots dir]
 import { checks, openDev, skip } from "./kit.js";
 
@@ -11,13 +11,12 @@ const { ev } = page, V = "window.__views";
 try {
   same("the page is phone sized", await ev("[innerWidth, innerHeight]"), [420, 900]);
   const views = await ev("VaultGraphViews.VIEWS.map(v => v.id)");
-  same("the views", views, ["neural", "cas9", "genome", "cones", "loadpaths", "modes", "slime", "clock", "foodweb", "weather", "city", "atom", "station", "reactor", "cosmos", "blackhole"]);
+  same("the views", views, ["neural", "genome", "cones", "loadpaths", "modes", "slime", "clock", "foodweb", "weather", "city", "atom", "station", "reactor", "cosmos", "blackhole"]);
   const L = await ev("window.__DATA.nodes.filter(n => !n.ghost && !n.person && !n.moc).map(n => n.id).sort()");
-  const scan = { guide: "kiosk", where: "in every note", notes: L.filter((_, i) => i % 9 === 4).map(path => ({ path, hits: 1 })) };
   // drawn as a phone draws it: this computer may only draw in software, which a phone doesn't
   await ev(`window.__quality = "light"`);
   for (const view of views) {
-    same(`${view} mounts`, await page.mount(view, view === "cas9" ? { scan } : undefined), null);
+    same(`${view} mounts`, await page.mount(view), null);
     await ev(`(${V}.api.hold || (() => {}))(0.25)`);   // a view that rings or grows is held before it is read and tapped (the view itself holds while a finger is down: test_modesview.js)
     const pic = await page.pixels();
     // not faded into the fog: a faded scene keeps a few thousand dim pixels in a few colours
@@ -60,11 +59,6 @@ try {
     const empty = (await page.grid(20)).find(p => !p.key);
     if (empty) { await page.tap(empty); same(`${view}: a tap on nothing opens nothing`, await ev("window.__opened"), null); }
   }
-  // Cas9's controls: big enough for a finger (at least 32 px each way)
-  await page.mount("cas9", { scan });
-  const small = await ev(`[...document.querySelectorAll(".vgv-controls button")].filter(b => b.offsetParent).map(b => { const r = b.getBoundingClientRect(); return { title: b.title, w: Math.round(r.width), h: Math.round(r.height) }; })`);
-  ok(small.length >= 3, `Cas9's controls are shown (${small.length} buttons)`);
-  same("each is at least 32 px each way", small.filter(b => b.w < 32 || b.h < 32), []);
   same("no errors in the page", await page.errors(), []);
 } catch (e) {
   ok(false, "the test itself failed: " + e.message);

@@ -64,7 +64,7 @@ Setting up a computer, branches and pull requests, `npm run sync`: [CONTRIBUTING
 ```sh
 npm run page -- --data <graph.json> [--rules <file>]   # the standalone graph page, in .out/
 npm run sample -- --analyse   # regenerate fixtures/ with the plugin's own analysis
-node views/scripts/cas9_model.cjs    # rebuild the Cas9 view's model (views/src/models) from PDB 5F9R and 1BNA; --print: the numbers only
+node views/scripts/cas9_model.cjs    # rebuild the speed check's atoms (views/src/models) from PDB 5F9R and 1BNA; --print: the numbers only
 node views/scripts/dendrite_model.cjs    # rebuild the arms of Neural's notes from NeuroMorpho.Org's traced human cells; --print: the numbers only
 ```
 
