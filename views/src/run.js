@@ -56,9 +56,16 @@ export function runScene(el, def, o) {
   // scene that says drift turns slowly while the pointer is away from it. The drawing then repeats; otherwise only on change.
   const moving = wantsMotion(o), play = makePlay({ on: moving, onChange: () => { frame.again(); pace.wake(); invalidate(); } });
   stage.canvas.addEventListener("pointerenter", () => { hovering = true; }); stage.canvas.addEventListener("pointerleave", () => { hovering = false; });
-  // a ring on each marked note the scene shows (every scene lists its notes in targets(), kind "note")
+  // Every marked note is counted and listed, so the number is the same in every view and a click cannot change it; a ring goes
+  // on each one the scene shows (every scene lists its notes in targets(), kind "note")
   const names = new Map(((o.data && o.data.nodes) || []).map(n => [n.id, n.name]));
-  const ring = () => frame.rings(marks.size ? things().filter(k => k.key.kind === "note" && marks.has(k.key.id)).map(({ key: { id }, at, r, seen }) => ({ id, at, r, seen, n: marks.get(id), name: names.get(id) || id, open: () => o.onOpen && o.onOpen(id) })) : [], stage);
+  const ring = () => {
+    const drawn = new Map(marks.size ? things().filter(k => k.key.kind === "note" && marks.has(k.key.id)).map(k => [k.key.id, k]) : []);
+    frame.rings([...marks].filter(([id]) => names.has(id)).map(([id, n]) => {
+      const { at, r, seen } = drawn.get(id) || {};
+      return { id, at, r, seen, n, name: names.get(id) || id, open: () => o.onOpen && o.onOpen(id) };
+    }), stage);
+  };
   // framed again when what it holds changes, or the controls take noticeably more or less of the pane (an answer that arrives later)
   let fitted = null;
   const crowded = () => { const r = frame.room(stage); return !fitted || Math.abs(r.top - fitted.top) > 12 || Math.abs(r.bottom - fitted.bottom) > 12; };

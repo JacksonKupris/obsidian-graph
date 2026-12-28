@@ -181,6 +181,7 @@ const BREAKS = [
   { what: "a paused view cannot be tilted or moved", file: "src/run.js", from: "if (!play.running && (going || veil.growing)) invalidate();", to: "", test: "test_controls.js" },
   { what: "a view does not say what it is for", file: "src/run.js", from: "  frame.goal(def.goal);\n", to: "", test: "test_goals.js" },
   { what: "the help button is not added to the controls", file: "src/frame.js", from: '...(info ? [{ label: cardOpen ? "Close" : "What is this?"', to: '...(false ? [{ label: cardOpen ? "Close" : "What is this?"', test: "test_explain.js" },
+  { what: "the to-fix number counts only the notes this view draws", file: "src/run.js", from: ".filter(([id]) => names.has(id))", to: ".filter(([id]) => drawn.has(id))", test: "test_marks.js" },
   { what: "a marked note gets no ring", file: "src/run.js", from: 'k.key.kind === "note" && marks.has(k.key.id)', to: "false", test: "test_marks.js" },
   { what: "a link count in an insight is wrong", file: "src/insights.js", from: 'It is held by ${plural(deg[sagging], "link")}', to: 'It is held by ${plural(deg[sagging] + 1, "link")}', test: "test_insights.js" },
   { what: "a click on a ring of the Heat clock doesn't pick its topic", file: "src/scenes/clock.js", from: 'if (k.kind !== "ring") return;', to: "return;", test: "test_clock.js" },
