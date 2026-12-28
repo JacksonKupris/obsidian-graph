@@ -88,7 +88,7 @@
   // ---------------------------------------------------------------- save the current view in one click
   $(".vg-savebtn").onclick = () => {
     const name = `${viewName(st.view)}${st.focus && byId[st.focus] ? " · " + byId[st.focus].name : ""} · ${new Date().toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
-    savedViews = savedViews.filter(v => v.name !== name).concat([snapshotView(name)]); renderSaved(); persistSoon(); toast(`Saved “${name}”`, "ok");
+    keepSaved(snapshotView(name));
   };
 
   // ---------------------------------------------------------------- search palette
@@ -136,7 +136,7 @@
     list.innerHTML = (q ? "" : VGParts.heading("Most connecting")) + palItems.map((it, i) => it.kind === "create"
       ? `<div class="vg-pitem" role="option" data-create data-i="${i}">${icon("plus", 14)}<span class="vg-item-main"><b>Create “${esc($(".vg-pq").value.trim())}”</b><span class="vg-item-sub">New note in ${esc(FOLDERS.inbox)}</span></span></div>`
       : it.kind === "saved"
-      ? `<div class="vg-pitem" role="option" data-i="${i}">${icon("layers", 14)}<span class="vg-item-main"><b>${esc(savedViews[it.i].name)}</b><span class="vg-item-sub">Saved view</span></span></div>`
+      ? `<div class="vg-pitem" role="option" data-i="${i}">${icon("layers", 14)}<span class="vg-item-main"><b>${esc(savedViews[it.i].name)}</b><span class="vg-item-sub">${savedViews[it.i].view ? "Saved view" : "Saved filter"}</span></span></div>`
       : it.kind === "cluster"
       ? `<div class="vg-pitem" role="option" data-i="${i}"><span class="vg-dot" style="background:${colorOf(it.c)}"></span><span class="vg-item-main"><b>${esc(clusterName(it.c))}</b><span class="vg-item-sub">Topic · ${plural(clusterById[it.c].size, "note")}</span></span></div>`
       : `<div class="vg-pitem" role="option" data-i="${i}"><span class="vg-dot ${byId[it.id].ghost ? "is-ghost" : ""}" style="background:${dotOf(it.id)}"></span><span class="vg-item-main">${label(it.id)}<span class="vg-item-sub">${esc(byId[it.id].folder || "/")}</span></span></div>`).join("")
@@ -458,7 +458,8 @@
   function showShown() {
     const box = $(".vg-filter"), real = nodes.filter(n => !n.ghost), hidden = real.filter(n => !passes(n)).length;
     if (box.value !== st.filter.q) box.value = st.filter.q;
-    $(".vg-shown-count").textContent = hidden ? `${real.length - hidden} shown, ${hidden} hidden` : `${real.length} shown`;
+    const kept = VGRules.noteCounts(real.filter(passes)).notes;   // notes counted as the status line counts them; hidden is everything left out, as the ⋯ menu says it
+    $(".vg-shown-count").textContent = `${plural(kept, "note")} shown${hidden ? `, ${hidden} hidden` : ""}`;
     $(".vg-shown-all").hidden = !hidden && !st.filter.q;
     $$(".vg-leave").forEach(c => c.checked = leftOut(c.dataset.is).test(st.filter.q));
     // the button says so while something is left out, wherever you are (on a phone, the ⋯ menu that holds it)
