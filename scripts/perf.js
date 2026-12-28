@@ -8,6 +8,7 @@
 //   npm run perf -- --out perf.md      also write the table to a file
 //   npm run perf -- --gate             fail when a view goes over the budget below
 //   npm run perf -- --away             stop, with what it has, as soon as someone uses the computer
+// On the graph (2d, 3d) a note is also held and moved, as the mouse would.
 // Needs what look.js needs (scripts/lib/obsidian.js). It switches your open graph between views and puts it back.
 const fs = require("fs");
 const { obsidian, TAB, sleep } = require("./lib/obsidian.js");
@@ -49,6 +50,14 @@ function rest() {
   return Math.round((Date.now() - from) / 1000);
 }
 
+// Holds a note of the graph and moves it in a small circle, from inside the page: 1 when there was one to hold.
+const GRAB = `(()=>{${TAB}const cv=el.querySelector('.vg-cv');if(!cv||!d.noteAt)return 0;const r=cv.getBoundingClientRect();
+  let at=null;for(let y=r.height*0.25;y<r.height*0.75&&!at;y+=5)for(let x=r.width*0.2;x<r.width*0.7;x+=5)if(d.noteAt(x,y)){at=[r.left+x,r.top+y];break}
+  if(!at)return 0;const send=(type,x,y,buttons)=>cv.dispatchEvent(new PointerEvent(type,{pointerId:1,pointerType:'mouse',clientX:x,clientY:y,button:0,buttons,bubbles:true}));
+  cv.setPointerCapture=()=>{};send('pointerdown',at[0],at[1],1);let i=0;
+  const timer=setInterval(()=>{i++;send('pointermove',at[0]+90*Math.sin(i/15),at[1]+60*Math.cos(i/15),1)},8);
+  window.__perfDrag=()=>{clearInterval(timer);send('pointerup',at[0],at[1],0);delete cv.setPointerCapture;delete window.__perfDrag};return 1})()`;
+
 openGraph();
 const all = JSON.parse(ev(`(()=>{${TAB}return JSON.stringify(d.views())})()`));
 const keys = args.length ? args : all;
@@ -66,13 +75,16 @@ try {
     const arriving = sample(true), settle = rest() + SAMPLE / 1000;
     sleep(SAMPLE);
     const idle = sample(true), background = sample(false);
+    let drag = null;
+    if ((key === "2d" || key === "3d") && ev(GRAB) === "1") { drag = sample(true); ev("window.__perfDrag()"); rest(); }
     ev(`(()=>{${TAB}d.setView('2d');return 1})()`);
     rest(); sleep(SAMPLE);
     const left = sample(false);
-    rows.push({ key, arriving, settle, idle, background, left });
-    console.log(`${key.padEnd(14)} arriving ${arriving.busy}% (${arriving.fps} fps, ${arriving.frame} ms)  at rest ${idle.busy}% (${idle.fps} fps, ${idle.frame} ms)  background ${background.busy}% (${background.fps} fps)  left ${left.busy}% (${left.fps} fps)`);
+    rows.push({ key, arriving, settle, idle, background, left, drag });
+    console.log(`${key.padEnd(14)} arriving ${arriving.busy}% (${arriving.fps} fps, ${arriving.frame} ms)  at rest ${idle.busy}% (${idle.fps} fps, ${idle.frame} ms)  background ${background.busy}% (${background.fps} fps)  left ${left.busy}% (${left.fps} fps)` + (drag ? `  dragging ${drag.busy}% (${drag.fps} fps, ${drag.frame} ms)` : ""));
   }
 } finally {
+  ev("window.__perfDrag && window.__perfDrag()");
   ev(UNPATCH);
   ev(`(()=>{${TAB}if(window.__perfWas)d.saved.apply(window.__perfWas);delete window.__perfWas;return 1})()`);
 }
