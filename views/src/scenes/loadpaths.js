@@ -5,9 +5,10 @@
 //   inputs.selected the host's selected note · onOpen(id) a note · onAction("graph")
 // The maths is truss.js, the parts are models/truss.js; this only places them.
 import { loadInsights } from "../insights.js";
-import { Mesh, PlaneGeometry, CylinderGeometry, Matrix4, Color } from "three";
-import { sparks, copies, span } from "../models/parts.js";
-import { laid, beam, endPlate, pier, weight, ball, saddle, valley } from "../models/truss.js";
+import { Mesh, MeshBasicMaterial, PlaneGeometry, CylinderGeometry, Matrix4, Color, BufferGeometry, Float32BufferAttribute, Points, PointsMaterial, AdditiveBlending } from "three";
+import { sparks, copies, span, softDot } from "../models/parts.js";
+import { GLOW } from "../light.js";
+import { laid, beam, endPlate, pier, weight, ball, saddle } from "../models/truss.js";
 import { surface } from "../surfaces.js";
 import { importanceOf } from "../notes.js";
 import { plural, clip } from "../text.js";
@@ -19,9 +20,12 @@ export const SWAY = 0.01;
 export const TENSION = "#60a5fa", COMPRESSION = "#f87171", GROUND = "#f59e0b";
 const YAW = 0.6, SETTLE = 2.6, BOW = 0.09, BENT = 14;   // seconds the frame takes to come to rest; how far the weakest bar bows, as a share of its length, and in how many pieces
 
+// how brightly a bar glows: its share of the heaviest load, steepened so the few that strain stand out
+const strain = (carry, most) => 0.06 + 0.94 * Math.pow(carry / most, 1.5);
+
 export const loadpaths = {
   id: "loadpaths", name: "Load paths", goal: "Find the links that hold your notes together, and the note under most strain.", hint: "Which links carry the vault, and which note sags first",
-  time: true, home: { yaw: YAW, pitch: 0.36, dist: 46, min: 8, max: 110 }, night: true, stage: { fog: [60, 190], ambient: 0.75, lit: true, sun: 2.6, toSun: [Math.sin(YAW - 0.7) * 0.7, 0.8, Math.cos(YAW - 0.7) * 0.7], around: 0.6, glow: { strength: 0.35, radius: 0.5, threshold: 0.9 } },
+  time: true, home: { yaw: YAW, pitch: 0.36, dist: 46, min: 8, max: 110 }, night: true, stage: { fog: [60, 190], ambient: 0.75, lit: true, sun: 1.8, toSun: [Math.sin(YAW - 0.7) * 0.7, 0.8, Math.cos(YAW - 0.7) * 0.7], around: 0.6, glow: GLOW },
   actions: ["graph"],
   build({ stage, frame, data, inputs, onOpen, onAction, theme, invalidate }) {
     const T = vaultTruss(data.nodes, data.links);
@@ -42,14 +46,11 @@ export const loadpaths = {
     const bow = b => { const [i, j] = T.bars[b], x = P[j][0] - P[i][0], z = P[j][2] - P[i][2], flat = Math.hypot(x, z) || 1; return [(-z / flat) * R.len[b] * BOW, (x / flat) * R.len[b] * BOW]; };
     const along = (b, f) => { const [i, j] = T.bars[b], a = P[i], c = P[j], p = [0, 1, 2].map(k => a[k] + (c[k] - a[k]) * f); if (b === R.weakest) { const o = bow(b), u = Math.sin(Math.PI * f); p[0] += o[0] * u; p[2] += o[1] * u; } return p; };
 
-    // the river the frame stands in: scenery, never framed or clicked
-    stage.sky({ top: "#070c18", haze: "#141c2b" });
+    // night over still water: scenery, never framed or clicked
+    stage.sky({ top: "#01020a", haze: "#0a1224", stars: true, allRound: true });
     const wide = Math.max(12, ...T.pos.map(p => Math.hypot(p[0], p[2]))) + 3, foot = piers[0].foot, water = foot + DEEP * 0.3;
     const scenery = o => { o.userData.backdrop = true; return add(o); };
-    const land = stage.material("matte", "#ffffff"); land.vertexColors = true;
-    scenery(new Mesh(valley({ yaw: YAW, half: wide, reach: wide * 9, bed: foot, water }), surface(land, "grass")));
-    const river = stage.material("cell", "#16324a"); river.roughness = 0.22;
-    scenery(new Mesh(new PlaneGeometry(wide * 18, wide * 18).rotateX(-Math.PI / 2).translate(0, water, 0), surface(river, "water")));
+    scenery(new Mesh(new PlaneGeometry(wide * 18, wide * 18).rotateX(-Math.PI / 2).translate(0, water, 0), new MeshBasicMaterial({ color: "#02050c", transparent: true, opacity: 0.55, depthWrite: false })));
 
     // piers under the ground notes, weights under the notes with open tasks (beside the pier when the note is ground)
     const stone = surface(stage.material("matte", "#8b8a86"), "cobble", { units: 1.6 }), iron = stage.material("metal", "#5b6472"), ids = list => list.map(o => T.ids[o.i]);
@@ -64,6 +65,30 @@ export const loadpaths = {
     const ends = T.bars.flatMap((p, b) => [[b, p[0], p[1]], [b, p[1], p[0]]]);
     const plates = add(own(copies(endPlate(), stage.material("metal", "#aab4c3"), ends, () => null), ends.map(([b]) => pair(T.bars[b]))));
     const bent = R.weakest < 0 ? null : add(own(copies(beam(), painted, Array(BENT).fill(0), () => "#ffffff"), Array(BENT).fill(pair(T.bars[R.weakest]))));
+
+    // strain made visible: a halo along every bar, as bright as the load it carries, and again upside down in the water
+    const spots = T.bars.flatMap((p, b) => { const k = Math.max(3, Math.ceil(R.len[b] / 0.7)); return Array.from({ length: k }, (_, u) => ({ b, f: (u + 0.5) / k })); });
+    const halos = [false, true].map(under => {
+      const geo = new BufferGeometry().setAttribute("position", new Float32BufferAttribute(new Float32Array(spots.length * 3), 3)).setAttribute("color", new Float32BufferAttribute(new Float32Array(spots.length * 3), 3));
+      const o = new Points(geo, new PointsMaterial({ map: softDot(), size: under ? 3.6 : 2.6, vertexColors: true, transparent: true, opacity: under ? 0.28 : 0.5, blending: AdditiveBlending, depthWrite: false }));
+      o.frustumCulled = false; o.userData.backdrop = true;
+      return add(own(o, spots.map(s => pair(T.bars[s.b]))));
+    });
+    const lamp = new Color();
+    let breath = 1;   // the weakest bar's pulse
+    function shine(mine, some) {
+      const [up, down] = halos.map(o => o.geometry.getAttribute("position")), tints = halos.map(o => o.geometry.getAttribute("color"));
+      spots.forEach((s, k) => {
+        const p = along(s.b, s.f);
+        up.setXYZ(k, p[0], p[1], p[2]); down.setXYZ(k, p[0], 2 * water - p[1], p[2]);
+        lamp.set(S.force[s.b] < 0 ? COMPRESSION : TENSION);
+        const g = strain(R.carry[s.b], maxCarry) * (s.b === R.weakest ? breath : 1) * (some && !mine.has(s.b) ? 0.12 : 1);
+        for (const c of tints) c.setXYZ(k, lamp.r * g, lamp.g * g, lamp.b * g);
+      });
+      for (const a of [up, down, ...tints]) a.needsUpdate = true;
+    }
+    // a bar's glow as drawn: the brightest channel of its halo
+    const halo = b => { const c = halos[0].geometry.getAttribute("color"), k = spots.findIndex(s => s.b === b); return Math.max(c.getX(k), c.getY(k), c.getZ(k)); };
 
     // load made visible: points of light run along the bars that carry a fair share. They run toward the joint a pulled bar pulls
     // on, and away from the one a pushed bar pushes against, so a heavy path reads as a river of light.
@@ -97,7 +122,7 @@ export const loadpaths = {
       });
       T.bars.forEach(([i, j], b) => {
         const w = thick(b) * (mine.has(b) ? 1.5 : 1);
-        col.set(S.force[b] < 0 ? COMPRESSION : TENSION).multiplyScalar(0.5 + 0.5 * Math.sqrt(R.carry[b] / maxCarry)); if (some && !mine.has(b)) col.multiplyScalar(0.25);
+        col.set(S.force[b] < 0 ? COMPRESSION : TENSION).multiplyScalar(0.22 + 0.78 * Math.sqrt(R.carry[b] / maxCarry)); if (some && !mine.has(b)) col.multiplyScalar(0.25);
         rods.setMatrixAt(b, b === R.weakest ? m.makeScale(0, 0, 0).setPosition(...along(b, 0.5)) : laid(m, P[i], P[j], w)); rods.setColorAt(b, col);
         if (b === R.weakest) for (let k = 0; k < BENT; k++) { bent.setMatrixAt(k, laid(m, along(b, k / BENT), along(b, (k + 1.04) / BENT), w)); bent.setColorAt(k, col); }
         [[i, j], [j, i]].forEach(([from, to], e) => {
@@ -110,6 +135,7 @@ export const loadpaths = {
         cables.setMatrixAt(k, span(m, [p[0] + aside(w.i) * 0.2, p[1], p[2]], [e[0], e[1] - 0.2 * w.r, e[2]], 0.035)); weights.setMatrixAt(k, m.makeScale(w.r, w.r, w.r).setPosition(...e));
         col.set("#394150"); if (some && w.i !== f && !lit.has(w.i)) col.multiplyScalar(0.4); weights.setColorAt(k, col);
       });
+      shine(mine, some);
       for (const o of [joints, rods, plates, weights, cables, bent]) if (o) { o.instanceMatrix.needsUpdate = true; if (o.instanceColor) o.instanceColor.needsUpdate = true; }
     }
     // with motion, the frame opens unloaded, drops under its weights and swings to rest
@@ -147,13 +173,14 @@ export const loadpaths = {
     return {
       targets: () => targets,
       keep: () => piers.map(p => [p.at[0], water, p.at[1]]).concat(rest.pos),   // no note and no pier is cut off by the edge
-      tick(t) { settle(t); for (const r of rivers) r.tick(t); },
+      tick(t) { settle(t); if (R.weakest >= 0) { breath = 0.6 + 0.4 * Math.sin(t * 4); place(); } for (const r of rivers) r.tick(t); },
       click(k) { if (k.kind === "note" || k.kind === "weight") open(at.get(k.id)); else if (k.kind === "bar") { bar = +k.id; selected = null; paint(); invalidate(); } },
       hover(k) { const h = k && k.kind === "note" ? at.get(k.id) : null; if (h !== hovered) { hovered = h; paint(); } },
       update(next) { if ("selected" in next) { selected = next.selected && at.has(next.selected) ? at.get(next.selected) : null; bar = null; paint(); } },
       stat,
       today: () => R.busiest < 0 ? null : { text: `${name(T.bars[R.busiest][0])} – ${name(T.bars[R.busiest][1])} is the link that carries the most`, label: "Show it", run: () => { bar = R.busiest; selected = null; paint(); invalidate(); } },
-      api: { truss: () => T, solved: () => S, read: () => R, rest: () => rest, hung: () => hung, drawn: () => P, selected: () => (selected == null ? null : T.ids[selected]), bar: () => bar, notes: () => T.ids },
+      api: { truss: () => T, solved: () => S, read: () => R, rest: () => rest, hung: () => hung, drawn: () => P, selected: () => (selected == null ? null : T.ids[selected]), bar: () => bar, halo, water: () => water, mirror: on => { halos[1].visible = on; invalidate(); },
+        reflection: () => { const [a, b] = halos.map(o => o.geometry.getAttribute("position")); return spots.map((_, k) => [a.getY(k), b.getY(k)]); }, notes: () => T.ids },
       dispose() {},
     };
   },

@@ -30,6 +30,17 @@ try {
     for (const [px, py, b] of at) { const d = x.getImageData(Math.round((px - r.left) / r.width * img.width), Math.round((py - r.top) / r.height * img.height), 1, 1).data; out[force[b] < 0 ? "pushed" : "pulled"].push(d[0] - d[2]); }
     const share = (a, f) => a.sort((p, q) => p - q)[Math.floor(a.length * f)]; return { n: [out.pushed.length, out.pulled.length], pushed: share(out.pushed, 0.75), pulled: share(out.pulled, 0.25) }; })()`);
   ok(lean.n[0] > 10 && lean.n[1] > 10 && lean.pushed > 60 && lean.pulled < -60, `pushed bars look red and pulled ones blue under the lamps (red minus blue): ${JSON.stringify(lean)}`);
+  // it glows where it strains: the brightness of each bar's halo, read off what is drawn, follows the load it carries
+  const glow = await ev(`(() => { const a = ${A}, c = a.read().carry; return { g: c.map((_, b) => a.halo(b)), c, busiest: a.read().busiest }; })()`);
+  const order = glow.c.map((_, b) => b).sort((p, q) => glow.c[p] - glow.c[q]), light = order[0];
+  ok(order.every((b, k) => !k || glow.g[b] >= glow.g[order[k - 1]] - 1e-3), "a bar that carries more never glows less");
+  ok(glow.g[glow.busiest] > 3 * glow.g[light], `the busiest link glows far brighter than the lightest: ${glow.g[glow.busiest]} vs ${glow.g[light]}`);
+  const water = await ev(`${A}.water()`), pairs = await ev(`${A}.reflection()`);
+  ok(pairs.length > 20 && pairs.every(([y, under]) => Math.abs((y - water) - (water - under)) < 1e-3 && y > water), "the glow is mirrored in the water");
+  // and the mirrored glow shows through the water, on screen: taking it away changes the picture
+  const seen = await ev(`(async () => { const grab = async () => { const img = new Image(); img.src = ${V}.snapshot(); await img.decode(); const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const x = c.getContext("2d", { willReadFrequently: true }); x.drawImage(img, 0, 0); return x.getImageData(0, 0, c.width, c.height).data; };
+    const a = await grab(); ${A}.mirror(false); const b = await grab(); ${A}.mirror(true); let n = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 6) n++; return n; })()`);
+  ok(seen > 2000, `the reflection can be seen: ${seen} pixels of it`);
   const held = await ev(`(() => { const a = ${A}, t = a.truss(), tasks = new Map(window.__DATA.nodes.map(n => [n.id, n.tasks || 0])); return { hung: a.hung().map(w => t.ids[w.i]).sort(), want: t.ids.filter(id => tasks.get(id) > 0).sort(), still: JSON.stringify(a.drawn()) === JSON.stringify(a.rest().pos) }; })()`);
   ok(held.want.length > 0, "the sample has notes with open tasks"); same("a weight hangs from each of them and from no other", held.hung, held.want);
   ok(held.still, "without motion the frame is drawn at rest");
@@ -75,6 +86,15 @@ try {
   same("and opened nothing", await ev("window.__opened"), null);
 
   const all = await ev("window.__DATA");
+  // with motion the bar closest to buckling breathes, and the rest hold steady
+  await page.mount("loadpaths", undefined, all, { motion: true });
+  await page.waitFor(`JSON.stringify(${A}.drawn()) === JSON.stringify(${A}.rest().pos)`, 8000);
+  const beat = await ev(`(async () => { const a = ${A}, w = a.read().weakest, other = a.read().carry.map((_, b) => b).find(b => b !== w), seen = [[], []];
+    for (let k = 0; k < 14; k++) { seen[0].push(a.halo(w)); seen[1].push(a.halo(other)); await new Promise(r => setTimeout(r, 110)); }
+    return seen.map(s => Math.max(...s) - Math.min(...s)); })()`);
+  ok(beat[0] > 0.15 && beat[1] < 1e-3, `only the weakest link pulses: ${JSON.stringify(beat)}`);
+  await page.shot("loadpaths-live");
+
   same("two notes mount", await page.mount("loadpaths", undefined, { ...all, nodes: all.nodes.slice(0, 2), links: [] }), null);
   ok((await text(".vgv-controls")).includes("Load paths needs a set of notes joined by written links."), `it says what it needs: ${await text(".vgv-controls")}`);
   ok(await page.press("Open the graph"), "its button is there to press");
