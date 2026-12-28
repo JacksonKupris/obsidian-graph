@@ -118,9 +118,9 @@
     levels.forEach((ms, L) => { ms.sort((a, b) => ci(a.cluster) - ci(b.cluster) || importance(b) - importance(a));
       const rows = Math.max(1, Math.min(5, Math.ceil(ms.length * 24 / 1800))), cols = Math.max(1, Math.ceil(ms.length / rows)), width = Math.min(1800, Math.max(600, cols * 26));
       ms.forEach((n, i) => { const row = i % rows, j = Math.floor(i / rows); pos.set(n.id, [-width / 2 + (j + 0.5 + (row % 2) * 0.5) * width / cols, dg ? yOf(levelOf(n)) + (row - (rows - 1) / 2) * Math.min(7, step / 8) : 420 - L * 210 + row * 30 - (rows - 1) * 15]); }); });   // staggered, so topics read as bands of colour
-    const reliedOn = new Map(); if (dg) dg.edges.forEach(([, to]) => reliedOn.set(dg.ids[to], (reliedOn.get(dg.ids[to]) || 0) + 1));   // links written into a note, when the direction is known
-    const endangered = new Set(ns.filter(n => (dg ? reliedOn.get(n.id) || 0 : n.inlinks) >= 4 && staleFor(n, Q.stale_days)).map(n => n.id));
-    return { pos, levels: levels.map(l => l.length), endangered, stats, step };
+    const F = { pos, levels: levels.map(l => l.length), stats, step };
+    F.endangered = new Set(keystones(F).map(x => x.n.id));   // the banner's list, so the red rings and the words agree
+    return F;
   }
   // Sparks climb the links from the notes relied on to the notes that use them, more often into busy notes. A spark
   // leaving a stale (endangered) note -- or one already tainted -- is grey, and taints what it reaches, so you can

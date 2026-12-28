@@ -62,9 +62,9 @@
   scene("foodweb", { name: "Food web", icon: "leaf", menu: "see",
     // 3D is the library's layers in space. Levels come from the direction of the written links, through one converter
     // (webForViews); with no host index (the test page) no link has a direction, so every note sits at level 1.
-    deep: { view: "foodweb", ownPlaces: true, inputs: () => ({ web: VGScience.webForViews(directedNotes() || VGScience.directedGraph(sciNotes().map(n => n.id), [])) }) },
+    deep: { view: "foodweb", ownPlaces: true, inputs: () => ({ web: VGScience.webForViews(directedNotes() || VGScience.directedGraph(sciNotes().map(n => n.id), [])), keystones: Object.fromEntries(keystones().map(x => [x.n.id, x.deps])) }) },
     layout: geo => foodwebLayout(geo), draw: now => drawFoodweb(now),
-    legend: item => item("↑", "bottom = other notes link to it, top = it links to others") + item("<b style='color:#f87171'>◯</b>", `red ring = not edited in ${Q.stale_days}+ days, and others link to it`),
+    legend: item => item("↑", "bottom = other notes link to it, top = it links to others") + item("<b style='color:#f87171'>◯</b>", `red ring = not edited in ${Q.stale_days}+ days, and 3 or more notes depend on it`),
     today() { const ks = keystones(), x = ks[0];
       return x ? { text: `Relied on and stale: ${x.n.name} · ${x.deps} notes depend on it, unchanged for ${x.n.age} days (${ks.length} like it)`, label: "Review", run: () => { reveal(x.n.id); } } : null; } });
   /*@scenes*/
