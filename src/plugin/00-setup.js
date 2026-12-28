@@ -87,9 +87,9 @@ function watchMobileNavbar(view) {
   if (!Platform.isMobile) return;
   const update = () => {
     const nav = document.querySelector(".mobile-navbar"), r = nav && nav.getClientRects().length ? nav.getBoundingClientRect() : null;
-    // never more than the bar is tall: pulling the pane down for Obsidian's actions moves it below the bar for a
+    // never more than the screen holds from the bar's top down (the bar may float well above the screen's edge): pulling the pane down for Obsidian's actions moves it below the bar for a
     // moment, which measured as a huge overlap and left the dock stuck halfway up the screen
-    const overlap = r ? Math.min(r.height, Math.max(0, view.contentEl.getBoundingClientRect().bottom - r.top)) : 0;
+    const overlap = r ? Math.max(0, Math.min(window.innerHeight, view.contentEl.getBoundingClientRect().bottom) - r.top) : 0;
     // on the pane, not the graph's root: a remount (live refresh, re-render) makes a new root, which inherits it.
     // Set on the root, it was lost until the next resize and the bottom controls sat under Obsidian's bar.
     view.contentEl.style.setProperty("--vg-bottom", Math.round(overlap + (overlap ? 8 : 0)) + "px");
