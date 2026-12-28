@@ -315,7 +315,7 @@ const BREAKS = [
   { what: "marked notes are ringed before anyone asks", file: "src/frame.js", from: "listOpen ? marked : []", to: "marked", test: "test_marks.js" },
   { what: "the key covers the picture from the start", file: "src/frame.js", from: `css(legendEl, { display: "none" }); headEl`, to: `css(legendEl, { display: "flex" }); headEl`, test: "test_goals.js" },
   { what: "the Reactor's opening stays put when the model is turned", file: "src/scenes/reactor.js", from: "open.rotation.y = Math.atan2(eye.x, eye.z) - YAW;", to: "", test: "test_reactor.js" },
-  { what: "the Reactor's roof covers the hall seen from above", file: "src/scenes/reactor.js", from: "< ROOF_OFF;", to: "< 9;", test: "test_reactor.js" },
+  { what: "rods of a topic picked away still light the Reactor's water", file: "src/scenes/reactor.js", from: "dim(f.cluster) ? 0 : 0.35 + 0.65 * f.heat", to: "0.35 + 0.65 * f.heat", test: "test_reactor.js" },
   { what: "every Reactor pump turns at one speed", file: "src/scenes/reactor.js", from: "speed: 1.5 + 5 * lp.share", to: "speed: 1.5", test: "test_reactor.js" },
   { what: "the Reactor's board counts only the control rods drawn", file: "src/scenes/reactor.js", from: "[L.leaned, L.leaned === 1", to: "[L.control.length, L.leaned === 1", test: "test_reactor.js" },
   { what: "the Reactor hides that it draws only some of the notes edited", file: "src/scenes/reactor.js", from: "L.edited > L.fuel.length ? `, ${L.fuel.length} drawn` : \"\"", to: "\"\"", test: "test_reactor.js" },
