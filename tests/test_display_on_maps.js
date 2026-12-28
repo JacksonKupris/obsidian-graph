@@ -8,7 +8,7 @@ const { fails, ok: check } = checks(), D = "window.vaultGraph._debug";
   try {
     await tab.send("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
     check(await tab.waitFor(`window.vaultGraph && ${D} ? 1 : 0`, 30000), "the graph must mount");
-    const read = () => tab.ev(`(() => { const s = document.querySelector(".vg-viewsel"), d = document.querySelector(".vg-displaysel"); return { view: s.value, styles: d.querySelector("optgroup").label }; })()`);
+    const read = () => tab.ev(`(() => { const s = document.querySelector(".vg-viewsel"), d = document.querySelector(".vg-displaysel"); return { view: ${D}.st.view, styles: d.querySelector("optgroup").label }; })()`);
     const pick = v => tab.ev(`(() => { const d = document.querySelector(".vg-displaysel"); d.value = ${JSON.stringify(v)}; d.dispatchEvent(new Event("change")); })()`);
     for (const k of ["weather", "2d", "3d"]) {
       await tab.ev(`${D}.openView("${k}")`); await sleep(1200);

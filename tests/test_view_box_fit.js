@@ -21,7 +21,7 @@ async function run(name, mobile, widths) {
   try {
     if (!await tab.waitFor(`window.vaultGraph && ${D} ? 1 : 0`, 30000)) throw new Error("the graph didn't mount");
     await tab.ev(`(() => { const st = document.createElement("style"); st.textContent = "* { font-family: Verdana, 'DejaVu Sans', sans-serif !important; }"; document.head.appendChild(st); })()`);
-    const views = await tab.ev(`${D}.allViews().filter(v => !v.hidden).map(v => ({ key: v.key, name: v.name }))`);
+    const views = await tab.ev(`${D}.allViews().filter(v => !v.hidden).map(v => ({ key: v.key, name: { "3d": "Graph", cosmos3d: "Cosmos" }[v.key] || v.name }))`);   // a depth picture is listed under its flat one
     ok(views.length >= 30, `${name}: the graph lists its views (${views.length})`);
     let said = 0;   // views whose line was there to be covered
     for (const width of widths) {

@@ -16,7 +16,8 @@ const { fails, that } = checks();
     const click = async d => { await tab.ev(`document.querySelector('[data-dim="${d}"]').click()`); await rest(); };
     const seen = async v => JSON.parse(await tab.ev(`(() => { const h = ${H(v)}; return JSON.stringify({ tilted: h.tilt(), pitch: h.turn().pitch,
       pressed: (document.querySelector('[data-dim][aria-pressed="true"]') || { dataset: {} }).dataset.dim }); })()`));
-    const views = JSON.parse(await tab.ev(`JSON.stringify(${D}.views().filter(v => { const d = ${D}.scenes()[v] || {}; return d.lib && !d.hidden; }))`));
+    const views = JSON.parse(await tab.ev(`JSON.stringify(${D}.views().filter(v => { const d = ${D}.scenes()[v] || {}; return d.lib && !d.hidden && v !== "cosmos3d"; }))`));
+    // cosmos3d is left out: its 2D is another view, the flat Cosmos (test_one_entry)
     that("library views to check", views.length >= 8, views.join(" "));
     for (const v of views) {
       await open(v); await click("3d");

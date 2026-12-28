@@ -361,7 +361,6 @@
 .vg-pass { margin: var(--ds-space-1) 0 var(--ds-space-2); display: grid; gap: var(--ds-space-2); }
 .vg-pass > div { display: flex; flex-direction: column; padding: var(--ds-space-2) var(--ds-space-4); border-left: 2px solid var(--vg-sim); }
 .vg-compact-only { display: none; }
-.vg-root.vg-short-views .vg-dimseg { display: none; }
 
 /* lasso */
 .vg-lasso { position: absolute; z-index: 3; pointer-events: none; border: 1.5px dashed var(--vg-accent); border-radius: var(--ds-r-xs);
@@ -886,10 +885,10 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
 .vg-viewsel { max-width: 260px; flex: 0 1 auto; min-width: 48px; }
 .vg-displaysel { flex: none; }
 /* A narrower toolbar (a 1100px window with the side panel open is 780px) gives its room to the View box in two steps, so the
-   longest name still fits: under 960px Search keeps only its icon; under 820px the 2D/3D toggle and Undo/Redo go too (the View
-   box names 2D and 3D itself, and the Tools menu holds Undo and Redo) */
+   longest name still fits: under 960px Search keeps only its icon; under 820px Undo/Redo go too (the Tools menu holds them), and
+   the 2D/3D toggle except where it is the one way between two pictures */
 @container vgtb (max-width: 959px) { .vg-root .vg-searchbtn { min-width: 0; } .vg-searchbtn span, .vg-searchbtn kbd { display: none; } }
-@container vgtb (max-width: 819px) { .vg-toolbar > .vg-dimseg, .vg-toolbar > .vg-toolhist { display: none; } }
+@container vgtb (max-width: 819px) { .vg-root:not(.vg-paired) .vg-toolbar > .vg-dimseg, .vg-toolbar > .vg-toolhist, .vg-root.vg-paired .vg-toolbar > .vg-spacer { display: none; } .vg-root.vg-paired .vg-toolbar { gap: var(--ds-space-1); } .vg-root.is-mobile.vg-paired .vg-toolbar .vg-dimseg .vg-segbtn { min-width: 32px; width: 32px; padding: 0; } }
 .vg-sel:hover { background-color: var(--background-modifier-hover); }
 /* the arrow that says the view's name is a menu: drawn here, because a theme's own select rules take the browser's away */
 .vg-root.vg-root .vg-toolbar .vg-sel { appearance: none; -webkit-appearance: none; padding-left: var(--ds-space-3); padding-right: var(--ds-space-7); background-repeat: no-repeat; background-size: 5px 5px;

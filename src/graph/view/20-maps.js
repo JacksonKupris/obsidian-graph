@@ -26,8 +26,8 @@
   // the graphs' today strip: the biggest gap between two topics
   const gapToday = () => { const g = (DATA.gaps || [])[0];
     return g ? { text: `Gap: ${clusterName(g.a)} ↔ ${clusterName(g.b)} · ${VGShared.gapWhy(g)}`, label: "Show both topics", run: () => focusClusters([g.a, g.b]), title: VGShared.GAP_RANK } : null; };
-  view("2d", { kind: "graph", name: "Graph", short: "2D", icon: "hub", menu: "see", hint: "Notes and links: topics, most connecting notes and gaps", today: gapToday });
-  view("3d", { kind: "graph", name: "Graph in 3D", short: "3D", icon: "layers", menu: "see", hint: "The same graph in depth; drag to turn it", today: gapToday });
+  view("2d", { kind: "graph", inDepth: "3d", name: "Graph", icon: "hub", menu: "see", hint: "Notes and links: topics, most connecting notes and gaps", today: gapToday });
+  view("3d", { kind: "graph", name: "Graph in 3D", icon: "layers", menu: "see", hint: "The same graph in depth; drag to turn it", today: gapToday });
   // What a view is for, in one sentence, is written once, in the library: the menu says it (hint), the picture says it under its
   // count, and a flat map, which has no such line, says it when first opened.
   const goalOf = key => { const v = VaultGraphViews.VIEWS.find(x => x.id === key); return v ? v.goal : ""; };
@@ -38,8 +38,8 @@
     deep: { view: "neural", inputs: () => ({ brain: { ...brainShown(), ...brainTint() }, lit: brainLit() }), // a time-lapse leaves notes out of the brain that is up (hide); it is not built again at each step
       made: () => (replay && brainMade ? brainMade : (brainMade = brainKey() + ":" + st.colorBy)),
       live: () => JSON.stringify(brainLit()), when: () => st.angles.neural !== "flat" && !opts.compact } });
-  view("cosmos", { kind: "graph", name: "Cosmos", icon: "orbit", menu: "see", hint: "Maps become stars; place planets and fly between them",
-    space: true, flatFirst: true, home: { yaw: 0.5, pitch: -0.75 }, fit: n => !n.ghost && !n.isolated });
+  view("cosmos", { kind: "graph", inDepth: "cosmos3d", name: "Cosmos", icon: "orbit", menu: "see", hint: "Maps become stars; place planets and fly between them",
+    fit: n => !n.ghost && !n.isolated });
   // ---------------------------------------------------------------- scene registry
   // A scene registers everything about itself in one call, in its own file (src/graph/scenes/*.js, put here by
   // the build): scene(key, { name, icon, hint, menu, toast, layout(geo) -> { pos: Map(id -> [x, y]), ... }, draw(now), fps,
@@ -144,9 +144,15 @@
   const spaceOn = (v = st.view) => isSpace(v) && (VIEWS[v].flatFirst ? ["3d", "tilt3d"].includes(st.angles[v]) : st.angles[v] !== "flat");
   function enterSpace(v = st.view) { st.three = spaceOn(v); cam.spin = null; cv.style.cursor = st.three ? "grab" : "default"; return st.three ? VIEWS[v].home || SPACE_HOME : { yaw: 0, pitch: 0 }; }   // home: the angle a scene asks to open at
   const laySpace = () => { animateTo({ ...enterSpace(), d: 0 }, 600); afterMorph(() => fit(mapFitPred(), 600), 650); };
+  // Two views that are one thing to a person, [flat, in depth]: the View box lists the first, the 2D / 3D switch moves
+  // between them, and st.angles[first] keeps which was last chosen (setView writes it, openChosen reads it).
+  // The flat view's definition names its depth one (inDepth).
+  const pairOf = v => { const flat = Object.keys(VIEWS).find(k => VIEWS[k].inDepth && (k === v || VIEWS[k].inDepth === v)); return flat ? [flat, VIEWS[flat].inDepth] : null; };
+  const entryOf = v => (pairOf(v) || [v])[0];
+  const chosenOf = k => { const p = pairOf(k); return p && st.angles[p[0]] === "3d" ? p[1] : k; };
   function dimOf() {
-    const v = st.view;
-    if (v === "2d" || v === "3d") return v;
+    const v = st.view, p = pairOf(v);
+    if (p) return v === p[1] ? "3d" : "2d";
     if (neural()) return st.three ? "3d" : "2d";
     if (isSpace()) return spaceOn() ? "3d" : "2d";
     return !isGame() && st.angles[v] === "tilt3d" && !why3D(v) ? "3d" : "2d";
@@ -154,14 +160,18 @@
   function setDim(d) {
     const v = st.view; if (isGame() || d === dimOf()) return;
     const why = d === "3d" && why3D(v); if (why) return toast(why, "warn");
-    if (v === "2d" || v === "3d") return setView(d);
+    const p = pairOf(v);
+    if (p) return d === "3d" && (SCENES[p[1]] || {}).lib && !hasWebGL() ? toast("3D needs WebGL, which isn't available here", "warn") : setView(p[d === "3d" ? 1 : 0]);
     if (neural()) { st.angles.neural = d === "2d" ? "flat" : "3d"; layNeural(); brainLayout(true); }
     else if (isSpace()) { st.angles[v] = d === "2d" ? "flat" : "3d"; laySpace(); }
     else { st.angles[v] = d === "3d" ? "tilt3d" : "flat"; }
     syncDim(); syncLayoutBtns(); syncSelects(); persistSoon(); dirty = true; kick();
   }
   function layNeural() { st.three = st.angles.neural !== "flat"; if (!st.three) { cam.spin = null; animateTo({ yaw: 0, pitch: 0 }, 500); } cv.style.cursor = st.three ? "grab" : "default"; }
+  // the switch is the way between two pictures there (view.css keeps it on a narrow toolbar); not over a report
+  const markPaired = () => root.classList.toggle("vg-paired", !!pairOf(st.view) && !lensKey);
   function syncDim() {
+    markPaired();
     const d = dimOf(), seg = $(".vg-dimseg"), status = $(".vg-status"); if (seg) seg.hidden = isGame();
     if (status) status.style.display = isGame() ? "none" : "";   // a count of notes means nothing in a game, and it sits on the game's own text
     $$("[data-dim]").forEach(b => b.setAttribute("aria-pressed", b.dataset.dim === d));
