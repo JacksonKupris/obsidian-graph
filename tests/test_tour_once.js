@@ -16,7 +16,9 @@ const { fails, ok: check } = checks();
   const tab = await openPage({ html: env.pageWith("tour: true,", env.data()) });
   try {
     if (!await tab.waitFor(`window.vaultGraph && window.vaultGraph._debug ? 1 : 0`, 30000)) throw new Error("the graph didn't mount");
-    await tab.ev(`localStorage.removeItem("vault-graph:" + DATA.vault)`);
+    // close the page's own graph BEFORE clearing: on a slow runner it has already shown its tour, and closing it saves "seen"
+    await sleep(2500);   // make that the case on every machine
+    await tab.ev(`(() => { window.vaultGraph.destroy(); localStorage.removeItem("vault-graph:" + DATA.vault); })()`);
     // a fresh open: remount with the page's own store so the tour is due
     const remount = `(() => { window.vaultGraph.destroy(); document.querySelectorAll(".vg-tour").forEach(e => e.remove());
       window.vaultGraph = mountVaultGraph(document.getElementById("vg"), DATA, { store: {

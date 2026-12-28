@@ -3,8 +3,9 @@
 //   in sight, but another program has the keyboard                              only when something changed
 //   in use                                                                      FPS while it moves
 //   no input for IDLE_MS                                                        FPS_IDLE while it moves
-// A change asked for from outside a frame (a press, a drag, new data) is drawn at once.
-export const FPS = 30, FPS_IDLE = 10, IDLE_MS = 60000;
+// A change asked for from outside a frame (a press, a drag, new data) is drawn on the next refresh, at most FPS_CHANGE a second:
+// a moving pointer asks far more often than anyone can see.
+export const FPS = 30, FPS_IDLE = 10, FPS_CHANGE = 60, IDLE_MS = 60000;
 const INPUT = ["pointerdown", "pointermove", "wheel", "keydown"];
 
 // frame() draws one frame. moving(): whether the view moves by itself now. A frame that calls invalidate() asks for another one,
@@ -20,7 +21,8 @@ export function makePace(el, { frame, moving = () => false }) {
   const schedule = () => { if (!raf && !dead && seen() && (dirty || wants())) raf = win.requestAnimationFrame(tick); };
   function tick(t) {
     raf = 0; if (dead || !seen()) return;
-    if (dirty || (wants() && t - last >= 1000 / fps() - 2)) {
+    const each = dirty ? FPS_CHANGE : wants() ? fps() : 0;
+    if (each && t - last >= 1000 / each - 2) {
       dirty = again = false; last = t; drawing = true;
       try { frame(); } finally { drawing = false; }
     }

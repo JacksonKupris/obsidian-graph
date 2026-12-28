@@ -111,9 +111,9 @@
     today: libToday, api: libApi(),
   });
 
-  // Cosmos 3D: the library's sky, beside the plugin's own Cosmos so the two can be compared. Both show one sky, cos.bodies:
+  // Cosmos 3D: the library's sky, the depth side of the one Cosmos entry. It and flat Cosmos show one sky, cos.bodies:
   // the library is handed a copy with what only the plugin knows (what a black hole's filter matches, what a body is
-  // called), and what it asks for is written back to cos.bodies. The old view's own orbit fields are never overwritten;
+  // called), and what it asks for is written back to cos.bodies. Flat Cosmos's own orbit fields are never overwritten;
   // the library's orbit is kept beside them.
   const sky3dRemoved = new Map();   // bodies removed here, whole, so Undo puts back everything the old view knows
   const sky3dTarget = b => (b.type === "blackhole" ? true : b.type === "binary" ? Array.isArray(b.target) && b.target.length === 2 : !!b.target);   // a body not set up yet holds nothing

@@ -89,7 +89,7 @@
       const fps = paceFps(now, morph || tween || drag || cam.spin);
       const dt = Math.min(250, now - (lastNeural || now));
       if (!fps || dt >= 1000 / fps) {
-        if (st.three && !isCosmos() && !opts.compact && !drag && !tween && !reducedMotion() && now - lastInteract > 3500) cam.yaw += 0.0016 * dt / 16.7;   // not in small panes: it drifts a few notes out of view
+        if (st.three && !opts.compact && !drag && !tween && !reducedMotion() && now - lastInteract > 3500) cam.yaw += 0.0016 * dt / 16.7;   // not in small panes: it drifts a few notes out of view
         lastNeural = now; dirty = true;
       }
       more = true;

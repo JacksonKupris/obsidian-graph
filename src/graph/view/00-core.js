@@ -520,7 +520,7 @@ function mountVaultGraph(root, DATA, opts) {
   function tick() {
     // one non-finite position would spread through the repulsion pass to every note: reset it first
     for (const a of active) if (!isFinite(a.x) || !isFinite(a.y) || !isFinite(a.z)) { const h = hash(a.id); a.x = (h % 400) - 200; a.y = ((h >>> 9) % 400) - 200; a.z = 0; a.vx = a.vy = a.vz = 0; }
-    const n = active.length, three = st.three && !isCosmos();   // Cosmos moves in its plane; cosmosLift() gives it depth
+    const n = active.length, three = st.three;
     const rad = active.map(worldRadius);
     if (isCosmos()) repelNear(rad); else VGScience.repel(active, rad, 40 * alpha, three);
     if (st.cohesion) {   // cluster gravity: a gentle pull toward each topic's centre keeps clusters legible
@@ -644,15 +644,14 @@ function mountVaultGraph(root, DATA, opts) {
     const x = (c * e - b * g) / det + cam.cx, y = (a * g - c * d) / det + cam.cy, p = proj(x, y, at, rot());
     return p && Math.abs(p.x - sx) < 1 && Math.abs(p.y - sy) < 1 ? [x, y] : null;   // past the horizon
   }
-  const liftNotes = () => { if (isCosmos()) cosmosLift(); };   // a view whose depth moves with it sets n.z before it is projected
   function project() {
-    liftNotes(); P.clear();
+    P.clear();
     const R = rot();
     for (const n of active) { const p = proj(n.x, n.y, n.z, R); if (p) P.set(n.id, p); }
   }
   let lastFit = null, refitOnSettle = null;   // refitOnSettle: frame these again once the layout stops moving
   function fit(pred, ms) {
-    lastFit = pred || null; cam.userMoved = false; liftNotes();
+    lastFit = pred || null; cam.userMoved = false;
     const pick = active.filter(n => !pred || pred(n));
     if (!pick.length || !W) return;
     // 2D in a tall pane (a phone): a layout clearly wider than tall is drawn turned a quarter, so it fills the screen.

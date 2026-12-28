@@ -8,7 +8,8 @@
 //   npm run perf -- --out perf.md      also write the table to a file
 //   npm run perf -- --gate             fail when a view goes over the budget below
 //   npm run perf -- --away             stop, with what it has, as soon as someone uses the computer
-// On the graph (2d, 3d) a note is also held and moved, as the mouse would.
+// On the graph (2d, 3d) a note is also held and moved, as the mouse would; in Cosmos (flat and 3D) a body is, and the sky is
+// put back as it was afterwards.
 // Needs what look.js needs (scripts/lib/obsidian.js). It switches your open graph between views and puts it back.
 const fs = require("fs");
 const { obsidian, TAB, sleep } = require("./lib/obsidian.js");
@@ -50,13 +51,22 @@ function rest() {
   return Math.round((Date.now() - from) / 1000);
 }
 
-// Holds a note of the graph and moves it in a small circle, from inside the page: 1 when there was one to hold.
-const GRAB = `(()=>{${TAB}const cv=el.querySelector('.vg-cv');if(!cv||!d.noteAt)return 0;const r=cv.getBoundingClientRect();
-  let at=null;for(let y=r.height*0.25;y<r.height*0.75&&!at;y+=5)for(let x=r.width*0.2;x<r.width*0.7;x+=5)if(d.noteAt(x,y)){at=[r.left+x,r.top+y];break}
+// Holds a note of the graph, or a body of Cosmos, and moves it in a small circle from inside the page: 1 when there was one.
+const FIND = {
+  note: `const cv=el.querySelector('.vg-cv');if(!cv||!d.noteAt)return 0;const r=cv.getBoundingClientRect();
+  let at=null;for(let y=r.height*0.25;y<r.height*0.75&&!at;y+=5)for(let x=r.width*0.2;x<r.width*0.7;x+=5)if(d.noteAt(x,y)){at=[r.left+x,r.top+y];break}`,
+  cosmos: `const cv=el.querySelector('.vg-cv');if(!cv||!d.bodySpots)return 0;const r=cv.getBoundingClientRect();
+  let at=null;for(const s of d.bodySpots()){const [x,y,w,h]=s.box,p=[r.left+x+w/2,r.top+y+h/2];if(document.elementFromPoint(p[0],p[1])===cv){at=p;break}}`,
+  cosmos3d: `const cv=el.querySelector('.vg-lib canvas'),api=d.scenes().cosmos3d.api;if(!cv||!api.handle())return 0;const h=api.handle(),r=cv.getBoundingClientRect();
+  const holes=new Set(h.api.layout().bodies.filter(b=>b.type==='blackhole').map(b=>b.id));
+  let at=null;for(const s of h.api.spots().spots){if(s.id!=='cloud'&&!holes.has(s.id)&&h.keyAt(r.left+s.x,r.top+s.y)?.id===s.id){at=[r.left+s.x,r.top+s.y];break}}`,
+};
+const grab = find => `(()=>{${TAB}${find}
   if(!at)return 0;const send=(type,x,y,buttons)=>cv.dispatchEvent(new PointerEvent(type,{pointerId:1,pointerType:'mouse',clientX:x,clientY:y,button:0,buttons,bubbles:true}));
   cv.setPointerCapture=()=>{};send('pointerdown',at[0],at[1],1);let i=0;
   const timer=setInterval(()=>{i++;send('pointermove',at[0]+90*Math.sin(i/15),at[1]+60*Math.cos(i/15),1)},8);
   window.__perfDrag=()=>{clearInterval(timer);send('pointerup',at[0],at[1],0);delete cv.setPointerCapture;delete window.__perfDrag};return 1})()`;
+const DRAGGED = { "2d": FIND.note, "3d": FIND.note, cosmos: FIND.cosmos, cosmos3d: FIND.cosmos3d };
 
 openGraph();
 const all = JSON.parse(ev(`(()=>{${TAB}return JSON.stringify(d.views())})()`));
@@ -64,7 +74,8 @@ const keys = args.length ? args : all;
 const unknown = keys.filter(k => !all.includes(k));
 if (unknown.length) fail(`no view called ${unknown.join(", ")}. The views: ${all.join(", ")}`);
 const gpu = ev(`(()=>{const g=document.createElement('canvas').getContext('webgl2');if(!g)return 'none';const i=g.getExtension('WEBGL_debug_renderer_info');return String(g.getParameter(i?i.UNMASKED_RENDERER_WEBGL:g.RENDERER))})()`);
-ev(`(()=>{${TAB}window.__perfWas=d.saved.snapshot('perf');return 1})()`);
+// the view as it is now, and Cosmos's sky (only a view saved in Cosmos holds it): both are put back at the end
+ev(`(()=>{${TAB}window.__perfWas=d.saved.snapshot('perf');d.setView('cosmos');window.__perfSky=d.saved.snapshot('perf sky');d.saved.apply(window.__perfWas);return 1})()`);
 const rows = [];
 ev(PATCH);
 try {
@@ -76,7 +87,7 @@ try {
     sleep(SAMPLE);
     const idle = sample(true), background = sample(false);
     let drag = null;
-    if ((key === "2d" || key === "3d") && ev(GRAB) === "1") { drag = sample(true); ev("window.__perfDrag()"); rest(); }
+    if (DRAGGED[key] && ev(grab(DRAGGED[key])) === "1") { drag = sample(true); ev("window.__perfDrag()"); rest(); }
     ev(`(()=>{${TAB}d.setView('2d');return 1})()`);
     rest(); sleep(SAMPLE);
     const left = sample(false);
@@ -86,7 +97,7 @@ try {
 } finally {
   ev("window.__perfDrag && window.__perfDrag()");
   ev(UNPATCH);
-  ev(`(()=>{${TAB}if(window.__perfWas)d.saved.apply(window.__perfWas);delete window.__perfWas;return 1})()`);
+  ev(`(()=>{${TAB}for(const was of [window.__perfSky,window.__perfWas])if(was)d.saved.apply(was);delete window.__perfSky;delete window.__perfWas;return 1})()`);
 }
 const table = [`Graphics: ${gpu}`, "", "Busy = share of one processor core. Sorted by the heaviest at rest.", "",
   "| View | Arriving | fps | ms a frame | Seconds to rest | At rest | fps | Background | Left |", "|---|---|---|---|---|---|---|---|---|",
