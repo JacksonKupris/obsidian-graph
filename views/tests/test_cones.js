@@ -4,7 +4,7 @@
 //   node tests/test_cones.js [--shots dir]
 import { checks, openDev, skip } from "./kit.js";
 import { clip } from "../src/text.js";
-import { causalGraph, outward, reach, conesLayout, flatLayout, coneRadius, periodsOf, timeScale } from "../src/scenes/cones.js";
+import { causalGraph, outward, reach, conesLayout, flatLayout, edgeAt, depths, shine, periodsOf, timeScale } from "../src/scenes/cones.js";
 
 const NAME = "cones", { ok, same, done } = checks(NAME);
 
@@ -32,9 +32,21 @@ const wide = (p) => Math.hypot(p[0], p[2]);
 const F = conesLayout(nodes, G, "b"), mine = F.pos.get("b");
 same("the picked note stands on the axis", [mine[0], mine[2]], [0, 0]);
 same("heights never change with a pick: time is time", [...F.pos].map(([id, p]) => p[1] === lay.pos.get(id)[1]).every(Boolean), true);
-for (const id of ["a", "c", "g"]) ok(wide(F.pos.get(id)) < coneRadius(F.pos.get(id)[1] - mine[1]), `${id} is in b's cones, so it sits inside`);
-for (const id of ["d", "e"]) ok(wide(F.pos.get(id)) > coneRadius(F.pos.get(id)[1] - mine[1]) + 0.5, `${id} is unrelated to b, so it sits outside`);
-ok(coneRadius(0) > 0 && coneRadius(10) > coneRadius(2) && coneRadius(-10) === coneRadius(10), "a cone widens the same both ways");
+const rim = (L, id, from) => { const dy = L.pos.get(id)[1] - L.pos.get(from)[1]; return edgeAt(dy < 0 ? L.edge.past : L.edge.future, Math.abs(dy)); };
+for (const id of ["a", "c", "g"]) ok(wide(F.pos.get(id)) < rim(F, id, "b"), `${id} is in b's cones, so it sits inside`);
+for (const id of ["d", "e"]) ok(wide(F.pos.get(id)) > rim(F, id, "b") + 0.5, `${id} is unrelated to b, so it sits outside`);
+// many unrelated notes: some would land inside by their own nudge, so each must be pushed out
+const loners = Array.from({ length: 60 }, (_, i) => N("lone" + i, ["2026-01-01", "2026-01-05", "2026-01-09", "2026-01-12"][i % 4])), crowd = nodes.concat(loners);
+const C2 = conesLayout(crowd, causalGraph(crowd, links), "b");
+same("no unrelated note is left inside a cone", loners.filter(n => wide(C2.pos.get(n.id)) <= rim(C2, n.id, "b") + 0.5).map(n => n.id), []);
+
+// space is links: how far out a note sits is how many links away it is, by the shortest way
+same("steps from a: b and g are one link on, c is two", [...depths(G.newer, "a")].sort(), [["b", 1], ["c", 2], ["g", 1]]);
+const A2 = conesLayout(nodes, G, "a");
+ok(wide(A2.pos.get("c")) > Math.max(wide(A2.pos.get("b")), wide(A2.pos.get("g"))), "two links away sits further out than one, however late the one was written");
+ok(A2.edge.future.every((k, i, all) => !i || (k[0] > all[i - 1][0] && k[1] >= all[i - 1][1])), "a cone only widens as it goes");
+same("the rim between two of its points, and past the last", [edgeAt([[0, 1], [10, 5]], 5), edgeAt([[0, 1], [10, 5]], 30)], [3, 5]);
+same("light reaches a note as it passes its height", [shine(4, 4), shine(4, 9), shine(4, 4.8) > 0 && shine(4, 4.8) < 1], [1, 0, true]);
 
 // flat: a timeline, left to right (top to bottom on a tall pane), a lane per topic
 const mixed = nodes.map((n, i) => ({ ...n, cluster: i % 2 })), MG = causalGraph(mixed, links);
@@ -90,7 +102,7 @@ try {
   const settled = () => page.waitFor(`${A}.settled()`, 4000);
   if (note) {
     ok(await settled(), "the notes finish travelling");
-    const where = await ev(`(() => { const id = ${JSON.stringify(note.id)}, c = ${A}.cones(id), p = ${A}.pos(), me = p[id], R = ${A}.coneRadius;
+    const where = await ev(`(() => { const id = ${JSON.stringify(note.id)}, c = ${A}.cones(id), p = ${A}.pos(), me = p[id], R = ${A}.edge;
       const inside = i => Math.hypot(p[i][0], p[i][2]) < R(p[i][1] - me[1]);
       const mine = new Set([...c.past, ...c.future]);
       return { axis: Math.hypot(me[0], me[2]), in: [...mine].every(inside), out: ${A}.notes().filter(i => i !== id && !mine.has(i)).every(i => !inside(i)) }; })()`);
@@ -186,6 +198,27 @@ try {
   ok(false, "the test itself failed: " + e.message);
 } finally {
   await page.close();
+}
+// with motion a wavefront of light leaves the picked note and each note of its cones flares as it passes
+const live = await openDev();
+try {
+  await live.mount("cones", undefined, undefined, { motion: true });
+  const sweep = () => live.ev("window.__views.api.sweep()");
+  await live.ev("window.__views.today().run()"); await live.waitFor("window.__views.api.settled()", 4000);
+  ok(await live.waitFor("window.__views.api.sweep().shining.length > 0", 9000), "a note flares as the light reaches it");
+  const seen = await live.ev(`(() => { const a = window.__views.api, s = a.sweep(), p = a.pos(), me = p[a.selected()], c = a.cones(a.selected());
+    return s.shining.map(id => ({ mine: c.past.has(id) || c.future.has(id), off: Math.abs(Math.abs(p[id][1] - me[1]) - s.front) })); })()`);
+  ok(seen.every(n => n.mine && n.off < 2), `only the cones' notes, and only where the light is: ${JSON.stringify(seen.slice(0, 3))}`);
+  const first = (await sweep()).front; await new Promise(r => setTimeout(r, 700));
+  ok((await sweep()).front !== first, "and the light moves on");
+  await live.ev("window.__views.update({ selected: null })"); await live.waitFor("window.__views.api.settled()", 4000);
+  ok(await live.waitFor("window.__views.api.sweep().shining.length > 0", 9000), "with nothing picked the present climbs through time, lighting notes as they were written");
+  await live.shot("cones-live");
+  same("no errors with it moving", await live.errors(), []);
+} catch (e) {
+  ok(false, "the moving check itself failed: " + e.message);
+} finally {
+  await live.close();
 }
 // a phone: the timeline runs down the pane and every topic's lane keeps its name
 const phone = await openDev({ mobile: true });

@@ -1,15 +1,18 @@
-// Light cones: time is the vertical axis and every note sits at the date it was written. A link between two notes joins an
+// Light cones: time is the vertical axis, links are the space around it, and every note sits at the date it was written. A link between two notes joins an
 // earlier one to a later one, so following links down in time gives what a note could have rested on (its past cone) and
 // following them up gives what it could have touched (its future cone). Pick a note and it takes the axis: the notes of
-// both cones gather inside them and every other note moves outside, so what is connected is where it is, not only its colour.
+// both cones gather inside them, a note further out the more links lie between, and every other note moves outside. A cone's
+// wall is the outermost reach at each date, so its shape is the note's own history. With motion, light leaves the picked note
+// and each note flares as it passes; with none picked, the present climbs through time and lights notes as they were written.
 // Laid flat it is a timeline: time left to right (top to bottom on a tall pane), a lane per topic.
 // A link only counts when the notes have different dates: two notes of the same day can't have shaped one another.
 //   data.nodes[].born   the day the note was written ("2026-10-03"); a note without one is left out
 //   data.links          the written links (kind "link"); similar, gap, person and map links don't carry cause
 //   inputs.selected     the host's selected note
 //   onOpen(id)          a note
-import { InstancedMesh, SphereGeometry, CylinderGeometry, CircleGeometry, TubeGeometry, QuadraticBezierCurve3, Vector3, Group, Mesh, MeshStandardMaterial, MeshBasicMaterial, LineSegments, LineBasicMaterial, LineLoop, TorusGeometry, PlaneGeometry, BufferGeometry, Float32BufferAttribute, Matrix4, Color, DoubleSide, AdditiveBlending, Raycaster, Plane, Vector2 } from "three";
-import { sparks } from "../models/parts.js";
+import { InstancedMesh, SphereGeometry, CircleGeometry, TubeGeometry, LatheGeometry, ShaderMaterial, Points, PointsMaterial, QuadraticBezierCurve3, Vector3, Group, Mesh, MeshStandardMaterial, MeshBasicMaterial, LineSegments, LineBasicMaterial, LineLoop, TorusGeometry, PlaneGeometry, BufferGeometry, Float32BufferAttribute, Matrix4, Color, DoubleSide, AdditiveBlending, Raycaster, Plane, Vector2 } from "three";
+import { sparks, softDot } from "../models/parts.js";
+import { GLOW } from "../light.js";
 import { etched } from "../models/etched.js";
 import { importanceOf, special, hash, topicName } from "../notes.js";
 import { plural, clip, dayLabel, daysApart } from "../text.js";
@@ -48,8 +51,35 @@ export function reach(step, id) {
 // picked note, so it climbs the links of what it could have touched and descends those of what it rested on.
 export const outward = (later, share) => (later ? share : 1 - share);
 
-// How wide a picked note's cone is, this far up or down from it.
-export const coneRadius = dy => 2 + 0.45 * Math.abs(dy);
+// How many links lie between `id` and each note it reaches in one direction, by the shortest way.
+export function depths(step, id) {
+  const out = new Map(), todo = [id];
+  for (let i = 0; i < todo.length; i++) for (const next of step.get(todo[i]) || []) if (next !== id && !out.has(next)) { out.set(next, (out.get(todo[i]) || 0) + 1); todo.push(next); }
+  return out;
+}
+
+const NEAR = 0.9, MARGIN = 1.1;   // the wall's width at the picked note, and its clearance round the notes inside
+const ringOf = steps => 4 * Math.sqrt(steps);
+
+// A cone's wall: knots [distance in height from the picked note, radius], each radius the furthest any note that near reaches.
+function wallOf(notes) {
+  const knots = [[0, NEAR]];
+  for (const [dist, r] of [...notes].sort((a, b) => a[0] - b[0])) {
+    const last = knots[knots.length - 1], wide = Math.max(last[1], r + MARGIN);
+    if (dist - last[0] < 1e-6) last[1] = wide; else knots.push([dist, wide]);
+  }
+  return knots;
+}
+export function edgeAt(knots, dist) {
+  let i = 1;
+  while (i < knots.length && knots[i][0] < dist) i++;
+  if (i >= knots.length) return knots[knots.length - 1][1];
+  const [a, ra] = knots[i - 1], [b, rb] = knots[i];
+  return ra + ((dist - a) / (b - a)) * (rb - ra);
+}
+
+// How brightly a note at `dist` flares with the light at `front`.
+export const shine = (dist, front) => Math.max(0, 1 - Math.abs(dist - front) / 1.6);
 
 const spanOf = G => { const days = [...G.day.values()], from = Math.min(...days), to = Math.max(...days); return { from, to, span: Math.max(to - from, 1) }; };
 const topicsOf = (nodes, G) => { const byId = new Map(nodes.map(n => [n.id, n])); return { byId, clusters: [...new Set([...G.day.keys()].map(id => byId.get(id).cluster || 0))].sort((a, b) => a - b) }; };
@@ -73,22 +103,30 @@ const two = h => [(h % 1000) / 1000, ((h >>> 10) % 1000) / 1000];   // two stead
 // Where each note sits in 3D: its height is its date, always. Its place around the axis is its topic's sector and a steady
 // nudge of its own. With a note picked, that note takes the axis, what is in its cones sits inside them, the rest outside.
 //   pos Map(id -> [x, y, z]) · from, to the first and last day · axis [x, y, z] the bottom and top of the time line
-//   sectors [{ cluster, angle }]
+//   sectors [{ cluster, angle }] · edge { past, future } the walls' knots, null with nothing picked
 export function conesLayout(nodes, G, focus = null) {
   const { from, to } = spanOf(G), heightAt = heightOf(G), { byId, clusters } = topicsOf(nodes, G), wide = Math.PI * 2 / Math.max(clusters.length, 1);
   const sectors = clusters.map((cluster, i) => ({ cluster, angle: i * wide }));
   const past = focus && G.day.has(focus) ? reach(G.older, focus) : null, future = past && reach(G.newer, focus);
   const mid = past ? heightAt(G.day.get(focus)) : 0, pos = new Map();
+  // how far out each note of the cones sits, then the walls round them
+  const out = new Map();
+  let edge = null;
+  if (past) {
+    const side = step => wallOf([...depths(step, focus)].map(([id, steps]) => {
+      const r = Math.min(SIZE, ringOf(steps) + (two(hash(id))[1] - 0.5) * 0.6);
+      out.set(id, r);
+      return [Math.abs(heightAt(G.day.get(id)) - mid), r];
+    }));
+    edge = { past: side(G.older), future: side(G.newer) };
+  }
   for (const id of G.day.keys()) {
     const [u, v] = two(hash(id)), a = clusters.indexOf(byId.get(id).cluster || 0) * wide + (u - 0.5) * wide * 0.8, y = heightAt(G.day.get(id));
     let r = SIZE * (0.25 + 0.65 * v);
-    if (past) {
-      const cone = coneRadius(y - mid);
-      r = id === focus ? 0 : past.has(id) || future.has(id) ? cone * (0.2 + 0.65 * v) : Math.max(r, cone + 2 + 3 * v);
-    }
+    if (past) r = id === focus ? 0 : out.has(id) ? out.get(id) : Math.max(r, edgeAt(y < mid ? edge.past : edge.future, Math.abs(y - mid)) + 2 + 3 * v);
     pos.set(id, [Math.cos(a) * r, y, Math.sin(a) * r]);
   }
-  return { pos, from, to, sectors, axis: [[0, -TOP, 0], [0, TOP, 0]] };
+  return { pos, from, to, sectors, edge, axis: [[0, -TOP, 0], [0, TOP, 0]] };
 }
 
 // The same notes as a timeline on the ground: time runs along x (along z on a tall pane), each topic keeps to a lane.
@@ -124,7 +162,7 @@ const isoOf = day => new Date(day * DAY).toISOString().slice(0, 10);
 
 export const cones = {
   id: "cones", name: "Before and after a note", goal: "See what a note was built on, and what came after it.", hint: "Notes stacked by date: below a note, the older notes it links to; above it, the later notes that could have used it",
-  time: true, home: { yaw: 0.7, pitch: 0.32, dist: 52, min: 14, max: 120 }, night: true, stage: { light: "camera", fog: [70, 170], ambient: 0.6, glow: { strength: 0.5, radius: 0.4, threshold: 0.85 } },
+  time: true, home: { yaw: 0.7, pitch: 0.32, dist: 52, min: 14, max: 120 }, night: true, stage: { light: "camera", fog: [70, 170], ambient: 0.6, glow: GLOW },
   actions: ["graph"],
   build({ stage, frame, orbit, tilting, data, inputs, play, onOpen, onAction, theme, invalidate }) {
     const G = causalGraph(data.nodes, data.links), ids = [...G.day.keys()];
@@ -161,16 +199,24 @@ export const cones = {
     const pairs = []; for (const [b, list] of G.older) for (const a of list) pairs.push([a, b]);
     const faint = add(lineOf(new Array(pairs.length * 6).fill(0), theme.muted, 0.14)); tag(faint, pairs, 2).frustumCulled = false;
     const lit = add(new Group()), shell = add(new Group()), scale = add(new Group()), present = add(new Group());
+    // each note is a lamp: a soft halo of its colour round its body, and a flare when the light reaches it
+    const halos = add(new Points(new BufferGeometry().setAttribute("position", new Float32BufferAttribute(new Float32Array(ids.length * 3), 3)).setAttribute("color", new Float32BufferAttribute(new Float32Array(ids.length * 3), 3)),
+      new PointsMaterial({ map: softDot(), size: 4.2, vertexColors: true, transparent: true, opacity: 0.85, blending: AdditiveBlending, depthWrite: false })));
+    halos.frustumCulled = false; halos.userData.backdrop = true;
+    const wave = add(new Group());   // with nothing picked: the present, climbing
+    const fronts = { value: -100 }, flares = new Map(), white = new Color("#ffffff");
+    let front = 0, clock = 0;
     let litPairs = [], flow = null;
 
     // the time axis and, in 3D, an etched glass floor at the start of each period: height is a date you can read
     const glass = (color, opacity, extra) => new MeshBasicMaterial({ color, transparent: true, opacity, side: DoubleSide, depthWrite: false, ...extra });
     const flatMesh = (geometry, material, y, to) => { const o = add(new Mesh(geometry, material), to); o.rotation.x = -Math.PI / 2; o.position.y = y; return o; };
     let bands = [];
-    stage.sky({ top: "#03050b", haze: "#0b1020" });
+    // stars only when it stands: seen straight down on the timeline they are blobs as big as the notes
+    const sky = () => stage.sky({ top: "#02030a", haze: "#0b1020", stars: !flat, allRound: true });
     const periodAt = periods.map(() => [0, 0, 0]);   // where each period's date is written; frame() keeps it at the left edge
     function drawScale() {
-      drop(scale); bands = [];
+      drop(scale); bands = []; sky();
       if (flat) {
         // every other lane lies on a darker band, so a note is read back to its lane's name
         flatL.lanes.forEach((lane, i) => {
@@ -189,9 +235,9 @@ export const cones = {
       const ys = [-TOP, ...periods.map(p => heightAt(p.day))];
       ys.forEach((y, i) => {
         const R = SIZE * 1.05;
-        flatMesh(new CircleGeometry(R, 96), glass("#16233f", i ? 0.07 : 0.4), y, scale);
-        flatMesh(new TorusGeometry(R, 0.09, 6, 128), glass(PAST, i ? 0.2 : 0.4), y, scale);
-        const marks = add(lineOf(etched(R), PAST, i ? 0.3 : 0.5), scale); marks.position.y = y;
+        flatMesh(new CircleGeometry(R, 96), glass("#16233f", i ? 0.05 : 0.3), y, scale);
+        flatMesh(new TorusGeometry(R, 0.09, 6, 128), glass(PAST, i ? 0.1 : 0.22), y, scale);
+        const marks = add(lineOf(etched(R), PAST, i ? 0.14 : 0.28), scale); marks.position.y = y;
       });
     }
     // the picked note's own day: a lit pane through it, past below and future above
@@ -199,32 +245,34 @@ export const cones = {
       drop(present);
       if (!selected || flat) return;
       flatMesh(new CircleGeometry(SIZE * 1.05, 96), glass("#dbe7ff", 0.05, { blending: AdditiveBlending }), L.pos.get(selected)[1], present);
-      flatMesh(new TorusGeometry(SIZE * 1.05, 0.14, 8, 128), glass("#dbe7ff", 0.55), L.pos.get(selected)[1], present);
+      flatMesh(new TorusGeometry(SIZE * 1.05, 0.14, 8, 128), glass("#dbe7ff", 0.28), L.pos.get(selected)[1], present);
     }
 
-    // the picked note's two cones: a see-through wall, a rim at the far end and ribs from the note to it
+    // a wall of light: faint face on, bright where it turns away, and brighter still in a band where the wavefront is
+    const wallMaterial = (color, y) => new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, fog: false,
+      uniforms: { tint: { value: new Color(color) }, mid: { value: y }, front: fronts },
+      vertexShader: "varying vec3 n; varying vec3 eye; varying float high; void main() { vec4 w = modelMatrix * vec4(position, 1.0); high = w.y; n = normalize(mat3(modelMatrix) * normal); eye = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
+      fragmentShader: "uniform vec3 tint; uniform float mid; uniform float front; varying vec3 n; varying vec3 eye; varying float high; void main() { float rim = pow(1.0 - abs(dot(normalize(n), normalize(eye))), 2.5); float d = (abs(high - mid) - front) / 0.7; gl_FragColor = vec4(tint, 0.025 + 0.2 * rim + 0.4 * exp(-d * d)); }" });
+    // the picked note's two cones: the wall through the furthest reach at each date, a rim at its far end and ribs along it
     function drawCones() {
       drop(shell);
       if (!selected || flat) return;
       const y = L.pos.get(selected)[1];
-      const C = conesOf(selected);
-      for (const [h, color, up, holds] of [[y + TOP, PAST, -1, C.past.size], [TOP - y, FUTURE, 1, C.future.size]]) {
-        if (h < 0.5 || !holds) continue;
-        const near = coneRadius(0), far = coneRadius(h);
-        const wall = add(new Mesh(new CylinderGeometry(up > 0 ? far : near, up > 0 ? near : far, h, 72, 1, true), new MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.25, roughness: 0.2, transparent: true, opacity: 0.055, side: DoubleSide, depthWrite: false })), shell);
-        wall.position.y = y + (up * h) / 2;
-        const ribs = [];
-        for (let k = 0; k < 72; k++) {
-          const a = (k / 72) * Math.PI * 2, b = ((k + 1) / 72) * Math.PI * 2;
-          for (const [r, at] of [[far, y + up * h], [near, y]]) ribs.push(Math.cos(a) * r, at, Math.sin(a) * r, Math.cos(b) * r, at, Math.sin(b) * r);
-          if (k % 6 === 0) ribs.push(Math.cos(a) * near, y, Math.sin(a) * near, Math.cos(a) * far, y + up * h, Math.sin(a) * far);
-        }
-        add(lineOf(ribs, color, 0.28), shell);
-        // where the glass passes through a floor, its edge catches the light
+      for (const [knots, color, up] of [[L.edge.past, PAST, -1], [L.edge.future, FUTURE, 1]]) {
+        const h = knots[knots.length - 1][0];
+        if (!h) continue;   // nothing on this side: no wall
+        const profile = knots.map(([d, r]) => new Vector2(r, y + up * d));
+        if (up < 0) profile.reverse();
+        add(new Mesh(new LatheGeometry(profile, 72), wallMaterial(color, y)), shell);
+        const ribs = [], around = (r, at) => { for (let k = 0; k < 72; k++) { const a = (k / 72) * Math.PI * 2, b = ((k + 1) / 72) * Math.PI * 2; ribs.push(Math.sin(a) * r, at, Math.cos(a) * r, Math.sin(b) * r, at, Math.cos(b) * r); } };
+        around(knots[0][1], y); around(knots[knots.length - 1][1], y + up * h);
+        for (let k = 0; k < 72; k += 6) { const a = (k / 72) * Math.PI * 2; for (let i = 1; i < knots.length; i++) for (const [d, r] of [knots[i - 1], knots[i]]) ribs.push(Math.sin(a) * r, y + up * d, Math.cos(a) * r); }
+        add(lineOf(ribs, color, 0.22), shell);
+        // where the wall passes through a floor, its edge catches the light
         for (const p of periods) {
           const at = heightAt(p.day), rise = (at - y) * up;
           if (rise <= 0.5 || rise >= h) continue;
-          const ring = [], r = coneRadius(rise);
+          const ring = [], r = edgeAt(knots, rise);
           for (let k = 0; k < 72; k++) ring.push(Math.cos(k / 72 * Math.PI * 2) * r, at, Math.sin(k / 72 * Math.PI * 2) * r);
           add(new LineLoop(new BufferGeometry().setAttribute("position", new Float32BufferAttribute(ring, 3)), new LineBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false })), shell);
         }
@@ -266,12 +314,56 @@ export const cones = {
         bodies.setMatrixAt(i, m);
         if (!C) col.set(tone(id)); else if (id === f) col.set(theme.accent); else if (C.past.has(id)) col.set(PAST); else if (C.future.has(id)) col.set(FUTURE); else col.set(tone(id)).multiplyScalar(0.25);
         bodies.setColorAt(i, col);
+        halos.geometry.attributes.position.array.set(now.get(id), i * 3);
+        col.multiplyScalar(flat ? 0.3 : mine ? (C ? 1 : 0.75) : 0.08).toArray(halos.geometry.attributes.color.array, i * 3);
       });
+      halos.geometry.attributes.position.needsUpdate = true; halos.geometry.attributes.color.needsUpdate = true;
+      flares.clear();
       bodies.instanceMatrix.needsUpdate = true; if (bodies.instanceColor) bodies.instanceColor.needsUpdate = true;
       bodies.boundingSphere = null;
       const a = faint.geometry.attributes.position;
       pairs.forEach(([p, q], i) => { a.array.set(now.get(p), i * 6); a.array.set(now.get(q), i * 6 + 3); });
       a.needsUpdate = true; faint.geometry.computeBoundingSphere();
+    }
+
+    // The light. A note's flare swells its body and whitens it; only the notes that change are written.
+    function flare(k, i, id) {
+      const was = flares.get(id) || 0;
+      if (Math.abs(was - k) < 0.02) return false;
+      if (k > 0) flares.set(id, k); else flares.delete(id);
+      const f = focus(), C = f ? conesOf(f) : null, r = size(id) * (id === f ? 1.4 : !C || C.past.has(id) || C.future.has(id) ? 1 : 0.6) * (flat ? 0.75 : 1) * (1 + 0.9 * k);
+      bodies.setMatrixAt(i, m.makeScale(r, r, r).setPosition(...now.get(id)));
+      if (!C) col.set(tone(id)); else if (id === f) col.set(theme.accent); else col.set(C.past.has(id) ? PAST : C.future.has(id) ? FUTURE : tone(id));
+      if (C && id !== f && !C.past.has(id) && !C.future.has(id)) col.multiplyScalar(0.25);
+      bodies.setColorAt(i, col.lerp(white, 0.7 * k));
+      return true;
+    }
+    function sweepTo(t) {
+      clock = t;
+      if (travel) return;
+      let at = null, holds = null;
+      if (selected) {
+        const C = conesOf(selected), mid = now.get(selected), walls = L.edge, reach = Math.max(walls.past[walls.past.length - 1][0], walls.future[walls.future.length - 1][0]);
+        front = (t * 5) % (reach + 4);
+        const axis = flat ? (tall ? 2 : 0) : 1;
+        at = p => Math.abs(p[axis] - mid[axis]); holds = id => C.past.has(id) || C.future.has(id);
+      } else {
+        const axis = flat ? (tall ? 2 : 0) : 1, half = flat ? flatL.long / 2 : TOP;
+        front = -half + ((t * 4) % (half * 2 + 6));
+        at = p => p[axis];
+      }
+      fronts.value = selected ? front : -100;
+      let changed = false;
+      ids.forEach((id, i) => { if (flare(!holds || holds(id) ? shine(at(now.get(id)), front) : 0, i, id)) changed = true; });
+      if (changed) { bodies.instanceMatrix.needsUpdate = true; bodies.instanceColor.needsUpdate = true; }
+      wave.visible = !selected && !flat && front <= TOP;
+      for (const o of wave.children) o.position.y = front;
+    }
+    function drawWave() {
+      flatMesh(new CircleGeometry(SIZE * 1.02, 96), glass("#9db8ff", 0.035, { blending: AdditiveBlending }), 0, wave);
+      flatMesh(new TorusGeometry(SIZE * 1.02, 0.11, 6, 128), glass("#cfe0ff", 0.5, { blending: AdditiveBlending }), 0, wave);
+      for (const o of wave.children) o.userData.backdrop = true;   // it moves: never part of what is framed
+      wave.visible = false;
     }
 
     const stat = () => (selected ? `${name(selected)} · ${plural(conesOf(selected).past.size, "note")} in its past · ${plural(conesOf(selected).future.size, "note")} in its future` : `${plural(ids.length, "dated note")} · ${plural(pairs.length, "link")} · ${daysApart(isoOf(from), isoOf(to))} days`);
@@ -351,16 +443,16 @@ export const cones = {
 
     const reachMost = furthest();
     frame.explain({
-      plain: "Time runs upward: each note sits at the day it was written, with more room where more was written. Pick one and it moves to the middle. Below it, inside the blue cone, are the notes it could have rested on; above, in the amber cone, those it could have touched.",
-      about: "A link counts only between notes of different days, followed in one direction through time. A note with a small past was written with little to build on; link it to the earlier notes it used.",
-      legend: [{ color: PAST, text: "blue = older notes it links to" }, { color: FUTURE, text: "amber = later notes that could have used it" }, { color: theme.muted, text: "dot = a note, bigger the more others link to it" }],
+      plain: "Picture your notes as lamps hung in time: the higher one hangs, the later it was written. Pick one and it moves to the middle. Light runs from it: down through the blue cone to the notes it could have rested on, up through the amber cone to those it could have touched. A lamp further from the middle is more links away.",
+      about: "A link counts only between notes of different days, followed in one direction through time. A cone's wall follows the furthest reach at each date, so a wide stretch is when the chain branched. A note with a small past was written with little to build on; link it to the earlier notes it used.",
+      legend: [{ color: PAST, text: "blue = older notes it links to" }, { color: FUTURE, text: "amber = later notes that could have used it" }, { color: theme.muted, text: "dot = a note, bigger the more others link to it; further out = more links away" }],
       insights: reachMost ? [{ text: `${clip(name(reachMost), 40)} reaches the most: ${plural(conesOf(reachMost).future.size, "note")} in its future.`, label: "Show it", run: () => open(reachMost) }] : [],
     });
-    drop(shell); drawScale(); drawCones(); drawNow(); placeDates(); paint();
+    drop(shell); drawScale(); drawCones(); drawNow(); drawWave(); placeDates(); paint();
 
     return {
       targets: () => ids.map(id => ({ at: now.get(id), r: size(id), key: { kind: "note", id, tip: `${name(id)} · ${byId.get(id).born}` } })),
-      tick(t) { if (flow) flow.tick(t); },
+      tick(t) { if (flow) flow.tick(t); sweepTo(t); },
       frame() { step(); placeDates(); pinLanes(); },
       click(k) { if (k.kind === "note") open(k.id); },
       hover(k) { const h = k && k.kind === "note" ? k.id : null; if (h !== hovered) { hovered = h; if (!selected) { drawLit(); drawNotes(); names(); } } },
@@ -371,9 +463,10 @@ export const cones = {
       keep: () => (flat && tall ? [[0, 0, -flatL.long / 2 - flatL.long * 0.13]] : []),
       stat,
       today: () => { const best = furthest(); return best ? { text: `${name(best)} reaches the most: ${plural(conesOf(best).future.size, "note")} in its future`, label: "Show it", run: () => { choose(best); invalidate(); } } : null; },
-      api: { layout: () => L, graph: () => G, cones: id => conesOf(id), selected: () => selected, notes: () => ids, pos: () => Object.fromEntries(now), settled: () => !travel, lit: () => (selected ? litPairs.length : 0), walls: () => shell.children.filter(o => o.isMesh).length, curves: () => lit.children.length, coneRadius,
+      api: { layout: () => L, graph: () => G, cones: id => conesOf(id), selected: () => selected, notes: () => ids, pos: () => Object.fromEntries(now), settled: () => !travel, lit: () => (selected ? litPairs.length : 0), walls: () => shell.children.filter(o => o.isMesh).length, curves: () => lit.children.length,
+        edge: dy => edgeAt(dy < 0 ? L.edge.past : L.edge.future, Math.abs(dy)), sweep: () => ({ front, t: clock, shining: [...flares].filter(([, k]) => k > 0.3).map(([id]) => id) }),
         heightAt, bands: () => bands, present: () => (present.children.length ? present.children[0].position.y : null), floors: () => scale.children.filter(o => o.isMesh), laneAt: () => laneAt },
-      dispose() { drop(lit); drop(shell); drop(scale); drop(present); },
+      dispose() { drop(lit); drop(shell); drop(scale); drop(present); drop(wave); },
     };
   },
 };
