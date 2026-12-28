@@ -101,6 +101,20 @@ try {
     const f = await ev(`[...document.querySelectorAll(".vgv-rings > div")].filter(e => e.style.display !== "none" && e.style.border).map(e => Number(getComputedStyle(e).opacity) < 0.6)`);
     ok(f.length > 0 && f.filter(Boolean).length <= f.length * 0.75, `${view} as it opens: ${f.filter(Boolean).length} of ${f.length} rings faint`);
   }
+  // the button counts the notes to fix, not the ones this view happens to draw: one number in every view, before and after a click
+  const counts = {};
+  for (const view of ["slime", "city", "cones", "modes", "atom", "genome"]) {
+    if (await page.mount(view) !== null) { ok(false, `${view} mounts`); continue; }
+    await page.drawn();
+    const all = await ev("window.__DATA.nodes.map(n => n.id)");
+    await ev(`${V}.mark(Object.fromEntries(window.__DATA.nodes.map(n => [n.id, 1])))`); await page.drawn();
+    const count = `(() => { const b = [...document.querySelectorAll(".vgv-controls button")].find(x => x.textContent.endsWith(" marked")); return b ? parseInt(b.textContent, 10) : null; })()`;
+    const before = await ev(count);
+    const note = (await page.grid(16)).find(p => p.key && p.key.kind === "note");
+    if (note) { await page.click(note); await page.drawn(); await page.drawn(); }
+    counts[view] = [before, note ? await ev(count) : before, all.length];
+  }
+  same("every view counts every note to fix, and a click does not change it", Object.entries(counts).filter(([, [a, b, n]]) => a !== n || (b !== null && b !== n)), []);
   // a big vault marks hundreds of notes: twelve rings at most, and one button that counts the rest and lists them all
   if (await page.mount("city") === null) {
     await page.drawn();

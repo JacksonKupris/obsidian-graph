@@ -137,7 +137,7 @@ const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the openin
     if (!asked) return;
     const stage = asked.stage, W = stage.canvas.clientWidth, H = stage.canvas.clientHeight, shown = [];
     for (const it of listOpen ? marked : []) {
-      const p = shown.length < MOST && project(stage, it.at);
+      const p = it.at && shown.length < MOST && project(stage, it.at);
       if (p && p.x >= 0 && p.x <= W && p.y >= 0 && p.y <= H) shown.push({ it, p });
     }
     while (ringEls.length < shown.length) { const e = make("div", { position: "absolute", left: "0", top: "0", borderRadius: "50%", boxSizing: "border-box", willChange: "transform" }, ringsEl); ringEls.push(e); }
