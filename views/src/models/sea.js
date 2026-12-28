@@ -69,7 +69,7 @@ export function living(time, { pulse = 0, thin = 1 } = {}) {
       }`,
     fragmentShader: `uniform float thin; varying vec3 n, v, tint;
       void main() {
-        float facing = abs(dot(normalize(n), normalize(v))), rim = pow(1.0 - facing, 2.0), top = 0.5 + 0.5 * normalize(n).y;
+        float facing = abs(dot(normalize(n), normalize(v))), rim = pow(max(1.0 - facing, 0.0), 2.0), top = 0.5 + 0.5 * normalize(n).y;
         vec3 col = tint * (0.32 + 0.5 * top + 2.2 * rim);
         gl_FragColor = vec4(col, mix(thin, 1.0, rim));
         #include <tonemapping_fragment>

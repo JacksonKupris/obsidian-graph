@@ -72,7 +72,7 @@ const END = "#include <tonemapping_fragment>\n#include <colorspace_fragment>";
 const SURFACE = `varying vec3 at; uniform float time, wide, strength;
   float waves(vec2 p) {
     float a = sin(p.x * 1.3 + time * 0.9 + 1.7 * sin(p.y * 0.8 - time * 0.5)), b = sin(p.y * 1.5 - time * 0.7 + 1.9 * sin(p.x * 0.7 + time * 0.4));
-    return pow(1.0 - abs(a + b) * 0.5, 6.0);
+    return pow(max(1.0 - abs(a + b) * 0.5, 0.0), 6.0);
   }
   void main() {
     float out_ = length(at.xz) / wide, fade = smoothstep(1.0, 0.15, out_);
@@ -84,7 +84,7 @@ const SURFACE = `varying vec3 at; uniform float time, wide, strength;
 // a shaft of sunlight: brightest at the surface and through its middle, gone before the floor
 const SHAFT = `varying vec3 at; varying vec2 uvs; uniform float time, strength;
   void main() {
-    float down = pow(uvs.y, 1.7), band = 0.55 + 0.45 * sin(uvs.x * 25.13 + time * 0.6 + at.y * 0.05) * sin(uvs.x * 43.98 - time * 0.4);
+    float down = pow(max(uvs.y, 0.0), 1.7), band = 0.55 + 0.45 * sin(uvs.x * 25.13 + time * 0.6 + at.y * 0.05) * sin(uvs.x * 43.98 - time * 0.4);
     gl_FragColor = vec4(vec3(0.3, 0.75, 0.85) * down * band * strength, 1.0);
     ${END}
   }`;

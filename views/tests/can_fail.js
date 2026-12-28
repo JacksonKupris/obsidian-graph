@@ -12,6 +12,7 @@ import { build } from "../build.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BREAKS = [
+  { what: "a shader raises a number that can be negative to a power", file: "src/models/sea.js", from: "pow(max(1.0 - facing, 0.0), 2.0)", to: "pow(1.0 - facing, 2.0)", test: "test_shader_pow.js" },
   { what: "the newest note circles nearest the black hole", file: "src/scenes/blackhole.js", from: "(p.age || 0) - (q.age || 0)", to: "(q.age || 0) - (p.age || 0)", test: "test_blackhole.js" },
   { what: "the black hole stands in the middle of the picture", file: "src/scenes/blackhole.js", from: "stage: { middle: true, ", to: "stage: { ", test: "test_blackhole.js" },
   { what: "a star field puts a star where the host did, y down", file: "src/starfield.js", from: "vec2 px = at.xy + spot * at.z;", to: "vec2 px = vec2(at.x, size.y - at.y) + spot * at.z;", test: "test_starfield.js" },

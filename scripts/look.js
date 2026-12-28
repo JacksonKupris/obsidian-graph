@@ -13,6 +13,7 @@
 // photographs is what the window would show. The screenshot and the check use the same drawn page.
 const fs = require("fs"), path = require("path");
 const { obsidian, TAB, sleep } = require("./lib/obsidian.js");
+const { flatShare, BLANK } = require("./lib/blank.js");
 
 const args = process.argv.slice(2), want3d = args.includes("--3d");
 if (want3d) args.splice(args.indexOf("--3d"), 1);
@@ -40,6 +41,8 @@ process.on("exit", () => { const got = putBack(); if (got !== "own frames") { co
 for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => process.exit(1));
 fs.mkdirSync(out, { recursive: true });
 
+// how much of a library view's picture is one colour, in the screenshot just taken; 0 where there is no such canvas
+const flatness = file => ev(`(()=>{${TAB}const c=el&&el.querySelector('.vg-lib canvas');if(!c||!c.offsetWidth)return 0;const i=window.require('electron').remote.nativeImage.createFromPath(${JSON.stringify(file)}),s=i.getSize(),k=s.width/window.innerWidth,r=c.getBoundingClientRect();return (${flatShare})(i.toBitmap(),s.width,{x:r.left*k,y:r.top*k,w:r.width*k,h:r.height*k})})()`);
 // a report has finished and fits its panel; a picture has a canvas and every label has a place
 const drew = (name, s) => !!s && (byKey(name) || s.view === name) && s.settled && s.over <= 1 && s.unplaced === 0 && s.w > 0;
 let bad = 0;
@@ -54,7 +57,9 @@ for (const name of views) {
   sleep(300); capture(shot);
   const flat = want3d && ev(`(()=>{const b=document.querySelector("[data-dim='3d']");return b&&b.getAttribute("aria-pressed")==="true"?"3d":"flat"})()`) !== "3d";
   if (flat) console.log(`FAIL ${name}: 3D was asked for and the view stayed flat`);
-  const good = !flat && drew(name, s) && fs.existsSync(shot);
+  const share = s && !s.report && fs.existsSync(shot) ? Number(flatness(shot)) : 0, blank = share > BLANK;
+  if (blank) console.log(`FAIL ${name}: the picture is blank (${Math.round(share * 100)}% one colour)`);
+  const good = !flat && !blank && drew(name, s) && fs.existsSync(shot);
   if (!good) bad++;
   console.log(`${good ? "ok  " : "FAIL"} ${name}: ${!s ? "no state" : s.report ? `report, ${s.settled ? "finished" : "not finished"}, ${s.over}px off the side` : `${s.labels} labels, ${s.unplaced} unplaced, canvas ${s.w}px, window ${s.vis}`} -> ${shot}`);
 }

@@ -11,7 +11,7 @@ const float INNER = 3.0, FIRST = 3.6, BANDS = 8.0;
 ${SKY}
 // gas streaks: drawn twice, half a cycle apart, so the winding-up of the faster inner orbits never turns to mush
 float streaks(float r, float a) {
-  float w = 1.6 * pow(r, -1.5) * spin, sum = 0.0;
+  float w = 1.6 * pow(max(r, 0.0), -1.5) * spin, sum = 0.0;
   for (int k = 0; k < 2; k++) {
     float ph = fract(time / 40.0 + 0.5 * float(k));
     float ang = a - w * (ph * 40.0);
@@ -32,21 +32,21 @@ vec4 disc(vec3 hit, vec3 ray) {
   float r = length(hit.xz);
   if (r < INNER || r > outer) return vec4(0);
   float n = streaks(r, atan(hit.z, hit.x));
-  float t = pow(INNER / r, 0.75);
+  float t = pow(max(INNER / r, 0.0), 0.75);
   float edge = smoothstep(INNER, INNER + 0.5, r) * smoothstep(outer, outer * 0.62, r);
   // gas on a circular orbit: its speed, and what that does to the light that reaches the eye
   vec3 along = normalize(vec3(-hit.z, 0.0, hit.x));
   float v = sqrt(0.5 / (r - 1.0));
   float g = sqrt(1.0 - 1.0 / r) * sqrt(1.0 - v * v) / (1.0 - v * dot(along, -ray));
   g = mix(1.0, g, beam);
-  float light = pow(t, 1.6) * pow(g, 3.0) * edge * (0.25 + 2.4 * pow(n, 3.0));
+  float light = pow(max(t, 0.0), 1.6) * pow(max(g, 0.0), 3.0) * edge * (0.25 + 2.4 * pow(max(n, 0.0), 3.0));
   float alpha = clamp(edge * (0.35 + 0.9 * n * n), 0.0, 0.93);
   vec3 rgb = heat(t * g * 1.15) * light * 3.2;
   float span = max(outer * 0.8, FIRST + 2.0) - FIRST, k = (r - FIRST) / span;
   if (shownNotes > 0.0 && k >= 0.0 && k < 1.0) {
     // a whole band turns as one, so a note stays a dot
     float mid = FIRST + (floor(k * BANDS) + 0.5) / BANDS * span;
-    float a = atan(hit.z, hit.x) - 0.56 * pow(mid, -1.5) * spin * time;
+    float a = atan(hit.z, hit.x) - 0.56 * pow(max(mid, 0.0), -1.5) * spin * time;
     vec3 lit = textureLod(notes, vec2(a / 6.2831853, k), 0.0).rgb;
     float there = max(lit.r, max(lit.g, lit.b)) * shownNotes;
     rgb = rgb * (1.0 - 0.3 * shownNotes) * (1.0 - there * 0.75) + lit * 2.2 * shownNotes;
@@ -65,10 +65,10 @@ bool march(vec3 p, inout vec3 v, out vec3 col, out float through, float far, flo
     if (r < 1.0) return true;
     if (r > far && dot(p, v) > 0.0) break;
     float dt = clamp(0.085 * (r - 0.75), 0.015, 2.5);
-    vec3 a = -1.5 * bend * h2 * p / pow(r, 5.0);
+    vec3 a = -1.5 * bend * h2 * p / pow(max(r, 0.0), 5.0);
     vec3 vh = v + a * dt * 0.5, q = p + vh * dt;
     float rq = length(q);
-    v = vh - 1.5 * bend * h2 * q / pow(rq, 5.0) * dt * 0.5;
+    v = vh - 1.5 * bend * h2 * q / pow(max(rq, 0.0), 5.0) * dt * 0.5;
     if (p.y * q.y < 0.0 && test < 0.5) {
       vec4 d = disc(mix(p, q, p.y / (p.y - q.y)), normalize(vh));
       col += through * d.a * d.rgb; through *= 1.0 - d.a;

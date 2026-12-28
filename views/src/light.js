@@ -19,14 +19,14 @@ vec3 stars(vec3 d) {
     float h = hash(cell);
     if (h > 0.93) {
       vec3 at = vec3(hash(cell + 1.7), hash(cell + 9.2), hash(cell + 4.4)) * 0.6 + 0.2;
-      float s = smoothstep(0.22, 0.0, length(fract(p) - at)) * pow((h - 0.93) / 0.07, 3.0);
+      float s = smoothstep(0.22, 0.0, length(fract(p) - at)) * pow(max((h - 0.93) / 0.07, 0.0), 3.0);
       col += s * mix(vec3(1.0, 0.75, 0.55), vec3(0.65, 0.78, 1.0), hash(cell + 2.9)) * 3.0;
     }
   }
   // a band of far-off dust, so the bending of the sky can be seen
-  float band = exp(-pow(dot(d, normalize(vec3(0.35, 0.9, 0.25))) * 3.2, 2.0));
+  float band = exp(-pow(max(dot(d, normalize(vec3(0.35, 0.9, 0.25))) * 3.2, 0.0), 2.0));
   float n = fbm(d * 4.0);
-  col += band * (vec3(0.07, 0.05, 0.11) * smoothstep(0.3, 0.8, n) + vec3(0.10, 0.06, 0.04) * pow(fbm(d * 11.0), 3.0) * 2.0);
+  col += band * (vec3(0.07, 0.05, 0.11) * smoothstep(0.3, 0.8, n) + vec3(0.10, 0.06, 0.04) * pow(max(fbm(d * 11.0), 0.0), 3.0) * 2.0);
   return col;
 }
 `;

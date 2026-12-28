@@ -27,7 +27,7 @@ void main() {
   float glance = pow(clamp(dot(reflect(-eye, n), normalize(vec3(-0.35, 0.75, 0.55))), 0.0, 1.0), 14.0);
   vec3 steel = vec3(0.010, 0.014, 0.024) + vec3(0.05, 0.065, 0.095) * glance;
   float a = clamp(abs(vSwing), 0.0, 1.0);
-  vec3 lit = (vSwing > 0.0 ? up : down) * pow(a, 0.8) * (0.10 + 0.22 * abs(wave));
+  vec3 lit = (vSwing > 0.0 ? up : down) * pow(max(a, 0.0), 0.8) * (0.10 + 0.22 * abs(wave));
   gl_FragColor = vec4(steel + lit, 1.0);
   #include <colorspace_fragment>
 }`;

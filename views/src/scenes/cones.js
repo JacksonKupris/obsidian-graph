@@ -252,7 +252,7 @@ export const cones = {
     const wallMaterial = (color, y) => new ShaderMaterial({ transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, fog: false,
       uniforms: { tint: { value: new Color(color) }, mid: { value: y }, front: fronts },
       vertexShader: "varying vec3 n; varying vec3 eye; varying float high; void main() { vec4 w = modelMatrix * vec4(position, 1.0); high = w.y; n = normalize(mat3(modelMatrix) * normal); eye = cameraPosition - w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
-      fragmentShader: "uniform vec3 tint; uniform float mid; uniform float front; varying vec3 n; varying vec3 eye; varying float high; void main() { float rim = pow(1.0 - abs(dot(normalize(n), normalize(eye))), 2.5); float d = (abs(high - mid) - front) / 0.7; gl_FragColor = vec4(tint, 0.025 + 0.2 * rim + 0.4 * exp(-d * d)); }" });
+      fragmentShader: "uniform vec3 tint; uniform float mid; uniform float front; varying vec3 n; varying vec3 eye; varying float high; void main() { float rim = pow(max(1.0 - abs(dot(normalize(n), normalize(eye))), 0.0), 2.5); float d = (abs(high - mid) - front) / 0.7; gl_FragColor = vec4(tint, 0.025 + 0.2 * rim + 0.4 * exp(-d * d)); }" });
     // the picked note's two cones: the wall through the furthest reach at each date, a rim at its far end and ribs along it
     function drawCones() {
       drop(shell);
