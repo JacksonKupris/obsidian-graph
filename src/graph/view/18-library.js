@@ -50,7 +50,7 @@
     return { why: list.map(p => p.text).join(". "),
       fixes: list.filter(p => p.fix && p.fix.key !== "open").map(p => ({ label: p.fix.label(n, c), title: p.fix.title(n, c), run: e => VGActions.run(p.fix, n, c, e) })) };
   };
-  const libTheme = () => ({ bg: css("--vg-bg") || undefined, fg: css("--vg-fg") || undefined, muted: css("--vg-muted") || undefined, accent: css("--vg-accent") || undefined, palette: PALETTE });
+  const libTheme = () => ({ bg: css("--vg-bg") || undefined, fg: css("--vg-fg") || undefined, muted: css("--vg-muted") || undefined, accent: css("--vg-accent") || undefined, line: css("--vg-line") || undefined, font: css("--font-interface") || undefined, palette: PALETTE });
   // a note the library names: the shared detail when it is in the graph, the note itself otherwise (a journal day)
   const libOpen = id => { if (byId[id]) select(id); else if (opts.openNote) opts.openNote(id, false); };
   // Simulated links (Slime mould): Add goes through the one Link action every surface uses (confirmation, write into the staler

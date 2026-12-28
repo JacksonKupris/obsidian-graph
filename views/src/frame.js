@@ -41,11 +41,12 @@ export function readable(c, bg, fg) {
 export function inkOn(c) { const k = new Color(c), light = 0.2126 * k.r + 0.7152 * k.g + 0.0722 * k.b; return (light + 0.05) / 0.0533 > 1.05 / (light + 0.05) ? "#0b0d13" : "#ffffff"; }
 export function makeFrame(el, t, { picture = false } = {}) {
   if (getComputedStyle(el).position === "static") el.style.position = "relative";
+  const face = t.font || "system-ui, sans-serif", edge = t.line || t.muted;   // the host's typeface and border, so its buttons and these are one style
   const halo = `0 0 3px ${t.bg}, 0 0 3px ${t.bg}, 0 1px 2px ${t.bg}`;
   const backing = `color-mix(in srgb, ${t.bg} 86%, transparent)`;   // a label stays readable over the tubes and lines behind it
   const quiet = picture ? { color: t.fg, background: backing, borderRadius: "5px", padding: "2px 6px", alignSelf: "flex-start" } : { color: t.muted };   // secondary words: muted on a plain ground, full colour on a backing over a picture
   const make = (tag, style, parent) => { const n = document.createElement(tag); css(n, style); (parent || root).appendChild(n); return n; };
-  const root = css(document.createElement("div"), { position: "absolute", inset: "0", pointerEvents: "none", overflow: "hidden", font: "13px system-ui, sans-serif", color: t.fg, userSelect: "none" });
+  const root = css(document.createElement("div"), { position: "absolute", inset: "0", pointerEvents: "none", overflow: "hidden", font: `13px ${face}`, color: t.fg, userSelect: "none" });
   root.className = "vgv-frame";
   el.appendChild(root);
   const feel = document.createElement("style");
@@ -58,7 +59,7 @@ export function makeFrame(el, t, { picture = false } = {}) {
   statEl.className = "vgv-stat";
   const legendEl = make("div", { display: "flex", flexWrap: "wrap", gap: "2px 12px", fontSize: "11px", ...quiet, textShadow: halo }, headEl);
   legendEl.className = "vgv-legend";
-  const cardEl = make("div", { position: "absolute", left: "10px", right: "10px", margin: "0 auto", maxWidth: "640px", boxSizing: "border-box", bottom: "112px", maxHeight: "55%", overflowY: "auto", display: "none", flexDirection: "column", gap: "8px", padding: "10px 12px", borderRadius: "10px", background: t.bg, border: `1px solid ${t.muted}`, pointerEvents: "auto", userSelect: "text" });
+  const cardEl = make("div", { position: "absolute", left: "10px", right: "10px", margin: "0 auto", maxWidth: "640px", boxSizing: "border-box", bottom: "112px", maxHeight: "55%", overflowY: "auto", display: "none", flexDirection: "column", gap: "8px", padding: "10px 12px", borderRadius: "10px", background: t.bg, border: `1px solid ${edge}`, pointerEvents: "auto", userSelect: "text" });
   cardEl.className = "vgv-insights";
   const chipEl = make("div", { display: "none", justifyContent: "center" }, headEl);
   chipEl.className = "vgv-chip";
@@ -72,7 +73,7 @@ export function makeFrame(el, t, { picture = false } = {}) {
   ringsEl.className = "vgv-rings";
   const controlsEl = make("div", { position: "absolute", left: "0", right: "0", bottom: "18px", display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", padding: "0 12px" });
   controlsEl.className = "vgv-controls";
-  const tipEl = make("div", { position: "absolute", display: "none", maxWidth: "260px", padding: "4px 8px", borderRadius: "6px", background: t.bg, border: `1px solid ${t.muted}`, color: t.fg, fontSize: "12px" });
+  const tipEl = make("div", { position: "absolute", display: "none", maxWidth: "260px", padding: "4px 8px", borderRadius: "6px", background: t.bg, border: `1px solid ${edge}`, color: t.fg, fontSize: "12px" });
   tipEl.className = "vgv-tip";
   root.appendChild(cardEl);   // last, so labels and the tip draw under the card
 
@@ -83,7 +84,7 @@ const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the openin
   const TAP = 40, LABEL_MIN = 24;
   function button(parent, { label, title, run, off, main }, style) {
     const b = make("button", Object.assign({ pointerEvents: off ? "none" : "auto", cursor: "pointer", minHeight: TAP + "px", height: "auto", minWidth: TAP + "px", width: "auto", padding: "6px 14px", margin: "0",
-      borderRadius: "8px", border: `1px solid ${t.muted}`, background: t.bg, color: t.fg, font: "600 13px system-ui, sans-serif", boxShadow: "none", opacity: off ? "0.35" : "1", lineHeight: "1.2" }, style || {}), parent);
+      borderRadius: "8px", border: `1px solid ${edge}`, background: t.bg, color: t.fg, font: `600 13px ${face}`, boxShadow: "none", opacity: off ? "0.35" : "1", lineHeight: "1.2" }, style || {}), parent);
     b.type = "button"; b.textContent = label; b.disabled = !!off;
     if (main) { b.className = "is-main"; css(b, { background: t.accent, borderColor: t.accent, color: inkOn(t.accent) }); }
     if (title) { b.title = title; b.setAttribute("aria-label", title); }
