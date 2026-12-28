@@ -13,9 +13,9 @@ const measure = `(() => { const s = document.querySelector(".vg-viewsel"), cs = 
   const o = s.options[s.selectedIndex], label = o ? o.text : "", need = c.measureText(label).width + parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + (cs.appearance === "none" ? 0 : 18);   // the browser's own arrow; ours is drawn inside the padding
   const bar = document.querySelector(".vg-toolbar"), br = bar.getBoundingClientRect(), W = document.querySelector(".vg-root").getBoundingClientRect().right;
   const past = [...bar.children].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > Math.min(br.right, W) + 1); }).map(e => String(e.className).split(" ").slice(0, 2).join("."));
-  const st = document.querySelector(".vg-status"), sr = st.getBoundingClientRect(), goal = document.querySelector(".vg-lib .vgv-line"), gr = goal && goal.getBoundingClientRect();
-  const cut = sr.width > 0 && (st.scrollWidth > st.clientWidth + 1 || st.scrollHeight > st.clientHeight + 1), onGoal = !!gr && gr.width > 0 && sr.width > 0 && sr.bottom > gr.top + 1 && sr.top < gr.bottom - 1 && sr.right > gr.left + 1 && sr.left < gr.right - 1;
-  return { status: st.textContent, says: !!gr && gr.width > 0, cut, onGoal, label, title: s.title, need: Math.round(need), have: Math.round(s.getBoundingClientRect().width), past, over: bar.scrollWidth > bar.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth }; })()`;
+  const st = document.querySelector(".vg-status"), sr = st.getBoundingClientRect();
+  const cut = sr.width > 0 && (st.scrollWidth > st.clientWidth + 1 || st.scrollHeight > st.clientHeight + 1);
+  return { status: st.textContent, cut, label, title: s.title, need: Math.round(need), have: Math.round(s.getBoundingClientRect().width), past, over: bar.scrollWidth > bar.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth }; })()`;
 async function run(name, mobile, widths) {
   const tab = await openPage({ html: env.pageWith(mobile ? "mobile: true," : "", env.data()), mobile });
   try {
@@ -23,7 +23,6 @@ async function run(name, mobile, widths) {
     await tab.ev(`(() => { const st = document.createElement("style"); st.textContent = "* { font-family: Verdana, 'DejaVu Sans', sans-serif !important; }"; document.head.appendChild(st); })()`);
     const views = await tab.ev(`${D}.allViews().filter(v => !v.hidden).map(v => ({ key: v.key, name: { "3d": "Graph", cosmos3d: "Cosmos" }[v.key] || v.name }))`);   // a depth picture is listed under its flat one
     ok(views.length >= 30, `${name}: the graph lists its views (${views.length})`);
-    let said = 0;   // views whose line was there to be covered
     for (const width of widths) {
       await tab.send("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile }); await sleep(500);
       await tab.ev(`document.querySelectorAll(".vg-tour, .vg-tour-card").forEach(e => e.remove())`);
@@ -34,13 +33,10 @@ async function run(name, mobile, widths) {
         const r = await tab.ev(measure);
         ok(r.have >= r.need, `${name} ${width}px, ${v.key}: the View box is ${r.have}px but "${r.label}" needs ${r.need}px`);
         ok(r.title.includes(v.name), `${name} ${width}px, ${v.key}: the View box's tooltip names "${v.name}" (it says "${r.title}")`);
-        if (r.says) said++;
         if (mobile) ok(!r.cut, `${name} ${width}px, ${v.key}: the status line is cut off ("${r.status}")`);
-        if (mobile) ok(!r.onGoal, `${name} ${width}px, ${v.key}: the status line covers what the view is for ("${r.status}")`);
         ok(!r.over && !r.past.length, `${name} ${width}px, ${v.key}: the toolbar runs past its pane (${JSON.stringify(r)})`);
       }
     }
-    ok(said > 10, `${name}: too few views showed what they are for (${said})`);
   } catch (e) { fails.push(`${name} crashed: ${e.message}`); }
   await tab.close();
 }

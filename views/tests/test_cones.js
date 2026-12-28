@@ -120,8 +120,9 @@ try {
     await ev(`${V}.update({ selected: null })`); await settled(); await page.drawn();
     const edge = await ev(`(() => { const R = 18 * 1.05, top = document.querySelector(".vgv-controls").getBoundingClientRect().top, ys = [];
       for (let k = 0; k < 24; k++) for (const y of [-14.4, 14.4]) ys.push(${V}.pageAt([Math.cos(k / 24 * 2 * Math.PI) * R, y, Math.sin(k / 24 * 2 * Math.PI) * R]).y);
-      return { low: Math.max(...ys), high: Math.min(...ys), top, tall: document.querySelector("canvas").getBoundingClientRect().height }; })()`);
-    ok(edge.low <= edge.top + 12 && edge.high >= 40, `the floors sit between the key and the buttons (${Math.round(edge.high)} to ${Math.round(edge.low)}, buttons at ${Math.round(edge.top)})`);
+      const head = document.querySelector(".vgv-head").getBoundingClientRect().bottom;
+      return { head, low: Math.max(...ys), high: Math.min(...ys), top, tall: document.querySelector("canvas").getBoundingClientRect().height }; })()`);
+    ok(edge.low <= edge.top + 12 && edge.high >= edge.head, `the floors sit between the key and the buttons (${Math.round(edge.high)} to ${Math.round(edge.low)}, buttons at ${Math.round(edge.top)})`);
     ok((edge.low - edge.high) / edge.tall > 0.55, `and still fill the pane (${((edge.low - edge.high) / edge.tall).toFixed(2)} of its height)`);
     await ev(`${V}.today().run()`); await settled();
     ok(await page.press(`Show every note`), "a button clears the pick");

@@ -868,8 +868,8 @@ body:has(.vg-root.is-playing) .status-bar { display: none; }
 /* the status pill sits at the frame's top right, at most 45% wide: the view's key stops before it. Where that would squeeze the key
    (a narrow pane) the key starts under the pill instead */
 .vg-lib .vgv-legend { max-width: calc(55% - 24px); }
-.vg-lib .vgv-head:has(> .vgv-line:not(:empty)) { top: var(--vg-under-status) !important; }
-@container vg (max-width: 1179px) { .vg-lib .vgv-head { top: var(--vg-under-status) !important; } .vg-lib .vgv-legend { max-width: none; } }
+.vg-lib .vgv-head { top: var(--vg-under-status) !important; }   /* the status pill lies over the top: what a view puts there starts under it */
+@container vg (max-width: 1179px) { .vg-lib .vgv-legend { max-width: none; } }
 /* the triage bar sits over the top of the picture: the frame (its Key button and legend) starts below it */
 .vg-root.is-triaging .vg-lib .vgv-frame { top: calc(var(--vg-under-bar) + 50px) !important; }
 .vg-lib[hidden] { display: none; }

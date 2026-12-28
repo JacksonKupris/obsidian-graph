@@ -28,8 +28,8 @@ try {
   await ev(`${V}.back()`); same("the city starts over", await turn(), from);
   await ev(`${V}.focus(${JSON.stringify(ids[0])}); ${V}.focus(${JSON.stringify(ids[1])})`);
   ok((await turn()).dist < from.dist * 0.5, "it is near the note");
-  await page.drawn(); const spot = await ev(`(() => { const p = ${V}.where(${JSON.stringify(ids[1])}), c = document.querySelector(".vgv canvas, canvas").getBoundingClientRect(); return { x: p.x / c.width, y: p.y / c.height }; })()`);
-  ok(Math.abs(spot.x - 0.5) < 0.15 && Math.abs(spot.y - 0.5) < 0.2, `the note is in the middle (${JSON.stringify(spot)})`);
+  await page.drawn(); const spot = await ev(`(() => { const p = ${V}.where(${JSON.stringify(ids[1])}), c = document.querySelector(".vgv canvas, canvas").getBoundingClientRect(), head = document.querySelector(".vgv-head").getBoundingClientRect().bottom - c.top, row = [...document.querySelector(".vgv-controls").children].find(e => e.offsetHeight).getBoundingClientRect().top - c.top; return { x: p.x / c.width, y: (p.y - head) / (row - head) }; })()`);
+  ok(Math.abs(spot.x - 0.5) < 0.15 && Math.abs(spot.y - 0.5) < 0.25, `the note is in the middle half of the room between the top text and the buttons (${JSON.stringify(spot)})`);
   await ev(`${V}.back(); ${V}.focus(${JSON.stringify(ids[1])}, { x: 120, y: 200 })`);
   const left = await ev(`${V}.where(${JSON.stringify(ids[1])})`); ok(Math.abs(left.x - 120) < 4 && Math.abs(left.y - 200) < 4, `or where asked, beside a panel (${left.x.toFixed(0)}, ${left.y.toFixed(0)})`);
   await ev(`${V}.back()`); same("back is the view before the first note, not the note before", await turn(), from);

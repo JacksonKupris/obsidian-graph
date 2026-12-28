@@ -42,7 +42,7 @@ export function inkOn(c) { const k = new Color(c), light = 0.2126 * k.r + 0.7152
 export function makeFrame(el, t, { picture = false } = {}) {
   if (getComputedStyle(el).position === "static") el.style.position = "relative";
   const halo = `0 0 3px ${t.bg}, 0 0 3px ${t.bg}, 0 1px 2px ${t.bg}`;
-  const backing = `color-mix(in srgb, ${t.bg} 72%, transparent)`;   // a label stays readable over the tubes and lines behind it
+  const backing = `color-mix(in srgb, ${t.bg} 86%, transparent)`;   // a label stays readable over the tubes and lines behind it
   const quiet = picture ? { color: t.fg, background: backing, borderRadius: "5px", padding: "2px 6px", alignSelf: "flex-start" } : { color: t.muted };   // secondary words: muted on a plain ground, full colour on a backing over a picture
   const make = (tag, style, parent) => { const n = document.createElement(tag); css(n, style); (parent || root).appendChild(n); return n; };
   const root = css(document.createElement("div"), { position: "absolute", inset: "0", pointerEvents: "none", overflow: "hidden", font: "13px system-ui, sans-serif", color: t.fg, userSelect: "none" });
