@@ -558,7 +558,7 @@ function mountVaultGraph(root, DATA, opts) {
       a.vx *= 0.6; a.vy *= 0.6; a.x += a.vx; a.y += a.vy;
       if (three) { a.vz -= a.z * 0.04 * alpha; a.vz *= 0.6; a.z += a.vz; } else { a.z = 0; a.vz = 0; }
     }
-    alpha *= drag && drag.node ? 1 : 0.977;   // keep the layout live while a node is held
+    alpha *= 0.977;   // a held note wakes it again each time it moves (dragNode); held still, the layout comes to rest under it
   }
 
   // Cosmos never settles (orbits keep moving), so the all-pairs pass would run forever. Bodies shape the
