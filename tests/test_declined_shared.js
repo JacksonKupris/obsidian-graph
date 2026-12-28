@@ -10,10 +10,11 @@ const env = require("./env");
   try {
     tab = await openPage({ html: env.pageWith(`dismissPair: async (a, b, kind) => { (window.__dis = window.__dis || []).push({ a, b, kind }); }, dismissedPairs: () => window.__dis || [],`, data) });
     if (!await tab.waitFor(`window.vaultGraph && ${D} ? 1 : 0`, 30000)) throw new Error("the graph didn't mount");
+    await tab.send("Emulation.setFocusEmulationEnabled", { enabled: true });   // a view only moves while its window has the keyboard (pace.js)
     const calm = async () => { await tab.ev(`document.querySelectorAll('.vg-tour, .vg-tour-card').forEach(x => x.remove()); ${D}.drawNow()`); await sleep(60); };
     const press = text => tab.ev(`(() => { const b = [...document.querySelectorAll(".vg-lib button")].find(x => x.textContent.trim() === ${JSON.stringify(text)} && x.offsetParent); if (b) b.click(); return !!b; })()`);
     const firstRow = () => tab.ev(`(() => { const b = [...document.querySelectorAll(".vg-lib button")].find(x => x.textContent.trim() === "Add link" && x.offsetParent); const r = b && [...document.querySelectorAll(".vg-lib .vgv-insights > div")].find(x => x.contains(b)); return r ? r.firstChild.textContent : null; })()`);
-    const simulate = async () => { await tab.ev(`${D}.setView("slime")`); await sleep(1900); await calm(); const went = await press("Simulate"); await sleep(2500); return went; };
+    const simulate = async () => { await tab.ev(`${D}.setView("slime")`); await sleep(1900); await calm(); const went = await press("Simulate"); await tab.waitFor(`[...document.querySelectorAll(".vg-lib button")].some(b => b.textContent.trim() === "Decline" && b.offsetParent) ? 1 : 0`, 60000); return went; };
     ok(await simulate(), "Slime mould has a Simulate button");
     const before = await firstRow();
     ok(!!before, "Simulate offers a link");
