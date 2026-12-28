@@ -289,7 +289,7 @@
     vs.innerHTML = (cur ? "" : opt("", "View", " hidden disabled")) + viewGroups(items).map(([name, xs]) => `<optgroup label="${esc(name)}">${xs.map(i => opt(i.k, sheetMode() && i.short ? i.short : i.name)).join("")}</optgroup>`).join("");
     vs.value = cur ? cur.k : "";
     vs.title = cur ? `View: ${cur.name} (M)` : "View (M)";   // the full name on hover, also where the box shows the short one
-    const displayOpts = `<optgroup label="${stylesNeed2d() ? "Styles (open 2D)" : "Styles"}">${Object.entries(PRESETS).sort((a, b) => byName(a[1], b[1])).map(([k, p]) => opt("preset:" + k, (st.preset === k ? "✓ " : "") + p.name)).join("")}</optgroup><optgroup label="Theme">${VGShared.PALETTES.map(([k, name]) => opt("palette:" + k, (VGShared.paletteIs(palette, k) ? "✓ " : "") + name)).join("")}</optgroup><optgroup label="Settings">${opt("panel:style", "Size, colour and layers…")}${opt("panel:health", "Health overlays…")}</optgroup>`;
+    const displayOpts = `<optgroup label="${stylesNeed2d() ? "Styles (open 2D)" : "Styles"}">${Object.entries(PRESETS).sort((a, b) => byName(a[1], b[1])).map(([k, p]) => opt("preset:" + k, (st.preset === k ? "✓ " : "") + p.name)).join("")}</optgroup><optgroup label="Theme">${VGShared.PALETTES.map(([k, name]) => opt("palette:" + k, (VGShared.paletteIs(palette, k) ? "✓ " : "") + name)).join("")}</optgroup><optgroup label="Settings">${opt("panel:style", "Size, colour and layers…")}${opt("panel:health", "Health overlays…")}${opt("panel:shown", $(".vg-shown-n").hidden ? "Shown notes…" : `Shown notes (${$(".vg-shown-n").textContent} hidden)…`)}</optgroup>`;
     ds.innerHTML = opt("", "Display", " hidden disabled") + displayOpts;
     ds.value = "";
     const hs = VGActions.history.state(), h = (v, name, on) => opt(v, name, on ? "" : " disabled");
@@ -460,9 +460,11 @@
     if (box.value !== st.filter.q) box.value = st.filter.q;
     $(".vg-shown-count").textContent = hidden ? `${real.length - hidden} shown, ${hidden} hidden` : `${real.length} shown`;
     $(".vg-shown-all").hidden = !hidden && !st.filter.q;
-    // the button says so while something is left out, wherever you are
+    // the button says so while something is left out, wherever you are (on a phone, the ⋯ menu that holds it)
+    root.classList.toggle("vg-filtering", !!hidden);
     const n = $(".vg-shown-n"); if (n) n.hidden = !hidden; n.textContent = hidden;
     $(".vg-shownbtn").setAttribute("aria-label", hidden ? `Shown notes, ${hidden} hidden` : "Shown notes");
+    syncSelects();
   }
   function setFilter(next) {
     st.filter = { ...st.filter, ...next }; readFilter(); showShown();

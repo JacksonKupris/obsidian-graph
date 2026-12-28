@@ -22,6 +22,13 @@ const VGRules = new Function(require("../build").rulesSource(env.rules) + "; ret
   is("", "A,Server", ["Systems/Kiosk/Printer Fix.md"]);
 }
 (async () => {
+  const phone = await openPage({ html: env.pageWith("mobile: true,", env.data()), mobile: true });
+  try {
+    await phone.send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await phone.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000); await sleep(600);
+    that("phone: the ⋯ menu lists Shown notes and opens it", await phone.ev(`(() => { const s = document.querySelector(".vg-toolsel"); if (![...s.options].some(o => o.value === "panel:shown")) return false; s.value = "panel:shown"; s.dispatchEvent(new Event("change")); return document.querySelector(".vg-filter").getBoundingClientRect().width > 0; })()`));
+    that("phone: a filter shows in that menu, with the number hidden", await phone.ev(`(() => { const i = document.querySelector(".vg-filter"); i.value = "-a"; i.dispatchEvent(new Event("input")); return [...document.querySelector(".vg-toolsel").options].some(o => /Shown notes [(][0-9]+ hidden[)]/.test(o.text)) && document.querySelector(".vg-root").classList.contains("vg-filtering"); })()`));
+  } finally { await phone.close(); }
   const tab = await openPage({ html: env.page() });
   try {
     if (!await tab.waitFor(`window.vaultGraph && ${D} ? 1 : 0`, 60000)) throw new Error("the page did not mount");
