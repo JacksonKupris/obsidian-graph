@@ -265,7 +265,7 @@ export const slime = {
         ids: () => S.ids, rim: () => rim, hubs: () => S.hubs.map(i => S.ids[i]), step: () => t, steps: () => T, playing: () => play.running && growing && t < T, widths: () => Array.from(current), final: () => Array.from(S.D),
         setStep(v) { t = Math.max(0, Math.min(T, v)); growing = false; refresh(); invalidate(); }, selected: () => (selected == null ? null : S.ids[selected]),
         carrying: () => carrying(current), links: () => S.bars.length, hubAt: () => S.hubs.map(lift), link: () => link, offers: () => offered().map(r => [r.from, r.to]), shown: () => shown,
-        extents: () => S.bars.map((_, e) => grown(e)), grains: () => held.slice(), grainAt: k => Array.from(spot.slice(k * 3, k * 3 + 3)),
+        extents: () => S.bars.map((_, e) => grown(e)), light: () => tubes.time.value, grains: () => held.slice(), grainAt: k => Array.from(spot.slice(k * 3, k * 3 + 3)),
         girths: () => { const e = new Matrix4(), a = new Vector3(); return S.bars.map((_, k) => { tubes.mesh.getMatrixAt(k, e); return a.setFromMatrixColumn(e, 0).length(); }); }, fans: () => { const e = new Matrix4(), a = new Vector3(); return S.hubs.map((_, k) => { fans.getMatrixAt(k, e); return a.setFromMatrixColumn(e, 0).length(); }); }, feelers: () => (feel.mesh.visible ? feel.mesh.count : 0),
       },
       dispose() { for (const v of [tubes, feel, offers]) { stage.scene.remove(v.mesh); v.dispose(); }
