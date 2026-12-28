@@ -89,6 +89,24 @@ try {
   const off = () => ev(`(() => { const G = ${A}.layout(), at = ${A}.beads(); return Math.max(...G.beads.map((p, i) => Math.hypot(...p.map((v, k) => v - at[i][k])))); })()`);
   ok((await off()) < 1e-3, "every bead is drawn where the fold places it");
   same("a territory a stretch, and a ring at both ends of each loop drawn", await ev(`${A}.scenery()`), { clouds: F.domains.length, clasps: 2 * drawn.length });
+  // ---- one double thread wound round the days, a day a core sized and lit by how much it names, inside a nucleus
+  const named = S.rows.map(r => new Set(r).size), bare = named.indexOf(Math.min(...named)), full = named.indexOf(Math.max(...named));
+  const wound = await ev(`(() => { const at = ${A}.beads(); return [3, ${S.days.length >> 1}, ${S.days.length - 4}].map(i => { const [a, b] = ${A}.thread(i), r = p => Math.hypot(...p.map((v, k) => v - at[i][k]));
+    return [r(a), r(b), Math.hypot(...a.map((v, k) => v - b[k]))]; }); })()`);
+  ok(wound.every(([a, b, apart]) => Math.abs(a - b) < 0.02 && a > 0.2 && a < 0.5 && apart > 1.8 * a), `two threads wind round each day, on opposite sides (${JSON.stringify(wound)})`);
+  const cores = await ev(`${A}.cores()`);
+  ok(named[full] > named[bare] && cores[full].size > 1.3 * cores[bare].size && cores[full].light > 1.3 * cores[bare].light, `a day that names more is bigger and brighter (${JSON.stringify([cores[bare], cores[full]])})`);
+  const shell = await ev(`(() => { const e = ${A}.envelope(); return { dust: e.dust, out: Math.max(...${A}.layout().beads.map(p => Math.hypot(...p.map((v, k) => v / e.radii[k])))) }; })()`);
+  ok(shell.dust > 500 && shell.out < 0.95, `every day is inside the nucleus (${shell.out.toFixed(2)} of the way out, ${shell.dust} motes)`);
+  // ---- it arrives as a loose thread and folds itself up
+  await page.mount("genome", undefined, undefined, { motion: true });
+  await new Promise(r => setTimeout(r, 150));
+  const early = { left: await ev(`${A}.unrolled()`), off: await off() };
+  ok(early.left > 0.5 && early.off > 3, `it opens as a loose thread (${JSON.stringify(early)})`);
+  // the fold moves a frame at a time, so a slow machine takes longer: wait for it to finish, within a limit
+  for (let end = Date.now() + 30000; Date.now() < end && (await ev(`${A}.unrolled()`)) !== null;) await new Promise(r => setTimeout(r, 200));
+  same("and then folds itself up", [await ev(`${A}.unrolled()`), (await off()) < 1e-3], [null, true]);
+  await page.mount("genome");
   const covered = () => ev(`(() => { const r = [...document.querySelectorAll(".vgv-labels > *")].filter(n => n.style.display !== "none").map(n => n.getBoundingClientRect()), out = [];
     for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) if (r[i].left < r[j].right - 1 && r[j].left < r[i].right - 1 && r[i].top < r[j].bottom - 1 && r[j].top < r[i].bottom - 1) out.push([i, j]);
     return out; })()`);

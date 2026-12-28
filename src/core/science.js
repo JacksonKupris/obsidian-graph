@@ -506,15 +506,21 @@ const VGScienceMake = () => {
   }
   // the k largest eigenvalues of a large symmetric matrix and their vectors: a few more vectors than asked for are turned by the
   // matrix and kept square to each other until they settle (subspace iteration), then Jacobi sorts out the small matrix between them
-  function topEigen(B, k = 3, extra = 5, steps = 150, seed = 3) {
+  function topEigen(B, k = 3, extra = 5, steps = 150, seed = 3, tol = 1e-9) {
     const n = B.length, p = Math.min(n, k + extra), rand = rng(seed), dot = (a, b) => { let t = 0; for (let i = 0; i < n; i++) t += a[i] * b[i]; return t; };
     const mul = v => { const w = new Float64Array(n); for (let i = 0; i < n; i++) w[i] = dot(B[i], v); return w; };
     const square = Q => { for (let a = 0; a < p; a++) { const v = Q[a]; for (let pass = 0; pass < 2; pass++) for (let b = 0; b < a; b++) { const d = dot(v, Q[b]), u = Q[b]; for (let i = 0; i < n; i++) v[i] -= d * u[i]; }
       const len = Math.sqrt(dot(v, v)); for (let i = 0; i < n; i++) v[i] = len > 1e-12 ? v[i] / len : 0; } return Q; };
     let Q = square(Array.from({ length: p }, () => Float64Array.from({ length: n }, () => rand() - 0.5)));
-    for (let s = 0; s < steps; s++) Q = square(Q.map(mul));
+    // each round's stretch of the k leading directions; once it holds still for a while, more rounds change nothing
+    let used = 0, still = 0; const was = new Float64Array(k);
+    while (used < steps && still < 5) {
+      const W = Q.map(mul); let moved = 0, size = 0;
+      for (let a = 0; a < Math.min(k, p); a++) { const now = dot(Q[a], W[a]); moved = Math.max(moved, Math.abs(now - was[a])); size = Math.max(size, Math.abs(now)); was[a] = now; }
+      still = moved < tol * size ? still + 1 : 0; used++; Q = square(W);
+    }
     const BQ = Q.map(mul), e = symEigen(Q.map(a => BQ.map(b => dot(a, b))));
-    return { values: e.values.slice(0, k), vectors: e.vectors.slice(0, k).map(c => { const v = new Float64Array(n); for (let a = 0; a < p; a++) for (let i = 0; i < n; i++) v[i] += c[a] * Q[a][i]; return v; }) };
+    return { steps: used, values: e.values.slice(0, k), vectors: e.vectors.slice(0, k).map(c => { const v = new Float64Array(n); for (let a = 0; a < p; a++) for (let i = 0; i < n; i++) v[i] += c[a] * Q[a][i]; return v; }) };
   }
   // classical scaling: points whose straight-line distances are as near D as `dims` dimensions allow. X[i] = [x, y, z]
   function classicalMDS(D, dims = 3) {
