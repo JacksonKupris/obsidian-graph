@@ -39,8 +39,7 @@ const READ = `(() => {
 
 export async function measure(page, view) {
   const { ev } = page;
-  const inputs = view === "cas9" ? await ev(`(() => { const L = window.__DATA.nodes.filter(n => !n.ghost && !n.person && !n.moc).map(n => n.id).sort(); return { scan: { guide: "kiosk", where: "in every note", notes: L.filter((_, i) => i % 9 === 4).map(path => ({ path, hits: 1 })) } }; })()`) : undefined;
-  const error = await page.mount(view, inputs);
+  const error = await page.mount(view);
   if (error) throw new Error(`${view} didn't mount: ${error}`);
   // held (a view that rings or grows), lifted to 3D, and marked as a vault with much to tidy is
   await ev(`(() => { const v = window.__views; (v.api.hold || (() => {}))(0.25); v.tilt(true); v.mark(Object.fromEntries(window.__DATA.nodes.filter((_, i) => i % 3 === 0).map(n => [n.id, 1])), "needs attention"); })()`);

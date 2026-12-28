@@ -1263,7 +1263,7 @@ const VGRules = (() => {
   // The view manifest, first phase: how big a thing each view is about, so a view knows its zoom-in and zoom-out neighbours.
   // One table for every view (a library copy, "x-lib", takes its source's scale). tests/test_view_scale.js fails for a view with no entry.
   const SCALES = ["character", "line", "note", "folder", "system", "vault", "time"];
-  const VIEW_SCALES = { "2d": "vault", "3d": "vault", neural: "system", cosmos: "vault", cosmos3d: "vault", weather: "time", clock: "time", foodweb: "note", cas9: "note", city: "vault", atom: "note", station: "system", reactor: "time", blackhole: "time", dungeon: "folder", genome: "vault",
+  const VIEW_SCALES = { "2d": "vault", "3d": "vault", neural: "system", cosmos: "vault", cosmos3d: "vault", weather: "time", clock: "time", foodweb: "note", city: "vault", atom: "note", station: "system", reactor: "time", blackhole: "time", dungeon: "folder", genome: "vault",
     cones: "note", loadpaths: "note", slime: "vault", modes: "vault", survivors: "time", triage: "note", wikirace: "note",
     "lens:flowlens": "time", "lens:stale": "note", "lens:dupes": "note", "lens:write": "note", "lens:matrix": "vault", "lens:attention": "note", "lens:guide": "vault" };
   const viewScale = key => VIEW_SCALES[String(key).replace(/-lib$/, "")] || null;

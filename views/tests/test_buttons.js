@@ -7,7 +7,7 @@ const page = await openDev();
 if (!page) { done(); skip(NAME); }
 const { ev, send } = page, sleep = ms => new Promise(r => setTimeout(r, ms));
 // the view's next step, by the words on the filled button
-const MAIN = { slime: "Simulate", neural: "Slice", clock: "Triage", cas9: "Open Find and replace" };
+const MAIN = { slime: "Simulate", neural: "Slice", clock: "Triage" };
 // computed here, not taken from the frame: filled means the button's ground differs from the others'
 const buttons = () => ev(`[...document.querySelectorAll(".vgv-controls button")].filter(b => b.offsetParent).map(b => { const r = b.getBoundingClientRect(), s = getComputedStyle(b); return { t: b.textContent, main: b.classList.contains("is-main"), ground: s.backgroundColor, off: b.disabled, x: r.left + r.width / 2, y: r.top + r.height / 2 }; })`);
 const look = t => ev(`(() => { const s = getComputedStyle([...document.querySelectorAll(".vgv-controls button")].find(b => b.textContent === ${JSON.stringify(t)})); return s.filter + " " + s.transform; })()`);

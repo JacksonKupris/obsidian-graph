@@ -1,48 +1,43 @@
-// The one light (light.js): the Black hole's glow and star sky, which every view with stars draws through.
+// Lighting notes, for a search: every view glows the notes it is given and dims the rest, and putting the lights out
+// gives the picture back. Real dev page, every view.
 //   node tests/test_light.js
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import * as esbuild from "esbuild";
-import cdp from "./cdp.cjs";
-import { checks, skip } from "./kit.js";
-import { GLOW } from "../src/light.js";
-import { blackhole } from "../src/scenes/blackhole.js";
-import { cosmos } from "../src/scenes/cosmos.js";
-
+import { checks, openDev, skip } from "./kit.js";
 const NAME = "light", { ok, same, done } = checks(NAME);
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
-
-ok(blackhole.stage.glow === GLOW && cosmos.stage.glow === GLOW, "the Black hole and Cosmos glow the same way");
-const src = path.join(root, "src"), copies = fs.readdirSync(src, { recursive: true })
-  .filter(f => f.endsWith(".js") && fs.readFileSync(path.join(src, f), "utf8").includes("vec3 stars("));
-same("the star sky is written once", copies, ["light.js"]);
-
-// the real stage with nothing but its sky, seen level, read back above and below the horizon
-const entry = `
-  import { makeStage } from "./src/stage.js";
-  window.stars = (stars, allRound) => {
-    const el = document.createElement("div"); el.style.cssText = "width:600px;height:400px"; document.body.appendChild(el);
-    const stage = makeStage(el, { bg: "#101014" }, { fog: false, quality: "full" });
-    stage.sky({ top: "#02030a", haze: "#070b18", stars, allRound });
-    stage.camera.position.set(0, 0, 10); stage.camera.lookAt(0, 0, 0);
-    stage.render();
-    const c = document.createElement("canvas"); c.width = 600; c.height = 400;
-    const g = c.getContext("2d"); g.drawImage(stage.renderer.domElement, 0, 0, 600, 400);
-    const d = g.getImageData(0, 0, 600, 400).data;
-    const bright = (from, to) => { let n = 0; for (let i = from * 600 * 4; i < to * 600 * 4; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 150) n++; return n; };
-    const out = { above: bright(0, 190), below: bright(210, 400), corner: [...d.slice(d.length - 4, d.length - 1)] };
-    stage.dispose(); el.remove();
-    return out;
-  };`;
-const { outputFiles } = await esbuild.build({ stdin: { contents: entry, resolveDir: root }, bundle: true, write: false, format: "iife", logLevel: "silent" });
-const page = await cdp.open({ html: `<!doctype html><meta charset="utf-8"><body><script>${outputFiles[0].text}</script>` });
+const page = await openDev();
 if (!page) { done(); skip(NAME); }
+const { ev } = page, V = "window.__views";
+const light = async ids => { await ev(`${V}.light(${JSON.stringify(ids)})`); await page.drawn(); };
+// the glows on screen, by their middles (page coordinates of the view's overlay), and how faded the drawing is
+const glows = () => ev(`[...document.querySelectorAll("#host .vgv-lit")].filter(e => e.style.display !== "none").map(e => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width, id: e.dataset.note }; })`);
+const faded = () => ev(`document.querySelector("#host canvas").style.filter`);
 try {
-  const none = await page.ev("window.stars(false, true)"), all = await page.ev("window.stars(true, true)"), upper = await page.ev("window.stars(true, false)");
-  same("a sky without stars has none", [none.above, none.below], [0, 0]);
-  ok(all.above > 30 && all.below > 30, `a sky in open space has stars all round (${all.above} above, ${all.below} below)`);
-  ok(upper.above > 30 && upper.below === 0, `a sky over ground keeps them overhead (${upper.above} above, ${upper.below} below)`);
-  same("and the haze reaches the screen as itself", none.corner, [7, 11, 24]);
-} finally { await page.close(); }
-done();
+  await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+  const views = await ev("VaultGraphViews.VIEWS.map(v => v.id)");
+  ok(views.length >= 14, `every view is asked (${views.length})`);
+  const all = await ev("window.__DATA.nodes.map(n => n.id)");
+  for (const view of views) {
+    await page.mount(view); await page.drawn();
+    same(`${view}: no lights until asked`, [(await glows()).length, await faded()], [0, ""]);
+    await light(all);
+    const every = await glows();
+    ok(every.length > 4, `${view}: lighting every note glows the ones it draws (${every.length})`);
+    ok(/^brightness\(0\.\d+\)$/.test(await faded()), `${view}: the rest is dimmed (${await faded()})`);
+    ok(every.every(g => g.w >= 12), `${view}: each glow is big enough to see`);
+    // one note: a glow sits on it, and most others go out
+    const at = await ev(`(() => { const h = ${V}, c = document.querySelector("#host canvas").getBoundingClientRect(); for (const n of window.__DATA.nodes) { const p = h.where(n.id); if (p && p.x > 20 && p.y > 20 && p.x < c.width - 20 && p.y < c.height - 20) return { id: n.id, x: p.x + c.left, y: p.y + c.top }; } return null; })()`);
+    // the Heat clock draws topics and days, not notes: there one note lights its topic's loops and no others
+    const loops = view === "clock";
+    ok(!!at !== loops, `${view}: ${loops ? "has no place for a single note" : "a note is on screen to light"}`);
+    const some = at ? at.id : await ev("window.__DATA.nodes.find(n => n.tasks > 0).id");
+    await light([some]);
+    const one = await glows();
+    ok(one.length > 0 && one.length < every.length, `${view}: one note lights fewer than all (${one.length} of ${every.length})`);
+    if (at) ok(one.some(g => Math.hypot(g.x - at.x, g.y - at.y) < 6), `${view}: a glow sits on the lit note (${JSON.stringify(one.slice(0, 3))})`);
+    await light(["no/such note.md"]);
+    same(`${view}: a note it doesn't draw lights nothing and dims nothing`, [(await glows()).length, await faded()], [0, ""]);
+    await light(all); await light(null);
+    same(`${view}: the lights go out`, [(await glows()).length, await faded()], [0, ""]);
+  }
+  same("no errors on the page", await page.errors(), []);
+} catch (e) { ok(false, "threw: " + (e && e.stack || e)); }
+await page.close(); done();

@@ -64,7 +64,7 @@
   const LIB_ACTIONS = {
     // the City's looks (Day / Night, the town plan and what height shows): keep the choice, then mount it again, turned as it was
     look: d => setTimeout(() => { if (destroyed || !LIBV.handle || LIBV.handle.view !== "city") return; st.cityNight = !!(d && d.night); if (d && d.plan) st.cityPlan = d.plan; if (d && d.height) st.cityHeight = d.height; libAgain(); renderLegend(); persistSoon(); dirty = true; kick(); }),
-    graph: () => setView("2d"), "guide-scan": () => openLens("guide"), triage: () => startTriage(),
+    graph: () => setView("2d"), triage: () => startTriage(),
     "add-link": d => { if (d && d.from && d.to) VGActions.runToday({ kind: "link", from: d.from, to: d.to, names: [VGShared.nameOf(d.from), VGShared.nameOf(d.to)], title: "Link " + VGShared.nameOf(d.from) + " to " + VGShared.nameOf(d.to), why: "suggested by the slime mould simulation" }, actionCtx(), null); },
     "decline-link": async d => { if (d && d.from && d.to) { await declineLink(d.from, d.to); if (LIBV.handle) LIBV.handle.update({ declined: declinedList() }); } },
   };
@@ -87,7 +87,7 @@
         LIBV.handle = VaultGraphViews.mountViews(LIBV.host, { view: libView, data: DATA, inputs: ofNow(inputs), onOpen: libOpen, onAction: (a, d) => (LIB_ACTIONS[a] || (() => {}))(d), onTilt: on => setDim(on ? "3d" : "2d"), theme: libTheme(), motion: true });
         if (LIBV.row) { LIBV.row.disconnect(); LIBV.row.observe(LIBV.host.querySelector(".vgv-controls")); }   // this picture's row, not the last one's
         if (LIBV.handle.play && LIBV.clocks[libView]) LIBV.handle.play.set(LIBV.clocks[libView]);
-        LIBV.selected = undefined; LIBV.size = ""; LIBV.marked = undefined; LIBV.left = null; LIBV.hid = false; LIBV.live = replay || !live ? undefined : live();   // part way through a time-lapse it is mounted as of today (ofNow)
+        LIBV.selected = undefined; LIBV.size = ""; LIBV.marked = undefined; LIBV.lit = null; LIBV.left = null; LIBV.hid = false; LIBV.live = replay || !live ? undefined : live();   // part way through a time-lapse it is mounted as of today (ofNow)
       }
       LIBV.key = key; LIBV.host.hidden = false; root.classList.add("has-lib"); LIBV.tilted = undefined;
     }
@@ -106,6 +106,10 @@
     // the same rings as the plugin's own views (drawAttention), drawn by the library over its notes; attentionOf() is a new Map whenever the notes change
     const want = st.layers.attention ? attentionOf() : null;
     if (want !== LIBV.marked) { LIBV.marked = want; LIBV.handle.mark(want, "needs attention", libProblem); }
+    // what is lit here (a search, a report's Show, the health overlays, a chain of links) glows in the picture too. The sets are
+    // made anew when they change; the overlays' is worked out, so it is told apart by what went into it.
+    const lit = st.path || st.highlight || (st.overlays.size ? [...st.overlays].join() + "|" + active.length : null);
+    if (lit !== LIBV.lit) { LIBV.lit = lit; LIBV.handle.light(st.path ? st.path.set : marked()); }
     // a picture that is another one each week (Weather) is worked out again when the time-lapse reaches the next
     if (live && live() !== LIBV.live) { LIBV.live = live(); LIBV.handle.update((SCENES[st.view] || {}).layout ? inputs() : ofNow(inputs)); }
     // a time-lapse leaves out what wasn't there yet; the point in time is the count of notes shown so far

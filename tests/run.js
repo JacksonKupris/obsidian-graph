@@ -230,7 +230,7 @@ const steps = [
   ["test_view_frame_cost.js", [path.join(__dirname, "test_view_frame_cost.js")]],
   ["test_drawer_back.js", [path.join(__dirname, "test_drawer_back.js")]],
   ["test_guide_scan.js", [path.join(__dirname, "test_guide_scan.js"), ...env.args]],
-  ["test_cas9.js", [path.join(__dirname, "test_cas9.js"), ...env.args]],
+  ["test_light_views.js", [path.join(__dirname, "test_light_views.js"), ...env.args]],
   ["test_library_views.js", [path.join(__dirname, "test_library_views.js"), ...env.args]],
   ["test_declined_shared.js", [path.join(__dirname, "test_declined_shared.js")]],
   ["test_toolbar_fit.js", [path.join(__dirname, "test_toolbar_fit.js")]],

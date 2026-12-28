@@ -30,6 +30,7 @@ const CONTROLS_AT = "calc(18px + var(--vg-bottom, 0px))";
 const css = (el, style) => { Object.assign(el.style, style); return el; };
 
 const MOST = 12;   // marks: this many rings at most; the rest are one count that opens the list
+const MOST_LIT = 600;   // glows are cheap, but a page of thousands of them is not
 const ROOM = 14;   // pixels between a caption and the nearest thing
 const FAINT = "0.35";   // a ring whose note is behind something solid
 // the words on a plate of that colour: near-black or white, whichever stands out more (the contrast rule of WCAG)
@@ -121,6 +122,7 @@ const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the openin
   let nameable = [], named = [];
   let pinned = [], drawn = [], info = null, cardOpen = false, lastControls = {}, markText = null, picked = null;
   // the host's marked notes: a ring on each and one legend item (see rings, mark)
+  const litEls = [];   // the glows on the host's lit notes (see lights)
   const ringEls = [], ringed = new Map();   // ringed: id -> { x, y, r }, where each ring is drawn now
   let goal = "", gestures = "";   // how a press, a drag and the wheel move the picture; a view with no camera says nothing
   let detail = null;   // the host's answer to what is wrong with a marked note: id -> { why, fixes: [{ label, title, run }] }
@@ -234,6 +236,21 @@ const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the openin
         drawCard(); this.controls(lastControls);
       }
       paintRings();
+    },
+    // items [{ id, at, r }]: a glow on each that is on the canvas; answers how many there are
+    lights(items, stage) {
+      const W = stage.canvas.clientWidth, H = stage.canvas.clientHeight, off = items.length ? origin(stage) : null;
+      let n = 0;
+      for (const it of items) {
+        const p = n < MOST_LIT && project(stage, it.at);
+        if (!p || p.x < 0 || p.x > W || p.y < 0 || p.y > H) continue;
+        const e = litEls[n] || (litEls[n] = make("div", { position: "absolute", left: "0", top: "0", borderRadius: "50%", pointerEvents: "none", willChange: "transform" }, ringsEl)), d = Math.round(Math.max(16, Math.min(64, it.r * p.px * 4 + 8)));
+        e.className = "vgv-lit"; e.dataset.note = it.id;
+        css(e, { display: "", width: d + "px", height: d + "px", background: `radial-gradient(circle, #fff 0 14%, ${t.accent} 26%, transparent 70%)`, transform: `translate(${p.x + off.x - d / 2}px, ${p.y + off.y - d / 2}px)` });
+        n++;
+      }
+      for (let i = n; i < litEls.length; i++) litEls[i].style.display = "none";
+      return n;
     },
     // a view that moves: its clock's buttons (play.js) stand in the row after the view's own
     play(clock) { player = clock; this.again(); },

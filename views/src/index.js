@@ -1,5 +1,5 @@
 // What a host imports. README.md has the table.
-//   mountViews(el, { view, data, inputs, onOpen, onAction, onTilt, theme, motion }) -> { view, resize, update, mark, hide, tilt, fits, turn, keyAt, noteAt, pageAt, stat, today, snapshot, extent, cost, api, dispose }
+//   mountViews(el, { view, data, inputs, onOpen, onAction, onTilt, theme, motion }) -> { view, resize, update, mark, light, hide, tilt, fits, turn, keyAt, noteAt, pageAt, stat, today, snapshot, extent, cost, api, dispose }
 //   view      one of VIEWS' ids (default "city")
 //   data      the graph data (contract.js)
 //   inputs    what that view needs beyond the data, and the host's selection (contract.js, checkInputs)
@@ -10,7 +10,6 @@
 //   motion    true to animate (lights on the models, a slow turn while the pointer is away); off by default, and always off when the person prefers reduced motion
 import { check, checkInputs, theme as withTheme } from "./contract.js";
 import { runScene } from "./run.js";
-import { cas9 } from "./scenes/cas9.js";
 import { genome } from "./scenes/genome.js";
 import { cones } from "./scenes/cones.js";
 import { loadpaths } from "./scenes/loadpaths.js";
@@ -27,7 +26,7 @@ import { reactor } from "./scenes/reactor.js";
 import { cosmos } from "./scenes/cosmos.js";
 import { blackhole } from "./scenes/blackhole.js";
 
-const SCENES = { neural, cas9, genome, cones, loadpaths, modes, slime, clock, foodweb, weather, city, atom, station, reactor, cosmos, blackhole };
+const SCENES = { neural, genome, cones, loadpaths, modes, slime, clock, foodweb, weather, city, atom, station, reactor, cosmos, blackhole };
 // time: its notes can be left out one by one (hide), so a host can play the vault growing in it
 export const VIEWS = Object.values(SCENES).map(s => ({ id: s.id, name: s.name, goal: s.goal, hint: s.hint, actions: s.actions || [], under: (s.home.minPitch || 0) < 0, time: !!s.time }));
 

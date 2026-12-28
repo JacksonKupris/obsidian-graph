@@ -31,7 +31,7 @@ function noGraphics(el, def, o) {
   const empty = tooFew(frame, act, "No 3D graphics", ["This view needs 3D graphics (WebGL).", "It is switched off or not available here."]);
   const none = () => null;
   return {
-    view: def.id, resize() {}, fits: () => true, keyAt: none, noteAt: none, pageAt: none, mark() {}, hide() {}, update() {}, stat: empty.stat, today: none,
+    view: def.id, resize() {}, fits: () => true, keyAt: none, noteAt: none, pageAt: none, mark() {}, light() {}, hide() {}, update() {}, stat: empty.stat, today: none,
     turn: none, snapshot: none, extent: none, cost: none, tilt: () => false, focus: () => false, back: () => false, keep: () => null, home() {}, zoom() {}, nudge() {}, where: () => null, api: empty.api, dispose() { frame.dispose(); },
   };
 }
@@ -66,6 +66,15 @@ export function runScene(el, def, o) {
       return { id, at, r, seen, n, name: names.get(id) || id, open: () => o.onOpen && o.onOpen(id) };
     }), stage);
   };
+  // The notes a host lights (a search's answer): each glows where the scene draws it and the rest is dimmed. A thing that
+  // stands for several notes (a district, a day) glows for one that has no thing of its own here.
+  let lit = new Set();
+  const glow = () => {
+    const out = [], own = new Set(), all = lit.size ? things() : [];
+    for (const k of all) if ((k.key.kind === "note" || k.key.kind === "moon") && lit.has(k.key.id)) { own.add(k.key.id); out.push({ id: k.key.id, at: k.at, r: k.r }); }
+    for (const k of all) { const id = [].concat(k.key.notes ?? k.key.holds ?? []).find(i => lit.has(i) && !own.has(i)); if (id !== undefined) out.push({ id, at: k.at, r: k.r }); }
+    stage.canvas.style.filter = frame.lights(out, stage) ? "brightness(0.38)" : "";
+  };
   // framed again when what it holds changes, or the controls take noticeably more or less of the pane (an answer that arrives later)
   let fitted = null;
   const crowded = () => { const r = frame.room(stage); return !fitted || Math.abs(r.top - fitted.top) > 12 || Math.abs(r.bottom - fitted.bottom) > 12; };
@@ -78,7 +87,7 @@ export function runScene(el, def, o) {
   // a scene that can stand the camera somewhere in it (the City's street) says so with leave(): steps back out, false when not in it
   const leave = move => !!(scene.leave && scene.leave(move));
   const tiltTo = on => { leave(false); forget(); leaving = stage.framing(); orbit.tilt(on); if (scene.relabel) scene.relabel(); refit(); };
-  const settle = () => { if (stage.changed() || crowded()) { refit(); if (scene.reframed) scene.reframed(); } stage.framed(leaving, leaving ? orbit.along : 1); if (orbit.along === 1) leaving = null; orbit.apply(); if (scene.frame) scene.frame(); ring(); frame.place(stage, veil.hides); };
+  const settle = () => { if (stage.changed() || crowded()) { refit(); if (scene.reframed) scene.reframed(); } stage.framed(leaving, leaving ? orbit.along : 1); if (orbit.along === 1) leaving = null; orbit.apply(); if (scene.frame) scene.frame(); ring(); glow(); frame.place(stage, veil.hides); };
   const draw = () => {
     if (moving) { const { t, dt, real } = play.step(); if (scene.tick) scene.tick(t, dt); follow();
       // a move from one place to another is finished at once when nobody is looking: no more frames will follow this one
@@ -155,6 +164,8 @@ export function runScene(el, def, o) {
     pageAt(at) { orbit.apply(); const p = project(stage, at), b = stage.canvas.getBoundingClientRect(); return p && { x: p.x + b.left, y: p.y + b.top, px: p.px }; },
     // notes the host wants to stand out: Map or object of note id -> how many things are wrong (1 or more), with the legend text; null or empty clears
     mark(notes, text, detail) { marks = notes instanceof Map ? notes : new Map(Object.entries(notes || {})); frame.mark(marks.size ? text || "needs attention" : null, detail); invalidate(); },
+    // notes to light (a list or Set of ids; null or empty: none), such as a search's matches
+    light(ids) { lit = new Set(ids || []); invalidate(); },
     // notes to leave out of the picture (a list or Set of ids; null or empty: none), such as those a time-lapse hasn't come to: the rest
     // stays where it is, and with motion one that comes back grows into place
     hide(ids) { veil.set(ids, moving); scene.hide?.(veil.hides); unrest(); invalidate(); },

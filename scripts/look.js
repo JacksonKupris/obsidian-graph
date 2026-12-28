@@ -2,7 +2,7 @@
 // Look at the views in the running Obsidian: opens each one through the real view picker, waits until it has drawn, saves a
 // screenshot and says what it found. For checking a change (npm run deploy -- --plugin puts the local build in first).
 //   npm run look                              every library view
-//   npm run look -- "Load paths" "Cas9"       only these (the names in the picker)
+//   npm run look -- "Load paths" "Genome fold"       only these (the names in the picker)
 //   npm run look -- --3d "City"           switch the 2D/3D toggle to 3D first (a 3D view opens flat by default)
 //   npm run look -- "key:cosmos3d"      a view by its internal key, for one the picker does not list (a library view not yet in the menu)
 //   npm run look -- --out some/folder         where the screenshots go (default: ./look-shots)
@@ -19,7 +19,7 @@ const args = process.argv.slice(2), want3d = args.includes("--3d");
 if (want3d) args.splice(args.indexOf("--3d"), 1);
 const outAt = args.indexOf("--out");
 const out = path.resolve(outAt >= 0 ? args.splice(outAt, 2)[1] : "look-shots");
-const views = args.length ? args : ["Before and after a note", "Load paths", "Slime mould", "Natural splits", "Genome fold", "Cas9"];
+const views = args.length ? args : ["Before and after a note", "Load paths", "Slime mould", "Natural splits", "Genome fold",];
 const { cli, ev, openGraph } = obsidian("look");
 
 // what the page says about the open view: its name in the View box, whether a report has finished, and a picture's labels

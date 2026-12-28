@@ -12,7 +12,7 @@ const OWN_LABELS = ["neural", "cosmos"];
     check(await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000), "the graph must mount");
     await noTour(tab);
     const views = (await tab.ev(`${D}.allViews()`)).filter(v => v.kind !== "lens" && !OWN_LABELS.includes(v.key));
-    check(views.length > 20, "the sweep must find the canvas views: " + views.length);
+    check(views.length >= 20, "the sweep must find the canvas views: " + views.length);
     const state = () => tab.ev(`(() => { const own = document.querySelector(".vg-lib:not([hidden]) .vgv-legend"), l = own || document.querySelector(".vg-legend"), k = own ? document.querySelector('.vg-lib:not([hidden]) .vgv-controls button[title^="How the notes"], .vg-lib:not([hidden]) .vgv-controls button[title="Close the insights"]') : document.querySelector(".vg-legend-key");
       const seen = e => { if (!e) return false; const b = e.getBoundingClientRect(), cs = getComputedStyle(e); return cs.display !== "none" && cs.visibility !== "hidden" && b.width > 8 && b.height > 8 && b.right <= innerWidth + 1; };
       return { legend: seen(l), key: seen(k), text: ((l || {}).textContent || "").trim().length }; })()`);

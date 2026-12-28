@@ -15,7 +15,7 @@ const sorted = xs => [...xs].sort((a, b) => a.localeCompare(b, undefined, { nume
     const grp = sel => ev(`[...document.querySelectorAll("${sel} optgroup")].map(g => ({ head: g.label, names: [...g.querySelectorAll("option")].map(o => o.textContent.replace(/^✓ /, "").trim()) }))`);
     const groups = await grp(".vg-viewsel");
     check(groups.length >= 3, `the View select has groups (${groups.length})`);
-    check(groups.reduce((n, g) => n + g.names.length, 0) >= 28, "the View select lists the views");
+    check(groups.reduce((n, g) => n + g.names.length, 0) >= 27, "the View select lists the views");
     groups.filter(g => g.head !== "Recent").forEach(g => check(JSON.stringify(g.names) === JSON.stringify(sorted(g.names)), `${g.head}: A–Z, got ${g.names.join(", ")}`));
     const styles = (await grp(".vg-displaysel")).find(g => g.head === "Styles");
     check(styles && styles.names.length > 2 && JSON.stringify(styles.names) === JSON.stringify(sorted(styles.names)), `Styles: A–Z, got ${styles && styles.names.join(", ")}`);
