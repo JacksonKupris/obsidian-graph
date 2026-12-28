@@ -166,6 +166,8 @@ module.exports = class VaultGraphPlugin extends Plugin {
       // the next step, on every note: the same one HQ marks
     if (this.servesHQ) {
         this.nextEl = this.addStatusBarItem(); this.nextEl.addClass("vg-nextstatus"); this.nextEl.onClickEvent(() => this.goNextStep());
+        // the graph's toolbar names the next step itself, so the status bar's goes while the graph is in front
+        this.registerEvent(this.app.workspace.on("active-leaf-change", leaf => this.nextEl.toggle(!(leaf && leaf.view.getViewType() === VIEW_TYPE))));
         this.app.workspace.onLayoutReady(() => this.nextStepSoon(3000));
         this.registerInterval(window.setInterval(() => this.updateNextStep(), 5 * 60 * 1000));   // the day moves on by itself: the evening's standup
     }

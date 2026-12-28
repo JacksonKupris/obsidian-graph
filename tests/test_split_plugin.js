@@ -8,17 +8,17 @@ const env = require("./env"), stub = require("./plugin_stub"), build = require("
 const { fails, ok: check } = checks();
 
 async function start(which, hqEnabled, data, running, own) {
-  const { Plugin } = stub.load(env.rules, {}, which);
-  const views = [], commands = [], other = [];
+  const { Plugin } = stub.load(env.rules, { Platform: { isDesktopApp: true } }, which);
+  const views = [], commands = [], other = [], heard = {}, shown = [];
   const p = Object.create(Plugin.prototype), nothing = () => ({});
   const app = { vault: { adapter: { read: async () => { throw new Error("no file"); }, exists: async () => false, list: async () => ({ files: [], folders: [] }), write: async () => {} }, on: nothing, getName: () => "t", getConfig: () => undefined, getMarkdownFiles: () => [], getAbstractFileByPath: () => null, configDir: ".obsidian" },
-    metadataCache: { on: nothing }, workspace: { on: nothing, onLayoutReady() {}, getLeavesOfType: () => [] }, loadLocalStorage: () => null, saveLocalStorage() {},
+    metadataCache: { on: nothing }, workspace: { on: (name, fn) => { (heard[name] = heard[name] || []).push(fn); }, onLayoutReady() {}, getLeavesOfType: () => [] }, loadLocalStorage: () => null, saveLocalStorage() {},
     plugins: { enabledPlugins: new Set(hqEnabled ? ["jk-vault-hq"] : []), plugins: {}, getPlugin: () => null }, internalPlugins: { getPluginById: () => null, plugins: {} } };
   if (data) app.vault.adapter.read = async p => { if (p.endsWith("jk-vault-graph/data.json")) return JSON.stringify(data); throw new Error("no file"); };
   Object.assign(p, { app, manifest: { id: which === "hq" ? "jk-vault-hq" : "jk-vault-graph", version: "0.0.0", dir: ".obsidian/plugins/x" }, loadData: async () => own || null, saveData: async () => {} });
   const el = { addClass() {}, setText() {}, onClickEvent() {}, createSpan: nothing, createEl: nothing, setAttribute() {}, setAttr() {}, addEventListener() {}, classList: { add() {} } };
   for (const m of ["register", "registerEvent", "registerDomEvent", "registerInterval", "registerHoverLinkSource", "registerMarkdownCodeBlockProcessor", "addSettingTab", "registerObsidianProtocolHandler", "registerEditorSuggest", "registerMarkdownPostProcessor"]) p[m] = () => { other.push(m); };
-  p.registerView = t => views.push(t); p.addCommand = c => commands.push(c.id); p.addRibbonIcon = () => el; p.addStatusBarItem = () => el;
+  p.registerView = t => views.push(t); p.addCommand = c => commands.push(c.id); p.addRibbonIcon = () => el; p.addStatusBarItem = () => ({ ...el, toggle: on => shown.push(on) });
   const restarts = [];
   if (running) {   // Vault Graph is already running and serving HQ when this one is turned on
     app.plugins.plugins["jk-vault-graph"] = { servesHQ: true };
@@ -26,7 +26,7 @@ async function start(which, hqEnabled, data, running, own) {
     app.plugins.enablePlugin = async id => restarts.push(`on ${id}, HQ enabled: ${app.plugins.enabledPlugins.has("jk-vault-hq")}`);
   }
   await p.onload();
-  return { views, commands, other, restarts, plugin: p };
+  return { views, commands, other, restarts, heard, shown, plugin: p };
 }
 
 (async () => {
@@ -68,6 +68,10 @@ async function start(which, hqEnabled, data, running, own) {
     const missing = graphOnly.filter(name => name !== "mountVaultGraph" && name.length > 2 && asked.has(name) && !known.has(name));
     check(!missing.length, `Vault HQ uses names it no longer has: ${missing}`);
     check(hq.commands.includes("cancel-task") && !both.commands.includes("cancel-task"), "Cancel task comes with whichever plugin serves HQ");
+    // The next step is named once: the graph's toolbar has the button, so the status bar's goes while the graph is the tab in front
+    const front = type => { hq.shown.length = 0; for (const fn of hq.heard["active-leaf-change"] || []) fn(type && { view: { getViewType: () => type } }); return hq.shown.join(); };
+    check(front("vault-graph") === "false", `on the graph, the status bar's next step is hidden: ${front("vault-graph")}`);
+    check(front("markdown") === "true" && front(null) === "true", "on a note, or with no tab, it is back");
     const Rules = stub.load(env.rules, {}, "hq").VGRules;
     check(Rules.cancelLine("- [ ] call the bank") === "- [-] call the bank" && Rules.cancelLine("\t- [/] half done") === "\t- [-] half done", "an open task line becomes cancelled");
     check(Rules.cancelLine("- [x] done ✅ 2026-01-01") === null && Rules.cancelLine("- [-] already") === null && Rules.cancelLine("just words") === null, "anything else is left alone");
