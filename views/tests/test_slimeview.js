@@ -130,6 +130,26 @@ try {
     const mid = await ev(`${A}.widths()`); await wait(3000); const done = await ev(`${A}.widths()`);
     ok(differs(mid, fin) > 0 && differs(mid, done) > 0, `the mould grows into the change over time (${differs(mid, fin)} links under way, ${differs(mid, done)} not there yet)`);
     await ev(`${A}.hold()`); await page.press("Put the mould back as your links are now"); }
+  // with motion on, Simulate itself plays the suggestions: the links grow in one at a time, then the list opens
+  { const SIM = "Find links that would shorten the routes between your main notes, and test each against random links";
+    const open = () => ev(`(() => { const c = document.querySelector(".vgv-insights"); return !!c && c.offsetHeight > 0; })()`);
+    await page.mount("slime", undefined, undefined, { motion: true }); await ev(`${A}.setStep(${A}.steps())`);
+    await page.press(SIM); await wait(300);
+    const n = (await ev(`${A}.offers()`)).length, early = await ev(`${A}.touring()`), said = await text(".vgv-stat"), w1 = await ev(`${A}.widths()`);
+    ok(n >= 2 && early === 1 && new RegExp(`^Trying link 1 of ${n}: .+ to .+`).test(said), `Simulate starts with the best link alone: ${said}`);
+    ok(!(await open()), "the list waits while the links grow in");
+    await page.shot("slime-tour");
+    for (let i = 0; i < 100 && (await ev(`${A}.touring()`)) === 1; i++) await wait(200);
+    const later = await ev(`${A}.touring()`), w2 = await ev(`${A}.widths()`);
+    ok(later >= 2 && differs(w1, w2) > 0, `then the next one joins and the mould reshapes (link ${later}, ${differs(w1, w2)} links changed)`);
+    for (let i = 0; i < 100 && (await ev(`${A}.touring()`)) != null; i++) await wait(200);
+    same("when all are in, the list opens and they stay shown", [await ev(`${A}.touring()`), await ev(`${A}.shown()`), await open()], [null, "all", true]);
+    ok(/^With \d+ new links: /.test(await text(".vgv-stat")), "and the stat line says what they change together");
+    // anything you do stops it
+    await page.press(SIM); await wait(300);
+    await page.press("Put the mould back as your links are now"); await wait(1600);
+    same("Back to now stops it part way", [await ev(`${A}.touring()`), await ev(`${A}.shown()`), differs(await ev(`${A}.widths()`), fin)], [null, null, 0]);
+    await page.mount("slime"); await ev(`${A}.setStep(${A}.steps()); ${A}.hold()`); }
   await page.press("Find links that would shorten the routes between your main notes, and test each against random links");
   { const all = (await ev(`[...document.querySelectorAll(".vgv-insights > div")].map(r => ({ text: r.firstChild.textContent }))`)).find(r => /^All \d+ links together: /.test(r.text));
     ok(!!all, "the links can be tried all together");
