@@ -9,7 +9,8 @@
   //   no input for REST_MS                    FPS_REST: it is still looked at, but nobody is waiting on it
   // A scene with cheap frames says what it can afford on a phone (phoneFps, restFps), and a game has its own rate (fps) while it is played.
   // The rates divide 60 Hz: an even cadence, no judder. 0 = no limit.
-  const FPS = 30, FPS_PHONE = 20, FPS_REST = 10, FPS_COMPACT = 15, FPS_AWAY = 3, REST_MS = MOBILE ? 20000 : 60000;
+  const FPS = 30, FPS_PHONE = 20, FPS_REST = 10, FPS_COMPACT = 15, FPS_AWAY = 3, REST_MS = MOBILE ? 20000 : 60000, DRAW_MOST = 60;
+  let lastDraw = 0;
   let lastInput = performance.now();   // any sign of use, the mouse passing over too (lastInteract is a press, a wheel turn or a key)
   const inUse = () => { lastInput = performance.now(); };
   for (const type of ["pointerdown", "pointermove", "wheel", "keydown"]) root.addEventListener(type, inUse, { passive: true, capture: true });
@@ -93,7 +94,11 @@
       }
       more = true;
     }
-    if (dirty && W) { const t0 = performance.now(); draw(now); drawMs = drawMs * 0.9 + (performance.now() - t0) * 0.1; dirty = false; }
+    // a screen that refreshes hundreds of times a second is still drawn at most DRAW_MOST times: more cannot be seen, and each costs the same
+    if (dirty && W) {
+      if (now - lastDraw < 1000 / DRAW_MOST - 3) more = true;
+      else { lastDraw = now; const t0 = performance.now(); draw(now); drawMs = drawMs * 0.9 + (performance.now() - t0) * 0.1; dirty = false; }
+    }
     if (refitOnSettle && alpha < 0.05 && W && !morph) { const p = refitOnSettle; refitOnSettle = null; if (!cam.userMoved) { fit(p, 400); more = true; } }
     if (!fitted && (alpha < 0.05 || neural() || mapView()) && W && !morph) { fitted = true; fit(neural() ? n => !special(n) : mapView() ? mapFitPred() : null, 600); more = true; }
     if (more) kick();
