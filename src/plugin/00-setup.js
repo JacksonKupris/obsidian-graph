@@ -76,7 +76,8 @@ function drawWhenSeen(view) {
   const watch = view.owed = new el.ownerDocument.defaultView.IntersectionObserver(seen => {
     if (seen[seen.length - 1].isIntersecting) { watch.disconnect(); view.owed = null; view.render(); }
   });
-  watch.observe(el); view.register(() => watch.disconnect());
+  watch.observe(el);
+  if (!view.seenCleanup) view.register(view.seenCleanup = () => { if (view.owed) view.owed.disconnect(); });   // one, however often it is hidden
   return undefined;
 }
 
