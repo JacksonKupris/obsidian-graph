@@ -139,7 +139,8 @@ try {
     ok(n >= 2 && early === 1 && new RegExp(`^Trying link 1 of ${n}: .+ to .+`).test(said), `Simulate starts with the best link alone: ${said}`);
     ok(!(await open()), "the list waits while the links grow in");
     await page.shot("slime-tour");
-    await wait(1500); const later = await ev(`${A}.touring()`), w2 = await ev(`${A}.widths()`);
+    for (let i = 0; i < 100 && (await ev(`${A}.touring()`)) === 1; i++) await wait(200);
+    const later = await ev(`${A}.touring()`), w2 = await ev(`${A}.widths()`);
     ok(later >= 2 && differs(w1, w2) > 0, `then the next one joins and the mould reshapes (link ${later}, ${differs(w1, w2)} links changed)`);
     for (let i = 0; i < 100 && (await ev(`${A}.touring()`)) != null; i++) await wait(200);
     same("when all are in, the list opens and they stay shown", [await ev(`${A}.touring()`), await ev(`${A}.shown()`), await open()], [null, "all", true]);

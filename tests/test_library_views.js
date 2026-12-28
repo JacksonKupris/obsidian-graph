@@ -19,6 +19,7 @@ const env = require("./env");
     await tab.ev(`window.__errs = []; addEventListener("error", e => __errs.push(String(e.message)))`);
     const noteOn = h => libNoteOn(tab, h);
     const calm = async () => { await tab.ev(`document.querySelectorAll('.vg-tour, .vg-tour-card').forEach(x => x.remove()); ${D}.drawNow()`); await sleep(60); };
+    await tab.send("Emulation.setFocusEmulationEnabled", { enabled: true });   // a view only moves while its window has the keyboard (pace.js)
     ok(await tab.ev(`typeof VaultGraphViews === "object" && typeof VaultGraphViews.mountViews === "function"`), "the graphs library is built into the page");
     ok(await tab.ev(`!!${D}.scenes().genome`), "the plugin's Genome fold is a scene");
 
@@ -156,7 +157,7 @@ const env = require("./env");
 
     // Slime mould Simulate: Decline is remembered and writes nothing; Add link goes through the shared link action (confirmation, then one write)
     const press = text => tab.ev(`(() => { const b = [...document.querySelectorAll(".vg-lib button")].find(x => x.textContent.trim() === ${JSON.stringify(text)} && x.offsetParent); if (b) b.click(); return !!b; })()`);
-    ok(await press("Simulate"), "Slime mould has a Simulate button"); await sleep(2500);
+    ok(await press("Simulate"), "Slime mould has a Simulate button"); await tab.waitFor(`[...document.querySelectorAll(".vg-lib button")].some(b => b.textContent.trim() === "Decline" && b.offsetParent) ? 1 : 0`, 60000);
     const firstRow = () => tab.ev(`(() => { const b = [...document.querySelectorAll(".vg-lib button")].find(x => x.textContent.trim() === "Add link" && x.offsetParent); const r = b && [...document.querySelectorAll(".vg-lib .vgv-insights > div")].find(x => x.contains(b)); return r ? r.firstChild.textContent : null; })()`);
     const beforeDecline = await firstRow();
     ok(await press("Decline"), "Simulate suggests links with a Decline button"); await sleep(200);
@@ -164,7 +165,7 @@ const env = require("./env");
     ok((await tab.ev(`JSON.parse(localStorage.getItem("vg-declined-links") || "[]").length`)) === 1, "the decline is kept on this device");
     // the view is mounted again (another view and back): the declined link is not offered again
     await tab.ev(`${D}.setView("2d")`); await sleep(600); await tab.ev(`${D}.setView("slime")`); await sleep(1900); await calm();
-    ok(await press("Simulate"), "Simulate is there again after a remount"); await sleep(2500);
+    ok(await press("Simulate"), "Simulate is there again after a remount"); await tab.waitFor(`[...document.querySelectorAll(".vg-lib button")].some(b => b.textContent.trim() === "Decline" && b.offsetParent) ? 1 : 0`, 60000);
     const afterRemount = await firstRow();
     ok(!!beforeDecline && afterRemount !== beforeDecline, `the declined link is not offered again: ${JSON.stringify(afterRemount)}`);
     ok(await press("Add link"), "and an Add link button"); await sleep(300);
