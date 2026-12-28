@@ -47,7 +47,7 @@ export function planet(renderer, { toSun, wide = 64, sea = "#0a2a52", land = "#3
         vec3 d = normalize(way); float along = dot(d, middle), off = length(middle - d * along), R = ${R.toFixed(1)};
         float in2 = R * R - off * off;
         vec3 n = normalize((in2 > 0.0 ? d * (along - sqrt(max(in2, 0.0))) : d * along) - middle);
-        float lit = smoothstep(-0.12, 0.4, dot(n, sun)), edge = pow(1.0 - clamp(dot(n, -d), 0.0, 1.0), 3.0);
+        float lit = smoothstep(-0.12, 0.4, dot(n, sun)), edge = pow(max(1.0 - clamp(dot(n, -d), 0.0, 1.0), 0.0), 3.0);
         vec3 glow = air * smoothstep(-0.25, 0.3, dot(n, sun));
         vec3 face = texture2D(ground, n.xz / ${CAP.toFixed(2)} * 0.5 + 0.5).rgb * (0.012 + 0.75 * lit) + glow * edge * 0.55;
         float height = max(0.0, off - R) / (R * ${AIR.toFixed(2)}), thin = exp(-height * 5.0) * (1.0 - smoothstep(0.7, 1.0, height));

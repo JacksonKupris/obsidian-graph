@@ -57,7 +57,7 @@ const AT = "varying vec3 at; void main() { vec4 w = modelMatrix * vec4(position,
 const END = "#include <tonemapping_fragment>\n#include <colorspace_fragment>";
 const WAVES = `float waves(vec2 p, float t) {
   float a = sin(p.x * 1.3 + t * 0.9 + 1.7 * sin(p.y * 0.8 - t * 0.5)), b = sin(p.y * 1.5 - t * 0.7 + 1.9 * sin(p.x * 0.7 + t * 0.4));
-  return pow(1.0 - abs(a + b) * 0.5, 5.0);
+  return pow(max(1.0 - abs(a + b) * 0.5, 0.0), 5.0);
 }`;
 const WATER = `varying vec3 at; uniform float time; uniform vec4 rods[${FUEL}];
   void main() {
@@ -103,7 +103,7 @@ const SURFACE = `varying vec3 at; uniform float time;
     float e = 0.07, h = waves(p, time);
     vec3 n = normalize(vec3(h - waves(p + vec2(e, 0.0), time), e * 7.0, h - waves(p + vec2(0.0, e), time)));
     vec3 v = normalize(cameraPosition - at), back = reflect(-v, n);
-    float glint = pow(max(0.0, dot(back, normalize(vec3(-0.35, 0.85, -0.4)))), 40.0), edge = pow(1.0 - max(0.0, v.y), 3.0);
+    float glint = pow(max(0.0, dot(back, normalize(vec3(-0.35, 0.85, -0.4)))), 40.0), edge = pow(max(1.0 - max(0.0, v.y), 0.0), 3.0);
     gl_FragColor = vec4(vec3(0.55, 0.75, 1.0) * glint * 0.2 + vec3(0.02, 0.07, 0.14) * edge + vec3(0.02, 0.1, 0.22) * h * 0.1, 1.0);
     ${END}
   }`;

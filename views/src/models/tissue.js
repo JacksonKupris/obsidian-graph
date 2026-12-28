@@ -16,7 +16,7 @@ void main() {
   int i = int(max(cell, 0.0)); vec4 own = cell < 0.0 ? vec4(0.3, 0.36, 0.5, 0.0) : texelFetch(cells, ivec2(i % ${WIDE}, i / ${WIDE}), 0);
   vec4 p = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * p;
   float groove = 1.0 - smoothstep(0.12, 0.42, fold), level = own.a;
-  float rim = pow(1.0 - abs(dot(normalize(normalMatrix * normalize(position)), normalize(-p.xyz))), 2.0);
+  float rim = pow(max(1.0 - abs(dot(normalize(normalMatrix * normalize(position)), normalize(-p.xyz))), 0.0), 2.0);
   vec3 tint = mix(vec3(0.25, 0.42, 0.85), own.rgb, 0.62);
   vColour = tint * (mix(0.85, 0.25, groove) + rim * 0.9 + level * 0.65) + vec3(level * level * 0.04);
   vAlpha = 0.34 + level * 0.16;
