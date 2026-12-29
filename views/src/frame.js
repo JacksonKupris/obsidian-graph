@@ -24,6 +24,8 @@
 //   place(stage)                        every frame: moves the labels to where their points are now
 import { project, faded } from "./pick.js";
 import { Color } from "three";
+// the bottom buttons sit above whatever the host says covers the pane's foot (--vg-bottom: Obsidian's phone or status bar)
+const CONTROLS_AT = "calc(18px + var(--vg-bottom, 0px))";
 
 const css = (el, style) => { Object.assign(el.style, style); return el; };
 
@@ -73,7 +75,7 @@ export function makeFrame(el, t, { picture = false } = {}) {
   // the rings have their own layer: labels() rebuilds labelsEl, and rings kept in it were thrown away with the old labels
   const ringsEl = make("div", { position: "absolute", inset: "0", pointerEvents: "none" });
   ringsEl.className = "vgv-rings";
-  const controlsEl = make("div", { position: "absolute", left: "0", right: "0", bottom: "18px", display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", padding: "0 12px" });
+  const controlsEl = make("div", { position: "absolute", left: "0", right: "0", bottom: CONTROLS_AT, display: "flex", flexDirection: "column", alignItems: "center", gap: "8px", padding: "0 12px" });
   controlsEl.className = "vgv-controls";
   const tipEl = make("div", { position: "absolute", display: "none", maxWidth: "260px", padding: "4px 8px", borderRadius: "6px", background: t.bg, border: `1px solid ${edge}`, color: t.fg, fontSize: "12px" });
   tipEl.className = "vgv-tip";
@@ -263,7 +265,7 @@ const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the openin
         ...(info ? [{ label: cardOpen ? "Close" : "What is this?", title: cardOpen ? "Close the insights" : "How the notes relate to this view and how to improve them", run: () => { cardOpen = !cardOpen; listOpen = false; flip(); } }] : [])];
       if (at === "centre" && buttons.length) buttons[0] = { ...buttons[0], main: true };
       controlsEl.replaceChildren();
-      css(controlsEl, at === "centre" ? { top: "50%", bottom: "auto", transform: "translateY(-50%)" } : { top: "auto", bottom: "18px", transform: "none" });
+      css(controlsEl, at === "centre" ? { top: "50%", bottom: "auto", transform: "translateY(-50%)" } : { top: "auto", bottom: CONTROLS_AT, transform: "none" });
       lines.forEach((text, i) => { make("div", { textAlign: "center", textShadow: halo, ...(i || at !== "centre" ? { ...quiet, alignSelf: "center" } : { color: t.fg }), fontWeight: i || at !== "centre" ? "400" : "600", fontSize: i || at !== "centre" ? "13px" : "14px" }, controlsEl).textContent = text; });
       const row = make("div", { display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", justifyContent: "center", maxWidth: "100%" }, controlsEl); const slim = narrow ? { padding: "6px 10px" } : null;   // as tall for a finger, and one more of them to a line
       buttons.forEach(b => button(row, b, b.wide ? { ...slim, maxWidth: "70vw", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : slim));

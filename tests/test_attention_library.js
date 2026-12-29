@@ -9,7 +9,10 @@ const rings = `[...document.querySelectorAll(".vg-lib .vgv-rings > div")].filter
 const legend = `[...document.querySelectorAll(".vg-lib .vgv-mark")].length`;
 const button = `[...document.querySelectorAll(".vg-lib button")].find(b => / (marked|to fix)$/.test(b.textContent.trim()))`;
 (async () => {
-  const tab = await openPage({ html: env.pageWith("", env.data()) });
+  // some notes with two faults that share one remedy (nothing links here, links nowhere: both Link to…)
+  const data = env.data();
+  for (const n of data.nodes.filter(n => !n.moc && !n.ghost && !n.person)) { n.inlinks = 0; n.outlinks = 0; }
+  const tab = await openPage({ html: env.pageWith("linkNotes: async () => {}, addToMap: async () => {}, openNote() {},", data) });
   try {
     assert.ok(await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 30000), "the graph must mount");
     await tab.ev(`document.querySelectorAll(".vg-tour, .vg-tour-card").forEach(x => x.remove())`);
@@ -29,6 +32,13 @@ const button = `[...document.querySelectorAll(".vg-lib button")].find(b => / (ma
       assert.ok(off.off <= Math.ceil(off.n * 0.1), view + ": rings must sit on their notes (" + off.off + " of " + off.n + " are off)");
       seen.push(view + " " + n);
     }
+    // two faults can have one remedy (nothing links here, links nowhere: Link to…): the list offers it once
+    const list = await tab.ev(`(() => {
+      const rows = [...document.querySelectorAll(".vg-lib button")].filter(b => b.textContent === "Open").map(b => [...b.parentElement.querySelectorAll("button")].map(x => x.textContent));
+      return { rows: rows.length, twice: rows.filter(r => new Set(r).size !== r.length).slice(0, 3), linking: rows.filter(r => r.includes("Link to…")).length }; })()`);
+    assert.ok(list.rows > 0, "the list must be open with its rows");
+    assert.ok(list.linking > 0, "some listed note offers Link to…");
+    assert.deepStrictEqual(list.twice, [], "no row offers the same action twice");
     await tab.ev(`(() => { const cb = document.querySelector(".vg-l-attention"); cb.checked = false; cb.dispatchEvent(new Event("change", { bubbles: true })); })()`); await sleep(900);
     assert.strictEqual(await tab.ev(rings), 0, "with the switch off the library draws no ring");
     assert.strictEqual(await tab.ev(legend), 0, "and drops the legend item");
