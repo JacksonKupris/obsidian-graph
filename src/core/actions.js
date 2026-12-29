@@ -260,6 +260,12 @@ const VGActions = (() => {
       run: (it, c) => { c.api.openNote(it.path); return null; } },
   ];
   const todayMore = (it, c) => TODAY_MORE.filter(m => m.when(it, c));
+  // What goes beside a card's main button: the extras, and whether the card's note still needs an Open of its own. One
+  // way to open per card: not when the main button or an extra already does it.
+  const todayExtras = (it, c, hasNote) => {
+    const more = todayMore(it, c).filter(m => !(m.key === "open" && todayOpens(it)));
+    return { more, note: !!hasNote && !todayOpens(it) && !more.some(m => m.key === "open") };
+  };
   // Several tasks at once (the carried-over sweep): done or cancelled in their own notes, one Undo for all. Done here
   // is not today's work (it was finished some time ago), so nothing goes in the standup.
   function runBatch(items, status, c, from, when) {
@@ -341,5 +347,5 @@ const VGActions = (() => {
     return box;
   }
 
-  return { history, ACTIONS, PROBLEMS, reasonLook, forNote, problems, attention, run, render, archiveFolder, isArchived, nameOf, TODAY, todayWhen, todayLabel, todayOpens, runToday, TODAY_MORE, todayMore, runMore, runBatch, runRow };
+  return { history, ACTIONS, PROBLEMS, reasonLook, forNote, problems, attention, run, render, archiveFolder, isArchived, nameOf, TODAY, todayWhen, todayLabel, todayOpens, runToday, TODAY_MORE, todayExtras, todayMore, runMore, runBatch, runRow };
 })();
