@@ -21,6 +21,8 @@ const OWN_LABELS = ["neural", "cosmos"];
       await tab.ev(`${D}.drawNow && ${D}.drawNow()`); await sleep(100);
       let s = await state(); if (!s.text) continue;   // test_view_legends.js holds every view to having one
       if (!s.legend) {
+        // on a phone the button may wait behind "···": that is one press more
+        if (!s.key) { await tab.ev(`document.querySelector(".vg-lib:not([hidden]) .vgv-more")?.click()`); await sleep(100); s = await state(); }
         check(s.key, `${v.key}: the legend is hidden on a phone and there is nothing to press for it`);
         if (!s.key) continue;
     // a library view's key is inside "What is this?", which a second tap shuts; the plugin's own key shuts on Escape
