@@ -316,7 +316,7 @@
 .vg-root .vg-ibtn { min-width: 30px; height: 30px; padding: 0 var(--ds-space-4); justify-content: center; color: var(--vg-muted); background: transparent; }
 .vg-root .vg-ibtn:hover { background: var(--vg-hover); color: var(--vg-fg); }
 .vg-root .vg-toolbar > .vg-ibtn, .vg-root .vg-searchbtn {
-  height: 32px; background: color-mix(in srgb, var(--vg-raised) 88%, transparent); border: 1px solid var(--vg-line); box-shadow: var(--vg-shadow-sm); }
+  height: 32px; font-weight: 550; background: var(--vg-raised); border: 1px solid var(--vg-line); box-shadow: var(--vg-shadow-sm); }
 .vg-root .vg-toolbar > .vg-ibtn:hover, .vg-root .vg-searchbtn:hover { background: var(--vg-raised); color: var(--vg-fg); }
 .vg-root .vg-searchbtn { padding: 0 var(--ds-space-4) 0 var(--ds-space-4); gap: var(--ds-space-4); color: var(--vg-muted); }
 .vg-root .vg-seg .vg-ibtn { height: 28px; }
