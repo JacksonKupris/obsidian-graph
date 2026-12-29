@@ -477,3 +477,8 @@
 @container (max-width: 900px) { .vg-hq-pasttop, .vg-hq-pasttop.is-alone { grid-template-columns: minmax(0, 1fr); } }
 .vg-hq.is-narrow .vg-hq-daylist .vg-hq-item .vg-hq-a { -webkit-line-clamp: 3; }
 .vg-hq.is-narrow .vg-hq-stage .vg-hq-b, .vg-hq.is-narrow .vg-hq-pcards .vg-hq-b { white-space: normal; }
+/* a phone's header: the tabs already name the screen, so the title is only read out, and the filters and the screen's
+   tools share one row that scrolls sideways */
+.vg-hq.is-narrow .vg-hq-title h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.vg-hq.is-narrow .vg-hq-controls { display: flex; flex-wrap: nowrap; gap: var(--ds-space-4); overflow-x: auto; scrollbar-width: none; }
+.vg-hq.is-narrow .vg-hq-controls > .vg-hq-filters, .vg-hq.is-narrow .vg-hq-controls > .vg-hq-tools { flex: none; flex-wrap: nowrap; overflow: visible; }
