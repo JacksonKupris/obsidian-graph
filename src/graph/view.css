@@ -693,6 +693,8 @@
 .vg-s-bic svg { width: 14px; height: 14px; }
 .vg-s-noteacts { margin-top: var(--ds-space-3); }
 .vg-suggest .vg-s-history { margin: var(--ds-space-2) 0; } .vg-suggest .vg-s-history .vg-historybtns { display: inline-flex; gap: var(--ds-space-2); } .vg-suggest .vg-s-history .vg-historybtn { min-width: 40px; height: 32px; } .vg-suggest .vg-s-history .vg-historybtn:disabled { opacity: 0.4; }
+/* Obsidian on a phone draws every button as a tall pill; here they match the rest of the plugin */
+.vg-suggest button:not(.clickable-icon) { border-radius: var(--ds-r-md); min-height: 40px; padding: var(--ds-space-3) var(--ds-space-5); box-shadow: none; }
 .vg-s-acts .vg-s-ghost { background: transparent; box-shadow: none; border: 1px solid var(--background-modifier-border); }
 .vg-s-tasks { margin-top: var(--ds-space-3); display: flex; flex-direction: column; gap: var(--ds-space-2); }
 .vg-s-task { display: flex; gap: var(--ds-space-3); align-items: flex-start; font-size: var(--font-ui-small); }

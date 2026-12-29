@@ -1,7 +1,8 @@
 /* The design system: one set of values for Vault HQ and the graph. Colour comes from the vault's theme and accent, so changing
    those changes everything here; the fallbacks are for the standalone test pages. Sizes, radii, shadows and motion are a fixed
    scale. tests/test_design.js fails on a value outside it. */
-.vg-root, .vg-hq {
+/* every surface that uses the values: a sidebar outside the graph and HQ must be listed, or its spacing is nothing */
+.vg-suggest, .vg-root, .vg-hq {
   /* colour: what things mean, from the theme */
   --ds-bg: var(--background-primary, #fffcf0); --ds-surface: var(--background-secondary, #f2f0e5); --ds-line: var(--background-modifier-border, #e6e4d9);
   --ds-hover: color-mix(in srgb, var(--ds-text) 6%, transparent);
@@ -32,7 +33,7 @@
   --ds-focus: 2px solid var(--ds-accent);
 }
 /* the test pages have no theme: the same palette, dark */
-.theme-dark .vg-root, .theme-dark .vg-hq, .theme-dark.vg-root, .theme-dark.vg-hq {
+.theme-dark .vg-root, .theme-dark .vg-hq, .theme-dark.vg-root, .theme-dark.vg-hq, .theme-dark .vg-suggest {
   --ds-bg: var(--background-primary, #100f0f); --ds-surface: var(--background-secondary, #1c1b1a); --ds-line: var(--background-modifier-border, #282726);
   --ds-text: var(--text-normal, #cecdc3); --ds-muted: color-mix(in srgb, var(--text-muted, #878580) 84%, var(--ds-text));
    --ds-faint: var(--text-faint, #6f6e69);
