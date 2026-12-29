@@ -4,7 +4,7 @@
 //   node tests/test_graph_shots.js            compare
 //   node tests/test_graph_shots.js --approve  the change is wanted: make today's pictures the approved ones
 // The sample vault, the clock and the random numbers are fixed, so a difference means the screen changed.
-const { openPage, sleep, checks, finish, shotSet, noTour } = require("./kit");
+const { openPage, sleep, checks, finish, shotSet, noTour, steady } = require("./kit");
 const env = require("./env");
 
 const approve = process.argv.includes("--approve");
@@ -28,7 +28,9 @@ const SEED = "<script>(() => { let s = 1; Math.random = () => (s = s * 16807 % 2
       await tab.ev(`(() => { const s = document.createElement("style"); s.textContent = "*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important} canvas{visibility:hidden!important}"; document.head.append(s); })()`);
       for (const [what, id] of [["toolbar", null], ["panel", note]]) {
         await tab.ev(`(window.vaultGraph._debug.select(${JSON.stringify(id)}), 1)`);
-        await tab.ev("document.fonts.ready.then(() => 1)"); await sleep(1500);
+        await tab.ev("document.fonts.ready.then(() => 1)"); await sleep(500);
+        // a layout still settling puts a spinner in the status line
+        await steady(tab, `document.querySelector(".vg-spin") ? null : document.querySelector(".vg-root").innerText`, { still: 1000, limit: 90000 });
         if (id) check(await tab.ev(`document.querySelector(".vg-root").innerText.includes(${JSON.stringify(data.nodes.find(n => n.id === id).title || data.nodes.find(n => n.id === id).name || "")})`), `${w}: the panel does not name the picked note`);
         await shots.take(tab, `${w}-graph-${what}.png`);
       }
