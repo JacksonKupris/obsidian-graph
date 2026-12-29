@@ -730,6 +730,11 @@
 .vg-root.is-mobile .vg-today-text { padding-block: 0; min-height: var(--vg-tap); -webkit-box-pack: center; }   /* the words are a button too: tap height */
 @container vg (max-width: 520px) { .vg-root .vg-today { width: calc(100% - 24px); border-radius: var(--ds-r-lg, 14px); gap: var(--ds-space-3); padding: var(--ds-space-2) var(--ds-space-2) var(--ds-space-2) var(--ds-space-4); }
   .vg-root .vg-today-text { flex: 1; font-size: var(--vg-fs-xs); line-height: 1.3; } }
+/* and it stays low: a tight card, a narrower action, and the counter under it as one plain line, not a second box */
+@container vg (max-width: 520px) { .vg-root .vg-today { padding-block: 1px; gap: var(--ds-space-2); }
+  .vg-root .vg-today-act { padding-inline: var(--ds-space-3); font-size: var(--vg-fs-xs); }
+  .vg-root:not(.is-neural):not(:has(.vg-viewhelp:not([hidden]))):has(.vg-today:not([hidden])) .vg-status:not(:has(.vg-status-clear)) { top: calc(var(--vg-under-today) - 6px); padding: 0 var(--ds-space-2);
+    background: none; border-color: transparent; box-shadow: none; backdrop-filter: none; font-size: var(--vg-fs-xs); line-height: 1.3; text-shadow: 0 1px 3px var(--vg-bg); } }
 .vg-root.has-lens .vg-today { display: none; }
 /* task triage: the bar takes the today strip's place under the toolbar, clear of the picture's own buttons along the bottom */
 .vg-root .vg-triage { position: absolute; z-index: 4; top: calc(var(--vg-under-bar, 56px) + 6px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--ds-space-3);
