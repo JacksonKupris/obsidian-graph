@@ -15,7 +15,7 @@ const env = require("./env");
       assert.ok(list.length, "the sample has notes with an edit date");
       for (const id of list) {
         await tab.ev(`window.vaultGraph._debug.select(${JSON.stringify(id)})`); await sleep(250);
-        const t = await tab.ev(`(() => { const c = document.querySelector(".vg-inspector"); return c ? c.innerText.replace(/\\s+/g, " ") : ""; })()`);
+        const t = await tab.ev(`(() => { const c = document.querySelector(".vg-inspector"); if (c) c.querySelectorAll("details").forEach(d => { d.open = true; }); return c ? c.innerText.replace(/\\s+/g, " ") : ""; })()`);
         if (!/unchanged/.test(t)) continue;
         checked++;
         assert.ok(!/since \d{2}-\d{2}-\d{2}/.test(t), view + " " + id + ": the card shows a raw date: " + t.slice(0, 300));
