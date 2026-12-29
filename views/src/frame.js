@@ -106,10 +106,13 @@ const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the openin
   // the colour key waits behind a Key button, so the picture is all there is until someone asks. The button sits in the view's own
   // button row and opens the key just above that row, so nothing floats alone at the top of the picture
   const NARROW = 460;   // below this a label uses its short name and buttons sit closer
+  const TUCK_UNDER = 760;   // below this (phones, narrow panes) the bottom buttons keep to one row (see tuck)
   let player = null;
   let folded = null, tight = false, lastLabels = [];   // tight: a narrow pane, where a label uses its short name
   css(legendEl, { display: "none" });
   function fold(force) {
+    // a turned phone or a resized pane: the button row is fitted again
+    if (!force && lastControls.buttons && root.clientWidth > 0 && root.clientWidth !== rowAt) frame.controls(lastControls);
     const narrow = root.clientWidth > 0 && root.clientWidth < NARROW;
     if (!force && narrow === folded) return;
     folded = narrow;
@@ -127,6 +130,7 @@ const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the openin
   const ringEls = [], ringed = new Map();   // ringed: id -> { x, y, r }, where each ring is drawn now
   let goal = "", gestures = "";   // how a press, a drag and the wheel move the picture; a view with no camera says nothing
   let detail = null;   // the host's answer to what is wrong with a marked note: id -> { why, fixes: [{ label, title, run }] }
+  let moreOpen = false, rowAt = 0;   // the phone's "···" menu, and the pane width its row was fitted to
   let marked = [], listOpen = false;   // every marked note the view shows, the most wrong first
   let listAt = 0, listId = null;   // where in that list the card stands
   const markLegend = () => {
@@ -142,6 +146,23 @@ const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the openin
   };
   const cardButton = (row, b) => button(row, b, { minHeight: TAP + "px", padding: "4px 10px" });
   // the card ends just above the lines and buttons under it, however many rows those take
+  // on a phone or a narrow pane the buttons keep to one row, and the rest wait behind "···". What stays longest: the view's next step, then
+  // the clock's buttons, then the notes to fix; the button about the view goes first
+  function tuck(row, made, specs, slim, toggle) {
+    const wraps = () => [...row.children].some(e => e.offsetTop > row.firstElementChild.offsetTop + 4);
+    if (!wraps()) { moreOpen = false; return; }
+    const more = make("div", { display: "none", flexDirection: "column", alignItems: "stretch", gap: "6px", alignSelf: "center" });
+    row.parentNode.insertBefore(more, row);
+    const dots = button(row, { label: "···", title: "More buttons", run: toggle }, slim);
+    dots.className = "vgv-more"; dots.setAttribute("aria-expanded", String(moreOpen));
+    const keep = b => b.off ? -1 : b.main ? 4 : b.clock ? 3 : b.toFix ? 2 : b.about ? 0 : 1;
+    const out = new Set();
+    for (const i of specs.map((b, i) => i).sort((a, b) => keep(specs[a]) - keep(specs[b]) || b - a)) { if (!wraps()) break; out.add(i); more.appendChild(made[i]); }
+    made.forEach((e, i) => { if (out.has(i)) more.appendChild(e); });   // in the order the row had them
+    more.style.display = moreOpen ? "flex" : "none";
+    more.addEventListener("click", () => { moreOpen = false; more.style.display = "none"; dots.setAttribute("aria-expanded", "false"); }, true);
+    for (const e of [more, row]) e.addEventListener("keydown", ev => { if (ev.key === "Escape" && moreOpen) { ev.stopPropagation(); ev.preventDefault(); toggle(); } });
+  }
   const placeCard = () => { cardEl.style.bottom = Math.max(112, lastControls.at === "centre" ? 0 : root.clientHeight - controlsEl.offsetTop + 8) + "px"; };
   // the rings are on the picture only while the list of marked notes is open
   let asked = null, placed = null;   // the last rings asked for and the last placing, to repaint when the list opens or shuts
@@ -284,16 +305,18 @@ const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the openin
       const flip = () => { drawCard(); this.controls(lastControls); };
       const narrow = root.clientWidth > 0 && root.clientWidth < NARROW;
       const buttons = at !== "bottom" ? own : [...own,
-        ...(player ? player.buttons().map(b => (narrow && b.short ? { ...b, label: b.short } : b)) : []),
-        ...(marked.length ? [{ label: listOpen ? "Close list" : detail ? `${marked.length} to fix` : `${marked.length} marked`, title: listOpen ? "Close the list of marked notes" : detail ? `List the ${marked.length} notes with something to fix` : `List all ${marked.length} marked notes`, run: () => { listOpen = !listOpen; cardOpen = false; flip(); } }] : []),
-        ...(info ? [{ label: cardOpen ? "Close" : "What is this?", title: cardOpen ? "Close the insights" : "How the notes relate to this view and how to improve them", run: () => { cardOpen = !cardOpen; listOpen = false; flip(); } }] : [])];
+        ...(player ? player.buttons().map(b => ({ ...b, label: narrow && b.short ? b.short : b.label, clock: true })) : []),
+        ...(marked.length ? [{ toFix: true, label: listOpen ? "Close list" : detail ? `${marked.length} to fix` : `${marked.length} marked`, title: listOpen ? "Close the list of marked notes" : detail ? `List the ${marked.length} notes with something to fix` : `List all ${marked.length} marked notes`, run: () => { listOpen = !listOpen; cardOpen = false; flip(); } }] : []),
+        ...(info ? [{ about: true, label: cardOpen ? "Close" : "What is this?", title: cardOpen ? "Close the insights" : "How the notes relate to this view and how to improve them", run: () => { cardOpen = !cardOpen; listOpen = false; flip(); } }] : [])];
       if (at === "centre" && buttons.length) buttons[0] = { ...buttons[0], main: true };
       controlsEl.replaceChildren();
       css(controlsEl, at === "centre" ? { top: "50%", bottom: "auto", transform: "translateY(-50%)" } : { top: "auto", bottom: CONTROLS_AT, transform: "none" });
       lines.forEach((text, i) => { make("div", { textAlign: "center", textShadow: halo, ...(i || at !== "centre" ? { ...quiet, alignSelf: "center" } : { color: t.fg }), fontWeight: i || at !== "centre" ? "400" : "600", fontSize: i || at !== "centre" ? "13px" : "14px" }, controlsEl).textContent = text; });
       const row = make("div", { display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center", justifyContent: "center", maxWidth: "100%" }, controlsEl); const slim = narrow ? { padding: "6px 10px" } : null;   // as tall for a finger, and one more of them to a line
-      buttons.forEach(b => button(row, b, b.wide ? { ...slim, maxWidth: "70vw", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : slim));
-      row.style.display = row.childElementCount ? "flex" : "none"; fold(true); placeCard();
+      const made = buttons.map(b => button(row, b, b.wide ? { ...slim, maxWidth: "70vw", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : slim));
+      row.style.display = row.childElementCount ? "flex" : "none";
+      if (root.clientWidth > 0 && root.clientWidth < TUCK_UNDER && at === "bottom") tuck(row, made, buttons, slim, () => { moreOpen = !moreOpen; this.controls(lastControls); });
+      rowAt = root.clientWidth; fold(true); placeCard();
     },
     chip(text, clear) {
       chipEl.replaceChildren();
