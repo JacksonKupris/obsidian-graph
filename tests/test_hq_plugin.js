@@ -100,5 +100,19 @@ const H = env.rules.hq;
   await p.hqMark("task|a", null);
   check("Undo takes a mark back", JSON.parse(shared["shared.json"]).review.hq, { "plan|b": `done:${day}` });
 
+  // a note or journal opened from HQ carries its way back, once however often it is opened
+  { const actions = [], opened = [];
+    const view = { addAction: (icon, title, cb) => { actions.push({ title, cb }); return {}; } }, leaf = { view, openFile: async f => { opened.push(f.path); } };
+    const p = Object.assign(Object.create(Plugin.prototype), { app: { vault: { getAbstractFileByPath: () => Object.assign(new TFile(), { path: "Note.md" }), getMarkdownFiles: () => [] }, metadataCache: {},
+      workspace: { getLeaf: () => leaf, getMostRecentLeaf: () => leaf, getLeavesOfType: () => [] } }, settings: {} });
+    let home = 0; p.openHQ = async () => { home++; }; p.openDaily = async () => "Journal.md";
+    const api = p.hqActions({});
+    await api.openNote("Note.md");
+    check("a note opened from HQ opens", opened, ["Note.md"]);
+    await api.openDaily(day); await api.openStandup(day);
+    check("one way back on the note", actions.map(a => a.title), ["Back to Vault HQ"]);
+    if (actions[0]) actions[0].cb();
+    check("the way back opens HQ", home, 1); }
+
   finish(fails, "HQ in the plugin: same notes as the rules, Done/Delegate/Reject write the note, marks in the shared file");
 })().catch(e => { console.log("FAIL - " + (e && e.stack || e)); process.exit(1); });

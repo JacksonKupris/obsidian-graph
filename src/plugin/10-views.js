@@ -172,8 +172,7 @@ class VaultHQView extends ItemView {
     const state = stateOf(this.plugin.lastShared);
     if (this.handle) { this.handle.update(d, state); return fresh(); }
     const el = this.contentEl; el.empty(); el.addClass("vg-hq-host");
-    const api = this.plugin.viewActions(this), open = api.openNote;
-    api.openNote = notePath => open(notePath, true);   // a note opens in its own tab: HQ stays where it is
+    const api = this.plugin.hqActions(this);
     api.searchNotes = (query, count) => this.plugin.recall(query, count);
     api.fetchText = url => requestUrl({ url }).then(r => r.text);   // news and weather: a page may not read other sites itself
     this.handle = mountVaultHQ(el.createDiv({ cls: "vg-hq-root" }), d, {

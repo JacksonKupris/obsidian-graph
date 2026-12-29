@@ -5,8 +5,8 @@
     const target = String(notePath || "");
     const file = this.fileAt(target) ||
       (this.app.metadataCache.getFirstLinkpathDest && this.app.metadataCache.getFirstLinkpathDest(target.replace(/\.md$/i, ""), ""));
-    if (file instanceof TFile) this.app.workspace.getLeaf(newPane ? "tab" : false).openFile(file);
-    else new Notice(`Not found (renamed since the last refresh?): ${notePath}`);
+    if (file instanceof TFile) return this.app.workspace.getLeaf(newPane ? "tab" : false).openFile(file);
+    new Notice(`Not found (renamed since the last refresh?): ${notePath}`);
   }
   pathTaken(p) { return !!this.app.vault.getAbstractFileByPath(normalizePath(p)); }   // a note, another file or a folder
   fmOf(file) { return fmIn(this.app.metadataCache, file); }
