@@ -2,7 +2,7 @@
 // The View box opens a sheet of pictures with one line each, not a text list of about 30 names (phone, 2026-12-28). Every
 // view in the box has a tile with its picture, at desktop and phone width; picking one opens it; Escape goes back to the box.
 //   node tests/test_view_sheet.js        exit 0 = pass
-const { sleep, checks, finish, openPage } = require("./kit"), env = require("./env");
+const { sleep, checks, finish, openPage, steady } = require("./kit"), env = require("./env");
 const { fails, ok } = checks();
 const D = "window.vaultGraph._debug";
 (async () => {
@@ -11,7 +11,8 @@ const D = "window.vaultGraph._debug";
     await tab.send("Emulation.setDeviceMetricsOverride", { width, height: 844, deviceScaleFactor: 1, mobile: width < 700 });
     const ev = e => tab.ev(e);
     const open = () => ev(`(() => { const p = document.querySelector(".vg-picker"); return !p.hidden && !!p.querySelector(".vg-tile[data-tab='views']"); })()`);
-    const click = async sel => { const r = await ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e.scrollIntoView({ block: "nearest" }); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
+    const click = async sel => { await steady(tab, `JSON.stringify(document.querySelector(${JSON.stringify(sel)})?.getBoundingClientRect())`, { still: 600, limit: 15000 }); // a click aimed at a moving button misses
+      const r = await ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e.scrollIntoView({ block: "nearest" }); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`);
       for (const type of ["mousePressed", "mouseReleased"]) await tab.send("Input.dispatchMouseEvent", { type, x: r.x, y: r.y, button: "left", clickCount: 1 }); await sleep(400); };
     const key = async (k, code, text) => { await tab.send("Input.dispatchKeyEvent", Object.assign({ type: "keyDown", key: k, windowsVirtualKeyCode: code }, text ? { text } : {})); await tab.send("Input.dispatchKeyEvent", { type: "keyUp", key: k, windowsVirtualKeyCode: code }); await sleep(400); };
     try {
