@@ -112,16 +112,18 @@
     const here = id => !byId[id] || passes(byId[id]), topics = new Set(nodes.filter(passes).map(n => n.cluster));
     const rows = mocs.filter(m => here(m.id)).map(m => {
       const size = m.clusters.reduce((s, c) => s + (clusterById[c] ? clusterById[c].size : 0), 0);
-      const miss = m.clusters.reduce((s, c) => s + (m.missing[c] || []).filter(here).length, 0), pct = size ? Math.round(100 * (size - miss) / size) : 0;
+      const miss = m.clusters.reduce((s, c) => s + (m.missing[c] || []).filter(here).length, 0), pct = size ? Math.round(100 * m.clusters.reduce((s, c) => s + listedIn(m, c), 0) / size) : 0;
       return { m, size, miss, pct };
     }).sort((a, b) => b.miss - a.miss);
     const unmapped = DATA.clusters.filter(c => !mocOf[c.id] && c.size >= 6 && topics.has(c.id));
     const mapIds = new Set(mocs.map(m => m.id)), otherMaps = nodes.filter(n => n.moc && !mapIds.has(n.id) && passes(n));   // drawn as hexagons and counted by the pill, but cover no topic
     return card("Maps", "share of each topic's notes that its map links to · click one to show the notes it leaves out",
-      rows.map(({ m, size, miss, pct }) => `${VGParts.item({ cls: "vg-maprow", attrs: `data-moc="${esc(m.id)}"`, lead: `<span class="vg-hex" style="--c:${colorOf(m.clusters[0])}"></span>`, title: `<span><b>${esc(m.title)}</b></span>`, mid: `<span class="vg-bar"><i style="width:${Math.max(3, pct)}%;background:${colorOf(m.clusters[0])}"></i></span>`, sub: `${pct}% of ${size} listed · ${miss ? `${miss} missing` : "complete"}${m.clusters.length > 1 ? ` · ${m.clusters.length} topics` : ""}` })}`).join("") +
+      rows.map(({ m, size, miss, pct }) => `${VGParts.item({ cls: "vg-maprow", attrs: `data-moc="${esc(m.id)}"`, lead: `<span class="vg-hex" style="--c:${colorOf(m.clusters[0])}"></span>`, title: `<span><b>${esc(m.title)}</b></span>`, mid: `<span class="vg-bar"><i style="width:${Math.max(3, pct)}%;background:${colorOf(m.clusters[0])}"></i></span>`, sub: `${pct}% of ${size} listed${miss ? ` · ${miss} to add` : ""}${m.clusters.length > 1 ? ` · ${m.clusters.length} topics` : ""}` })}`).join("") +
       (otherMaps.length ? VGParts.section({ title: "Other maps", count: otherMaps.length, body: sideList(otherMaps.map(n => noteRow(n.id, `lists ${plural(n.outlinks, "note")}, not a topic's map`)), "maps") }) : "") +
       (unmapped.length ? VGParts.section({ title: "No map yet", count: unmapped.length, body: sideList(unmapped.map(c => `${VGParts.item({ cls: "vg-unmapped", attrs: `data-c="${c.id}"`, lead: `<span class="vg-dot" style="background:${colorOf(c.id)}"></span>`, title: `<span>${esc(clusterName(c.id))}</span>`, sub: `${plural(c.size, "note")}${opts.writeNote ? " · make one from its row under Topics" : ""}` })}`), "topics") }) : ""));
   }
+  // how many of a topic's notes a map lists
+  const listedIn = (m, c) => m.members.filter(i => byId[i] && byId[i].cluster === c).length;
   function showMocMissing(id) {
     const m = mocs.find(x => x.id === id); if (!m) return;
     const miss = new Set(m.clusters.flatMap(c => m.missing[c] || []));
@@ -242,11 +244,13 @@
   // The one Next control: after a note's actions are taken or declined, the view moves on to the note the vault gains most
   // from (the head of the Today list), skipping notes this pass has already shown. It sits in every inspector (note, ghost,
   // person, map), so every view that selects a note through select() has it.
-  // The queue: notes with broken links first (the most first), then the Today list's notes, each once
+  // The queue is the notes marked "to fix" (the rings, so both give one count): broken links first (the most first), then those
+  // on the Today list, then the rest with the most to mend; each once
   const brokenNotes = () => nodes.filter(n => !n.ghost && n.broken > 0 && passes(n)).sort((a, b) => b.broken - a.broken).map(n => n.id);
   function notesToVisit(from) {
     const seen = st.nextSeen || (st.nextSeen = new Set()); if (from) seen.add(from);
-    return [...new Set([...brokenNotes(), ...todayItems().flatMap(it => it.ids || [])])].filter(id => byId[id] && !seen.has(id));
+    const marked = attentionOf(), rest = [...marked.keys()].sort((a, b) => marked.get(b) - marked.get(a));
+    return [...new Set([...brokenNotes(), ...todayItems().flatMap(it => it.ids || []), ...rest])].filter(id => marked.has(id) && byId[id] && !seen.has(id));
   }
   function addNextControl(id) {
     const box = $(".vg-inspector"); if (!id || box.hidden || box.querySelector(".vg-next")) return;
@@ -468,7 +472,9 @@
   }
   function inspectMoc(n, box) {
     const m = mocs.find(x => x.id === n.id); if (!m) return inspectHub(n, box);
-    const miss = m.clusters.flatMap(c => m.missing[c] || []).filter(i => byId[i]);
+    // the notes this map could list, the most tied to it first, each saying what ties it here
+    const tied = VGShared.mapSuggestions(m, m.clusters.flatMap(c => m.missing[c] || []).filter(i => byId[i]), i => links.filter(l => !VGRules.isSuggestion(l) && (l.s.id === i || l.t.id === i)).map(l => (l.s.id === i ? l.t.id : l.s.id)), () => false);
+    const miss = tied.map(s => s.id), ties = new Map(tied.map(s => [s.id, s.ties]));
     box.innerHTML = `<div class="vg-sheet-handle" aria-hidden="true"></div>
       <div class="vg-ins-head"><span class="vg-chip" style="--c:${colorOf(n.cluster)}">Map</span>
         <button class="vg-ibtn vg-ins-close" aria-label="Close" title="Close (Esc)">${icon("close")}</button></div>
@@ -477,9 +483,9 @@
       <div class="vg-ins-actions vg-wrap"><span class="vg-noteacts"></span>
         <button class="vg-btn" data-act="missing">${icon("target", 14)} Show missing</button>
         ${canAddToMap() && miss.length ? `<button class="vg-btn" data-act="addall">${icon("plus", 14)} Add top ${Math.min(10, miss.length)}</button>` : ""}</div>
-      <div class="vg-ins-sec"><div class="vg-ins-h">Maps</div>${m.clusters.map(c => `<button class="vg-chip is-btn" data-c="${c}" style="--c:${colorOf(c)}">${esc(clusterById[c] ? clusterName(c) : "?")} · ${(clusterById[c] || { size: 0 }).size - (m.missing[c] || []).length}/${(clusterById[c] || { size: 0 }).size}</button>`).join(" ")}</div>
-      <div class="vg-ins-sec"><div class="vg-ins-h">In the topic, not in the map <span class="vg-count">${miss.length}</span></div>
-      ${miss.slice(0, 40).map(i => `<div class="vg-sugg">${noteRow(i, rankLine(i))}${canAddToMap() ? `<span class="vg-sugg-acts"><button class="vg-btn vg-btn-sm" data-addmap="${esc(n.id)}" data-note="${esc(i)}">${icon("plus", 12)} Add</button></span>` : ""}</div>`).join("") || `<div class="vg-empty">Everything in this topic is listed.</div>`}</div>`;
+      <div class="vg-ins-sec"><div class="vg-ins-h">Maps</div>${m.clusters.map(c => `<button class="vg-chip is-btn" data-c="${c}" style="--c:${colorOf(c)}">${esc(clusterById[c] ? clusterName(c) : "?")} · ${listedIn(m, c)}/${(clusterById[c] || { size: 0 }).size}</button>`).join(" ")}</div>
+      <div class="vg-ins-sec"><div class="vg-ins-h">Linked here, not listed <span class="vg-count">${miss.length}</span></div>
+      ${miss.slice(0, 40).map(i => `<div class="vg-sugg">${noteRow(i, `links to ${plural(ties.get(i), "note")} on this map`)}${canAddToMap() ? `<span class="vg-sugg-acts"><button class="vg-btn vg-btn-sm" data-addmap="${esc(n.id)}" data-note="${esc(i)}">${icon("plus", 12)} Add</button></span>` : ""}</div>`).join("") || `<div class="vg-empty">No unlisted note in this topic links to the map.</div>`}</div>`;
     box.querySelector(".vg-ins-close").onclick = closeNote;
     noteActions(n, box.querySelector(".vg-noteacts"), ["open", "copy", "current", "archive"]);
     box.querySelector('[data-act="missing"]').onclick = () => showMocMissing(n.id);

@@ -153,7 +153,9 @@ function liveMerge(app, data, since) {
     const best = Object.entries(votes).sort((a, b) => b[1] - a[1])[0]; if (!best || !VGRules.claims(best[1], sizeOf.get(+best[0]) || 0)) continue;
     const c = +best[0]; if (mapped.has(c)) continue;
     mapped.add(c); const title = file.basename.replace(/ (hub|moc)$/i, ""), mem = new Set(targets);
-    const missing = [...byId.values()].filter(n => n.cluster === c && !n.person && !n.moc && !mem.has(n.id)).map(n => n.id);
+    const unlisted = [...byId.values()].filter(n => n.cluster === c && !n.person && !n.moc && !mem.has(n.id)).map(n => n.id), back = {};
+    targets.forEach(t => Object.keys(resolved[t] || {}).forEach(x => (back[x] = back[x] || []).push(t)));
+    const missing = VGShared.mapSuggestions({ id: file.path, members: targets }, unlisted, id => [...Object.keys(resolved[id] || {}), ...(back[id] || [])], exists).map(s => s.id);
     data.mocs = [...(data.mocs || []), { id: file.path, title, nav: false, clusters: [c], members: targets, missing: { [c]: missing }, live: true }];
     data.links = data.links.filter(l => !(l.kind === "moc" && l.source === file.path));   // it may already be a hub node with its links: they are written again below
     byId.set(file.path, { ...VGRules.mocNode(file.path, title, c, targets.length), live: true });
