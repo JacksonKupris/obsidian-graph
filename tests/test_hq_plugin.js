@@ -114,5 +114,13 @@ const H = env.rules.hq;
     if (actions[0]) actions[0].cb();
     check("the way back opens HQ", home, 1); }
 
+  // today's journal already open in a tab: bringing it to the front must make it the active one, or the way back lands on HQ
+  { const got = [], tab = who => ({ view: { addAction: () => { got.push(who); return {}; } }, getViewState: () => ({ state: { file: path } }) });
+    const path = stub.load(env.rules).VGRules.dailyNotePath(day, "journal"), hq = tab("hq"), journal = tab("journal"); let active = hq;
+    const p = Object.assign(Object.create(Plugin.prototype), { app: { vault: { getAbstractFileByPath: () => Object.assign(new TFile(), { path }), getMarkdownFiles: () => [] },
+      workspace: { getLeavesOfType: () => [journal], revealLeaf: async () => {}, setActiveLeaf: l => { active = l; }, getMostRecentLeaf: () => active } }, settings: {} });
+    await p.hqActions({}).openDaily(day);
+    check("an already open journal gets the way back, HQ doesn't", got, ["journal"]); }
+
   finish(fails, "HQ in the plugin: same notes as the rules, Done/Delegate/Reject write the note, marks in the shared file");
 })().catch(e => { console.log("FAIL - " + (e && e.stack || e)); process.exit(1); });

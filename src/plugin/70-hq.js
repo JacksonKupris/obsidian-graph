@@ -90,7 +90,7 @@
   async openHQ() {
     let leaf = this.oneHQ();
     if (!leaf) { leaf = this.app.workspace.getLeaf("tab"); await leaf.setViewState({ type: HQ_TYPE, active: true }); }
-    this.app.workspace.revealLeaf(leaf);
+    await this.showLeaf(leaf);
     return leaf;
   }
   // A quest finished from the sidebar, or found already done ("Already in…"): mark it in the shared game file so

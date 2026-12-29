@@ -1,5 +1,11 @@
   // ---- the vault writes (WRITE_PRIMITIVES): each records its change in the open undo entry, then writes
   fileAt(p) { return fileIn(this.app.vault, p); }
+  // bring a tab to the front and make it the active one: revealLeaf alone leaves the old tab active on the phone
+  async showLeaf(leaf) {
+    const ws = this.app.workspace;
+    await ws.revealLeaf(leaf);
+    if (ws.setActiveLeaf) ws.setActiveLeaf(leaf, { focus: true });
+  }
   // The one way any surface opens a note: in this tab, or its own tab. A name that no longer resolves says so.
   openNote(notePath, newPane) {
     const target = String(notePath || "");

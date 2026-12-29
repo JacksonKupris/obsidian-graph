@@ -95,7 +95,7 @@
       leaf = this.app.workspace.getLeaf("tab");
       await leaf.setViewState({ type: VIEW_TYPE, active: true });
     }
-    this.app.workspace.revealLeaf(leaf);
+    await this.showLeaf(leaf);
     return leaf;
   }
 
