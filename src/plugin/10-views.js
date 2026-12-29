@@ -278,14 +278,14 @@ class VaultGraphSuggestView extends ItemView {
     // every suggestion for this note, best first; each button is one of the shared actions above
     const items = [];
     if (n) {
-      const dated = VGRules.isDated(n);   // written for its day: its tasks and faults, no upkeep
+      const daily = VGRules.isDaily(n);   // written for its day: its tasks and faults, no upkeep
       const said = (data.said_unlinked || []).find(([id]) => id === n.id);
       // same rule as appendSection's "Already in…"
       const inMap = moc ? VGRules.onMap(moc, n.id) : null;
-      if (said && moc && !inMap && !dated) items.push({ icon: "sun", title: VGRules.LINK_WORDS.namedIn(said[1]), sub: `Add it to ${moc.title} so its topic map links it`, btn: "Add to map", run: () => run("map") });
+      if (said && moc && !inMap && !daily) items.push({ icon: "sun", title: VGRules.LINK_WORDS.namedIn(said[1]), sub: `Add it to ${moc.title} so its topic map links it`, btn: "Add to map", run: () => run("map") });
       else if (said) items.push({ icon: "sun", title: VGRules.LINK_WORDS.namedIn(said[1]), sub: "Turn the first plain mention in each into a link", btn: "Link mentions", run: () => run("mentions") });
-      if (!dated && moc && inMap === false && !(said && moc)) items.push({ icon: "hexagon", title: `Not listed in its topic's map`, sub: moc.title, btn: "Add to map", run: () => run("map") });
-      if (!dated) data.links.filter(l => VGRules.isSuggestion(l) && (l.source === n.id || l.target === n.id)).forEach(l => {
+      if (!daily && moc && inMap === false && !(said && moc)) items.push({ icon: "hexagon", title: `Not listed in its topic's map`, sub: moc.title, btn: "Add to map", run: () => run("map") });
+      if (!daily) data.links.filter(l => VGRules.isSuggestion(l) && (l.source === n.id || l.target === n.id)).forEach(l => {
         const other = byId.get(l.source === n.id ? l.target : l.source); if (!other) return;
         items.push({ icon: "link", title: `Link ${other.name}`, sub: VGRules.whyWords(l.why), btn: "Link", ghost: "Dismiss", open: other.id,
           run: async () => {
@@ -299,8 +299,8 @@ class VaultGraphSuggestView extends ItemView {
       });
       if (n.tasks) items.push({ icon: "check-square", title: `${n.tasks} open task${n.tasks === 1 ? "" : "s"}`, sub: "Check them off here", tasks: true });
       if (staleFor(n, (data.quality || {}).stale_days)) items.push({ icon: "clock", title: `Not edited in ${n.age} days`, sub: "Still current? Mark it reviewed", btn: "Still current", run: () => run("current") });
-      if (!dated && n.refs === false) items.push({ icon: "bookmark", title: "No references", sub: "Point it at the map or reference note that holds its links", btn: "Add reference", run: () => run("reference") });
-      if (!dated && n.isolated) items.push({ icon: "unlink", title: "Not linked to any topic note", sub: "Link it to the note it belongs with", btn: "Link to…", run: () => run("link") });
+      if (!daily && n.refs === false) items.push({ icon: "bookmark", title: "No references", sub: "Point it at the map or reference note that holds its links", btn: "Add reference", run: () => run("reference") });
+      if (!daily && n.isolated) items.push({ icon: "unlink", title: "Not linked to any topic note", sub: "Link it to the note it belongs with", btn: "Link to…", run: () => run("link") });
     } else if (subject) items.push({ icon: "info", title: "Not in the graph yet", sub: "Link it to a topic note so the next analysis places it", btn: "Link to…", run: () => run("link") });
     // a rules-file guide with a replacement that this note breaks: previewed here, written by the same guideApply as the lens
     if (file && file.extension === "md") {

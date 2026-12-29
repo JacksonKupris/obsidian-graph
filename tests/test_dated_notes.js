@@ -21,11 +21,14 @@ Module._load = function (name, ...rest) { return name === "obsidian" ? { setIcon
   const journal = { ...gaps, id: "Daily/2026/12-December/Journal/2026-12-01.md", name: "2026-12-01" };
   const standup = { ...gaps, id: "Daily/2026/12-December/Standups/Daily Standup 2026-12-01.md", name: "Daily Standup 2026-12-01" };
   const plain = { ...gaps, id: "Systems/Kiosk/Printer.md", name: "Printer" }, other = { id: "Systems/Kiosk/Paper.md", name: "Paper", age: 1, cluster: 1 };
+  // a dated name alone is not enough: a decision or a plan is kept up like any note
+  const decision = { ...gaps, id: "Systems/Work/Decisions/Card Reader 2026-10-24.md", name: "Card Reader 2026-10-24" };
   const links = [journal, standup, plain].map(n => ({ source: n.id, target: other.id, kind: "similar", why: "shared words" }));
   const data = { nodes: [journal, standup, plain, other], links, clusters: [{ id: 1, name: "Kiosk" }], mocs: [], quality: { stale_days: 90, stub_words: 20 } };
   const ctx = { api: { moveNote() {}, linkNotes() {}, addReference() {}, stampReviewed() {}, setNoteTasks() {}, writeNote() {}, lastUndo() {} }, pick: async () => null, data };
   const keys = n => VGActions.forNote(n, ctx).map(a => a.key), faults = n => VGActions.problems(n, ctx).map(p => p.key);
   check(["archive", "reference"].every(k => keys(plain).includes(k)) && faults(plain).includes("orphan"), "an ordinary note keeps its upkeep: " + keys(plain) + " / " + faults(plain));
+  check(keys(decision).includes("archive") && faults(decision).includes("orphan"), "a dated decision keeps its upkeep: " + keys(decision) + " / " + faults(decision));
   for (const n of [journal, standup]) {
     check(!keys(n).some(k => ["archive", "reference", "current", "map"].includes(k)), `${n.name}: no upkeep actions, got ${keys(n)}`);
     check(["link", "complete"].every(k => keys(n).includes(k)), `${n.name}: linking by hand and its tasks stay, got ${keys(n)}`);

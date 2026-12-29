@@ -125,8 +125,8 @@ const VGActions = (() => {
   ];
   // Each problem has one look in every view: its ring colour and its legend label. A note with two problems gets a ring split in two colours.
   const reasonLook = key => { const p = PROBLEMS.find(x => x.key === key); return p ? { color: p.ring, label: p.label } : { color: "#94a3b8", label: key }; };
-  // a dated note gets no upkeep: only what is wrong in it
-  const wanted = (entry, n) => !(entry.upkeep && VGRules.isDated(n));
+  // a journal or standup gets no upkeep: only what is wrong in it
+  const wanted = (entry, n) => !(entry.upkeep && VGRules.isDaily(n));
   // [{ key, text, fix: action | null }] for a note, in PROBLEMS order (maps, people and unwritten notes have none)
   function problems(n, c) {
     if (!n || n.ghost || n.person || n.moc) return [];
