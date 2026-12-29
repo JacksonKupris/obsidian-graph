@@ -67,6 +67,16 @@
     new Notice(`Linked ${from.basename} → ${to.basename}`);
   }
 
+  // Once per device, the panel is put in the side drawer. The record is this device's own: a setting would sync, and one
+  // device would answer for all. A phone gets the tab without the drawer sliding over the note.
+  async firstShowSuggestions() {
+    const key = "vg-suggest-shown", phone = Platform.isMobile;
+    if (this.app.loadLocalStorage(key) || (!phone && this.settings.suggestShown)) return;
+    this.app.saveLocalStorage(key, "1");
+    if (!phone) return this.openSuggestions();
+    if (!this.app.workspace.getLeavesOfType(SUGGEST_TYPE).length) await this.app.workspace.getRightLeaf(false).setViewState({ type: SUGGEST_TYPE, active: false });
+  }
+
   async openSuggestions() {
     let leaf = this.app.workspace.getLeavesOfType(SUGGEST_TYPE)[0];
     if (!leaf) { leaf = this.app.workspace.getRightLeaf(false); await leaf.setViewState({ type: SUGGEST_TYPE, active: true }); }
