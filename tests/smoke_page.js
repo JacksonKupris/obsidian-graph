@@ -38,7 +38,7 @@ setTimeout(async () => {
       if (document.querySelector('.vg-confirm [data-c="no"]')) __errs.push("shortcuts: the sheet has a Cancel button"); }
     catch (e) { __errs.push("keys: " + e.message); }
     // Tools: the menu lists the tools, runs one through the same path as the phone's sheet, and shows that one is on
-    try { window.vaultGraph._debug.setView("2d"); await sleep(300);   // the view order can leave it in a game, which has no Time-lapse
+    try { window.vaultGraph._debug.openView("2d"); await sleep(300);   // the view order can leave it in a game or a report, which have no Time-lapse or lasso
       const ts = document.querySelector(".vg-toolsel"), items = [...ts.querySelectorAll("optgroup[label=Tools] option")];
       if (items.length < 4) __errs.push("tools: the select lists " + items.length + " tools");
       if (items.find(x => x.value === "vg-timebtn")) { ts.value = "vg-timebtn"; ts.dispatchEvent(new Event("change")); } await sleep(100);
