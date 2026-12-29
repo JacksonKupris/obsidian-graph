@@ -77,6 +77,16 @@
   async goNextStep() { const leaf = await this.openHQ(); if (!leaf.view.handle && leaf.view.render) await leaf.view.render(); if (leaf.view.handle) leaf.view.handle.next(); }
   // one HQ, however many tabs a restart or an update left
   oneHQ() { const open = this.app.workspace.getLeavesOfType(HQ_TYPE); open.slice(1).forEach(l => l.detach()); return open[0] || null; }
+  // HQ's actions: a note opens in its own tab, so HQ stays where it is, and that tab carries the way back
+  hqActions(owner) {
+    const api = this.viewActions(owner), back = run => async (...args) => {
+      const out = await run(...args), ws = this.app.workspace, view = ((ws.getMostRecentLeaf && ws.getMostRecentLeaf()) || {}).view;
+      if (view && view.addAction && !view.vgWayBack) view.vgWayBack = view.addAction("home", "Back to Vault HQ", () => this.openHQ());
+      return out;
+    };
+    const open = api.openNote;
+    return { ...api, openNote: back(notePath => open(notePath, true)), openDaily: back(api.openDaily), openStandup: back(api.openStandup) };
+  }
   async openHQ() {
     let leaf = this.oneHQ();
     if (!leaf) { leaf = this.app.workspace.getLeaf("tab"); await leaf.setViewState({ type: HQ_TYPE, active: true }); }
