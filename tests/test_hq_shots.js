@@ -6,7 +6,7 @@
 // Pictures differ between Windows and Linux (fonts), so each keeps its own set. The data is written here and the
 // clock is fixed, so a difference means the screen changed.
 const fs = require("fs"), path = require("path");
-const { openPage, sleep, checks, finish, shotMatches } = require("./kit");
+const { openPage, sleep, checks, finish, shotSet } = require("./kit");
 const env = require("./env");
 
 const approve = process.argv.includes("--approve");
@@ -28,7 +28,7 @@ const FILES = [
   const tab = await openPage({ html: env.hqPage("") });
   const { fails, ok: check } = checks();
   const ev = js => tab.ev(js);
-  const missing = [];
+  const shots = shotSet("test_hq_shots.js", { approve, allowed: ALLOWED, fails });
   try {
     if (!await tab.waitFor("window.vaultHQ ? 1 : 0", 30000)) throw new Error("HQ didn't mount");
     await ev(`(() => { const s = document.createElement("style"); s.textContent = "*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}"; document.head.append(s);
@@ -42,17 +42,10 @@ const FILES = [
         await ev(`document.fonts.ready.then(() => 1)`); await sleep(500);
         check(await ev(`document.querySelectorAll(".vg-hq-main .vg-hq-item").length > 0`), `${name}: the screen has nothing on it`);
         check(await ev(`[...document.querySelectorAll(".vg-hq-front > .vg-hq-column")].every(c => c.childElementCount > 0)`), `${name}: an empty column`);
-        const shot = await tab.send("Page.captureScreenshot", { format: "png" });
-        const got = shot.data || shot.result.data, r = await shotMatches(tab, name, got, { approve, allowed: ALLOWED });
-        if (r.status === "missing") missing.push(name);
-        if (r.status === "changed") fails.push(`${name}: ${(r.share * 100).toFixed(2)}% of the picture changed. Look at tests/shots/actual/${name}; if it is wanted: node tests/test_hq_shots.js --approve`);
+        await shots.take(tab, name);
       }
-    }
-    if (missing.length) {
-      const words = `no approved pictures for ${process.platform} (${missing.join(", ")}): node tests/test_hq_shots.js --approve`;
-      if (process.env.CI) fails.push(words); else console.log("note: " + words);
     }
   } catch (e) { fails.push("crashed: " + e.message); }
   await tab.close();
-  finish(fails, approve ? `approved pictures written to tests/shots/${process.platform}` : missing.length ? "nothing compared on this system" : "every HQ screen matches its approved picture", "shots");
+  finish(fails, shots.end("every HQ screen matches its approved picture"), "shots");
 })();

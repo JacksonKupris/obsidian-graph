@@ -119,4 +119,26 @@ async function settled(tab, { every = 200, patience = 150, most = 1500 } = {}) {
   return false;
 }
 
-module.exports = { settled, ownBrain, openKey, noTour, steady, noteOn, sleep, checks, finish, openPage, tools, a11yAudit, contrast, FLEXOKI, shotMatches };
+// One screenshot test's bookkeeping, shared by every picture test: take the picture, compare or approve it, and say at
+// the end what moved. file is the test to run with --approve.
+function shotSet(file, { approve = false, allowed = 0.001, fails }) {
+  const missing = [];
+  return {
+    async take(tab, name) {
+      const shot = await tab.send("Page.captureScreenshot", { format: "png" });
+      const r = await shotMatches(tab, name, shot.data || shot.result.data, { approve, allowed });
+      if (r.status === "missing") missing.push(name);
+      if (r.status === "changed") fails.push(`${name}: ${(r.share * 100).toFixed(2)}% of the picture changed. Look at tests/shots/actual/${name}; if it is wanted: node tests/${file} --approve`);
+    },
+    // the line to finish on; on the build server a missing picture is a failure
+    end(every) {
+      if (missing.length) {
+        const words = `no approved pictures for ${process.platform} (${missing.join(", ")}): node tests/${file} --approve`;
+        if (process.env.CI) fails.push(words); else console.log("note: " + words);
+      }
+      return approve ? `approved pictures written to tests/shots/${process.platform}` : missing.length ? "nothing compared on this system" : every;
+    },
+  };
+}
+
+module.exports = { shotSet, settled, ownBrain, openKey, noTour, steady, noteOn, sleep, checks, finish, openPage, tools, a11yAudit, contrast, FLEXOKI, shotMatches };
