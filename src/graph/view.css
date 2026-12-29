@@ -719,8 +719,11 @@
 .vg-root.is-mobile .vg-today-text { padding-block: var(--ds-space-5); }
 .vg-root .vg-today-act { flex: none; }
 .vg-root .vg-today-x { flex: none; width: 24px; height: 24px; opacity: .6; }
-/* on a phone the sentence takes the width (beside the Hide button) and the action sits under it: beside it, the words ran to six lines and were cut */
-@container vg (max-width: 520px) { .vg-root .vg-today { flex-wrap: wrap; width: calc(100% - 24px); border-radius: var(--ds-r-lg, 14px); row-gap: var(--ds-space-1); } .vg-root .vg-today-text { flex: 1 1 calc(100% - var(--vg-tap) - 24px); } .vg-root .vg-today-act { order: 1; } }
+/* on a phone the strip is one short row: the words (smaller, all of them), the action beside them, Hide. The action on its own line
+   made it a sixth of the screen */
+.vg-root.is-mobile .vg-today-text { padding-block: 0; }
+@container vg (max-width: 520px) { .vg-root .vg-today { width: calc(100% - 24px); border-radius: var(--ds-r-lg, 14px); gap: var(--ds-space-3); padding: var(--ds-space-2) var(--ds-space-2) var(--ds-space-2) var(--ds-space-4); }
+  .vg-root .vg-today-text { flex: 1; font-size: var(--vg-fs-xs); line-height: 1.3; } }
 .vg-root.has-lens .vg-today { display: none; }
 /* task triage: the bar takes the today strip's place under the toolbar, clear of the picture's own buttons along the bottom */
 .vg-root .vg-triage { position: absolute; z-index: 4; top: calc(var(--vg-under-bar, 56px) + 6px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--ds-space-3);
