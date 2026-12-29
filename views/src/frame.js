@@ -223,6 +223,7 @@ const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the openin
     card(open) { cardOpen = !!open && !!info; if (cardOpen) { listOpen = false; picked = null; } drawCard(); this.controls(lastControls); },
     list(spec) { picked = spec || null; if (picked) { cardOpen = false; listOpen = false; } drawCard(); this.controls(lastControls); },
     listing: () => !!picked,
+    explaining: () => cardOpen,
     // text: what a ring means (null takes the legend item away); the rings themselves are placed by rings()
     mark(text, how) { markText = text || null; detail = (markText && how) || null; markLegend(); },
     // items [{ id, name, at, r, seen, n, open }] (seen: the points that say whether the note is in view, when `at` alone doesn't: any one in the open will do): a ring round a point (two rings when n > 1), kept where the point is now. More than

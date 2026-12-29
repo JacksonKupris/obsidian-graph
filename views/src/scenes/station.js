@@ -242,6 +242,7 @@ export const station = {
       // the rings turn, so the camera leaves room for the longest module all the way round, not only where it stands now
       keep: () => [[L.docked, GAP], [L.second, -GAP]].flatMap(([ring, z]) => { const r = RING + 0.6 + Math.max(0, ...ring.map(m => m.long)); return ring.length ? Array.from({ length: 16 }, (_, i) => turned(r, (i / 16) * Math.PI * 2, z)) : []; }),
       hover(k) { held = !!k && k.kind === "note"; },   // the rings wait while something on them is pointed at
+      choices: { get: () => (L.cluster !== stationLayout(data, topicOf(inputs.selected)).cluster ? { topic: L.cluster } : null), set: c => go(c.topic) },
       update(next) { if (!("selected" in next)) return; picked = next.selected; const was = L; if (picked) go(topicOf(picked)); if (L === was) send(picked); },
       stat,
       today: () => (L.adrift.length ? { text: `${name(L.adrift[0].id)} links with nothing in ${L.name}.`, label: "Open note", run: () => onOpen(L.adrift[0].id) } : null),

@@ -230,12 +230,15 @@ export const slime = {
     const redraw = () => { refresh(); invalidate(); };
     function look(k) { shown = rowsFor().findIndex(r => r.from + ">" + r.to === k); if (shown < 0) shown = null; showOff(); }
     function showOff() { still(); t = T; growing = false; selected = link = null; reach = play.running ? 0 : 1; frame.card(false); redraw(); }
-    function runSim() {
+    function findLinks() {
       // every link is measured on its own, against your links as they are and against random ones, so the rows are alternatives
       const skip = S.fed === "hubs" ? S.hubs : null, base = score(n, S.bars, S.hubs);   // a hub is a generated map: a link is only offered between two notes
       const rows = rank(n, S.bars, S.hubs, candidates(n, S.bars, { max: 200, seed: 1, skip }), { shuffles: 50, seed: 1, skip })
         .map(a => ({ from: S.ids[a.link[0]], to: S.ids[a.link[1]], p: a.p, pct: a.gain / base }));
       sim = { rows }; still(); shown = null; kept(); explain();
+    }
+    function runSim() {
+      findLinks();
       // with motion on the suggestions are played: the links join one at a time, best first, and the list opens after the last
       if (play.running && rowsFor().length) { upto = 1; shown = "all"; t = T; growing = false; selected = link = null; reach = 0; frame.card(false); redraw(); }
       else { redraw(); frame.card(true); }
@@ -257,6 +260,7 @@ export const slime = {
       keep: () => [...rim, ...S.hubs.flatMap(i => [[place(i)[0], tallest[i], place(i)[1]], [place(i)[0], lowest[i], place(i)[1]]])],   // the whole dish stands clear of the hint and buttons, and no hub is cut off as a stray
       click(key) { if (key.kind === "note") open(at.get(key.id)); else if (key.kind === "link") { still(); link = link === +key.id ? null : +key.id; selected = shown = null; redraw(); } },
       hover(key) { const h = key && key.kind === "note" ? at.get(key.id) : null; if (h !== hovered) { hovered = h; refresh(); } },
+      choices: { get: () => (sim || t < T ? { found: !!sim, t } : null), set(c) { if (c.found) findLinks(); t = c.t; growing = growing && t < T; redraw(); } },
       update(next) { if ("declined" in next) { still(); inputs = { ...inputs, declined: next.declined }; if (sim) { kept(); explain(); refresh(); } } if ("selected" in next) { selected = next.selected && at.has(next.selected) ? at.get(next.selected) : null; if (selected != null) { still(); link = shown = null; } refresh(); } },
       tick(now, dt) {
         for (const v of [tubes, feel, offers]) v.time.value = now;

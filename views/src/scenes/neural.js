@@ -255,6 +255,7 @@ export const neural = {
       click(k) { if (k.kind === "note") open(index.get(k.id)); },
       hover(k) { const h = k && k.kind === "note" ? index.get(k.id) : null; if (h !== hovered) { hovered = h; paint(); } },
       hide(hides) { gone = hides; paint(); },
+      choices: { get: () => (slice ? { slice } : null), set: c => cutTo(c.slice) },
       update(next) {
         if ("lit" in next) { picked = some_of(next.lit); topic = null; }
         if ("selected" in next) { selected = index.has(next.selected) ? index.get(next.selected) : null; topic = null; chose(); }

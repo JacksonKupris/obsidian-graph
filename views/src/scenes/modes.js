@@ -158,6 +158,7 @@ export const modes = {
       targets,
       click(key) { if (key.kind === "note") open(at.get(key.id)); },
       hover(key) { const h = key && key.kind === "note" ? at.get(key.id) : null; if (h !== hovered) { hovered = h; refresh(); shape(); } },
+      choices: { get: () => (k || allLinks ? { k, allLinks } : null), set(c) { allLinks = !!c.allLinks; setMode(c.k || 0); } },
       update(next) { if ("selected" in next) { const was = selected; selected = next.selected && at.has(next.selected) ? at.get(next.selected) : null; if (selected !== was) strike(); refresh(); shape(); } },
       tick(t, dt) {
         if (!dt || touching) return;
