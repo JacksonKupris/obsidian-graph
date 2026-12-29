@@ -789,11 +789,10 @@
 /* narrow and phone: the picker sheet carries the tools, so the Tools button goes */
 /* long toasts wrap: a rounded card, not a stretched pill */
 .vg-toast { border-radius: var(--ds-r-lg); max-width: min(520px, calc(100% - 24px)); }
-/* sidebar: "Not for me" on quests and missions */
-.vg-s-questcard { position: relative; padding-right: var(--ds-space-7); }
-.vg-s-hide { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; opacity: .55; }
-.vg-s-hide:hover, .vg-s-hide:focus-visible { opacity: 1; }
-@media (pointer: coarse) { .vg-s-hide { width: 40px; height: 40px; top: 0; right: 0; opacity: .8; } .vg-s-questcard { padding-right: 44px; } }
+/* sidebar: the one card of today's work; its other actions fold under More */
+.vg-s-more { margin-top: var(--ds-space-2, 6px); }
+.vg-s-more summary { cursor: pointer; color: var(--text-muted); font-size: var(--font-ui-smaller); min-height: 24px; }
+@media (pointer: coarse) { .vg-s-more summary { min-height: 40px; line-height: 40px; } }
 
 /* Stale triage: a row can open its tasks underneath */
 .vg-st-row { flex-wrap: wrap; }
