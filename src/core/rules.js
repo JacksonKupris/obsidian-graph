@@ -1002,10 +1002,21 @@ const VGRules = (() => {
     return out.sort((a, b) => b.score - a.score || (fnv(a.key) ^ seed) - (fnv(b.key) ^ seed));
   }
   // Today's picks: the first three items, kept for the day so they can be ticked off (ticked off as they're done)
-  const todayPick = (list, n = 3) => { const picked = [], kinds = new Set();
-    for (const it of list) { if (picked.length >= n) break; if (kinds.has(it.kind) && list.length > 2 * n) continue; kinds.add(it.kind); picked.push(it); }
+  const todayPick = (list, n = 3) => { const picked = list.filter(it => it.urgent).slice(0, n), kinds = new Set(picked.map(it => it.kind));   // urgent first, whatever its kind
+    for (const it of list) { if (picked.length >= n) break; if (picked.includes(it) || kinds.has(it.kind) && list.length > 2 * n) continue; kinds.add(it.kind); picked.push(it); }
     for (const it of list) { if (picked.length >= n) break; if (!picked.includes(it)) picked.push(it); }
     return picked.map(it => ({ ...it, done: false })); };
+
+  // The day's saved picks with urgent work let in: it may have been written down after they were saved. Done picks stay;
+  // urgent work takes the open places first, and has one even when all three are done.
+  const urgentFirst = (picks, list, n = 3) => {
+    const urgent = new Set(list.filter(it => it.urgent).map(it => it.key)), had = new Set(picks.map(q => q.key));
+    const done = picks.filter(q => q.done), open = picks.filter(q => !q.done);
+    const first = [...open.filter(q => urgent.has(q.key)), ...list.filter(it => it.urgent && !had.has(it.key)).map(it => ({ ...it, done: false }))];
+    if (!first.length) return picks;
+    const places = Math.max(n - done.length, 1);
+    return [...done, ...[...first, ...open.filter(q => !urgent.has(q.key))].slice(0, places)];
+  };
 
   // A Today item is done once the vault shows it, wherever the change was made
   function questDone(q, g) {
@@ -1402,7 +1413,7 @@ const VGRules = (() => {
   const ringBudget = (w, h) => Math.max(10, Math.min(28, Math.round(w * h / 40000)));
   return { nextVisit, sinceVisit, isPersonal, isPersonalItem, isRoutine, cancelLine, recentNotes, todayPicks, dueOf, highPriority, isChecklist, noRefsValue, settleRefs, pathScore, sectionWords, whenWords, jobWords, ringClusters, ringBudget, errorIsElsewhere, ENGINE_PARTS, engineOwns, applyEngineNotes, applyEngineTopics, mocNode, hqJournalDate, hqStandupDate, twoWayDrop, taskEdit, noteTaskEdits, areaOfText, inDaily, formatPattern, formatDate, wayUp, unmentioned, createdFromLine, bareLinkLine, LINK_KINDS, linkKindOf, forStandup, workNews, taskRowsOf, writtenLinks, whyWords, hqPutOff, taskWords, noteCounts, LINK_WORDS, journalOf, statusWords, codeNameWords, focusKeys, hqFocusItems, doneToday, addTaskLine, addProjectTask, reactionNudge, canHideKind, nameDate, bornDate, HQ: H, PROJECT_TYPES, STATUS_CHOICES: H.status_choices || [], projectType, projectStatusTag, withStatusTag, tagsOf, openTaskLines, closeMark, TASK_LINE, taskLine, completionStamp, hasCompletion, stampsDone, addWorkLine, reportRows, plainRow, stripAnsi, taskField, plainTask, inlineField, frontOf, tasksIn, itemsUnder, scopeSummary, scopeEstimate, hqJournalDate, dailyNotePath, canonicalDailyPath, canonicalJournalPath, canonicalJournal, hqKind, hqGather, hqJobs, hqProjects, fuzzyScore, todayGroup, TODAY_GROUP, statusGroup,
     shownBy, RULES: R, NEXT_NOTE, WELL_LINKED, nextView, SCALES, VIEW_SCALES, viewScale, folders: R.folders, files: R.files, mergeShared, sharedSnapshot, GUIDE_LOG_KEEP, ledgerAdd, applyLedgers, ledgerDismissed, ledgerMoves, movedPath, followMoves, ledgerMoved, followLedgers, triageFrom, triageDeck, triagePoints, FOE_KINDS, foeStats, foeKind, wikiraceRoute, wikiraceScore, hqNextStep, hqNextOf, reportTitle, parseDay, linkedByName, isRecord, isDaily, isStale, localDay, today, safeName, stem, pairKey, dismissKey, onMap, mapForCluster, isMapCandidate, isHubName, isHub, noteKind, SUGGESTION_KINDS, isSuggestion, isPrivate, claims, mentionNames, trophicLevels, joinsWhenLinked,
-    recallWords, recallChunks, recallNoteDate, recallTimeRange, recallNearTarget, recallSearch, repointLinks, todayList, todayPick, TODAY_KINDS, questDone, missionValid, graph };
+    recallWords, recallChunks, recallNoteDate, recallTimeRange, recallNearTarget, recallSearch, repointLinks, urgentFirst, todayList, todayPick, TODAY_KINDS, questDone, missionValid, graph };
   }
   // rule data in layers: each later one wins, key by key (nested objects merge; a list or a value replaces)
   const isObj = x => !!x && typeof x === "object" && !Array.isArray(x);
