@@ -118,7 +118,7 @@ module.exports = class VaultGraphPlugin extends Plugin {
     if (this.servesGraph) {
       this.registerView(SUGGEST_TYPE, leaf => new VaultGraphSuggestView(leaf, this));
       this.addCommand({ id: "open-suggestions", name: "Open suggestions sidebar", callback: () => this.openSuggestions() });
-      this.app.workspace.onLayoutReady(() => { if (!this.settings.suggestShown) { this.settings.suggestShown = true; this.saveSettings(); this.openSuggestions(); } });
+      this.app.workspace.onLayoutReady(() => this.firstShowSuggestions());
       this.registerHoverLinkSource(VIEW_TYPE, { display: "Vault Graph", defaultMod: true });   // Ctrl+hover = preview
       this.addRibbonIcon("git-fork", "Open Vault Graph", () => this.open());
       this.addCommand({ id: "open", name: "Open graph", callback: () => this.open() });
