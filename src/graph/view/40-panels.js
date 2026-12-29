@@ -145,7 +145,7 @@
         stat(gaps.length, "topic gaps", gaps.length ? "accent" : "", "gaps", "Open Topic pairs: pairs of topics that barely link"), stat(iso, "unlinked notes", iso > linked * 0.25 ? "warn" : "", "unlinked", "Open a list of the notes with no links")])}` +
       renderChanges() + renderMaps() +
       card("Gaps", (opts.writeNote ? "related topics that barely link · draft a bridge note" : "related topics that barely link") + " · " + VGShared.GAP_RANK,
-        gaps.length ? sideList(gaps.slice(0, 30).map(gapRow), "gaps") : `<div class="vg-empty">${VGShared.NO_GAPS}</div>`) +
+        gaps.length ? sideList(gaps.slice(0, 30).map(gapRow), "gaps") : emptyNext(VGShared.NO_GAPS, "lens:matrix")) +
       card("Notes that hold topics together", "most routes between topics pass through them",
         sideList(ranked.filter(seen).slice(0, 30).map(id => noteRow(id, `${rankText(id)} most connecting · ${esc(clusterName(byId[id].cluster))}`)))) +
       (saidUnlinked.some(([id]) => seen(id)) ? card(VGRules.LINK_WORDS.named, "mentioned in daily notes without a link",

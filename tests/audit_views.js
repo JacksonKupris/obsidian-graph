@@ -82,8 +82,10 @@ const PROBE = probeOf(".vg-root");
         await tab.ev(`window.__errs = []`); await tab.ev(`${D}.openView(${JSON.stringify(v.key)})`); await sleep(v.key.endsWith("-lib") ? 1900 : 900); await calm();
         for (let i = 0; i < 40 && await tab.ev(`!![...document.querySelectorAll(".vg-lens-body .vg-empty")].find(e => /^Loading…/.test(e.textContent))`); i++) await sleep(250);   // a lens that loads asynchronously is measured once it has loaded
         const s = await tab.ev(PROBE);
-        row.explains = !!(v.hint && v.hint.length > 8) && !!(s.legend || s.sub || s.lensOpen);
-        if (!v.hint) row.detail.explains = "no hint in the registry"; else if (!(s.legend || s.sub || s.lensOpen)) row.detail.explains = "no legend or sub-title on screen";
+        // a view that paints the whole pane keeps its key behind "What is this?": press it, and count the key only if it shows
+        const key = !!(s.legend || s.sub || s.lensOpen) || await tab.ev(`(async () => { const b = [...document.querySelectorAll(".vgv-controls button")].find(e => e.textContent.trim() === "What is this?"); if (!b) return false; b.click(); await new Promise(r => setTimeout(r, 200)); const l = document.querySelector(".vgv-legend"), shown = !!l && l.childElementCount > 0 && l.getClientRects().length > 0; b.click(); return shown; })()`);
+        row.explains = !!(v.hint && v.hint.length > 8) && key;
+        if (!v.hint) row.detail.explains = "no hint in the registry"; else if (!key) row.detail.explains = "no legend or sub-title on screen, none behind What is this?";
         row.named = !s.noName.length && !s.small.length; if (!row.named) row.detail.named = [...s.noName.map(n => "no name: " + n), ...s.small.map(n => "small: " + n)].slice(0, 5).join("; ");
         row.fits = !s.out.length && !s.over.length; if (!row.fits) row.detail.fits = [...s.out.map(n => "off the pane: " + n), ...s.over.map(n => "overlap: " + n)].slice(0, 5).join("; ");
         row.next = s.empties.every(e => e.next); if (!row.next) row.detail.next = s.empties.filter(e => !e.next).map(e => `"${e.text}"`).join("; ");

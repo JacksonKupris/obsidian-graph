@@ -386,9 +386,9 @@ export const genome = {
       frame() { newest.quaternion.copy(stage.camera.quaternion); chosen.quaternion.copy(stage.camera.quaternion); },
       relabel() { arrive.stop(); moving = null; flat = !orbit.tilted; overDay = hovered = null; explain(); unroll.run(flat ? 0 : 1, flat ? 1 : 0); paint(); invalidate(); },
       update(next) { if ("selected" in next) { selected = next.selected || null; shown = null; paint(); } },
-      tick(t) {
+      tick(t, dt, unseen) {
         clock = t; for (const f of lights) f.tick(t);
-        const step = arrive.step(t) || unroll.step(t);
+        const step = arrive.step(t, unseen) || unroll.step(t, unseen);
         if (!step) return;
         if (step.done) { moving = null; paint(); return; }
         // part way: only the strand and its days, on their way between the fold and the grid's diagonal

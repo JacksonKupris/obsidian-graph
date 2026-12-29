@@ -161,6 +161,7 @@ try {
   const next = await ev("window.__m.api.layout().shells[0].ids[0]");
   same("with motion on, the clouds take turns being lit", await ev(`(async () => { const a = window.__m.api, seen = new Set(), end = performance.now() + 9000; while (performance.now() < end && seen.size < 2) { await new Promise(r => setTimeout(r, 200)); seen.add(a.cloud().lit); } return seen.size; })()`), 2);
   same("it starts where it was, and ends in the middle", await ev(`(async () => { const a = window.__m.api; window.__m.update({ selected: ${JSON.stringify(next)} }); const seen = []; for (let i = 0; i < 90; i++) { await new Promise(r => requestAnimationFrame(r)); seen.push(a.gliding()); if (i > 3 && !a.gliding()) break; } return [Math.max(...seen) > 2, seen[seen.length - 1]]; })()`), [true, 0]);
+  same("picked while nobody is looking, it is already in the middle", await ev(`(async () => { document.hasFocus = () => false; const a = window.__m.api; window.__m.update({ selected: a.layout().shells[0].ids[0] }); await new Promise(r => setTimeout(r, 800)); delete document.hasFocus; return a.gliding(); })()`), 0);
   same("no errors in the page", await page.errors(), []);
 } catch (e) { ok(false, `the test itself failed: ${e.message}`); }
 finally { await page.close(); }
