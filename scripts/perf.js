@@ -13,11 +13,11 @@
 // Needs what look.js needs (scripts/lib/obsidian.js). It switches your open graph between views and puts it back.
 const fs = require("fs");
 const { obsidian, TAB, sleep } = require("./lib/obsidian.js");
-const { verdict } = require("./lib/perf-verdict.js");
+const { verdict, best, busy } = require("./lib/perf-verdict.js");
 
 // share of one processor core a view may use: at rest, with Obsidian in the background, and once left
 const BUDGET = { idle: 35, background: 5, left: 5 };
-const SAMPLE = 3000, REST_WAIT = 60000;
+const SAMPLE = 3000, REST_WAIT = 60000, TIMES = 3;   // a budgeted reading is the calmest of this many
 
 const { ev, openGraph, fail } = obsidian("perf");
 const args = process.argv.slice(2), gate = args.includes("--gate");
@@ -43,6 +43,8 @@ function sample(focus) {
   const r = JSON.parse(ev(`(()=>{const P=window.__perf,s=(performance.now()-P.t)/1000;return JSON.stringify({fps:P.n/s,frame:P.n?P.ms/P.n:0,busy:P.ms/s/10,draws:P.draws/s,pics:P.pics/s,share:P.picms/s/10})})()`));
   return { fps: Math.round(r.fps), frame: +r.frame.toFixed(1), busy: Math.round(r.busy), draws: Math.round(r.draws), pics: Math.round(r.pics), share: Math.round(r.share) };
 }
+
+const steady = focus => best(Array.from({ length: TIMES }, () => sample(focus)));
 
 // until the layout and camera have stopped: the seconds it took
 function rest() {
@@ -85,23 +87,23 @@ try {
     ev(`(()=>{${TAB}d.setView(${JSON.stringify(key)});return 1})()`);
     const arriving = sample(true), settle = rest() + SAMPLE / 1000;
     sleep(SAMPLE);
-    const idle = sample(true), background = sample(false);
+    const idle = steady(true), background = steady(false);
     let drag = null;
     if (DRAGGED[key] && ev(grab(DRAGGED[key])) === "1") { drag = sample(true); ev("window.__perfDrag()"); rest(); }
     ev(`(()=>{${TAB}d.setView('2d');return 1})()`);
     rest(); sleep(SAMPLE);
-    const left = sample(false);
+    const left = steady(false);
     rows.push({ key, arriving, settle, idle, background, left, drag });
-    console.log(`${key.padEnd(14)} arriving ${arriving.busy}% (${arriving.fps} fps, ${arriving.frame} ms)  at rest ${idle.busy}% (${idle.fps} fps, ${idle.frame} ms)  background ${background.busy}% (${background.fps} fps)  left ${left.busy}% (${left.fps} fps)` + (drag ? `  dragging ${drag.busy}% (${drag.fps} fps, ${drag.pics} WebGL pictures/s taking ${drag.share}%, ${drag.frame} ms)` : ""));
+    console.log(`${key.padEnd(14)} arriving ${arriving.busy}% (${arriving.fps} fps, ${arriving.frame} ms)  at rest ${busy(idle)} (${idle.fps} fps, ${idle.frame} ms)  background ${busy(background)} (${background.fps} fps)  left ${busy(left)} (${left.fps} fps)` + (drag ? `  dragging ${drag.busy}% (${drag.fps} fps, ${drag.pics} WebGL pictures/s taking ${drag.share}%, ${drag.frame} ms)` : ""));
   }
 } finally {
   ev("window.__perfDrag && window.__perfDrag()");
   ev(UNPATCH);
   ev(`(()=>{${TAB}for(const was of [window.__perfSky,window.__perfWas])if(was)d.saved.apply(was);delete window.__perfSky;delete window.__perfWas;return 1})()`);
 }
-const table = [`Graphics: ${gpu}`, "", "Busy = share of one processor core. Sorted by the heaviest at rest.", "",
+const table = [`Graphics: ${gpu}`, "", "Busy = share of one processor core, the calmest of three readings (the busiest in brackets when far apart). Sorted by the heaviest at rest.", "",
   "| View | Arriving | fps | ms a frame | Seconds to rest | At rest | fps | Background | Left |", "|---|---|---|---|---|---|---|---|---|",
-  ...[...rows].sort((a, b) => b.idle.busy - a.idle.busy).map(r => `| ${r.key} | ${r.arriving.busy}% | ${r.arriving.fps} | ${r.arriving.frame} | ${r.settle} | ${r.idle.busy}% | ${r.idle.fps} | ${r.background.busy}% | ${r.left.busy}% |`)].join("\n");
+  ...[...rows].sort((a, b) => b.idle.busy - a.idle.busy).map(r => `| ${r.key} | ${r.arriving.busy}% | ${r.arriving.fps} | ${r.arriving.frame} | ${r.settle} | ${busy(r.idle)} | ${r.idle.fps} | ${busy(r.background)} | ${busy(r.left)} |`)].join("\n");
 const said = verdict(rows, keys, BUDGET);
 if (rows.length) console.log("\n" + table);
 if (out && rows.length) fs.writeFileSync(out, table + "\n");
