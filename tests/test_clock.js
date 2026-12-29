@@ -55,8 +55,8 @@ const shotsAt = process.argv.indexOf("--shots"), SHOTS = shotsAt > 0 ? process.a
     const waiting = data.nodes.filter(n => !n.person && !n.ghost && n.tasks > 0);
     check(waiting.length >= 2, "the sample has notes with open tasks to triage");
     const today = await tab.ev(`(() => { const t = ${S}.today(); return t && { text: t.text, label: t.label }; })()`);
-    check(!!today && today.label === "Triage", `the Today strip offers Triage: ${JSON.stringify(today)}`);
-    await tab.ev(`${S}.today().run()`); await sleep(900);
+    check(!!today && /waiting/.test(today.text) && !today.label, `the Today strip says what is waiting, and leaves Triage to the view's button: ${JSON.stringify(today)}`);
+    await tab.ev(`[...${q(".vg-lib")}.querySelectorAll(".vgv-controls button")].find(b => b.textContent === "Triage").click()`); await sleep(900);
     const at = () => tab.ev(`({ text: ${q(".vg-triage-text")}.textContent, note: ${D}.st.selected, marked: ${A}.api.selected(), view: ${D}.st.view })`);
     const first = await at();
     check(first.view === "clock" && /^Triage 1 \/ \d+/.test(first.text), `Triage starts on the Heat clock: ${JSON.stringify(first)}`);

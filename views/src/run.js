@@ -180,7 +180,8 @@ export function runScene(el, def, o) {
     hide(ids) { veil.set(ids, moving); scene.hide?.(veil.hides); unrest(); invalidate(); },
     update(inputs) { if (inputs && "selected" in inputs) picked = inputs.selected || null; scene.update(inputs || {}); unrest(); refit(); invalidate(); },
     stat: () => scene.stat(),
-    today: () => (scene.today ? scene.today() : null),
+    // one button per action: where the view's own buttons already offer it, the finding is words only
+    today: () => { const t = scene.today ? scene.today() : null; return t && frame.offers(t.label) ? { text: t.text, title: t.title } : t; },
     // how the view is turned now; with { yaw, pitch, dist } (any of them), turns it there
     turn(next) { const { chosen, card, ...at } = next || {}; if (chosen) scene.choices.set(chosen); if (card) frame.card(true); if (Object.keys(at).length) orbit.set(at, true); return { yaw: orbit.yaw, pitch: orbit.pitch, dist: orbit.dist, x: orbit.x, y: orbit.y, z: orbit.z }; },
     snapshot() { settle(); return stage.snapshot(); },
