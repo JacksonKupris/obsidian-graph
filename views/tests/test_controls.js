@@ -31,6 +31,7 @@ try {
     ok(await press(GO), `${view}: and lets it go on`); await sleep(400);
     ok((await time()) > t0, `${view}: its time runs again`);
     await rig(view, true, 360);
+    await ev(`window.__el.querySelector(".vgv-more")?.click()`);   // the buttons that don't fit one row wait behind "···"
     const row = await ev(`(() => { const W = window.__el.getBoundingClientRect(); return [...window.__el.querySelectorAll(".vgv-controls button")].filter(b => b.offsetParent).map(b => { const r = b.getBoundingClientRect(); return { t: b.textContent.trim(), in: r.left >= W.left - 0.5 && r.right <= W.right + 0.5 && r.bottom <= W.bottom + 0.5, h: r.height }; }); })()`);
     ok(row.some(b => b.t === "Pause") && row.every(b => b.in && b.h >= 40), `${view}: on a phone they fit, 40 px tall (${row.map(b => b.t).join(" | ")})`);
     if (page.shot && ["cosmos", "slime"].includes(view)) await page.shot("controls-phone-" + view);
