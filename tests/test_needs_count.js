@@ -17,7 +17,7 @@ const D = "window.vaultGraph._debug";
     if (!await tab.waitFor(`window.vaultGraph && ${D} ? 1 : 0`, 30000)) throw new Error("the graph didn't mount");
     await tab.ev(`${D}.openView("2d")`); await sleep(2500);
     const section = async n => { await tab.ev(`${D}.select(${JSON.stringify(n.id)})`); await sleep(300);
-      return tab.ev(`(() => { const s = document.querySelector(".vg-inspector .vg-needs"); return [s.querySelector(".vg-ins-h").textContent.trim(), [...s.querySelector(".vg-needs-rows").children].map(c => c.dataset.problem || "(" + c.textContent + ")").join(",")].join("|"); })()`); };
+      return tab.ev(`(() => { const s = document.querySelector(".vg-inspector .vg-needs"); return [s.querySelector(".vg-ins-h").textContent.trim(), [...s.querySelector(".vg-needs-rows").children].flatMap(c => c.matches("details") ? [...c.querySelector(".ds-more-body").children] : [c]).map(c => c.dataset.problem || "(" + c.textContent + ")").join(",")].join("|"); })()`); };
     const squash = s => s.split(" ").filter(Boolean).join(" ");
     const a = squash(await section(both));
     check(a === "Needs attention 1|broken,(Could also add),refs", "a problem and a gap: only the problem is counted, the gap listed after: " + a);
