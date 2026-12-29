@@ -88,7 +88,7 @@ const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the openin
   const TAP = 40, LABEL_MIN = 24;
   function button(parent, { label, title, run, off, main, on }, style) {
     const b = make("button", Object.assign({ pointerEvents: off ? "none" : "auto", cursor: "pointer", minHeight: TAP + "px", height: "auto", minWidth: TAP + "px", width: "auto", padding: "6px 14px", margin: "0",
-      borderRadius: "8px", border: `1px solid ${edge}`, background: t.bg, color: t.fg, font: `600 13px ${face}`, boxShadow: "none", opacity: off ? "0.35" : "1", lineHeight: "1.2" }, style || {}), parent);
+      borderRadius: "8px", border: `1px solid ${edge}`, background: t.raised || t.bg, color: t.fg, font: `550 13px ${face}`, boxShadow: "none", opacity: off ? "0.35" : "1", lineHeight: "1.2" }, style || {}), parent);
     b.type = "button"; b.textContent = label; b.disabled = !!off;
     if (main) { b.className = "is-main"; css(b, { background: t.accent, borderColor: t.accent, color: inkOn(t.accent) }); }
     if (on !== undefined) { b.setAttribute("aria-pressed", String(!!on)); if (on) css(b, { borderColor: t.accent, boxShadow: `inset 0 0 0 1px ${t.accent}` }); }
@@ -140,7 +140,7 @@ const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the openin
     make("div", { color: t.muted, flex: "1 1 160px", lineHeight: "1.35" }, row).textContent = text;
     return row;
   };
-  const cardButton = (row, b) => button(row, b, { minHeight: TAP + "px", padding: "4px 10px", fontWeight: "500" });
+  const cardButton = (row, b) => button(row, b, { minHeight: TAP + "px", padding: "4px 10px" });
   // the card ends just above the lines and buttons under it, however many rows those take
   const placeCard = () => { cardEl.style.bottom = Math.max(112, lastControls.at === "centre" ? 0 : root.clientHeight - controlsEl.offsetTop + 8) + "px"; };
   // the rings are on the picture only while the list of marked notes is open
