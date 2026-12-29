@@ -312,6 +312,7 @@ export const genome = {
         for (const i of marks) labels.push({ note: strand.paths[i], text: dayLabel(strand.days[i]), at: G.beads[i], dy: -10, ...journal(i) });
       }
       frame.labels(labels);
+      frame.names(flat ? [] : noteIds.map(id => ({ id, title: clip(name(id), 28), at: () => G.notes.get(id), run: () => open(id) })));   // zoomed in, the middle names itself
     }
     function say() {
       const f = selected && G.notes.has(selected) && byId.has(selected) ? selected : null;

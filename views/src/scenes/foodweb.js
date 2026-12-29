@@ -184,6 +184,7 @@ export const foodweb = {
       const labels = L.bands.map((c, b) => (c ? { text: `${b === 0 ? "Level 1 · sunlit" : "Level " + (b + 1)} (${c})`, at: [-L.wide[b], -b * L.gap, 0], color: "#bae6fd" } : null)).filter(Boolean);
       if (f) labels.unshift({ note: f.n.id, text: clip(name(f), 34), at: [f.x, f.y + f.r, f.z], strong: true, dy: -18, run: () => open(f.n.id), title: `Open ${name(f)}` });
       frame.labels(labels); frame.stat(stat());
+      frame.names(L.notes.map(t => ({ id: t.n.id, title: clip(name(t), 28), at: () => [t.x, t.y + t.r, t.z], run: () => open(t.n.id) })));
     }
     function open(id) { selected = id; paint(); invalidate(); onOpen(id); }
     const keystone = [...endangered].sort((a, b) => b.holds - a.holds)[0], base = [...T].filter(t => t.band === 0).sort((a, b) => b.reliedOn - a.reliedOn)[0];
