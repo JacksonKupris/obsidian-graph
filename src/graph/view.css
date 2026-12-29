@@ -784,6 +784,14 @@
 .vg-pick-sheet .vg-tile { min-height: 72px; flex-direction: column; gap: var(--ds-space-3); padding: var(--ds-space-5); }
 .vg-pick-sheet .vg-picker-tools { display: flex; flex: none; gap: var(--ds-space-3); padding: var(--ds-space-4) var(--ds-space-4) calc(var(--ds-space-4) + var(--vg-bottom, 0px)); border-top: 1px solid var(--vg-line); overflow-x: auto; }   /* clear of Obsidian's mobile bar */
 .vg-picker-tools .vg-btn { flex: 1 0 auto; min-height: 44px; justify-content: center; }
+/* the sheet of views: a picture over a name and one line */
+.vg-root:not(.vg-pick-sheet) .vg-picker.vg-picker-views { width: min(760px, calc(100% - 16px)); }
+.vg-root .vg-picker-views .vg-tile { flex-direction: column; gap: var(--ds-space-3); }
+.vg-picker-views .vg-tile .vg-item-tag { align-self: flex-start; }
+.vg-picker-views .vg-tile-pic { width: 100%; aspect-ratio: 8 / 5; object-fit: cover; border-radius: var(--vg-r-xs); background: var(--vg-raised); }
+.vg-picker-views .vg-tiles { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+.vg-picker-views.vg-picker .vg-item-sub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.vg-pick-sheet .vg-picker-views .vg-tiles { grid-template-columns: 1fr 1fr; }
 @container vg (max-width: 340px) { .vg-pick-sheet .vg-tiles { grid-template-columns: 1fr; } .vg-pick-sheet .vg-tile { flex-direction: row; min-height: 56px; } }
 /* narrow panes: the Views button stands in for the 2D/3D row and the tool buttons (they're in the sheet) */
 /* narrow and phone: the picker sheet carries the tools, so the Tools button goes */
