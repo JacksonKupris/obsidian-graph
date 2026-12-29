@@ -119,6 +119,10 @@
       // the switch and the screen's own filters and tools sit on one row under the title
       const controls = node('<div class="vg-hq-controls"></div>'); bar.before(controls);
       for (let n = bar; n && n.matches(".vg-hq-filters, .vg-hq-tools");) { const next = n.nextElementSibling; controls.append(n); n = next; }
+      // on a phone the screen's lesser tools wait behind one button, so nothing is cut off and the row stays slim
+      const spare = narrow() ? [...controls.querySelectorAll(".vg-hq-tools button:not(.is-primary)")] : [];
+      if (spare.length) { const more = fold("toolmore", "···", spare); more.querySelector("summary").setAttribute("aria-label", "More actions"); controls.append(more); }
+      controls.querySelectorAll(".vg-hq-tools").forEach(t => { if (!t.childElementCount) t.remove(); });
     }
     if (head && systemOnly) { const only = node('<div class="vg-hq-only"></div>'); only.append(button(`Only ${systemOnly}  ×`, () => { systemOnly = ""; render(); }, { key: "only" })); head.after(only); }
     const settings = customise(); if (!narrow()) navNext.append(settings); else page.append(settings);

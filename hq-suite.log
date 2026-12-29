@@ -1,0 +1,7 @@
+  test  manifest.json: ok - matches the build
+  FAIL  test_neural_captions_clear_rings.js: FAIL: 390px: the test needs badges and captions on screen ({"badges":0,"captions":5,"hits":[]})
+  FAIL  test_hq_shots.js: FAIL - shots:
+  390-today.png: 14.02% of the picture changed. Look at tests/shots/actual/390-today.png; if it is wanted: node tests/test_hq_shots.js --approve
+  390-work.png: 17.29% of the picture changed. Look at tests/shots/actual/390-work.png; if it is wanted: node tests/test_hq_shots.js --approve
+  390-past.png: 14.31% of the picture changed. Look at tests/shots/actual/390-past.png; if it is wanted: node tests/test_hq_shots.js --approve
+2 of 314 failed (sample vault)

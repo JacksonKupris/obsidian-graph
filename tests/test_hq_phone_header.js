@@ -16,12 +16,17 @@ const env = require("./env");
       const at = JSON.parse(await ev(`JSON.stringify((() => { const c = document.querySelector(".vg-hq-controls"), h = document.querySelector(".vg-hq-title h1"), r = h && h.getBoundingClientRect();
         return { buttons: c ? c.querySelectorAll("button").length : 0, row: c ? c.getBoundingClientRect().height : 0, heading: h ? h.textContent : "", seen: r ? r.width * r.height : 0,
           side: document.querySelector(".vg-hq-main").scrollWidth - document.querySelector(".vg-hq-main").clientWidth }; })())`));
+      const cut = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll(".vg-hq-controls > * button, .vg-hq-controls summary")].filter(b => b.offsetWidth && !b.closest(".ds-more-body") && b.getBoundingClientRect().right > innerWidth + 1).map(b => b.textContent.trim()))`));
+      check(!cut.length, `${screen}: cut off at the screen's edge: ${cut.join(", ")}`);
       check(at.buttons > 0, `${screen}: no filters to measure`);
       check(at.row <= 56, `${screen}: the filters and tools take ${at.row}px, more than one row`);
       check(at.heading && at.seen <= 4, `${screen}: the title should be there for a screen reader and take no room: ${JSON.stringify(at)}`);
       check(at.side <= 1, `${screen}: the page scrolls sideways by ${at.side}`);
     }
     await ev(`window.vaultHQ.setScreen("today")`); await sleep(300);
+    const menu = JSON.parse(await ev(`JSON.stringify((() => { const f = document.querySelector(".vg-hq-controls > .vg-hq-fold"); if (!f) return null; f.querySelector("summary").click();
+      return [...f.querySelectorAll(".ds-more-body button")].map(b => { const r = b.getBoundingClientRect(); return { name: b.textContent.trim(), on: r.width > 0 && r.left >= 0 && r.right <= innerWidth && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === b }; }); })())`));
+    check(menu && menu.length && menu.every(b => b.on), `the lesser tools are not all pressable from the menu: ${JSON.stringify(menu)}`);
     const names = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll(".vg-hq-lead .vg-hq-acts button")].map(b => b.textContent.trim()))`));
     check(names.length && new Set(names).size === names.length, `the Next task card repeats a button: ${names.join(", ")}`);
   } catch (e) { fails.push(String(e)); }
