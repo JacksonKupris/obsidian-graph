@@ -257,7 +257,9 @@
     const head = box.querySelector(".vg-ins-head") || box, b = document.createElement("button");
     b.className = "vg-btn vg-btn-sm vg-next"; const left = notesToVisit(id).length; b.textContent = left ? VGRules.NEXT_NOTE.counted(left) : VGRules.NEXT_NOTE.empty; b.disabled = !left; b.title = VGRules.NEXT_NOTE.title;
     b.onclick = () => { const nid = notesToVisit(id)[0]; if (nid) reveal(nid); };
-    head.insertBefore(b, head.querySelector(".vg-ins-close"));
+    // under what is wrong with this note, else under its name: never above the name
+    const step = box.querySelector(".vg-needs:not([hidden])") || box.querySelector(".vg-ins-path") || box.querySelector(".vg-ins-title");
+    if (step) step.after(b); else head.insertBefore(b, head.querySelector(".vg-ins-close"));
   }
   // the notes opened one from another, so Escape and the back gesture step back through them (goBack pops it) instead of closing the inspector from any depth
   const noteTrail = [];
@@ -320,24 +322,24 @@
       <div class="vg-muted vg-ins-path">${esc(n.folder || "/")}</div>
       <div class="vg-ins-sec vg-needs" hidden><div class="vg-ins-h">Needs attention <span class="vg-count"></span></div><div class="vg-needs-rows"></div></div>
       <div class="vg-ins-actions vg-wrap vg-noteacts"></div>
+      ${VGParts.more({ label: "Details", open: n.tasks && opts.readTasks && (st.view === "clock" || openTasks.has(id)), body: `
       ${numbers.length ? VGParts.cards(numbers, { small: true }) : ""}
       ${mapLine(id)}
       ${n.tasks && opts.readTasks ? `<div class="vg-ins-sec"><div class="vg-ins-h">Open tasks <span class="vg-count">${n.tasks}</span><button class="vg-btn vg-btn-sm vg-taskload">Show</button></div><div class="vg-tasksbox"></div></div>` : ""}
       ${ser ? renderSeriesSection(id, ser) : ""}
       ${touched.length ? `<div class="vg-ins-sec"><div class="vg-ins-h">Bridges into</div>${touched.map(c => `<button class="vg-chip is-btn" data-c="${c}" style="--c:${colorOf(c)}">${esc(clusterName(c))}</button>`).join(" ")}</div>` : ""}
-      ${gaps.length ? `<div class="vg-ins-sec"><div class="vg-ins-h">Suggested links <span class="vg-count">${gaps.length}</span></div>` + gaps.map(l => suggestionRow(id, l)).join("") + `</div>` : ""}
-      ${people.length ? `<div class="vg-ins-sec"><div class="vg-ins-h">People <span class="vg-count">${people.length}</span></div>${people.map(p => noteRow(p)).join("")}</div>` : ""}
-      <div class="vg-ins-sec"><div class="vg-ins-h">Linked notes <span class="vg-count">${nb[id].size}</span></div>
+      ${people.length ? `<div class="vg-ins-sec"><div class="vg-ins-h">People <span class="vg-count">${people.length}</span></div>${people.map(p => noteRow(p)).join("")}</div>` : ""}` })}
+      ${VGParts.more({ label: `Links · ${nb[id].size}${gaps.length ? ` · ${gaps.length} suggested` : ""}`, body: `
+      <div class="vg-ins-sec">
       ${Object.entries(groups).sort((a, b) => b[1].length - a[1].length).map(([c, ms]) =>
-        groupHtml(c, ms, ms.length <= 8)).join("") || `<div class="vg-empty">No links to other knowledge notes.</div>`}</div>`;
+        groupHtml(c, ms, ms.length <= 8)).join("") || `<div class="vg-empty">No links to other knowledge notes.</div>`}</div>
+      ${gaps.length ? `<div class="vg-ins-sec"><div class="vg-ins-h">Suggested links <span class="vg-count">${gaps.length}</span></div>` + gaps.map(l => suggestionRow(id, l)).join("") + `</div>` : ""}` })}`;
     box.querySelector(".vg-ins-close").onclick = closeNote;
     VGParts.wire(box);
     wireAddToMap(box);
     const tl = box.querySelector(".vg-taskload");
     if (tl) { tl.onclick = () => toggleTasks(id, box.querySelector(".vg-tasksbox"));
       if (st.view === "clock" || openTasks.has(id)) renderTasks(id, box.querySelector(".vg-tasksbox")).then(() => { if (same) box.scrollTop = keepY; }); }
-    if (keepOpen) box.querySelectorAll("details").forEach((d, i) => { if (i < keepOpen.length) d.open = keepOpen[i]; });
-    if (same) box.scrollTop = keepY;
     // Open and Focus as buttons, the rest behind "⋯" (the menu lens rows use); fixes sit beside their problems
     const INS_MAIN = ["open", "focus"], acts = box.querySelector(".vg-noteacts");
     noteActions(n, acts, INS_MAIN);
@@ -346,6 +348,8 @@
       more.onclick = e => { e.stopPropagation(); actionMenu(more, id, { skip: ["fix"], except: INS_MAIN, extra: true }); };
       acts.appendChild(more); }
     needsAttention(n, box.querySelector(".vg-needs"));
+    if (keepOpen) box.querySelectorAll("details").forEach((d, i) => { if (i < keepOpen.length) d.open = keepOpen[i]; });
+    if (same) box.scrollTop = keepY;
     box.querySelectorAll(".vg-chip.is-btn").forEach(b => b.onclick = () => focusClusters([n.cluster, +b.dataset.c].filter(c => c >= 0)));
     wire(box); wireSheet(box);
     box.querySelectorAll("[data-link]").forEach(b => b.onclick = e => { e.stopPropagation(); actOnSuggestion("link", id, b.dataset.link, b, b.dataset.why); });
@@ -387,6 +391,9 @@
       const t = document.createElement("span"); t.textContent = p.text; r.appendChild(t);
       if (p.fix && !offered.has(p.fix) && offered.add(p.fix)) VGActions.render(r, [p.fix], n, c, { btn: "vg-btn vg-btn-sm" });
       rows.appendChild(r); });
+    // one problem at a time: the first stays, the rest wait behind a fold
+    const after = []; for (let e = rows.firstElementChild && rows.firstElementChild.nextElementSibling; e; e = e.nextElementSibling) after.push(e);
+    if (after.length) { rows.insertAdjacentHTML("beforeend", VGParts.more({ label: `${list.length - 1} more`, body: "" })); rows.lastElementChild.querySelector(".ds-more-body").append(...after); }
   }
   // "⋯" on a note's row in a lens or the Today panel: the same actions as the inspector, in a menu
   const moreBtn = id => byId[id] && !byId[id].ghost && VGActions.forNote(byId[id], actionCtx()).length
