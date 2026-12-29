@@ -721,7 +721,7 @@
 .vg-root .vg-today-x { flex: none; width: 24px; height: 24px; opacity: .6; }
 /* on a phone the strip is one short row: the words (smaller, all of them), the action beside them, Hide. The action on its own line
    made it a sixth of the screen */
-.vg-root.is-mobile .vg-today-text { padding-block: 0; }
+.vg-root.is-mobile .vg-today-text { padding-block: 0; min-height: var(--vg-tap); -webkit-box-pack: center; }   /* the words are a button too: tap height */
 @container vg (max-width: 520px) { .vg-root .vg-today { width: calc(100% - 24px); border-radius: var(--ds-r-lg, 14px); gap: var(--ds-space-3); padding: var(--ds-space-2) var(--ds-space-2) var(--ds-space-2) var(--ds-space-4); }
   .vg-root .vg-today-text { flex: 1; font-size: var(--vg-fs-xs); line-height: 1.3; } }
 .vg-root.has-lens .vg-today { display: none; }
