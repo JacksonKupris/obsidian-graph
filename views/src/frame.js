@@ -128,6 +128,7 @@ const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the openin
   let goal = "", gestures = "";   // how a press, a drag and the wheel move the picture; a view with no camera says nothing
   let detail = null;   // the host's answer to what is wrong with a marked note: id -> { why, fixes: [{ label, title, run }] }
   let marked = [], listOpen = false;   // every marked note the view shows, the most wrong first
+  let listAt = 0, listId = null;   // where in that list the card stands
   const markLegend = () => {
     const old = legendEl.querySelector(".vgv-mark"); if (old) old.remove();
     if (!markText) return;
@@ -180,11 +181,18 @@ const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the openin
       return;
     }
     if (listOpen) {
-      for (const m of marked) {
-        const d = detail && detail(m.id), row = cardRow(d && d.why ? m.name + ": " + d.why : m.n > 1 ? `${m.name} · ${m.n} things` : m.name);
-        for (const f of (d && d.fixes) || []) cardButton(row, { label: f.label, title: f.title || f.label + " " + m.name, run: f.run });
-        cardButton(row, { label: "Open", title: "Open " + m.name, run: m.open });
-      }
+      // one note at a time, so its buttons are plainly its own; a fixed note leaves the list and the next one takes its place
+      const found = marked.findIndex(m => m.id === listId);
+      listAt = found >= 0 ? found : listAt % marked.length;
+      const m = marked[listAt], d = detail && detail(m.id), row = cardRow(d && d.why ? m.name + ": " + d.why : m.n > 1 ? `${m.name} · ${m.n} things` : m.name);
+      listId = m.id;
+      for (const f of (d && d.fixes) || []) cardButton(row, { label: f.label, title: f.title || f.label + " " + m.name, run: f.run });
+      cardButton(row, { label: "Open", title: "Open " + m.name, run: m.open });
+      if (marked.length < 2) return;
+      const go = by => () => { listAt = (listAt + by + marked.length) % marked.length; listId = marked[listAt].id; drawCard(); };
+      const steps = cardRow(`${listAt + 1} of ${marked.length}`);
+      cardButton(steps, { label: "Previous", title: "The note before this one", run: go(-1) });
+      cardButton(steps, { label: "Next", title: "The next note with something to fix", run: go(1) });
       return;
     }
     if (!insights) return;

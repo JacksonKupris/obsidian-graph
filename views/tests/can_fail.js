@@ -360,6 +360,7 @@ const BREAKS = [
   { what: "the food web names its notes when zoomed in", file: "src/scenes/foodweb.js", from: "frame.names(", to: "void (", test: "test_names_zoom.js" },
   { what: "what was chosen in a view survives an edit", file: "src/run.js", from: "scene.choices.set(chosen);", to: "void 0;", test: "test_choices_kept.js" },
   { what: "a picked note is named where it is drawn", file: "src/run.js", from: "glow(); frame.place(stage, veil.hides); find(); };", to: "glow(); frame.place(stage, veil.hides); };", test: "test_find_note.js" },
+  { what: "the list to fix shows one note at a time and Next moves on", file: "src/frame.js", from: "const go = by => () => { listAt = (listAt + by + marked.length) % marked.length;", to: "const go = by => () => { listAt = listAt;", test: "test_marks.js" },
   { what: "a stage counts how far it is zoomed", file: "src/stage.js", from: "near = far;", to: "", test: "test_cosmos.js" },
   { what: "the sky opens at an angle that fills the pane with whole orbits", file: "src/scenes/cosmos.js", from: "pitch: 0.9, fill: 0.99,", to: "pitch: 0.62,", test: "test_pass_rules.js" },
   { what: "a food web made from other data is drawn as an empty view", file: "src/contract.js", from: "if (noneOf(data, w.ids)) out.push", to: "if (false) out.push", test: "test_contract.js" },

@@ -10,6 +10,7 @@ const { ev } = page, V = "window.__views";
 const rings = () => ev(`[...document.querySelectorAll(".vgv-rings > div")].filter(e => e.style.display !== "none" && e.style.border).length`);
 // the one button that lists the marked notes and rings them; false when the view has none
 const toggle = () => ev(`(() => { const b = [...document.querySelectorAll(".vgv-controls button")].find(b => / (marked|to fix)$/.test(b.textContent) || b.textContent === "Close list"); if (b) b.click(); return !!b; })()`);
+const press = label => `[...document.querySelectorAll(".vgv-insights button")].find(b => b.textContent === ${JSON.stringify(label)}).click()`;
 const legend = () => ev(`[...document.querySelectorAll(".vgv-mark")].map(e => e.textContent)`);
 try {
   for (const view of ["slime", "loadpaths", "modes", "cones"]) {
@@ -39,6 +40,21 @@ try {
     ok(/Nothing links here/.test(card), `each row says what is wrong (${card.slice(0, 120)})`);
     await ev(`[...document.querySelectorAll(".vgv-insights button")].find(b => b.textContent === "Link to…").click()`);
     ok(two.includes((await ev("window.__fixed"))[0]), "and its button runs the fix on that note");
+    // one note at a time: its own buttons, its place in the queue, and the next one once it is fixed or passed over
+    const labels = () => ev(`[...document.querySelectorAll(".vgv-insights button")].map(b => b.textContent).join()`);
+    const text = () => ev(`document.querySelector(".vgv-insights").innerText`);
+    same("one note's buttons at a time", await labels(), "Link to…,Open,Previous,Next");
+    ok((await text()).includes("1 of 2"), "it says where in the queue");
+    await ev(`window.__fixed = []; ${press("Next")}; ${press("Link to…")}`);
+    ok((await text()).includes("2 of 2"), "Next moves on");
+    const second = (await ev("window.__fixed"))[0];
+    ok(two.includes(second), "and the fix is that note's");
+    await ev(`${V}.mark(${JSON.stringify(Object.fromEntries(two.map(id => [id, 1])))} , "needs attention", id => ({ why: "Nothing links here", fixes: [{ label: "Link to…", run: () => window.__fixed.push(id) }] }))`); await page.drawn();
+    ok((await text()).includes("2 of 2"), "marking again keeps the place");
+    await ev(`window.__fixed = []; ${V}.mark({ [${JSON.stringify(two)}.find(id => id !== ${JSON.stringify(second)})]: 1 }, "needs attention", id => ({ why: "Nothing links here", fixes: [{ label: "Link to…", run: () => window.__fixed.push(id) }] }))`); await page.drawn();
+    ok(await page.ev(`!!document.querySelector(".vgv-insights").innerText`), "a fixed note gives way to the next");
+    await ev(press("Link to…"));
+    ok((await ev("window.__fixed"))[0] !== second, "which is the one still marked");
     await ev(`${V}.mark(null)`);
   }
   // a host can lay the overlay out lower than the canvas (the plugin has a toolbar above it): a ring still sits on its note
@@ -131,7 +147,8 @@ try {
     same("a crowd of marks shows twelve rings", await rings(), 12);
     const doubled = `[...document.querySelectorAll(".vgv-rings > div")].filter(e => e.style.display !== "none" && e.style.boxShadow !== "none").length`;
     same("the note with the most wrong is one of them", await ev(doubled), 1);
-    same("it lists every marked note in the view", await ev(`${rows}.length`), total);
+    same("it shows one note, not a long list", await ev(`${rows}.length`), 3);
+    same("and Next reaches every marked note", await ev(`(() => { const seen = new Set(), card = () => document.querySelector(".vgv-insights"); for (let i = 0; i < ${total}; i++) { seen.add(card().firstElementChild.textContent); ${press("Next")}; } return seen.size; })()`), total);
     ok(await ev(`(document.querySelector(".vgv-insights").innerText || "").includes("3 things")`), "the list says how much is wrong with a note");
     await ev(`window.__opened = null; ${rows}[0].click()`);
     same("the first row is the note with the most wrong, and opens it", await ev("window.__opened"), worst);
