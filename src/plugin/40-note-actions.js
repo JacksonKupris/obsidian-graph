@@ -31,6 +31,22 @@
     }
     return out;
   }
+  // Links to a name that has no note are pointed at the note it means. With one note it could mean, the name is also
+  // added as that note's alias, so Obsidian offers it the next time the name is typed.
+  async pointLinks(name, toPath, alias) {
+    const to = this.fileAt(toPath); if (!(to instanceof TFile)) throw new Error("missing note");
+    const low = String(name).toLowerCase(), unresolved = this.app.metadataCache.unresolvedLinks || {};
+    let changed = 0;
+    for (const d of this.app.vault.getMarkdownFiles()) {
+      if (!Object.keys(unresolved[d.path] || {}).some(k => k.replace(/\\$/, "").toLowerCase() === low)) continue;
+      const target = this.app.metadataCache.fileToLinktext(to, d.path, true), text = await this.app.vault.cachedRead(d);
+      if (VGRules.repointLinks(text, name, target) === text) continue;
+      await this.ioProcess(d, t => VGRules.repointLinks(t, name, target));
+      changed++;
+    }
+    if (alias) await this.ioFrontMatter(to, fm => { const a = [].concat(fm.aliases || []); if (!a.some(x => String(x).toLowerCase() === low)) fm.aliases = [...a, name]; });
+    return changed;
+  }
   async linkNotes(fromPath, toPath, why) {
     const from = this.fileAt(fromPath), to = this.fileAt(toPath);
     if (!(from instanceof TFile) || !(to instanceof TFile)) { new Notice("Note not found (renamed since the last refresh?)"); throw new Error("missing note"); }
@@ -292,6 +308,7 @@
       linkNotes: (fromPath, toPath, why) => this.linkNotes(fromPath, toPath, why),
       linkMentions: (notePath, dryRun) => this.linkMentions(notePath, dryRun),
       writeNote: (notePath, md, o) => this.writeNote(notePath, md, o),
+      pointLinks: (name, toPath, alias) => this.pointLinks(name, toPath, alias),
       appendSection: (notePath, heading, lines) => this.appendSection(notePath, heading, lines),
       moveNote: (notePath, folder) => this.moveNote(notePath, folder),
       readTasks: notePath => this.readTasks(notePath),

@@ -805,7 +805,25 @@ const VGRules = (() => {
   // kinds: link (a suggested pair; from = the staler note, which gets the Related line), map (a note its topic's map
   // doesn't list), write (a note 3+ notes link to that doesn't exist), hub (a relied-on note gone quiet, or one you
   // pinned), chart (a topic of 6+ notes with no map), adopt (a note nothing links to a topic).
-  const TODAY_KINDS = ["link", "map", "write", "hub", "chart", "adopt", "rename", "task", "plan", "carried", "approval", "review", "job", "backlog", "report"];
+  // The people whose name holds this one as whole words: "Jackson" or "Kupris" for Jackson Kupris, not "Jack"
+  const personsNamed = (name, nodes) => {
+    const want = ` ${String(name).trim().toLowerCase()} `;
+    return (nodes || []).filter(n => n.person && !n.ghost && ` ${String(n.name).toLowerCase()} `.includes(want) && ` ${String(n.name).toLowerCase()} ` !== want);
+  };
+  // Every [[name]] in a note's text pointed at another note, still showing the words it showed. Code is left as written.
+  // In a table row the bar before the shown words is escaped, as Obsidian writes it there.
+  const repointLinks = (text, name, target) => {
+    const link = new RegExp(`\\[\\[[ \\t]*(${VGShared.escapeRegex(name)})[ \\t]*(#[^\\]|\\\\]*)?(?:(\\\\?\\|)([^\\]]*))?\\]\\]`, "gi");
+    let fence = false;
+    return String(text).split("\n").map(line => {
+      if (/^\s*(```|~~~)/.test(line)) { fence = !fence; return line; }
+      if (fence) return line;
+      const row = /^\s*\|/.test(line);
+      return line.split(/(`[^`]*`)/).map((part, i) => i % 2 ? part : part.replace(link, (_, shown, sub, bar, alias) =>
+        `[[${target}${sub || ""}${bar || (row ? "\\|" : "|")}${bar ? alias : shown}]]`)).join("");
+    }).join("\n");
+  };
+  const TODAY_KINDS = ["link", "map", "write", "point", "hub", "chart", "adopt", "rename", "task", "plan", "carried", "approval", "review", "job", "backlog", "report"];
   const fnv = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
   // A new task under the journal's task heading, after the tasks already there (or at the end of a note without the heading)
   function addTaskLine(text, task) {
@@ -952,8 +970,12 @@ const VGRules = (() => {
     mocs.forEach(m => (m.clusters || []).forEach(c => ((m.missing || {})[c] || []).slice(0, 3).forEach(id => { if (!byId.get(id)) return;
       const r = rank.get(id);
       add({ key: `map|${m.id}|${id}`, kind: "map", path: id, m: m.id, mapTitle: m.title, id, name: name(id), ids: [id, m.id], title: `Add ${name(id)} to ${m.title}`, why: `Not on the ${m.title} map yet, though it's one of the ${groupName(c)} notes${touching.get(id) ? `; ${VGShared.plural(touching.get(id), "note")} link to or from it` : ""}`, score: 2 + (r ? 30 / r : 0) }); })));
-    (data.wanted || []).filter(w => w.creatable && (w.refs || []).length >= 3).forEach(w =>
-      add({ key: `write|${w.id}`, kind: "write", id: w.id, name: w.name, refs: w.refs, ids: [w.id], title: `Write “${w.name}”`, why: `${w.refs.length} notes link to it, but it doesn't exist`, score: 1 + w.refs.length / 3 }));
+    // A missing name that is part of a person's name means that person: writing it would make a second note for them
+    (data.wanted || []).filter(w => w.creatable && (w.refs || []).length >= 3).forEach(w => {
+      const who = personsNamed(w.name, nodes);
+      who.forEach(p => add({ key: `point|${w.id}|${p.id}`, kind: "point", id: w.id, name: w.name, to: p.id, toName: p.name, only: who.length === 1, refs: w.refs, ids: [p.id], title: `“${w.name}” is ${p.name}?`, why: `${w.refs.length} notes link to “${w.name}”, which has no note of its own`, score: 1 + w.refs.length / 3 }));
+      if (!who.length) add({ key: `write|${w.id}`, kind: "write", id: w.id, name: w.name, refs: w.refs, ids: [w.id], title: `Write “${w.name}”`, why: `${w.refs.length} notes link to it, but it doesn't exist`, score: 1 + w.refs.length / 3 });
+    });
     (review.pinned || []).filter(id => byId.get(id)).forEach(id => add({ key: `pin|${id}`, kind: "hub", id, name: name(id), ids: [id], title: `Review ${name(id)}`, why: "You asked to review this", score: 9 }));
     ranked.slice(0, 60).map(id => byId.get(id)).filter(n => n.recent === 0).slice(0, 8).forEach(n =>
       add({ key: `review|${n.id}`, kind: "hub", id: n.id, name: n.name, ids: [n.id], title: `Review ${n.name}`, why: `${VGShared.plural(touching.get(n.id) || 0, "note")} link to or from it, and no daily note has named it in ${data.recent_days || 30}+ days`, score: 1.5 }));
@@ -991,7 +1013,7 @@ const VGRules = (() => {
       const m = g.mapById(String(q.key || "").split("|")[1]);
       return m ? onMap(m, q.id) : true;   // a map that's gone or no longer a topic map: nothing left to do
     }
-    if (q.kind === "write") return !g.wanted(q.id);   // gone from "wanted" = written (here or elsewhere)
+    if (q.kind === "write" || q.kind === "point") return !g.wanted(q.id);   // gone from "wanted" = written (here or elsewhere)
     if (q.kind === "chart") return !!g.mapForCluster(q.c);
     if (q.kind === "rename") { const m = g.mapById(q.m); return !m || String(m.title).toLowerCase() === String(q.name).toLowerCase(); }
     if (q.kind === "adopt") return !g.node(q.id) || !g.node(q.id).isolated;
@@ -1378,7 +1400,7 @@ const VGRules = (() => {
   const ringBudget = (w, h) => Math.max(10, Math.min(28, Math.round(w * h / 40000)));
   return { nextVisit, sinceVisit, isPersonal, isPersonalItem, isRoutine, cancelLine, recentNotes, todayPicks, dueOf, highPriority, isChecklist, noRefsValue, settleRefs, pathScore, sectionWords, whenWords, jobWords, ringClusters, ringBudget, errorIsElsewhere, ENGINE_PARTS, engineOwns, applyEngineNotes, applyEngineTopics, mocNode, hqJournalDate, hqStandupDate, twoWayDrop, taskEdit, noteTaskEdits, areaOfText, inDaily, formatPattern, formatDate, wayUp, unmentioned, createdFromLine, bareLinkLine, LINK_KINDS, linkKindOf, forStandup, workNews, taskRowsOf, writtenLinks, whyWords, hqPutOff, taskWords, noteCounts, LINK_WORDS, journalOf, statusWords, codeNameWords, focusKeys, hqFocusItems, doneToday, addTaskLine, addProjectTask, reactionNudge, canHideKind, nameDate, bornDate, HQ: H, PROJECT_TYPES, STATUS_CHOICES: H.status_choices || [], projectType, projectStatusTag, withStatusTag, tagsOf, openTaskLines, closeMark, TASK_LINE, taskLine, completionStamp, hasCompletion, stampsDone, addWorkLine, reportRows, plainRow, stripAnsi, taskField, plainTask, inlineField, frontOf, tasksIn, itemsUnder, scopeSummary, scopeEstimate, hqJournalDate, dailyNotePath, canonicalDailyPath, canonicalJournalPath, canonicalJournal, hqKind, hqGather, hqJobs, hqProjects, fuzzyScore, todayGroup, TODAY_GROUP, statusGroup,
     shownBy, RULES: R, NEXT_NOTE, WELL_LINKED, nextView, SCALES, VIEW_SCALES, viewScale, folders: R.folders, files: R.files, mergeShared, sharedSnapshot, GUIDE_LOG_KEEP, ledgerAdd, applyLedgers, ledgerDismissed, ledgerMoves, movedPath, followMoves, ledgerMoved, followLedgers, triageFrom, triageDeck, triagePoints, FOE_KINDS, foeStats, foeKind, wikiraceRoute, wikiraceScore, hqNextStep, hqNextOf, reportTitle, parseDay, linkedByName, isRecord, isStale, localDay, today, safeName, stem, pairKey, dismissKey, onMap, mapForCluster, isMapCandidate, isHubName, isHub, noteKind, SUGGESTION_KINDS, isSuggestion, isPrivate, claims, mentionNames, trophicLevels, joinsWhenLinked,
-    recallWords, recallChunks, recallNoteDate, recallTimeRange, recallNearTarget, recallSearch, todayList, todayPick, TODAY_KINDS, questDone, missionValid, graph };
+    recallWords, recallChunks, recallNoteDate, recallTimeRange, recallNearTarget, recallSearch, repointLinks, todayList, todayPick, TODAY_KINDS, questDone, missionValid, graph };
   }
   // rule data in layers: each later one wins, key by key (nested objects merge; a list or a value replaces)
   const isObj = x => !!x && typeof x === "object" && !Array.isArray(x);
