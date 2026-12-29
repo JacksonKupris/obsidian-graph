@@ -273,11 +273,11 @@
     const cards = mocs.map(m => {
       const miss = m.clusters.flatMap(c => (m.missing[c] || []).filter(id => byId[id]));
       const inTopics = m.members.filter(id => byId[id] && m.clusters.includes(byId[id].cluster)), other = m.members.filter(id => byId[id] && !m.clusters.includes(byId[id].cluster));
-      const cover = inTopics.length + miss.length ? Math.round(100 * inTopics.length / (inTopics.length + miss.length)) : 100;
+      const size = m.clusters.reduce((s, c) => s + (clusterById[c] ? clusterById[c].size : 0), 0), cover = size ? Math.min(100, Math.round(100 * inTopics.length / size)) : 100;
       const topics = m.clusters.map(c => {
         const listed = inTopics.filter(id => byId[id].cluster === c), ms = (m.missing[c] || []).filter(id => byId[id]);
         return VGParts.more({ cls: "vg-mt-topic", head: `<span class="vg-dot" style="background:${colorOf(c)}"></span>${esc(clusterName(c))}
-            <span class="vg-muted">${listed.length} listed · ${ms.length ? `<b class="vg-mt-miss">${ms.length} missing</b>` : "complete"}</span>`, body: `${ms.length ? lensSec("Missing", ms.sort((a, b) => byId[b].bc - byId[a].bc).map(id => row(id, `${byId[id].recent ? `${byId[id].recent} recent · ` : ""}${byId[id].age}d since edit`, m.id)), { count: null, word: "notes" }) : ""}
+            <span class="vg-muted">${listed.length} listed · ${ms.length ? `<b class="vg-mt-miss">${ms.length} to add</b>` : "nothing to add"}</span>`, body: `${ms.length ? lensSec("To add", ms.sort((a, b) => byId[b].bc - byId[a].bc).map(id => row(id, `${byId[id].recent ? `${byId[id].recent} recent · ` : ""}${byId[id].age}d since edit`, m.id)), { count: null, word: "notes" }) : ""}
           ${listed.length ? lensSec("Listed", listed.map(id => row(id, "")), { count: null, word: "notes" }) : ""}` });
       }).join("");
       return `<div class="vg-mt"><div class="vg-mt-head"><button class="vg-item" data-id="${esc(m.id)}"><i class="vg-lg-hex"></i><span class="vg-item-main"><span>${esc(m.title)}</span>

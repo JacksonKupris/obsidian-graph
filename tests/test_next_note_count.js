@@ -21,6 +21,8 @@ const D = "window.vaultGraph._debug";
     const next = async () => { await tab.ev(`document.querySelector(".vg-inspector .vg-next").click()`); await sleep(250); return tab.ev(`document.querySelector(".vg-inspector .vg-ins-title").textContent`); };
     const first = left(await button());
     check(first > 2, `the button says how many are left: ${await button()}`);
+    const ringed = (await tab.ev(`${D}.attention().map(a => a.id)`)).filter(id => id !== start.id).length;
+    check(first === ringed, `one list, one count: the button says ${first} left, ${ringed} other notes are marked "to fix"`);
     if (first > 2) {
       check((await next()) === two.name, `the note with the most broken links comes first: expected ${two.name}`);
       check(left(await button()) === first - 1, `the count goes down by one: ${await button()}`);

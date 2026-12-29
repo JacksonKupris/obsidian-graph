@@ -174,7 +174,6 @@ function mountVaultGraph(root, DATA, opts) {
   const rankShared = {}; ranked.forEach(id => rankShared[rankOf[id]] = (rankShared[rankOf[id]] || 0) + 1);
   // the one way a rank is written: "#33", or "tied #33" when other notes share it (every list, tile and inspector uses this)
   const rankText = id => rankOf[id] && byId[id].bc ? (rankShared[rankOf[id]] > 1 ? "tied " : "") + "#" + rankOf[id] : "—";
-  const rankLine = id => rankText(id) === "—" ? "on no route between other notes" : rankText(id) + " most connecting";
   const Q = DATA.quality || { stub_words: 80, stale_days: 180 };
   // Records are never "stale": shared rule, same as the plugin's sidebar and the weekly note
   const { isRecord } = VGRules, staleFor = VGRules.isStale, FOLDERS = VGRules.folders;   // this vault's folder names

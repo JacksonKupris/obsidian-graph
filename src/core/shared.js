@@ -11,6 +11,17 @@ const VGSharedMake = () => {
   // a note's name from its path, and the last part of any path
   const baseOf = p => String(p == null ? "" : p).split("/").pop();
   const nameOf = p => baseOf(p).replace(/\.md$/i, "");
+  // What a map offers to list, the one rule for every surface: of the notes its topics hold and it doesn't list (ids), those
+  // tied to it by a link (near(id): the notes it links with; a tie is a member of the map, or the map), and not filed under
+  // another folder's own map (Security.md in Security/ doesn't offer a note kept under Comms/ with its Comms.md). The most
+  // tied first. isMap(path): a map is at that path. -> [{ id, ties }]
+  const mapSuggestions = (map, ids, near, isMap) => {
+    const on = new Set([...(map.members || []), map.id]), folderMap = dir => dir + "/" + baseOf(dir) + ".md";
+    const home = id => { for (let dir = id; dir.includes("/");) { dir = dir.slice(0, dir.lastIndexOf("/")); const m = folderMap(dir); if (isMap(m)) return m; } return null; };
+    const dir = map.id.includes("/") ? map.id.slice(0, map.id.lastIndexOf("/")) : "", own = dir !== "" && folderMap(dir) === map.id;
+    return ids.map(id => ({ id, ties: new Set((near(id) || []).filter(x => on.has(x))).size }))
+      .filter(s => s.ties && !(own && home(s.id) && home(s.id) !== map.id)).sort((a, b) => b.ties - a.ties);
+  };
   const plural = (n, word, words) => `${n} ${n === 1 ? word : words || word + "s"}`;
   // why two topics are a gap, in words (one rule for the bar, the sidebar, the matrix and the reports). With the links two topics
   // that size usually have (the analysis's g.usual), the links are given next to it, so a reader can tell 23 from few; without
@@ -236,6 +247,6 @@ const VGSharedMake = () => {
     }
     return out;
   };
-  return { mergeSettings, EDIT_SLOTS, SLOT_VARS: VAR_OF, themeOf, editsOf, isEdited, themeBase, withEdits, editsFrom, editVars, blocking, saveEdits, fixFor, hueOfHex, longDate, suggestPalette, GAP_RANK, NO_GAPS, PALETTES, PRESET_SETS, CUSTOM_NAMES, CUSTOM_DEFAULT, customOf, customKey, customVars, customChecks, paletteIs, paletteChoice, paletteOf, applyPalette, PAPERS, DARK_PAPERS, MODE_PAPERS, paperOf, applyPaper, inkOn, rgbOf, contrast, scopeOf, scopeHas, escapeHtml, escapeRegex, baseOf, nameOf, plural, gapWhy, plainLinks, stripFrontmatter, DAY_MS, noon, utcNoon, shiftDay, daysBetween, pad2, shortDate, canUseWorker, inWorker, offThread };
+  return { mergeSettings, EDIT_SLOTS, SLOT_VARS: VAR_OF, themeOf, editsOf, isEdited, themeBase, withEdits, editsFrom, editVars, blocking, saveEdits, fixFor, hueOfHex, longDate, suggestPalette, GAP_RANK, NO_GAPS, PALETTES, PRESET_SETS, CUSTOM_NAMES, CUSTOM_DEFAULT, customOf, customKey, customVars, customChecks, paletteIs, paletteChoice, paletteOf, applyPalette, PAPERS, DARK_PAPERS, MODE_PAPERS, paperOf, applyPaper, inkOn, rgbOf, contrast, scopeOf, scopeHas, escapeHtml, escapeRegex, baseOf, nameOf, plural, gapWhy, plainLinks, mapSuggestions, stripFrontmatter, DAY_MS, noon, utcNoon, shiftDay, daysBetween, pad2, shortDate, canUseWorker, inWorker, offThread };
 };
 const VGShared = VGSharedMake();

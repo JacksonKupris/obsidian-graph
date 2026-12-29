@@ -837,7 +837,8 @@ what when where which while who how why each other same see set use used using w
   }
   const mapTitle = (r, text) => { const m = /^# (.+)$/m.exec(unixLines(text)), t = VGShared.plainLinks(m ? m[1] : stemOf(r)); return t.replace(/\s*[-–]?\s*(MOC|Hub|Map of Content.*)$/i, "").trim() || stemOf(r); };
   const GENERATED = "%% vault-graph:generated";
-  function mapsOf({ maps, tags, knowledge, clusters, ids, names, keywords, bc, cid, mapRules, bridgeNotes }) {
+  function mapsOf({ maps, tags, knowledge, clusters, ids, names, keywords, bc, cid, mapRules, bridgeNotes, graph }) {
+    const mapPaths = new Set(maps.map(m => m.path)), suggested = (m, list) => VGShared.mapSuggestions({ id: m.path, members: [...m.members] }, list, r => Object.keys((graph || {})[r] || {}), p => mapPaths.has(p)).map(s => s.id);
     const K = new Set(knowledge), tagsOf = {}; knowledge.forEach(r => { tagsOf[r] = tags[r] || []; });
     const sizes = new Map(clusters.map((m, i) => [ids[i], m.length])), membersOf = new Map(ids.map(id => [id, []])); Object.entries(cid).forEach(([r, c]) => { if (membersOf.has(c)) membersOf.get(c).push(r); });
     const claims = (n, size) => n >= mapRules.min_claim && n >= mapRules.min_cover * size;
@@ -853,10 +854,10 @@ what when where which while who how why each other same see set use used using w
     const out = [];
     for (const m of mocs) { const cl = claim.get(m.path) || []; if (!cl.length && !m.nav) continue;
       out.push({ id: m.path, title: m.title, nav: m.nav && !cl.length, clusters: cl, generated: m.generated, members: sorted([...m.members].filter(x => K.has(x))),
-        missing: Object.fromEntries(cl.map(c => [String(c), membersOf.get(c).filter(r => !m.members.has(r)).sort((a, b) => (bc[b] || 0) - (bc[a] || 0) || pyCmp(a, b))])) }); }
-    const byStem = new Map(mocs.map(m => [stemOf(m.path).toLowerCase(), m.path])), bridges = {};
+        missing: Object.fromEntries(cl.map(c => [String(c), suggested(m, membersOf.get(c).filter(r => !m.members.has(r)).sort((a, b) => (bc[b] || 0) - (bc[a] || 0) || pyCmp(a, b)))])) }); }
+    const byStem = new Map(mocs.map(m => [stemOf(m.path).toLowerCase(), m.path])), bridges = {}, drift = Object.fromEntries(out.flatMap(o => Object.entries(o.missing)));
     for (const [r, targets] of Object.entries(bridgeNotes || {})) bridges[r] = targets.map(x => byStem.get(VGShared.baseOf(String(x).replace(/^\[\[|\]\]$|\|.*$/g, "")).toLowerCase())).filter(Boolean);
-    const detail = { mocs: mocs.map(m => ({ path: m.path, title: m.title, nav: m.nav, members: [...m.members], fixed: m.fixed, per: Object.fromEntries(m.per) })), owner: Object.fromEntries([...owner].map(([c, m]) => [c, m.path])) };
+    const detail = { mocs: mocs.map(m => ({ path: m.path, title: m.title, nav: m.nav, members: [...m.members], fixed: m.fixed, per: Object.fromEntries(m.per) })), owner: Object.fromEntries([...owner].map(([c, m]) => [c, m.path])), missing: drift };
     const labels = {}, wordsIn = t => new Set(t.toLowerCase().match(/[\p{L}\p{N}\p{M}_]+/gu) || []);
     // one map claiming several topics labels each "Map · word"; the word is the first one the map's title lacks, and no two
     // topics share a label (a repeat takes its next unused word, then a number), because the lists and search show only the label
@@ -900,7 +901,7 @@ what when where which while who how why each other same see set use used using w
     const passages = closestPassages(out.map(l => [l.source, l.target]), raw);
     out.forEach(l => { const p = passages[`${l.source}|${l.target}`]; if (p) { l.pa = p.a; l.pb = p.b; } });
     const pairs = []; for (let i = 0; i < clusters.length; i++) for (let j = i + 1; j < clusters.length; j++) { const p = `${i},${j}`, l = links.get(p) || 0, r = related.get(p) || 0; if (l || r) pairs.push([ids[i], ids[j], l, r]); }
-    const mp = mapsOf({ maps, tags, knowledge, clusters, ids, names: T.topics.map(t => t.name), keywords: T.topics.map(t => t.keywords), bc: T.bc, cid, mapRules, bridgeNotes });
+    const mp = mapsOf({ maps, tags, knowledge, clusters, ids, names: T.topics.map(t => t.name), keywords: T.topics.map(t => t.keywords), bc: T.bc, cid, mapRules, bridgeNotes, graph });
     const linkedNotes = Object.keys(graph).filter(r => Object.keys(graph[r]).length), inGraph = new Set(linkedNotes), comps = [], seenC = new Set();
     for (const s of linkedNotes) { if (seenC.has(s)) continue; const q = [s], comp = new Set(); while (q.length) { const v = q.pop(); if (comp.has(v)) continue; comp.add(v); Object.keys(graph[v] || {}).forEach(t => { if (inGraph.has(t)) q.push(t); }); } comp.forEach(x => seenC.add(x)); comps.push(comp.size); }
     const nameSet = p => new Set((personLinks[p] || []).map(x => stemOf(x).toLowerCase())), personRows = Object.entries(N.personPairs).map(([k, n]) => { const [p, r] = k.split("\n"); return [p, r, n]; }).filter(([p, r, n]) => n >= 3 && !nameSet(p).has(stemOf(r).toLowerCase()));
@@ -1052,7 +1053,7 @@ what when where which while who how why each other same see set use used using w
     if (!none) L.push("- none");
     const mapPaths = new Set([...mocs.map(m => m.path), ...catchallPaths]);
     L.push("", "## MOC drift — notes in the topic that its MOC misses", "", "_Ticked notes are appended to the MOC under \"## Also in this topic (added <date>)\"._", "");
-    for (const c of [...owner.keys()].sort((a, b) => sizes.get(b) - sizes.get(a))) { const m = owner.get(c), missing = stable(membersOf.get(c).filter(r => !m.memberSet.has(r) && !mapPaths.has(r)), byBc); if (!missing.length) continue;
+    for (const c of [...owner.keys()].sort((a, b) => sizes.get(b) - sizes.get(a))) { const m = owner.get(c), missing = (D.missing[c] || []).filter(r => !mapPaths.has(r)); if (!missing.length) continue;
       L.push(`### ${noteLink(m.path)} → C${c} ${info.get(c).name} (${missing.length} missing)`); missing.slice(0, DRIFT_ROWS).forEach(r => L.push(actRow(noteLink(r), { op: "add", moc: m.path, note: r })));
       if (missing.length > DRIFT_ROWS) L.push(`- …and ${missing.length - DRIFT_ROWS} more (see the graph's MOC coverage view)`); L.push(""); }
     L.push("## Bridge notes for the biggest gaps", "", `_Drafts a note in \`${inbox}/\` with \`type: bridge\` and \`bridges:\` pointing at both MOCs; the graph puts bridge notes in the Neural core. File it once it's written._`, "");

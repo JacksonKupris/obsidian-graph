@@ -74,6 +74,14 @@ map.members = ["x/Gamma.md"];
 check("onMap sees a replaced list", [VGRules.onMap(map, "x/Beta.md"), VGRules.onMap(map, "x/Gamma.md")], [false, true]);
 check("first map wins", VGRules.mapForCluster([{ id: "N", nav: true, clusters: [1] }, map, { id: "M2", clusters: [1] }], 1).id, "M.md");
 
+const VGShared = new Function(`${require("../build").rulesSource(R)}; return VGShared;`)();
+// what a map offers to list: tied to it by a link, and not filed under another folder's map; the most tied first
+const sec = { id: "S/Security/Security.md", members: ["S/Security/A.md"] }, cand = ["S/Security/Guides/Tied.md", "S/Comms/Twilio.md", "Loose.md", "Inbox/Idea.md", "Inbox/Two.md"];
+const near = { "S/Security/Guides/Tied.md": ["S/Security/A.md"], "S/Comms/Twilio.md": ["S/Security/A.md"], "Loose.md": ["Elsewhere.md"], "Inbox/Idea.md": [sec.id], "Inbox/Two.md": ["S/Security/A.md", sec.id, sec.id] };
+const isMap = id => ["S/Security/Security.md", "S/Comms/Comms.md"].includes(id), offer = map => VGShared.mapSuggestions(map, cand, id => near[id], isMap);
+check("map suggestions", offer(sec), [{ id: "Inbox/Two.md", ties: 2 }, { id: "S/Security/Guides/Tied.md", ties: 1 }, { id: "Inbox/Idea.md", ties: 1 }]);
+check("a map that is not a folder's own leaves filed notes in", offer({ ...sec, id: "Hub.md" }).map(s => s.id), ["S/Security/Guides/Tied.md", "S/Comms/Twilio.md", "Inbox/Two.md"]);
+
 const data = {
   nodes: [{ id: "a.md", age: 5 }, { id: "b.md", age: 0 }, { id: "c.md", age: 300, isolated: true }],
   links: [{ source: "a.md", target: "b.md", kind: "link" }, { source: "a.md", target: "c.md", kind: "gap" }],
