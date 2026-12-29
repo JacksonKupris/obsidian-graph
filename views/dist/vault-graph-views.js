@@ -4477,7 +4477,7 @@ void main() {
 varying vec3 vSurfaceUp;
 `+r.vertexShader.replace("#include <fog_vertex>",`#include <fog_vertex>
       vec4 surfaceAt = vec4(transformed, 1.0);
-      vec3 surfaceUp = objectNormal;
+      vec3 surfaceUp = vec3(normal);   // not objectNormal: unlit materials never declare it
       #ifdef USE_INSTANCING
         surfaceAt = instanceMatrix * surfaceAt;
         surfaceUp = mat3(instanceMatrix) * surfaceUp;
