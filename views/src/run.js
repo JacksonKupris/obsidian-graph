@@ -10,6 +10,7 @@
 //   tick(t, dt, unseen)  optional: it moves: t is the view's own time and dt how far it went since the last frame (play.js), so Pause and Speed
 //                  (unseen: no more frames will follow, so a move ends now)
 //                  come with it. ctx.play says whether it is running now
+//   choices        optional: { get(), set(it) } what was chosen inside the view, carried over when the host mounts it again
 //   framing()      optional: points the model will reach as it moves, framed with what is drawn now
 //   keep()         optional: keep(view) points the opening view always holds (view: the angle it is fitted for), such as the room its names need
 //   fits(aspect)   optional: false when the pane's shape now calls for another arrangement than the one built
@@ -174,7 +175,7 @@ export function runScene(el, def, o) {
     stat: () => scene.stat(),
     today: () => (scene.today ? scene.today() : null),
     // how the view is turned now; with { yaw, pitch, dist } (any of them), turns it there
-    turn(next) { if (next) orbit.set(next, true); return { yaw: orbit.yaw, pitch: orbit.pitch, dist: orbit.dist, x: orbit.x, y: orbit.y, z: orbit.z }; },
+    turn(next) { const { chosen, card, ...at } = next || {}; if (chosen) scene.choices.set(chosen); if (card) frame.card(true); if (Object.keys(at).length) orbit.set(at, true); return { yaw: orbit.yaw, pitch: orbit.pitch, dist: orbit.dist, x: orbit.x, y: orbit.y, z: orbit.z }; },
     snapshot() { settle(); return stage.snapshot(); },
     // for the pass rules and the contact sheet: where the model sits on the canvas, and what one frame costs to draw
     extent() { settle(); return stage.extent(scene.keep && scene.keep()); },
@@ -195,7 +196,7 @@ export function runScene(el, def, o) {
     back() { const stepped = leave(true); if (!before) return stepped; const b = before; forget(); orbit.go(b.at, b.opened); return true; },
     // for a host that mounts the view again (another shape of pane, another look): what to give turn() so it carries on, the view
     // back() would return to; null while it is as it opened
-    keep: () => (before ? (before.opened ? null : before.at) : orbit.turned ? orbit.ends() : null),
+    keep() { const at = before ? (before.opened ? null : before.at) : orbit.turned ? orbit.ends() : null, chosen = scene.choices && scene.choices.get(), card = frame.explaining(); return chosen || card ? { ...at, ...(chosen && { chosen }), ...(card && { card }) } : at; },
     // the view as it opened; one step closer (above 1) or further; one press of an arrow (right and down are 1)
     home() { leave(false); forget(); orbit.home(); },
     zoom(by) { orbit.zoom(by); },

@@ -386,6 +386,7 @@ export const genome = {
       // the rings face the viewer however the fold is turned
       frame() { newest.quaternion.copy(stage.camera.quaternion); chosen.quaternion.copy(stage.camera.quaternion); },
       relabel() { arrive.stop(); moving = null; flat = !orbit.tilted; overDay = hovered = null; explain(); unroll.run(flat ? 0 : 1, flat ? 1 : 0); paint(); invalidate(); },
+      choices: { get: () => (shown ? { pair: [shown.a, shown.b] } : null), set(c) { const L = loops.find(q => q.a === c.pair[0] && q.b === c.pair[1]); if (L) show(L); } },
       update(next) { if ("selected" in next) { selected = next.selected || null; shown = null; paint(); } },
       tick(t, dt, unseen) {
         clock = t; for (const f of lights) f.tick(t);
