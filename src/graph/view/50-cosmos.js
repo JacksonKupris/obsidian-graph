@@ -806,7 +806,7 @@
   const stillSuggested = (a, b) => links.some(l => VGRules.isSuggestion(l) && ((l.s.id === a && l.t.id === b) || (l.s.id === b && l.t.id === a)));
   const stillValid = m => VGRules.missionValid(m, liveGraph);
   function updateToday() {
-    if (cos.daily && cos.daily.quests) cos.daily.quests = cos.daily.quests.filter(q => q.done || stillValid(q));
+    if (cos.daily && cos.daily.quests) cos.daily.quests = cos.daily.quests.filter(q => q.done || stillValid(q) && !VGRules.heldForLater(review.hq, q.key, today()));
     ensureDaily();
     cos.daily.quests.forEach(q => { if (!q.done && questDone(q)) q.done = true; });
     persistSoon();

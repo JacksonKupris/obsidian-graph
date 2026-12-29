@@ -765,10 +765,12 @@ const VGRules = (() => {
   // when this plan item was done: its own mark (kept for as long as its standup is the plan), else the same words elsewhere
   const planDoneOn = (key, text, marks, words) => { const own = String(marks[key] || ""); return own.startsWith("done:") ? own.slice(5) : own.startsWith("open:") ? "" : words.get(taskWords(text)) || ""; };
   // the HQ items of todayList (see below), from data.hq
+  // Put off with Later (for the day) or until a named day: one rule for tasks, suggestions and the day's saved picks
+  const heldForLater = (marks, key, day) => { const m = String((marks || {})[key] || ""); return m === `later:${day}` || m.startsWith("until:") && m.slice(6) > day; };
   function hqItems(data, o, add) {
     const hq = data.hq; if (!hq) return;
     const day = o.today || hq.date || today(), marks = (o.review || {}).hq || {};
-    const skip = k => marks[k] === `later:${day}` || String(marks[k] || "").startsWith("done:") || (String(marks[k] || "").startsWith("until:") && String(marks[k]).slice(6) > day);   // Later: for the day; Done: a plan item (no checkbox)
+    const skip = k => heldForLater(marks, k, day) || String(marks[k] || "").startsWith("done:");   // Later: for the day; Done: a plan item (no checkbox)
     // urgent words (the rules file's hq.urgent_pattern) put work ahead of everything else, whatever its age; Later still means later
     const urgent = H.urgent_pattern ? new RegExp(H.urgent_pattern, "i") : null;
     const put = it => { if (urgent && TODAY_GROUP[it.kind] === "today" && urgent.test(String(it.text || it.title))) { it.urgent = true; it.score = (it.score || 0) + 20; it.why = it.why ? `Urgent · ${it.why}` : "Urgent"; } if (!skip(it.key)) add(it); };
@@ -962,7 +964,7 @@ const VGRules = (() => {
     const skipped = k => !!(review.skipped && review.skipped[k]) && (Date.parse(day) - Date.parse(review.skipped[k])) / VGShared.DAY_MS < skipDays;
     const hidden = new Set(o.hidden || []), out = [], seen = new Set(), groups = o.groups ? new Set(o.groups) : null;
     const hiddenKinds = new Set(review.hiddenKinds || []);
-    const add = it => { if (seen.has(it.key) || hidden.has(it.key) || skipped(it.key) || (hiddenKinds.has(it.kind) && canHideKind(it.kind)) || (groups && !groups.has(todayGroup(it.kind)))) return; seen.add(it.key); out.push({ group: it.waiting ? "waiting" : todayGroup(it.kind), ...it }); };
+    const add = it => { if (seen.has(it.key) || hidden.has(it.key) || skipped(it.key) || heldForLater(review.hq, it.key, day) || (hiddenKinds.has(it.kind) && canHideKind(it.kind)) || (groups && !groups.has(todayGroup(it.kind)))) return; seen.add(it.key); out.push({ group: it.waiting ? "waiting" : todayGroup(it.kind), ...it }); };
     hqItems(data, { ...o, today: day }, add);
     (data.links || []).forEach(l => {
       if (!isSuggestion(l) || !byId.get(l.source) || !byId.get(l.target)) return;
@@ -1413,7 +1415,7 @@ const VGRules = (() => {
   const ringBudget = (w, h) => Math.max(10, Math.min(28, Math.round(w * h / 40000)));
   return { nextVisit, sinceVisit, isPersonal, isPersonalItem, isRoutine, cancelLine, recentNotes, todayPicks, dueOf, highPriority, isChecklist, noRefsValue, settleRefs, pathScore, sectionWords, whenWords, jobWords, ringClusters, ringBudget, errorIsElsewhere, ENGINE_PARTS, engineOwns, applyEngineNotes, applyEngineTopics, mocNode, hqJournalDate, hqStandupDate, twoWayDrop, taskEdit, noteTaskEdits, areaOfText, inDaily, formatPattern, formatDate, wayUp, unmentioned, createdFromLine, bareLinkLine, LINK_KINDS, linkKindOf, forStandup, workNews, taskRowsOf, writtenLinks, whyWords, hqPutOff, taskWords, noteCounts, LINK_WORDS, journalOf, statusWords, codeNameWords, focusKeys, hqFocusItems, doneToday, addTaskLine, addProjectTask, reactionNudge, canHideKind, nameDate, bornDate, HQ: H, PROJECT_TYPES, STATUS_CHOICES: H.status_choices || [], projectType, projectStatusTag, withStatusTag, tagsOf, openTaskLines, closeMark, TASK_LINE, taskLine, completionStamp, hasCompletion, stampsDone, addWorkLine, reportRows, plainRow, stripAnsi, taskField, plainTask, inlineField, frontOf, tasksIn, itemsUnder, scopeSummary, scopeEstimate, hqJournalDate, dailyNotePath, canonicalDailyPath, canonicalJournalPath, canonicalJournal, hqKind, hqGather, hqJobs, hqProjects, fuzzyScore, todayGroup, TODAY_GROUP, statusGroup,
     shownBy, RULES: R, NEXT_NOTE, WELL_LINKED, nextView, SCALES, VIEW_SCALES, viewScale, folders: R.folders, files: R.files, mergeShared, sharedSnapshot, GUIDE_LOG_KEEP, ledgerAdd, applyLedgers, ledgerDismissed, ledgerMoves, movedPath, followMoves, ledgerMoved, followLedgers, triageFrom, triageDeck, triagePoints, FOE_KINDS, foeStats, foeKind, wikiraceRoute, wikiraceScore, hqNextStep, hqNextOf, reportTitle, parseDay, linkedByName, isRecord, isDaily, isStale, localDay, today, safeName, stem, pairKey, dismissKey, onMap, mapForCluster, isMapCandidate, isHubName, isHub, noteKind, SUGGESTION_KINDS, isSuggestion, isPrivate, claims, mentionNames, trophicLevels, joinsWhenLinked,
-    recallWords, recallChunks, recallNoteDate, recallTimeRange, recallNearTarget, recallSearch, repointLinks, urgentFirst, todayList, todayPick, TODAY_KINDS, questDone, missionValid, graph };
+    recallWords, recallChunks, recallNoteDate, recallTimeRange, recallNearTarget, recallSearch, repointLinks, urgentFirst, heldForLater, todayList, todayPick, TODAY_KINDS, questDone, missionValid, graph };
   }
   // rule data in layers: each later one wins, key by key (nested objects merge; a list or a value replaces)
   const isObj = x => !!x && typeof x === "object" && !Array.isArray(x);

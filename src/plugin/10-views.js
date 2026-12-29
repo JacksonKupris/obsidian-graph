@@ -359,32 +359,32 @@ class VaultGraphSuggestView extends ItemView {
     // close every open task in a note (the same setNoteTasks the graph's task lists use)
     const taskAll = (id, how) => { const tn = byId.get(id), a = VGActions.ACTIONS.find(x => x.key === (how === "-" ? "cancel" : "complete"));
       return [a.label(tn, ctx), () => run(a.key, tn)]; };
-    const openNote = id => ["Open", () => this.plugin.openNote(id, false)];
-    // one row per item: its action (VGActions.runToday, as in the graph), Open, Not related for a pair, and hide
-    const row = (it, pick) => {
-      const done = pick && liveDone(it), noteId = it.id || (it.ids || [])[0], tn = noteId && byId.get(noteId);
-      const c = el.createDiv({ cls: "vg-s-card vg-s-questcard" + (done ? " is-done" : "") });
-      const x = c.createEl("button", { cls: "vg-s-hide clickable-icon", attr: { "aria-label": done ? "Clear it" : "Hide", title: done ? "Clear it" : "Hide" } });
-      require("obsidian").setIcon(x, "x");
-      x.onclick = async () => { this.hidden.add(it.key); c.remove(); await this.plugin.hideGameItem(it.key); this.renderSoon(); };
-      const t = c.createDiv({ cls: "vg-s-txt" });
-      t.createDiv({ text: `${pick ? (done ? "✓ " : "○ ") : ""}${it.title}`, cls: "vg-s-t" });
-      if (it.why && !done) t.createDiv({ text: VGRules.whyWords(it.why), cls: "vg-s-muted" });
-      if (done) return;
-      const acts = c.createDiv({ cls: "vg-s-acts" }), actions = [];
-      if (VGActions.todayWhen(it, ctx)) actions.push([VGActions.todayLabel(it), async () => { if (await VGActions.runToday(it, ctx) && pick) await this.plugin.markQuestDone(it.key); }]);
-      if (it.kind === "link") actions.push(["Not related", () => this.act("Dismiss", () => this.plugin.dismiss(it.a, it.b, "gap"), `Dismissed ${it.names[0]} ↔ ${it.names[1]}`)]);
-      // an HQ item (a task, a draft...): the same Later, Reject, Delegate and Open as in Vault HQ
-      const extras = VGActions.todayExtras(it, ctx, tn && !VGRules.TODAY_GROUP[it.kind]);
-      extras.more.forEach(m => actions.push([m.label, () => VGActions.runMore(m, it, ctx)]));
-      if (extras.note) actions.push(openNote(noteId));
-      if (tn && tn.tasks > 0) actions.push(taskAll(noteId, "x"), taskAll(noteId, "-"));   // the item's note has open tasks
-      actions.forEach(([label, fn], i) => { const btn = acts.createEl("button", { text: label, cls: i === 0 ? "mod-cta" : "" }); btn.onclick = () => fn(); });
+    // One card at a time: the day's open picks, then the rest of the same list Vault HQ reads. Do it, Later, or Not
+    // this, and the following one takes its place; everything else the item offers is under More.
+    const marks = sh && sh.review && sh.review.hq;
+    const queue = [...picks.filter(q => !liveDone(q) && !VGRules.heldForLater(marks, q.key, today())), ...list.filter(it => !pickKeys.has(it.key))];
+    const card = it => {
+      const noteId = it.id || (it.ids || [])[0], tn = noteId && byId.get(noteId), pick = pickKeys.has(it.key);
+      const c = el.createDiv({ cls: "vg-s-card vg-s-questcard is-top" }), t = c.createDiv({ cls: "vg-s-txt" });
+      t.createDiv({ text: it.title, cls: "vg-s-t" });
+      if (it.why) t.createDiv({ text: VGRules.whyWords(it.why), cls: "vg-s-muted" });
+      const extras = VGActions.todayExtras(it, ctx, tn && !VGRules.TODAY_GROUP[it.kind]), main = [], more = [];
+      const openNote = ["Open", () => this.plugin.openNote(noteId, false)];
+      if (VGActions.todayWhen(it, ctx)) main.push([VGActions.todayLabel(it), async () => { if (await VGActions.runToday(it, ctx) && pick) await this.plugin.markQuestDone(it.key); this.renderSoon(); }]);
+      else if (extras.note) main.push(openNote);
+      extras.more.forEach(m => { const does = [m.label, async () => { await VGActions.runMore(m, it, ctx); this.renderSoon(); }]; (m.key === "later" ? main : more).push(does); });
+      main.push(["Not this", async () => { this.hidden.add(it.key); await this.plugin.hideGameItem(it.key); this.renderSoon(); }]);
+      if (it.kind === "link") more.push(["Not related", () => this.act("Dismiss", () => this.plugin.dismiss(it.a, it.b, "gap"), `Dismissed ${it.names[0]} ↔ ${it.names[1]}`)]);
+      if (extras.note && !main.includes(openNote)) more.push(openNote);
+      if (tn && tn.tasks > 0) more.push(taskAll(noteId, "x"), taskAll(noteId, "-"));   // the item's note has open tasks
+      const put = (box, buttons, first) => buttons.forEach(([label, fn], i) => { const btn = box.createEl("button", { text: label, cls: first && i === 0 ? "mod-cta" : "" }); btn.onclick = () => fn(); });
+      put(c.createDiv({ cls: "vg-s-acts" }), main, true);
+      if (more.length) { const d = c.createEl("details", { cls: "vg-s-more" }); d.createEl("summary", { text: "More" }); put(d.createDiv({ cls: "vg-s-acts" }), more); }
     };
-    picks.forEach(q => row(q, true));
-    const rest = list.filter(it => !pickKeys.has(it.key));
-    if (rest.length) { sec(`Later · ${rest.length}`); rest.slice(0, 3).forEach(it => row(it, false)); }
-    if (!picks.length && !rest.length) el.createDiv({ cls: "vg-s-card", text: "Nothing to do today." });
+    if (queue.length) {
+      card(queue[0]);
+      if (queue.length > 1) el.createDiv({ cls: "vg-s-muted", text: `${queue.length - 1} more after this` });
+    } else el.createDiv({ cls: "vg-s-card", text: "Nothing left today." });
     const open = el.createEl("button", { text: "Open Vault Graph", cls: "vg-s-open" }); open.onclick = () => this.plugin.open();
     el.scrollTop = scroll;
     if (this.tasksLoading) this.tasksLoading.then(() => { if (token === this.renderToken) el.scrollTop = scroll; });

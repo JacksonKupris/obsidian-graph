@@ -236,7 +236,7 @@ const VGActions = (() => {
       run: (it, c) => { c.showRows(it.path); return null; } },
     { key: "file", label: "File", title: "Move it to its folder", when: (it, c) => it.kind === "inbox" && !!c.api.moveNote && !!c.chooseFolder,
       run: async (it, c) => { const to = await c.chooseFolder(it); if (!to) return null; await c.api.moveNote(it.path, to); return `Filed in ${to}`; } },
-    { key: "later", label: "Later", title: "Not today: it comes back tomorrow", when: (it, c) => !!VGRules.TODAY_GROUP[it.kind] && !!c.api.hqMark,
+    { key: "later", label: "Later", title: "Not today: it comes back tomorrow", when: (it, c) => !!c.api.hqMark,
       run: async (it, c) => { await c.api.hqMark(it.key, "later"); return `Later: ${short(it.title)}`; },
       undo: (it, c) => c.api.hqMark(it.key, null) },
     { key: "nextweek", label: "Next week", title: "Not this week: it comes back next Monday", quiet: true, when: (it, c) => !!VGRules.TODAY_GROUP[it.kind] && it.group === "today" && !!c.api.hqMark,
