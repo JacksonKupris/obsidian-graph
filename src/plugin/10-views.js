@@ -354,7 +354,7 @@ class VaultGraphSuggestView extends ItemView {
     const g = VGRules.graph(data, { review: sh && sh.review }), liveDone = q => VGRules.questDone(q, g);
     const list = VGRules.todayList(data, { review: sh && sh.review, hidden: [...hidden], today: today() });
     const saved = cos.daily && cos.daily.date === today() ? (cos.daily.quests || []).filter(q => !hidden.has(q.key) && (q.done || VGRules.missionValid(q, g))) : null;
-    const picks = saved || VGRules.todayPick(list), pickKeys = new Set(picks.map(q => q.key));
+    const picks = saved ? VGRules.urgentFirst(saved, list) : VGRules.todayPick(list), pickKeys = new Set(picks.map(q => q.key));
     sec(`Today · ${picks.filter(q => liveDone(q)).length}/${picks.length} done`);
     // close every open task in a note (the same setNoteTasks the graph's task lists use)
     const taskAll = (id, how) => { const tn = byId.get(id), a = VGActions.ACTIONS.find(x => x.key === (how === "-" ? "cancel" : "complete"));

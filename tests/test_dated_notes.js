@@ -4,17 +4,7 @@
 //   node tests/test_dated_notes.js        exit 0 = pass
 const { checks, finish } = require("./kit"), env = require("./env"), stub = require("./plugin_stub");
 const { fails, ok: check } = checks();
-// just enough of Obsidian's element helpers to draw the panel and read what it says
-const fakeEl = () => { const el = { kids: [], text: "", dataset: {}, scrollTop: 0 };
-  const make = o => { const k = fakeEl(); k.text = (typeof o === "object" && o && o.text) || ""; el.kids.push(k); return k; };
-  Object.assign(el, { createDiv: make, createSpan: make, createEl: (t, o) => make(o), empty: () => { el.kids = []; }, addClass() {}, setText: t => { el.text = t; },
-    querySelectorAll: () => [], appendChild: k => k, setAttribute() {}, addEventListener() {}, classList: { add() {} },
-    words: () => [el.text, ...el.kids.map(k => k.words())].filter(Boolean).join(" | ") });
-  return el; };
-global.document = { createElement: fakeEl, createElementNS: fakeEl, createTextNode: t => Object.assign(fakeEl(), { text: t }) };
-// the panel asks for Obsidian while it draws (icons, the file type), after the stub has finished loading
-const Module = require("module"), real = Module._load;
-Module._load = function (name, ...rest) { return name === "obsidian" ? { setIcon() {}, TFile: class {} } : real.call(this, name, ...rest); };
+const { fakeEl, drawPanel } = require("./drawer_stub");
 (async () => {
   const { VaultGraphSuggestView, VGActions } = stub.load(env.rules);
   const gaps = { tasks: 2, age: 400, refs: false, isolated: true, inlinks: 0, outlinks: 0, words: 3, cluster: 1, tags: [] };
@@ -34,11 +24,7 @@ Module._load = function (name, ...rest) { return name === "obsidian" ? { setIcon
     check(["link", "complete"].every(k => keys(n).includes(k)), `${n.name}: linking by hand and its tasks stay, got ${keys(n)}`);
     check(faults({ ...n, broken: 1 }).join() === "broken", `${n.name}: only real faults, got ${faults({ ...n, broken: 1 })}`);
   }
-  const panel = async n => {
-    const view = Object.assign(Object.create(VaultGraphSuggestView.prototype), { contentEl: fakeEl(), file: { path: n.id, basename: n.name },
-      plugin: { graphData: async () => data, readTasks: async () => [], viewActions: () => ctx.api, loadShared: async () => ({}), fileAt: () => null }, app: {}, actionCtx: () => ({ ...ctx, icon() {} }) });
-    await view.render(); return view.contentEl.words();
-  };
+  const panel = n => drawPanel(VaultGraphSuggestView, { data, note: n, ctx });
   const offers = /Link Paper|No references|Not edited in|Not linked to any topic|Archive/;
   const was = await panel(plain);
   check(/Link Paper/.test(was) && /No references/.test(was), "the panel under test draws an ordinary note's offers: " + was.slice(0, 300));

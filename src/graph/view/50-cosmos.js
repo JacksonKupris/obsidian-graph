@@ -785,7 +785,7 @@
   // ---- Today's three: picked once a day, ticked when the vault shows the item done
   const questDone = q => VGRules.questDone(q, liveGraph);
   function ensureDaily() {
-    if (cos.daily && cos.daily.date === today()) return;
+    if (cos.daily && cos.daily.date === today()) { cos.daily.quests = VGRules.urgentFirst(cos.daily.quests, todayItems()); return; }
     cos.daily = { date: today(), quests: VGRules.todayPick(todayItems()) };
   }
   // the next item not already picked, to fill a pick that was hidden or skipped
