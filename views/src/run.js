@@ -77,6 +77,13 @@ export function runScene(el, def, o) {
     for (const k of all) { const id = [].concat(k.key.notes ?? k.key.holds ?? []).find(i => lit.has(i) && !own.has(i)); if (id !== undefined) out.push({ id, at: k.at, r: k.r }); }
     stage.canvas.style.filter = frame.lights(out, stage) ? "brightness(0.38)" : "";
   };
+  // The note the host picked is named where the scene draws it, or where the thing that holds it is
+  let picked = (o.inputs && o.inputs.selected) || null;
+  const find = () => {
+    if (!picked || !names.has(picked)) return frame.found(null, stage);
+    const all = things(), k = all.find(t => (t.key.kind === "note" || t.key.kind === "moon") && t.key.id === picked) || all.find(t => [].concat(t.key.notes ?? t.key.holds ?? []).includes(picked));
+    frame.found({ name: names.get(picked), at: k && k.at, r: (k && k.r) || 0, open: () => o.onOpen && o.onOpen(picked) }, stage);
+  };
   // framed again when what it holds changes, or the controls take noticeably more or less of the pane (an answer that arrives later)
   let fitted = null;
   const crowded = () => { const r = frame.room(stage); return !fitted || Math.abs(r.top - fitted.top) > 12 || Math.abs(r.bottom - fitted.bottom) > 12; };
@@ -89,7 +96,7 @@ export function runScene(el, def, o) {
   // a scene that can stand the camera somewhere in it (the City's street) says so with leave(): steps back out, false when not in it
   const leave = move => !!(scene.leave && scene.leave(move));
   const tiltTo = on => { leave(false); forget(); leaving = stage.framing(); orbit.tilt(on); if (scene.relabel) scene.relabel(); refit(); };
-  const settle = () => { if (stage.changed() || crowded()) { refit(); if (scene.reframed) scene.reframed(); } stage.framed(leaving, leaving ? orbit.along : 1); if (orbit.along === 1) leaving = null; orbit.apply(); if (scene.frame) scene.frame(); ring(); glow(); frame.place(stage, veil.hides); };
+  const settle = () => { if (stage.changed() || crowded()) { refit(); if (scene.reframed) scene.reframed(); } stage.framed(leaving, leaving ? orbit.along : 1); if (orbit.along === 1) leaving = null; orbit.apply(); if (scene.frame) scene.frame(); ring(); glow(); frame.place(stage, veil.hides); find(); };
   const draw = () => {
     if (moving) { const { t, dt, real } = play.step(); if (scene.tick) scene.tick(t, dt, !pace.looking()); follow();
       // a move from one place to another is finished at once when nobody is looking: no more frames will follow this one
@@ -171,7 +178,7 @@ export function runScene(el, def, o) {
     // notes to leave out of the picture (a list or Set of ids; null or empty: none), such as those a time-lapse hasn't come to: the rest
     // stays where it is, and with motion one that comes back grows into place
     hide(ids) { veil.set(ids, moving); scene.hide?.(veil.hides); unrest(); invalidate(); },
-    update(inputs) { scene.update(inputs || {}); unrest(); refit(); invalidate(); },
+    update(inputs) { if (inputs && "selected" in inputs) picked = inputs.selected || null; scene.update(inputs || {}); unrest(); refit(); invalidate(); },
     stat: () => scene.stat(),
     today: () => (scene.today ? scene.today() : null),
     // how the view is turned now; with { yaw, pitch, dist } (any of them), turns it there

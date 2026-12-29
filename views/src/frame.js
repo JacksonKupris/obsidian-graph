@@ -123,6 +123,7 @@ const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the openin
   let pinned = [], drawn = [], info = null, cardOpen = false, lastControls = {}, markText = null, picked = null;
   // the host's marked notes: a ring on each and one legend item (see rings, mark)
   const litEls = [];   // the glows on the host's lit notes (see lights)
+  let foundEl = null, foundRun = () => {};   // the picked note's name tag (see found)
   const ringEls = [], ringed = new Map();   // ringed: id -> { x, y, r }, where each ring is drawn now
   let goal = "", gestures = "";   // how a press, a drag and the wheel move the picture; a view with no camera says nothing
   let detail = null;   // the host's answer to what is wrong with a marked note: id -> { why, fixes: [{ label, title, run }] }
@@ -239,6 +240,20 @@ const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the openin
       paintRings();
     },
     // items [{ id, at, r }]: a glow on each that is on the canvas; answers how many there are
+    // the note the host picked, named where the view draws it; when the view draws none of it, that is said. Nothing is
+    // added where a label or the line of numbers already names it. it: { name, at, r, open } or null
+    found(it, stage) {
+      const names = e => e !== foundEl && e.style.display !== "none" && e.textContent.includes(it.name);
+      if (!it || [...labelsEl.children, ...headEl.children, ...controlsEl.children].some(names)) { if (foundEl) foundEl.style.display = "none"; return; }
+      if (!foundEl) foundEl = button(ringsEl, { label: "", run: () => foundRun() }, { position: "absolute", left: "0", top: "0", whiteSpace: "nowrap", minHeight: LABEL_MIN + "px", padding: "3px 8px", border: `1px solid ${t.accent}` });
+      foundEl.className = "vgv-found"; foundRun = it.open;
+      const said = it.at ? it.name : `${it.name} is not drawn here`;
+      if (foundEl.textContent !== said) { foundEl.textContent = said; foundEl.title = `Open ${it.name}`; foundEl.setAttribute("aria-label", foundEl.title); }
+      foundEl.style.display = "";
+      const W = stage.canvas.clientWidth, H = stage.canvas.clientHeight, off = origin(stage), w = foundEl.offsetWidth, h = foundEl.offsetHeight, p = it.at && project(stage, it.at);
+      const x = p ? p.x - w / 2 : (W - w) / 2, y = p ? p.y - h - Math.max(6, it.r * p.px) : H * 0.2;
+      foundEl.style.transform = `translate(${Math.round(off.x + Math.max(4, Math.min(W - w - 4, x)))}px, ${Math.round(off.y + Math.max(4, Math.min(H - h - 4, y)))}px)`;
+    },
     lights(items, stage) {
       const W = stage.canvas.clientWidth, H = stage.canvas.clientHeight, off = items.length ? origin(stage) : null;
       let n = 0;
