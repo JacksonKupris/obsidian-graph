@@ -220,13 +220,13 @@ export const atom = {
       relabel() { flat = !orbit.tilted; L = atomLayout(data, L.centre, flat); draw(); },   // laid flat or stood up: the clouds are pressed down or filled out
       // the whole outermost filled shell is always in the opening view
       keep: () => { const R = 1.08 * RADII[Math.max(0, L.shells.filter(s => s.ids.length).length - 1)]; return Array.from({ length: 16 }, (_, i) => { const a = (i / 16) * Math.PI * 2, x = R * Math.cos(a), y = R * Math.sin(a); return flat ? [x, 0, y] : [x, y, 0]; }); },
-      tick(t) {
+      tick(t, dt, unseen) {
         cloud.material.uniforms.time.value = t;
         if (since == null) since = t;
         else if (held == null && t - since > TURN_OF) { since = t; const all = shownOf(); if (all.length) light(all[(all.indexOf(lit) + 1) % all.length]); }
         if (!glide) return;
         if (glide.since == null) glide.since = t;
-        const u = Math.min(1, (t - glide.since) / GLIDE), e = u * u * (3 - 2 * u);
+        const u = unseen ? 1 : Math.min(1, (t - glide.since) / GLIDE), e = u * u * (3 - 2 * u);
         core.position.copy(glide.from).multiplyScalar(1 - e); core.scale.setScalar(0.25 + 0.75 * e);
         if (u === 1) glide = null;
       },

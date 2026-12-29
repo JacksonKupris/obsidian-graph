@@ -22,6 +22,9 @@ const D = "window.vaultGraph._debug";
       await tab.ev(`${D}.goBack ? ${D}.goBack() : 0`);
     }
     check(!bare.length, "these views end in a sentence with nothing to press: " + bare.join(", "));
+    // the side panel follows the same rule: with no topic gaps its Gaps card still leads somewhere
+    const gap = await tab.ev(`(() => { const e = [...document.querySelectorAll('[data-panel="insights"] .vg-empty')].find(x => /^No gaps/.test(x.textContent)), b = e && e.nextElementSibling && e.nextElementSibling.querySelector("button"); if (!b) return { said: !!e, button: null }; b.click(); return { said: true, button: b.textContent.trim() }; })()`); await sleep(500);
+    check(gap.said && gap.button && await tab.ev(`!document.querySelector(".vg-lens").hidden`), "no gaps: a button that opens what shows the topic pairs, got " + JSON.stringify(gap));
   } catch (e) { fails.push("crashed: " + e.message); }
   await tab.close(); finish(fails, "empty views point to a next step");
 })();

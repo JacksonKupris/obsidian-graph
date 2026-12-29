@@ -106,6 +106,12 @@ try {
   // the fold moves a frame at a time, so a slow machine takes longer: wait for it to finish, within a limit
   for (let end = Date.now() + 30000; Date.now() < end && (await ev(`${A}.unrolled()`)) !== null;) await new Promise(r => setTimeout(r, 200));
   same("and then folds itself up", [await ev(`${A}.unrolled()`), (await off()) < 1e-3], [null, true]);
+  // with another program holding the keyboard one frame is drawn and no more: it opens folded, not as a line
+  await ev(`document.hasFocus = () => false`);
+  await page.mount("genome", undefined, undefined, { motion: true });
+  await new Promise(r => setTimeout(r, 800));
+  same("opened while nobody is looking, it is already folded", [await ev(`${A}.unrolled()`), (await off()) < 1e-3], [null, true]);
+  await ev(`delete document.hasFocus`);
   await page.mount("genome");
   const covered = () => ev(`(() => { const r = [...document.querySelectorAll(".vgv-labels > *")].filter(n => n.style.display !== "none").map(n => n.getBoundingClientRect()), out = [];
     for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) if (r[i].left < r[j].right - 1 && r[j].left < r[i].right - 1 && r[i].top < r[j].bottom - 1 && r[j].top < r[i].bottom - 1) out.push([i, j]);

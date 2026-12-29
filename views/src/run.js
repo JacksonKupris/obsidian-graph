@@ -7,7 +7,8 @@
 //   hover(key)     optional: the pointer is over one (or null)
 //   update(inputs) the host's state changed (a new scan, a selection)
 //   frame()        optional: once before every drawn frame
-//   tick(t, dt)    optional: it moves: t is the view's own time and dt how far it went since the last frame (play.js), so Pause and Speed
+//   tick(t, dt, unseen)  optional: it moves: t is the view's own time and dt how far it went since the last frame (play.js), so Pause and Speed
+//                  (unseen: no more frames will follow, so a move ends now)
 //                  come with it. ctx.play says whether it is running now
 //   framing()      optional: points the model will reach as it moves, framed with what is drawn now
 //   keep()         optional: keep(view) points the opening view always holds (view: the angle it is fitted for), such as the room its names need
@@ -89,7 +90,7 @@ export function runScene(el, def, o) {
   const tiltTo = on => { leave(false); forget(); leaving = stage.framing(); orbit.tilt(on); if (scene.relabel) scene.relabel(); refit(); };
   const settle = () => { if (stage.changed() || crowded()) { refit(); if (scene.reframed) scene.reframed(); } stage.framed(leaving, leaving ? orbit.along : 1); if (orbit.along === 1) leaving = null; orbit.apply(); if (scene.frame) scene.frame(); ring(); glow(); frame.place(stage, veil.hides); };
   const draw = () => {
-    if (moving) { const { t, dt, real } = play.step(); if (scene.tick) scene.tick(t, dt); follow();
+    if (moving) { const { t, dt, real } = play.step(); if (scene.tick) scene.tick(t, dt, !pace.looking()); follow();
       // a move from one place to another is finished at once when nobody is looking: no more frames will follow this one
       const going = orbit.step(pace.looking() ? real : 1);
       if (!going && dt && def.drift && !hovering && orbit.tilted) orbit.set({ yaw: orbit.yaw + dt * def.drift });
