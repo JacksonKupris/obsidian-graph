@@ -4,6 +4,7 @@
 // Amber swings up while blue swings down. Split 1 is the cleanest cut of the vault into two halves.
 //   data.nodes[] the rest as importance needs · data.links the written links (kind "link")
 //   inputs.selected the host's selected note · onOpen(id) a note · onAction("graph")
+import { faint } from "../models/tissue-field.js";
 import { InstancedMesh, SphereGeometry, MeshStandardMaterial, Matrix4, Color, PlaneGeometry, Mesh, BufferGeometry, BufferAttribute, LineSegments, LineBasicMaterial, Float32BufferAttribute, BoxGeometry, CylinderGeometry, ShaderMaterial, DoubleSide, Points, PointsMaterial, Vector2 } from "three";
 import { blend, shaker, plateSand, REST } from "../models/chladni.js";
 import { modeInsights } from "../insights.js";
@@ -11,6 +12,7 @@ import { plural, clip } from "../text.js";
 import { GLOW } from "../light.js";
 import { vaultModes, halves, sideOf } from "../modes.js";
 
+const FULL_LINKS = 150;   // up to this many links, each is drawn at full strength
 export const UP = "#f59e0b", DOWN = "#38bdf8", SAND = "#f3e3b5", HALF = 16, RISE = 0.8;
 const INNER = 13, SOFT = 16, SEG = 96, GRAINS = 45000, FEW = 22000, SIFT = 0.012, STRIKE = 1.8, SETTLE = 5;   // how far in the notes stand; a second's share of new sand; a strike's seconds; the seconds of shaking a held picture has had
 
@@ -142,6 +144,7 @@ export const modes = {
         p.setXYZ(2 * drawnBars, place(i)[0], height[i] + 0.4, place(i)[1]); p.setXYZ(2 * drawnBars + 1, place(j)[0], height[j] + 0.4, place(j)[1]); drawnBars++;
       }
       wire.setDrawRange(0, drawnBars * 2); p.needsUpdate = true;
+      lines.material.opacity = 0.4 * faint(drawnBars, FULL_LINKS);   // many at once read as a haze, not a sheet
     }
     function strike() { if (play.running && selected != null) { struck = 0; grains.kick(...place(selected), 5); controls(); } }
     function setMode(next) { k = Math.max(0, Math.min(V.modes.length - 1, next)); tune(); pour(); explain(); controls(); shape(); refresh(); invalidate(); }
@@ -170,7 +173,7 @@ export const modes = {
         hold(p) { struck = null; if (p != null) phase = p; grains.settle(SETTLE); pour(); shape(); controls(); play.hold(); },
         sand: () => Array.from(points), shake: (x, z) => shake(x, z), struck: () => struck, rest: REST,
         resting: () => { let r = 0; for (let i = 0; i < count; i++) if (shake(grains.at[2 * i], grains.at[2 * i + 1]) < REST) r++; return r / count; },
-        links: () => wire.drawRange.count / 2, bars: () => V.bars.length, half: () => HALF, places: () => places,
+        links: () => wire.drawRange.count / 2, linkShade: () => lines.material.opacity, bars: () => V.bars.length, half: () => HALF, places: () => places,
         selected: () => (selected == null ? null : V.ids[selected]), heights: () => Array.from(height), split,
         plate: () => Array.from(swingAt, a => a * RISE * wave()),
         tones: () => V.ids.map((_, i) => { beads.getColorAt(i, col); return col.getHexString(); }),

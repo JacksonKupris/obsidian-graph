@@ -356,6 +356,7 @@ const BREAKS = [
   { what: "the sky's words follow the host's next job", file: "src/scenes/cosmos.js", from: "else if (\"first\" in next || \"since\" in next) explain(); },", to: "},", test: "test_cosmos.js" },
   { what: "names wait until the view is zoomed in", file: "src/frame.js", from: "stage.zoom() >= NAME_ZOOM", to: "stage.zoom() >= 0", test: "test_cosmos.js" },
   { what: "Cosmos names its notes when zoomed in", file: "src/scenes/cosmos.js", from: "frame.names(", to: "void (", test: "test_cosmos.js" },
+  { what: "hundreds of links are drawn fainter", file: "src/scenes/modes.js", from: "0.4 * faint(", to: "0.4 || faint(", test: "test_links_faint.js" },
   { what: "the food web names its notes when zoomed in", file: "src/scenes/foodweb.js", from: "frame.names(", to: "void (", test: "test_names_zoom.js" },
   { what: "a stage counts how far it is zoomed", file: "src/stage.js", from: "near = far;", to: "", test: "test_cosmos.js" },
   { what: "the sky opens at an angle that fills the pane with whole orbits", file: "src/scenes/cosmos.js", from: "pitch: 0.9, fill: 0.99,", to: "pitch: 0.62,", test: "test_pass_rules.js" },
