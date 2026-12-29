@@ -274,7 +274,6 @@ class VaultGraphSuggestView extends ItemView {
     };
     this.drawHistory();
     if (n) head.createEl("div", { cls: "vg-s-muted", text: `${clusterName(n.cluster)} · ${n.inlinks} in · ${n.outlinks} out` });
-    if (subject) VGActions.render(head.createDiv({ cls: "vg-s-acts vg-s-noteacts" }), VGActions.forNote(subject, ctx), subject, ctx, { btn: "vg-s-btn", primary: "mod-cta", ghost: "vg-s-ghost" });
     // every suggestion for this note, best first; each button is one of the shared actions above
     const items = [];
     if (n) {
@@ -315,10 +314,15 @@ class VaultGraphSuggestView extends ItemView {
       }
     }
     const sec = (t) => el.createDiv({ cls: "vg-s-sec", text: t });
+    let more = null;
+    const fold = () => {
+      if (!more) { const d = el.createEl("details", { cls: "vg-s-more" }); d.createEl("summary", { text: "More for this note" }); more = d; }
+      return more;
+    };
     if (items.length) {
       sec("Next step");
       items.forEach((it, i) => {
-        const card = el.createDiv({ cls: "vg-s-card" + (i === 0 ? " is-top" : "") });
+        const card = (i === 0 ? el : fold()).createDiv({ cls: "vg-s-card" + (i === 0 ? " is-top" : "") });
         const top = card.createDiv({ cls: "vg-s-row" });
         const ic = top.createSpan({ cls: "vg-s-ic" }); require("obsidian").setIcon(ic, it.icon);
         const txt = top.createDiv({ cls: "vg-s-txt" }); txt.createDiv({ text: it.title, cls: "vg-s-t" }); if (it.sub) txt.createDiv({ text: it.sub, cls: "vg-s-muted" });
@@ -345,6 +349,7 @@ class VaultGraphSuggestView extends ItemView {
         }
       });
     } else if (n) { sec("Next step"); el.createDiv({ cls: "vg-s-card", text: "Nothing to do for this note." }); }
+    if (subject) VGActions.render(fold().createDiv({ cls: "vg-s-acts vg-s-noteacts" }), VGActions.forNote(subject, ctx), subject, ctx, { btn: "vg-s-btn", primary: "mod-cta", ghost: "vg-s-ghost" });
     // Today: the same list as the graph (VGRules.todayList), its three picks first. The picks are the graph's saved
     // ones for today; before a graph has opened today, the same rule picks them from this list.
     const sh = await this.plugin.loadShared(), cos = (sh && sh.cosmos) || {};
