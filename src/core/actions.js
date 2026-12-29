@@ -57,10 +57,10 @@ const VGActions = (() => {
       run: async (n, c) => { const name = missingOf(n), path = `${VGRules.folders.inbox}/${name}.md`;
         await c.api.writeNote(path, `---\ncreated: ${VGRules.today()}\n---\n# ${name}\n\n${VGRules.createdFromLine([n.name])}\n\n`, { mode: "create", open: true });
         return `Added ${name} to ${VGRules.folders.inbox}`; } },
-    { key: "map", group: "fix", icon: "plus", label: () => "Add to map", title: (n, c) => `List it in ${mapOf(c, n).title}, its topic's map`,
+    { key: "map", upkeep: true, group: "fix", icon: "plus", label: () => "Add to map", title: (n, c) => `List it in ${mapOf(c, n).title}, its topic's map`,
       when: (n, c) => { const m = mapOf(c, n); return !!c.api.addToMap && !!m && !n.moc && !n.person && !n.ghost && !VGRules.onMap(m, n.id); },
       run: async (n, c) => { const m = mapOf(c, n); await c.api.addToMap(m.id, [n.id]); return `Added ${n.name} to ${m.title}`; } },
-    { key: "current", group: "fix", icon: "reviewed", label: () => "Still current", title: n => `Its text hasn't changed in ${n.age} days. Stamps reviewed: today, so it stops counting as stale`,
+    { key: "current", upkeep: true, group: "fix", icon: "reviewed", label: () => "Still current", title: n => `Its text hasn't changed in ${n.age} days. Stamps reviewed: today, so it stops counting as stale`,
       when: (n, c) => !!c.api.stampReviewed && VGRules.isStale(n, ((c.data || {}).quality || {}).stale_days),
       ask: n => ["Still current?", `${n.name}'s text hasn't changed in ${n.age} days. Mark it reviewed today? This stamps reviewed: in its frontmatter; nothing else changes.`, "Still current"],
       run: async (n, c) => { await c.api.stampReviewed(n.id); return `Reviewed ${n.name}`; } },
@@ -73,7 +73,7 @@ const VGActions = (() => {
         const done = await c.api.linkMentions(n.id, false);
         return `Linked ${n.name} in ${plural(done.length, "daily note")}`;
       } },
-    { key: "reference", group: "fix", icon: "file", label: () => "Add reference", title: () => "Point it at the map or hub that holds its links",
+    { key: "reference", upkeep: true, group: "fix", icon: "file", label: () => "Add reference", title: () => "Point it at the map or hub that holds its links",
       when: (n, c) => n.refs === false && !!c.api.addReference && !!c.pick && !n.ghost,
       run: async (n, c) => {
         const holder = await c.pick("Reference holder (a map, hub or index)…", p => isHolder(p, c));
@@ -89,7 +89,7 @@ const VGActions = (() => {
       when: (n, c) => n.tasks > 0 && !!c.api.setNoteTasks,
       ask: n => ["Cancel every task", `Cancel all ${plural(n.tasks, "open task")} in ${n.name} and mark the note cancelled?`, "Cancel tasks"],
       run: async (n, c) => { const k = await c.api.setNoteTasks(n.id, "-"); return k ? `Cancelled ${plural(k, "task")} in ${n.name}` : `No open tasks found in ${n.name}`; } },
-    { key: "archive", group: "end", icon: "folder", label: () => "Archive", title: n => `Move to ${archiveFolder(n.id)}/ (links keep working)`,
+    { key: "archive", upkeep: true, group: "end", icon: "folder", label: () => "Archive", title: n => `Move to ${archiveFolder(n.id)}/ (links keep working)`,
       when: (n, c) => !!c.api.moveNote && !n.ghost && !n.person && !isArchived(n.id),
       ask: n => ["Archive note", `Move ${n.id} to ${archiveFolder(n.id)}/? Links keep working; it leaves the topic graph. Nothing is deleted.`, "Archive"],
       run: async (n, c) => { await c.api.moveNote(n.id, archiveFolder(n.id)); return `Archived ${n.name}`; } },
@@ -113,22 +113,24 @@ const VGActions = (() => {
   const PROBLEMS = [
     // first: a broken link is a fault in the note, the rest are gaps to fill
     { key: "broken", ring: "#ef4444", label: "broken link", fix: "missing", test: n => n.broken > 0, text: brokenText },
-    { key: "unmapped", ring: "#38bdf8", label: "not on its map", fix: "map", test: (n, c) => { const m = mapOf(c, n); return !!m && !VGRules.onMap(m, n.id); },
+    { key: "unmapped", upkeep: true, ring: "#38bdf8", label: "not on its map", fix: "map", test: (n, c) => { const m = mapOf(c, n); return !!m && !VGRules.onMap(m, n.id); },
       text: (n, c) => `Not listed in ${mapOf(c, n).title}, its topic's map` },
-    { key: "stale", ring: "#eab308", label: "stale", fix: "current", test: (n, c) => VGRules.isStale(n, ((c.data || {}).quality || {}).stale_days), text: n => `Unchanged for ${n.age} days` },
+    { key: "stale", upkeep: true, ring: "#eab308", label: "stale", fix: "current", test: (n, c) => VGRules.isStale(n, ((c.data || {}).quality || {}).stale_days), text: n => `Unchanged for ${n.age} days` },
     { key: "unlinked-mentions", ring: "#a78bfa", label: "mentioned, not linked", fix: "mentions", test: (n, c) => ((c.data || {}).said_unlinked || []).some(([id]) => id === n.id),
       text: (n, c) => { const hit = ((c.data || {}).said_unlinked || []).find(([id]) => id === n.id); return VGRules.LINK_WORDS.namedIn(hit[1]); } },
-    { key: "orphan", ring: "#e879f9", label: "nothing links here", fix: "link", test: n => n.inlinks === 0, text: () => "Nothing links here" },
-    { key: "deadend", ring: "#fb923c", label: "links nowhere", fix: "link", test: n => n.outlinks === 0, text: () => "Links to no other note" },
-    { key: "refs", ring: "#94a3b8", label: "no references", minor: true, fix: "reference", test: n => n.refs === false, text: () => "No references" },
-    { key: "stub", ring: "#94a3b8", label: "short note", minor: true, fix: "open", test: (n, c) => n.words != null && n.words < (((c.data || {}).quality || {}).stub_words || 0), text: n => `${plural(n.words, "word")} so far` },
+    { key: "orphan", upkeep: true, ring: "#e879f9", label: "nothing links here", fix: "link", test: n => n.inlinks === 0, text: () => "Nothing links here" },
+    { key: "deadend", upkeep: true, ring: "#fb923c", label: "links nowhere", fix: "link", test: n => n.outlinks === 0, text: () => "Links to no other note" },
+    { key: "refs", upkeep: true, ring: "#94a3b8", label: "no references", minor: true, fix: "reference", test: n => n.refs === false, text: () => "No references" },
+    { key: "stub", upkeep: true, ring: "#94a3b8", label: "short note", minor: true, fix: "open", test: (n, c) => n.words != null && n.words < (((c.data || {}).quality || {}).stub_words || 0), text: n => `${plural(n.words, "word")} so far` },
   ];
   // Each problem has one look in every view: its ring colour and its legend label. A note with two problems gets a ring split in two colours.
   const reasonLook = key => { const p = PROBLEMS.find(x => x.key === key); return p ? { color: p.ring, label: p.label } : { color: "#94a3b8", label: key }; };
+  // a dated note gets no upkeep: only what is wrong in it
+  const wanted = (entry, n) => !(entry.upkeep && VGRules.isDated(n));
   // [{ key, text, fix: action | null }] for a note, in PROBLEMS order (maps, people and unwritten notes have none)
   function problems(n, c) {
     if (!n || n.ghost || n.person || n.moc) return [];
-    return PROBLEMS.filter(p => p.test(n, c)).map(p => ({ key: p.key, minor: !!p.minor, text: p.text(n, c), fix: BY_KEY[p.fix].when(n, c) ? BY_KEY[p.fix] : null }));
+    return PROBLEMS.filter(p => wanted(p, n) && p.test(n, c)).map(p => ({ key: p.key, minor: !!p.minor, text: p.text(n, c), fix: BY_KEY[p.fix].when(n, c) ? BY_KEY[p.fix] : null }));
   }
 
   // The problems that make a note stand out in every view: all but the minor ones.
@@ -139,7 +141,7 @@ const VGActions = (() => {
   function forNote(n, c, only, o) {
     if (!n) return [];
     const skip = (o && o.skip) || [];
-    const list = ACTIONS.filter(a => (!only || only.includes(a.key)) && !skip.includes(a.group) && a.when(n, c));
+    const list = ACTIONS.filter(a => (!only || only.includes(a.key)) && !skip.includes(a.group) && wanted(a, n) && a.when(n, c));
     const extra = (c.extra || []).filter(a => (!only || only.includes(a.key)) && !skip.includes(a.group || "main") && (!a.when || a.when(n, c)));
     const order = { main: 0, fix: 1, end: 2 };
     return [...list, ...extra].sort((a, b) => (order[a.group || "main"] - order[b.group || "main"]));
