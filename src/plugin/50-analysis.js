@@ -88,13 +88,12 @@
   // edits sync here, this run would bring back suggestions already acted on. Returns that PC's name when it kept theirs.
   async writeGraphFile() {
     const A = this.app.vault.adapter, file = normalizePath(this.settings.dataPath), dir = file.slice(0, file.lastIndexOf("/")), snaps = `${dir}/snapshots`, mkdirs = p => this.mkdirs(p), readJson = p => this.readJson(p);
-    const old = await readJson(file), G = await this.engineGather(), known = new Map(), names = {};
-    ((old && old.nodes) || []).forEach(n => { const b = VGShared.baseOf(n.id); names[b] = (names[b] || 0) + 1; });
-    ((old && old.nodes) || []).forEach(n => { if (n.born) { known.set(n.id, n.born); const b = VGShared.baseOf(n.id); if (names[b] === 1) known.set(b, n.born); } });
+    const old = await readJson(file), G = await this.engineGather(), known = this.knownBorn(old && old.nodes);
     const data = await this.engineData(G, known); delete data.engine;
     const host = require("os").hostname(), newest = Math.max(0, ...this.app.vault.getMarkdownFiles().map(f => f.stat.mtime)) / 1000;
     data.nodes.forEach(n => { if (n.person || n.moc) return; const was = [known.get(n.id), known.get(VGShared.baseOf(n.id))].filter(Boolean); if (n.born || was.length) n.born = [n.born, ...was].filter(Boolean).sort()[0]; });   // what an earlier run, on any PC, found
     this.reconcileContent(G, data);
+    data.nodes.forEach(n => { const e = CONTENT.log[n.id]; if (e) n.seen = { h: e.h, since: e.since }; });   // so a phone dates the same text the same way
     data.code = await this.engineCode(G, data.date);
     await mkdirs(snaps);
     const cur = VGEngine.snapshotOf(data), list = ((await A.list(snaps)).files || []).map(f => VGShared.baseOf(f)).filter(f => f.endsWith(".json")).map(f => f.slice(0, -5)).sort(), earlier = list.filter(d => d < data.date).pop();
@@ -138,12 +137,19 @@
     } else J = await VGEngine.run("notesJob", input);
     return { ...J, knowledge, personLinks: Object.fromEntries(Object.entries(personLinks).map(([p, s]) => [p, [...s].sort()])), skip: (a, b) => DISMISSED.has(dismissKey(a, b)) };
   }
+  // the day each note was first seen, as an earlier run recorded it, by path and by a name only one note has
+  knownBorn(nodes) {
+    const known = new Map(), names = {};
+    (nodes || []).forEach(n => { const b = VGShared.baseOf(n.id); names[b] = (names[b] || 0) + 1; });
+    (nodes || []).forEach(n => { if (n.born) { known.set(n.id, n.born); const b = VGShared.baseOf(n.id); if (names[b] === 1) known.set(b, n.born); } });
+    return known;
+  }
   // worked out once per analysis run: the next redraw takes it (a phone keeps the desktop's file)
   engineNotesSoon() {
     if (this.engineNotesRunning) return; this.engineNotesRunning = true;
     const owns = VGRules.engineOwns(!Platform.isDesktopApp), withTopics = owns.includes("topics");
     let prev = this.settings.engineTopics; if (withTopics && !prev && this.base) { prev = {}; (this.base.nodes || []).forEach(n => { if (!n.person && !n.moc && !n.ghost && n.cluster >= 0) (prev[n.cluster] = prev[n.cluster] || []).push(n.id); }); }   // the file's topic numbers and colours carry on
-    this.engineNotes(null, { topics: withTopics, prev }).then(async N => { this.engineNotesDone = N; if (N.T) { this.settings.engineTopics = Object.fromEntries(N.T.topics.map(t => [t.id, t.members])); await this.saveSettings(); } this.cacheStale = true; this.reloadSoon(); }, e => { console.error("Vault Graph: the engine's notes didn't run; the analysis's stand", e); }).finally(() => { this.engineNotesRunning = false; });
+    this.engineNotes(null, { topics: withTopics, prev, known: this.knownBorn(this.base && this.base.nodes) }).then(async N => { this.engineNotesDone = N; if (N.T) { this.settings.engineTopics = Object.fromEntries(N.T.topics.map(t => [t.id, t.members])); await this.saveSettings(); } this.cacheStale = true; this.reloadSoon(); }, e => { console.error("Vault Graph: the engine's notes didn't run; the analysis's stand", e); }).finally(() => { this.engineNotesRunning = false; });
   }
   // the Smart Connections index (.smart-env), if that plugin is installed: extra similar-note pairs on a desktop. Its logs, then each vector file they name
   async smartFiles() {
@@ -238,11 +244,11 @@
     CONTENT.log[file.path] = { h, since: today() };
     this.saveContentSoon();
   }
-  // The content log on disk (the analysis rewrites it each run; Sync brings another device's) merged into this one:
-  // the later change date wins for each note
+  // The content log on disk (the analysis rewrites it each run; Sync brings another device's) merged into this one,
+  // by the one rule (betterChange)
   async mergeContentFromDisk() {
     const disk = await this.readJson(CONTENT.path); if (!disk) return;
-    for (const [k, v] of Object.entries(disk)) if (!CONTENT.log[k] || (v.since > CONTENT.log[k].since)) CONTENT.log[k] = v;
+    for (const [k, v] of Object.entries(disk)) if (betterChange(CONTENT.log[k], v)) CONTENT.log[k] = v;
   }
   saveContentSoon() {
     clearTimeout(this.contentTimer);

@@ -33,6 +33,10 @@ function setLastChange(app, n) {
   if (since && (e || !n.edited || since > n.edited)) { n.edited = since; n.age = daysSince(since); }
 }
 
+// One change date per note's text, on every device: the same text keeps the earlier day (a copy that arrives later is no
+// edit), other text the later one.
+const betterChange = (mine, theirs) => !mine || (mine.h === theirs.h ? theirs.since < mine.since : theirs.since > mine.since);
+
 // Live link sync. Clusters, influence, gaps and evidence come from the weekly analysis,
 // but links change every day, so the link edges are rebuilt from Obsidian's own index on every open:
 // new links show at once, removed links disappear, notes created since the run join the cluster most of
@@ -52,6 +56,7 @@ const DISMISSED = new Set();   // dismissed pairs by note name (dismissKey); kep
 // by note name like the analysis, so a same-name copy counts as dismissed too
 const { dismissKey } = VGRules, staleFor = (n, days) => VGRules.isStale(n, days);   // the current rules' stale
 function liveMerge(app, data, since) {
+  for (const n of data.nodes) if (n.seen && CONTENT.log[n.id] && betterChange(CONTENT.log[n.id], n.seen)) CONTENT.log[n.id] = { ...n.seen };
   const vault = app.vault, cache = app.metadataCache, resolved = cache.resolvedLinks || {};
   const byId = new Map(data.nodes.map(n => [n.id, n]));
   const exists = id => !!fileIn(vault, id);
