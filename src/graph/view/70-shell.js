@@ -280,7 +280,10 @@
   const PICK_TOOLS =[["vg-lassobtn", "lasso", "Lasso"], ["vg-savebtn", "star", "Save view"], ["vg-timebtn", "clock", "Time-lapse"],
     ["randomize", "sparkles", "Randomize layout"], ["resetlayout", "refresh", "Reset layout"]];
   // the tools, wherever they're offered (the Tools menu, the phone's picker sheet): which apply now, and one way to run one
-  const tools = () => PICK_TOOLS.filter(([c]) => (c !== "randomize" || canRandomize()) && (c !== "resetlayout" || canReset())).sort((a, b) => byName({ name: a[2] }, { name: b[2] }));   // A–Z, like the views
+  // styles, size and colour, health overlays and lasso act on the graph's own drawing: maps and reports leave them out
+  const onGraph = () => !stylesNeed2d();
+  const toolApplies = c => c === "randomize" ? canRandomize() : c === "resetlayout" ? canReset() : c === "vg-lassobtn" ? onGraph() : c === "vg-timebtn" ? !lensKey : true;
+  const tools = () => PICK_TOOLS.filter(([c]) => toolApplies(c)).sort((a, b) => byName({ name: a[2] }, { name: b[2] }));   // A–Z, like the views
   const runTool = c => ({ randomize: randomizeLayout, resetlayout: resetLayout }[c] || (() => $("." + c).click()))();
   const toolOn = c => { const b = c.startsWith("vg-") && $("." + c); return !!b && b.getAttribute("aria-pressed") === "true"; };
   // The toolbar's select boxes: View, Display and Tools, built from the same lists the picker used (pickItems, PRESETS, tools).
@@ -292,7 +295,8 @@
     vs.innerHTML = (cur ? "" : opt("", "View", " hidden disabled")) + viewGroups(items).map(([name, xs]) => `<optgroup label="${esc(name)}">${xs.map(i => opt(i.k, sheetMode() && i.short ? i.short : i.name)).join("")}</optgroup>`).join("");
     vs.value = cur ? cur.k : "";
     vs.title = cur ? `View: ${cur.name} (M)` : "View (M)";   // the full name on hover, also where the box shows the short one
-    const displayOpts = `<optgroup label="${stylesNeed2d() ? "Styles (open 2D)" : "Styles"}">${Object.entries(PRESETS).sort((a, b) => byName(a[1], b[1])).map(([k, p]) => opt("preset:" + k, (st.preset === k ? "✓ " : "") + p.name)).join("")}</optgroup><optgroup label="Theme">${VGShared.PALETTES.map(([k, name]) => opt("palette:" + k, (VGShared.paletteIs(palette, k) ? "✓ " : "") + name)).join("")}</optgroup><optgroup label="Settings">${opt("panel:style", "Size, colour and layers…")}${opt("panel:health", "Health overlays…")}${opt("panel:shown", $(".vg-shown-n").hidden ? "Shown notes…" : `Shown notes (${$(".vg-shown-n").textContent} hidden)…`)}</optgroup>`;
+    const styles = !onGraph() ? "" : `<optgroup label="Styles">${Object.entries(PRESETS).sort((a, b) => byName(a[1], b[1])).map(([k, p]) => opt("preset:" + k, (st.preset === k ? "✓ " : "") + p.name)).join("")}</optgroup>`;
+    const displayOpts = styles + `<optgroup label="Theme">${VGShared.PALETTES.map(([k, name]) => opt("palette:" + k, (VGShared.paletteIs(palette, k) ? "✓ " : "") + name)).join("")}</optgroup><optgroup label="Settings">${onGraph() ? opt("panel:style", "Size, colour and layers…") + opt("panel:health", "Health overlays…") : ""}${opt("panel:shown", $(".vg-shown-n").hidden ? "Shown notes…" : `Shown notes (${$(".vg-shown-n").textContent} hidden)…`)}</optgroup>`;
     ds.innerHTML = opt("", "Display", " hidden disabled") + displayOpts;
     ds.value = "";
     const hs = VGActions.history.state(), h = (v, name, on) => opt(v, name, on ? "" : " disabled");
