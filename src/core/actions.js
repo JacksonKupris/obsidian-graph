@@ -174,7 +174,7 @@ const VGActions = (() => {
       run: async (it, c) => (await c.api.addToMap(it.m, [it.id])) === false ? `Already in ${it.mapTitle}` : `Added ${it.name} to ${it.mapTitle}` },
     point: { label: "Point links there", when: c => !!c.api.pointLinks,
       ask: it => ["Point links at this person", `Change every [[${it.name}]] link to open “${it.toName}”? The words on the page stay the same.`, "Change the links"],
-      run: async (it, c) => { const n = await c.api.pointLinks(it.name, it.to, it.only); return `Pointed “${it.name}” at ${it.toName} in ${n} note${n === 1 ? "" : "s"}`; } },
+      run: async (it, c) => { const n = await c.api.pointLinks(it.name, it.to, it.only); return `Pointed “${it.name}” at ${it.toName} in ${VGShared.plural(n, "note")}`; } },
     write: { label: "Create note", when: c => !!c.api.writeNote,
       ask: it => ["Create note", `Create “${it.name}” in ${VGRules.folders.inbox}? ${plural(it.refs.length, "note")} already link to it.`, "Create"],
       run: async (it, c) => { const path = `${VGRules.folders.inbox}/${VGRules.safeName(it.name)}.md`;
