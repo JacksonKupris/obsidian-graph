@@ -306,7 +306,12 @@
   const sheetMode = () => MOBILE || root.clientWidth < 760;
   // the Tools select holds Display below 760px (the Display select is hidden there), so it is rebuilt when the width crosses that line
   { let was = sheetMode(); watch("ResizeObserver", () => { const now = sheetMode(); if (now !== was) { was = now; syncSelects(); } }, root); }
-  let pickTab = null;
+  let pickTab = null, pickOpener = null;
+  // the View box keeps its list (its value, typing a name's first letter) but opens the sheet of pictures in its place
+  { const vs = $(".vg-viewsel");
+    vs.addEventListener("mousedown", e => { e.preventDefault(); vs.focus(); });
+    vs.addEventListener("click", () => openPicker("views", vs));
+    vs.addEventListener("keydown", e => { if (!["Enter", " ", "ArrowDown", "ArrowUp"].includes(e.key)) return; e.preventDefault(); e.stopPropagation(); openPicker("views", vs); }); }
   function pickItems() {
     const out = [];
     Object.entries(VIEWS).forEach(([k, v]) => { if (v.hidden || entryOf(k) !== k || (opts.compact && (v.kind === "lens" || k === "cosmos"))) return;   // hidden: reachable by key, listed in no picker
@@ -326,12 +331,14 @@
     return out;
   }
   function renderPicker() {
-    const items = pickItems().filter(i => PANEL_TABS.has(i.tab)), q = "";
-    const tabs = PICK_TABS.filter(([t]) => PANEL_TABS.has(t) || items.some(i => i.tab === t));
-    if (!tabs.some(([t]) => t === pickTab)) pickTab = tabs[0][0];
+    const viewing = pickTab === "views";   // the View box's sheet of pictures; otherwise the display settings and their tabs
+    const items = pickItems().filter(i => viewing ? i.tab === "views" : PANEL_TABS.has(i.tab)), q = "";
+    const tabs = viewing ? [] : PICK_TABS.filter(([t]) => PANEL_TABS.has(t) || items.some(i => i.tab === t));
+    if (!viewing && !tabs.some(([t]) => t === pickTab)) pickTab = tabs[0][0];
+    $(".vg-picker-tabs").hidden = viewing;
     $(".vg-picker-tabs").innerHTML = tabs.map(([t, name]) => { const n = items.filter(i => i.tab === t).length;
       return `<button role="tab" class="vg-picker-tab" data-tab="${t}" aria-selected="${!q && t === pickTab}">${name}${n && !PANEL_TABS.has(t) ? `<span class="vg-count">${n}</span>` : ""}</button>`; }).join("");
-    const tile = i => VGParts.item({ cls: "vg-tile", attrs: `data-tab="${i.tab}" data-k="${esc(i.k)}" aria-pressed="${i.on}"`, lead: `<span class="vg-tile-ic">${icon(i.ic, 18)}</span>`, title: `<b>${esc(i.name)}</b>`, tag: i.field, sub: esc(i.hint) });
+    const tile = i => VGParts.item({ cls: "vg-tile", attrs: `data-tab="${i.tab}" data-k="${esc(i.k)}" aria-pressed="${i.on}"`, lead: i.tab === "views" && VIEW_THUMBS[i.k] ? `<img class="vg-tile-pic" src="${VIEW_THUMBS[i.k]}" alt="">` : `<span class="vg-tile-ic">${icon(i.ic, 18)}</span>`, title: `<b>${esc(i.name)}</b>`, tag: i.field, sub: esc(i.hint) });
     const hit = i => (i.name + " " + i.hint + " " + (i.field || "")).toLowerCase().includes(q);
     $$(".vg-ppanel").forEach(x => x.hidden = !!q || x.dataset.ppanel !== pickTab);
     $(".vg-picker-tiles").innerHTML = q
@@ -344,7 +351,10 @@
   }
   function openPicker(tab, from) {
     const p = $(".vg-picker"), b = from || $(".vg-displaysel");
-    pickTab = PANEL_TABS.has(tab) ? tab : "style";
+    pickTab = tab === "views" || PANEL_TABS.has(tab) ? tab : "style";
+    pickOpener = b;
+    p.classList.toggle("vg-picker-views", pickTab === "views");
+    p.setAttribute("aria-label", pickTab === "views" ? "Choose a view" : "Display settings");
     $(".vg-picker-q").value = ""; renderPicker();
     root.classList.toggle("vg-pick-sheet", sheetMode());
     p.hidden = false; $(".vg-picker-scrim").hidden = false; 
@@ -370,7 +380,9 @@
   }
   function closeMenu() {
     const p = $(".vg-picker"); if (!p || p.hidden) return;
-    p.hidden = true; $(".vg-picker-scrim").hidden = true; 
+    const inside = p.contains(document.activeElement);
+    p.hidden = true; $(".vg-picker-scrim").hidden = true;
+    if (inside && pickOpener) pickOpener.focus({ preventScroll: true });
   }
   $(".vg-picker-x").onclick = () => closeMenu();
   $(".vg-picker-scrim").onclick = () => closeMenu();

@@ -402,7 +402,7 @@
     else if (root.classList.contains("why-open")) setWhyOpen(false);
     else if (!$(".vg-viewcard").hidden) setViewCard(false);
     else if (!$(".vg-palette").hidden) { closePalette(); }
-    else if (!$(".vg-picker").hidden) { closeMenu(); $(".vg-displaysel").focus(); }
+    else if (!$(".vg-picker").hidden) { const from = pickOpener; closeMenu(); (from || $(".vg-displaysel")).focus(); }
     else if (!$(".vg-lens").hidden) closeLens();
     else if (typingIn) { typingIn.blur(); return 2; }
     else if (replay) stopTime();
@@ -450,7 +450,7 @@
     { keys: ["Tab", "Shift Tab"], label: "Next or previous linked note", prevent: true, match: e => e.key === "Tab" && (e.target === cv || e.target === root || e.target === document.body), when: () => st.selected, run: e => cycleNeighbour(e.shiftKey ? -1 : 1) },
     { keys: ["+", "−"], label: "Zoom in or out", match: e => "+=-_".includes(e.key) && e.key.length === 1, run: e => zoomBy("+=".includes(e.key) ? 1.25 : 0.8) },
     { keys: ["0"], label: "Fit everything on screen", run: () => fitView() },
-    { keys: ["M"], label: "Choose a view", prevent: true, run: () => { const v = $(".vg-viewsel"); v.focus(); if (v.showPicker) try { v.showPicker(); } catch (e) {} } },
+    { keys: ["M"], label: "Choose a view", prevent: true, run: () => openPicker("views", $(".vg-viewsel")) },
     { keys: ["3"], label: "Switch 2D and 3D", run: () => setDim(dimOf() === "3d" ? "2d" : "3d") },
     { keys: ["N"], label: "Neural view", run: () => setView(neural() ? chosenOf("2d") : "neural") },
     { keys: ["C"], label: "Cosmos view", run: () => setView(entryOf(st.view) === "cosmos" ? chosenOf("2d") : chosenOf("cosmos")) },
