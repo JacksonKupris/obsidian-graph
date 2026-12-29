@@ -163,6 +163,7 @@ const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the openin
     more.addEventListener("click", () => { moreOpen = false; more.style.display = "none"; dots.setAttribute("aria-expanded", "false"); }, true);
     for (const e of [more, row]) e.addEventListener("keydown", ev => { if (ev.key === "Escape" && moreOpen) { ev.stopPropagation(); ev.preventDefault(); toggle(); } });
   }
+  const offers = label => (lastControls.buttons || []).some(b => b.label === label);
   const placeCard = () => { cardEl.style.bottom = Math.max(112, lastControls.at === "centre" ? 0 : root.clientHeight - controlsEl.offsetTop + 8) + "px"; };
   // the rings are on the picture only while the list of marked notes is open
   let asked = null, placed = null;   // the last rings asked for and the last placing, to repaint when the list opens or shuts
@@ -240,6 +241,7 @@ const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the openin
     if (info.about) { head("How it is worked out"); say(info.about); }
   };
   const frame = {
+    offers,   // is this action already one of the view's own buttons?
     gestures(text) { gestures = text || ""; },
     goal(text) { goal = text || ""; },
     stat(text) { statEl.textContent = text || ""; },
