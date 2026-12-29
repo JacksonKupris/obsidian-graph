@@ -971,7 +971,7 @@ const VGRules = (() => {
     });
     mocs.forEach(m => (m.clusters || []).forEach(c => ((m.missing || {})[c] || []).slice(0, 3).forEach(id => { if (!byId.get(id)) return;
       const r = rank.get(id);
-      add({ key: `map|${m.id}|${id}`, kind: "map", path: id, m: m.id, mapTitle: m.title, id, name: name(id), ids: [id, m.id], title: `Add ${name(id)} to ${m.title}`, why: `Not on the ${m.title} map yet, though it's one of the ${groupName(c)} notes${touching.get(id) ? `; ${VGShared.plural(touching.get(id), "note")} link to or from it` : ""}`, score: 2 + (r ? 30 / r : 0) }); })));
+      add({ key: `map|${m.id}|${id}`, kind: "map", path: id, m: m.id, mapTitle: m.title, id, name: name(id), ids: [id, m.id], title: `Add ${name(id)} to ${m.title}`, why: `${groupName(c).toLowerCase() === String(m.title).toLowerCase() ? "Not on the map yet, though it's about the same subject" : `Not on the ${m.title} map yet, though it's one of the ${groupName(c)} notes`}${touching.get(id) ? `; ${VGShared.plural(touching.get(id), "note")} link to or from it` : ""}`, score: 2 + (r ? 30 / r : 0) }); })));
     // A missing name that is part of a person's name means that person: writing it would make a second note for them
     (data.wanted || []).filter(w => w.creatable && (w.refs || []).length >= 3).forEach(w => {
       const who = personsNamed(w.name, nodes);

@@ -12,9 +12,13 @@ const WATCH = `(() => { const cv = document.querySelector(".vg-cv"), P = CanvasR
     try {
       if (!await tab.waitFor("window.vaultGraph && window.vaultGraph._debug ? 1 : 0", 60000)) throw new Error("the page did not mount");
       await tab.send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 1, mobile });
-      await tab.ev('window.vaultGraph._debug.openView("cosmos")'); await sleep(2500);
+      await tab.ev('window.vaultGraph._debug.openView("cosmos")');
+      // wait for what is drawn, not a fixed time: on a busy machine the view was not up yet and no star was placed
+      if (!await tab.waitFor("window.vaultGraph._debug.bodySpots().length ? 1 : 0", 60000)) throw new Error("Cosmos drew no stars of its own");
+      const seeded = await tab.ev("window.vaultGraph._debug.bodySpots().length");
       // five stars in one small patch, in the middle of the view
       await tab.ev(`(() => { const D = window.vaultGraph._debug; for (const [x, y] of [[0, 0], [14, 6], [-12, 10], [8, -14], [-6, -10]]) D.placeBody("star", ${w / 2} + x, ${h / 2} + y); })()`);
+      if (!await tab.waitFor(`window.vaultGraph._debug.bodySpots().length >= ${seeded + 5} ? 1 : 0`, 60000)) throw new Error("the five stars were not placed");
       await sleep(600); await tab.ev(WATCH);
       const r = await tab.ev(`(() => { const D = window.vaultGraph._debug; window.__said = []; window.__plates = []; D.drawNow();
         const T = window.__said.filter(t => t[1] + t[3] > 0 && t[1] < ${w} && t[2] > 0 && t[2] < ${h}), hits = [];
