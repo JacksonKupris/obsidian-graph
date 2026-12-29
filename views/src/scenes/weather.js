@@ -222,6 +222,7 @@ export const weather = {
         labels.push({ text: `${clip(t.name, shape ? 18 : 26)} · ${say(t)}`, spots: [0, 0.8, 1.7, 2.8].flatMap(u => [[t.x, up + u, t.z], [t.x + 1.2, up + u, t.z], [t.x - 1.2, up + u, t.z]]), from: [t.x, c ? c.at[1] + c.tall * 0.9 : t.y, t.z], to: [t.x, t.y, t.z], plate: t.state === "quiet" ? BLUE : t.state === "steady" ? "#64748b" : RED, run: () => pick(t.c), title: `Light the notes of ${t.name}` });
       });
       frame.labels(labels, things);
+      frame.names(L.topics.filter(t => !hidden(t.c)).flatMap(t => t.notes).map(q => ({ id: q.id, title: clip(q.n.name, 28), at: () => [q.x, q.y + 0.4, q.z], run: () => visit(q.id) })));   // zoomed in, the middle names itself
       const f = front != null && L.fronts[front];
       frame.chip(picked != null ? `Topic: ${L.topics.find(t => t.c === picked).name}` : f ? `${f.ta.name} + ${f.tb.name}: ${plural(f.m, "shared daily note")}, ${FRONTS[f.kind].say}` : null, () => { picked = front = null; show(); });
     }

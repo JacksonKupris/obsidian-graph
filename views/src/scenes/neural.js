@@ -233,6 +233,7 @@ export const neural = {
       const labels = f != null ? [{ note: ids[f], text: clip(name(f), 34), at: pos[f], strong: true, dy: -18, run: () => open(f), title: `Open ${name(f)}` }]
         : told.map(({ l, n }) => ({ stack: true, to: heart(l), text: `${clip(l.name, 24)} · ${n}`, at: l.at, strong: l.cluster === topic, color: B.tint ? theme.fg : pal[l.cluster % pal.length], run: () => pick(l.cluster), title: `Show only ${l.name}` }));
       frame.labels(labels); frame.stat(stat());
+      frame.names(ids.map((id, i) => ({ id, i })).filter(({ id, i }) => !gone(id) && !off(i)).map(({ id, i }) => ({ id, title: clip(name(i), 28), at: () => pos[i], run: () => open(i) })));   // zoomed in, the middle names itself
       play(now);
     }
     function open(i) { selected = i; topic = null; chose(); paint(); invalidate(); onOpen(ids[i]); }

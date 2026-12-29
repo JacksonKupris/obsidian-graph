@@ -521,6 +521,7 @@ export const city = {
       if (!f && !walk && route == null) for (const t of marked.filter(t => only == null || t.d === only)) labels.unshift({ note: t.n.id, text: clip(name(t), 28), at: [t.x, t.h + crownOf(t) + SPIRE + 0.4, t.z], strong: true, stack: true, color: mix(CRANE, theme.fg, darkTheme ? 0.55 : 0.75).getStyle(), dy: -8, run: () => open(t.n.id), title: `Open ${name(t)}` });
       if (f) { const t = byId.get(f); labels.unshift({ note: f, text: clip(name(t), 34), at: [t.x, t.h, t.z], strong: true, dy: -18, run: () => open(f), title: `Open ${name(t)}` }); }
       frame.labels(labels); frame.stat(stat());
+      frame.names(T.map(t => ({ id: t.n.id, title: clip(name(t), 28), at: () => [t.x, t.h + 0.4, t.z], run: () => open(t.n.id) })));   // zoomed in, the middle names itself
       frame.chip(route != null ? `Street: ${pairName(routes[route])}` : only != null ? `District: ${clip(L.districts[only].name, 24)}` : null, () => { route = only = null; paint(); invalidate(); });
     }
     function open(id) { route = null; if (walk) enter(id); else { selected = id; paint(); invalidate(); } onOpen(id); }

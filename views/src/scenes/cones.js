@@ -387,6 +387,7 @@ export const cones = {
       if (!f) for (const id of byWeight(ids).slice(0, 4)) labels.push(note(id));
       labels.splice(f ? 1 : labels.length, 0, ...lanes);   // after the picked note's name, ahead of the names around it
       frame.labels(labels);
+      frame.names(ids.map(id => ({ id, title: clip(name(id), 28), at: () => now.get(id), run: () => open(id) })));   // zoomed in, the middle names itself
     }
     // flat and zoomed in, a lane's name stays at the edge of the pane its lane starts from instead of leaving it
     let laneAt = [];
