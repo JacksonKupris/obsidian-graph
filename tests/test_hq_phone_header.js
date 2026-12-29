@@ -13,6 +13,8 @@ const env = require("./env");
     if (!await tab.waitFor("window.vaultHQ ? 1 : 0", 30000)) throw new Error("HQ didn't mount");
     for (const screen of ["today", "work", "past"]) {
       await ev(`window.vaultHQ.setScreen("${screen}")`); await sleep(300);
+      // another system's font is wider (GitHub's is): the row has to hold with letters spread out too
+      await ev(`document.querySelectorAll(".vg-hq-controls button").forEach(b => { b.style.letterSpacing = "1px"; })`); await sleep(100);
       const at = JSON.parse(await ev(`JSON.stringify((() => { const c = document.querySelector(".vg-hq-controls"), h = document.querySelector(".vg-hq-title h1"), r = h && h.getBoundingClientRect();
         return { buttons: c ? c.querySelectorAll("button").length : 0, row: c ? c.getBoundingClientRect().height : 0, heading: h ? h.textContent : "", seen: r ? r.width * r.height : 0,
           side: document.querySelector(".vg-hq-main").scrollWidth - document.querySelector(".vg-hq-main").clientWidth }; })())`));

@@ -482,6 +482,7 @@
 .vg-hq.is-narrow .vg-hq-title h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .vg-hq.is-narrow .vg-hq-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ds-space-4); }
 .vg-hq.is-narrow .vg-hq-controls > .vg-hq-filters { flex: 0 1 auto; min-width: 0; }
+.vg-hq.is-narrow .vg-hq-controls > .vg-hq-filters .vg-hq-btn { padding-left: var(--ds-space-3); padding-right: var(--ds-space-3); }
 .vg-hq.is-narrow .vg-hq-controls > .vg-hq-fold { position: relative; margin: 0 0 0 auto; }
 .vg-hq.is-narrow .vg-hq-controls > .vg-hq-fold > summary { min-height: 44px; min-width: 44px; margin: 0; padding: 0; line-height: 44px; text-align: center; list-style: none; }
 .vg-hq.is-narrow .vg-hq-controls > .vg-hq-fold > .ds-more-body { position: absolute; z-index: 6; right: 0; top: 100%; display: flex; flex-direction: column; align-items: stretch; gap: var(--ds-space-2); padding: var(--ds-space-3); background: var(--hq-card); border: 1px solid var(--hq-line); border-radius: var(--ds-r-md); box-shadow: var(--hq-shadow); white-space: nowrap; }
