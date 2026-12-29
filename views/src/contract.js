@@ -141,9 +141,9 @@ function plain(c) {
   return "#" + [...pen.getImageData(0, 0, 1, 1).data.slice(0, 3)].map(v => v.toString(16).padStart(2, "0")).join("");
 }
 // The words of a view that paints its own dark room, whatever the host's theme: light ink on the dark, and the host's colours kept.
-// the host's button fill stays when it is dark; a light one would hide the light lettering
+// the host's button fill and edge stay when the fill is dark; a light fill would hide the light lettering, and its edge would glare
 const isDark = c => /^#[0-9a-f]{6}$/i.test(c || "") && parseInt(c.slice(1, 3), 16) + parseInt(c.slice(3, 5), 16) + parseInt(c.slice(5, 7), 16) < 240;
-export const night = t => ({ ...t, bg: "#05070d", fg: "#e6e9ef", muted: "#9aa3b2", raised: isDark(t && t.raised) ? t.raised : "#16161a" });
+export const night = t => ({ ...t, bg: "#05070d", fg: "#e6e9ef", muted: "#9aa3b2", ...(isDark(t && t.raised) ? {} : { raised: "#16161a", line: "#2c2c33" }) });
 export function theme(t) {
   const out = Object.assign({ bg: "#14161a", fg: "#dddddd", muted: "#8a8f98", accent: "#6aa9ff", warn: "#f59e0b", palette: PALETTE }, t || {});
   for (const [k, v] of Object.entries(out)) out[k] = Array.isArray(v) ? v.map(plain) : plain(v);
