@@ -146,7 +146,7 @@ const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the openin
   };
   const cardButton = (row, b) => button(row, b, { minHeight: TAP + "px", padding: "4px 10px" });
   // the card ends just above the lines and buttons under it, however many rows those take
-  // on a phone or a narrow pane the buttons keep to one row, and the rest wait behind "···". What stays longest: the view's next step, then
+  // on a phone or a narrow pane the buttons keep to one row, and the rest wait behind "···". What stays longest: a switch between the view's modes, its next step, then
   // the clock's buttons, then the notes to fix; the button about the view goes first
   function tuck(row, made, specs, slim, toggle) {
     const wraps = () => [...row.children].some(e => e.offsetTop > row.firstElementChild.offsetTop + 4);
@@ -155,7 +155,7 @@ const NAME_ZOOM = 1.8, NAMES = 12;   // names(): how much closer than the openin
     row.parentNode.insertBefore(more, row);
     const dots = button(row, { label: "···", title: "More buttons", run: toggle }, slim);
     dots.className = "vgv-more"; dots.setAttribute("aria-expanded", String(moreOpen));
-    const keep = b => b.off ? -1 : b.main ? 4 : b.clock ? 3 : b.toFix ? 2 : b.about ? 0 : 1;
+    const keep = b => b.on !== undefined ? 5 : b.off ? -1 : b.main ? 4 : b.clock ? 3 : b.toFix ? 2 : b.about ? 0 : 1;
     const out = new Set();
     for (const i of specs.map((b, i) => i).sort((a, b) => keep(specs[a]) - keep(specs[b]) || b - a)) { if (!wraps()) break; out.add(i); more.appendChild(made[i]); }
     made.forEach((e, i) => { if (out.has(i)) more.appendChild(e); });   // in the order the row had them
