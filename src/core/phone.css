@@ -5,3 +5,8 @@ body.is-phone .markdown-rendered li.task-list-item[data-task="x"]:not(:has(ul, o
 body.is-phone .HyperMD-task-line[data-task="x"]:not(.cm-active) {
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-inline-start: 2.5em; margin-inline-start: -2.5em;
 }
+
+/* Phone: the header shows the note's name alone (the folder path was cut to single letters), and the file list leaves out
+   the folders that start with _ at the top of the vault (scripts, templates, system files). */
+body.is-phone .view-header-title-parent { display: none; }
+body.is-phone .nav-folder:has(> .nav-folder-title[data-path^="_"]) { display: none; }
