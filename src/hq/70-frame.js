@@ -91,7 +91,7 @@
     if (!backBox.firstChild) { const b = button("← Back", back, { link: true, key: "back" }); b.title = "Back (Esc or Alt + Left)"; backBox.append(b); }
   }
   // a tab goes to its front page, not to whatever was last opened inside it
-  const home = id => { epicOpen = goalOpen = areaOnly = workOnly = dayOnly = ""; routine = false; sel = null; setScreen(id); render(); };
+  const home = id => { closeMore(); epicOpen = goalOpen = areaOnly = workOnly = dayOnly = ""; routine = false; sel = null; setScreen(id); render(); };
   function render() {
     newDraw(); compute(); drawHistory();
     const before = handlerN, had = document.activeElement, inside = !!had && el.contains(had) && had !== search && !had.closest(".vg-hq-dialog");
@@ -184,10 +184,21 @@
     sel = item; render();
     if (item) panel.querySelector("h3").focus({ preventScroll: true }); else refocus(from, 0);
   }
+  // the phone's ··· is a menu, not a fold to remember: it closes on a choice, a press elsewhere and a change of screen
+  function closeMore() {
+    folds.delete("toolmore");
+    const s = el.querySelector('summary[data-key="toolmore"]'), d = s && s.parentElement;
+    if (!d || !d.open) return;
+    if (d.lastElementChild.contains(document.activeElement)) s.focus();   // so a dialog it opens has somewhere to give the keyboard back to
+    d.open = false;
+  }
+  const inMore = t => { const s = el.querySelector('summary[data-key="toolmore"]'); return !!s && s.parentElement.contains(t); };
+  el.addEventListener("pointerdown", e => { if (!inMore(e.target)) closeMore(); });
+  el.addEventListener("click", e => { if (inMore(e.target) && e.target.closest(".ds-more-body button")) closeMore(); }, true);
   const places = {};   // where each screen was scrolled to
   function setScreen(name) {
     const to = screenName(name), moved = to !== cur;
-    if (moved) { places[cur] = main.scrollTop; cur = to; sel = null; if (opts.onScreen) opts.onScreen(to); }
+    if (moved) { closeMore(); places[cur] = main.scrollTop; cur = to; sel = null; if (opts.onScreen) opts.onScreen(to); }
     render();
     if (moved) main.scrollTop = places[to] || 0;
   }
