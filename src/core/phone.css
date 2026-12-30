@@ -1,0 +1,7 @@
+/* Phone, every note: a finished task is one line, so a day's journal isn't screens of crossed-out text. A press on it (reading
+   view) or the cursor in it (editing) shows the whole. A task with sub-items is left as it is. The padding keeps the checkbox,
+   which hangs to the left of the text, inside the clipped box. */
+body.is-phone .markdown-rendered li.task-list-item[data-task="x"]:not(:has(ul, ol)):not(:hover),
+body.is-phone .HyperMD-task-line[data-task="x"]:not(.cm-active) {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-inline-start: 2.5em; margin-inline-start: -2.5em;
+}

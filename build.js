@@ -66,7 +66,7 @@ function buildPlugin(rules, part) {
     + "   Sources: src/core/shared.js, src/core/rules.js (+ the vault's rules file), src/core/parts.js, src/core/actions.js, src/core/tour.js, src/vendor/idiomorph.js, src/hq/*.js, src/core/engine.js, src/graph/view/*.js (+ src/graph/scenes/*.js), src/core/release.js, the theme (src/theme/obsidian.css + tokens), src/plugin/*.js. */\n";
   return {
     "main.js": header + rulesJs(rules) + "\n" + hqJs() + "\n" + read("core/engine.js") + "\n" + (part === "hq" ? "" : viewJs() + "\n") + releaseSource() + "\n" + themeConst() + pluginSource(),
-    "styles.css": read("core/tokens.css") + "\n" + read("core/parts.css") + "\n" + read("graph/view.css") + "\n" + read("hq/hq.css") + "\n.vg-host { padding: 0 !important; overflow: hidden; }\n.vg-host > div { height: 100%; }\n"
+    "styles.css": read("core/tokens.css") + "\n" + read("core/parts.css") + "\n" + read("graph/view.css") + "\n" + read("hq/hq.css") + "\n" + read("core/phone.css") + "\n.vg-host { padding: 0 !important; overflow: hidden; }\n.vg-host > div { height: 100%; }\n"
       + "/* Obsidian desktop's floating status bar covers the bottom of the pane: lift the bottom chrome */\n"
       + "body:not(.is-mobile) .vg-host .vg-root { --vg-bottom: calc(var(--status-bar-height, 22px) + 8px); }\n",
     "manifest.json": JSON.stringify({
